@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-30",
+  "items": [
+    {
+      "title": "フィギュアNHK杯、最終日にエキシビション",
+      "text": "東京で開かれたフィギュアスケートのNHK杯は、29日の最終日にエキシビションがありました。女子2位の千葉百音選手や、男子で優勝したアメリカのイリア・マリニン選手たちが、楽しい演技を見せました。",
+      "ask": "やってみたい冬のスポーツはある？",
+      "source": "NHK",
+      "url": "https://news.web.nhk/newsweb/na/nd-20261129de83165",
+      "on": "11月29日"
+    },
+    {
+      "title": "新江ノ島水族館などが新種のクラゲを発表",
+      "text": "新江ノ島水族館と黒潮生物研究所などが、琥珀色の新しいクラゲ「コハクベニクラゲ」を発表しました。傘は約6mmで、静岡県と沖縄県で見つかりました。ベニクラゲの仲間の新種は117年ぶりです。",
+      "ask": "新しい生きものに名前をつけるなら？",
+      "source": "新江ノ島水族館",
+      "url": "https://www.enosui.com/diaryentry.php?eid=07741",
+      "on": "11月27日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Turritopsisdohrnii.jpeg/960px-Turritopsisdohrnii.jpeg", "credit": "Dr. Karen J. Osborn", "license": "CC0" }
+    },
+    {
+      "title": "金沢動物園、コアラが来て40年の写真展",
+      "text": "横浜市の金沢動物園では、コアラとオオカンガルーが来てから40年になるのを記念して、なつかしい写真を集めた写真展を12月27日まで開いています。初めて来たのは1986年10月25日です。",
+      "ask": "コアラとカンガルー、会うならどっち？",
+      "source": "金沢動物園",
+      "url": "https://www.hama-midorinokyokai.or.jp/zoo/kanazawa/details/koala%20kangaroo40th.php",
+      "on": "11月29日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Koala_at_Otway_National_Park.JPG/960px-Koala_at_Otway_National_Park.JPG", "credit": "Cycling", "license": "CC BY-SA 3.0" }
+    }
+  ]
+}
