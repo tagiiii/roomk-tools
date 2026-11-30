@@ -72,6 +72,13 @@ function jmaBody(office) {
   ] }, {}]);
 }
 
+// アメダスの差し替え（今日の最低気温は観測の minTemp を使う。地点番号 → 0時からの最低）
+const AMEDAS_MIN = { '44132': 10.2, '14163': -11.4, '91197': 21.6 };
+function amedasBody(point) {
+  const key = jstToday().replace(/-/g, '') + '103000';
+  return JSON.stringify({ [key]: { temp: [12.0, 0], minTemp: [AMEDAS_MIN[point] ?? 9, 0], minTempTime: { hour: 20, minute: 50 } } });
+}
+
 // 子ども向けのニュースの差し替え（毎朝のタスクが書く形）
 const NEWS_FIX = [
   { title: '白浜のパンダの赤ちゃん、初めて外へ', text: '和歌山県白浜町の動物園で8月に生まれたパンダの赤ちゃんが、9日に初めて外の運動場に出ました。体重は約10kgです。', ask: '見てみたい動物はいる？', source: 'テスト新聞', url: 'https://example.com/news/1', on: '11月9日', img: { src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/Giant_Panda_2.JPG/960px-Giant_Panda_2.JPG', credit: 'Sheila Lau', license: 'Public domain' } },
@@ -96,6 +103,15 @@ async function newClient(label, opts = {}) {
     if (opts.weatherDown) return route.abort();
     return route.fulfill({ status: 200, contentType: 'application/json', body: jmaBody(office) });
   });
+  await context.route('**/bosai/amedas/data/latest_time.txt', (route) => {
+    if (opts.weatherDown) return route.abort();
+    return route.fulfill({ status: 200, contentType: 'text/plain', body: jstToday() + 'T10:30:00+09:00' });
+  });
+  await context.route('**/bosai/amedas/data/point/*/*.json', (route) => {
+    if (opts.weatherDown) return route.abort();
+    return route.fulfill({ status: 200, contentType: 'application/json', body: amedasBody(route.request().url().match(/point\/(\d+)\//)[1]) });
+  });
+  if (opts.noPopup) await context.addInitScript(() => { window.open = () => null; });
   // 今日は何の日（毎朝のデータ）。opts.daily があればきょうの日付で返し、なければ「まだ用意されていない」（404）
   await context.route('**/apps/circle-time/daily/*.json', (route) => {
     if (!opts.daily) return route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' });
@@ -126,7 +142,16 @@ async function newClient(label, opts = {}) {
       window[name] = function (...args) { window.__audioMade += 1; return new Original(...args); };
     });
   });
-  const client = { label, context, page, errors: [] };
+  const client = { label, context, page, errors: [], popups: [] };
+  // 進行役の「はじめる」で開く、みんなにみせる画面のタブ。同じように本番あての通信とコンソールのエラーを見る
+  context.on('page', (p) => {
+    if (p === page) return;
+    client.popups.push(p);
+    p.on('websocket', (ws) => { if (new URL(ws.url()).hostname !== '127.0.0.1') T.violations.push(label + ' popup ws ' + ws.url()); });
+    // ゲームのタブ（e2e2・e2e5）はほかのツールなので見ない
+    p.on('console', (msg) => { if (msg.type() === 'error' && p.url().includes('/circle-time/') && !/favicon\.ico$|\/daily\/|\.lp\?/.test((msg.location() || {}).url || '')) client.errors.push('popup: ' + msg.text()); });
+    p.on('pageerror', (e) => { if (p.url().includes('/circle-time/')) client.errors.push('popup pageerror: ' + e.message); });
+  });
   page.on('websocket', (ws) => { if (new URL(ws.url()).hostname !== '127.0.0.1') T.violations.push(label + ' ws ' + ws.url()); });
   page.on('request', (req) => { const h = new URL(req.url()).hostname; if (h === 'www.jma.go.jp') client.jma = (client.jma || 0) + 1; });
   page.on('console', (msg) => {
