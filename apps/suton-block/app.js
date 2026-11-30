@@ -37,6 +37,7 @@ const NEXT_MAX = 5;
 const NEXT_FIRST = 2.6;
 const NEXT_SMALL = { slot: 1.6, k: 0.6 };
 const NEXT_SMALL_NARROW = { slot: 1.35, k: 0.5 };
+const NEXT_MIN = { first: 2.2, slot: 1.15 }; // 縦がせまいときに「つぎ」を縮める下限（1つ目の高さ・2つ目からの1つぶんの高さ）
 // 形ごとの色は、着想元と同じ組み合わせ（I 水色・O 黄・T 紫・S 緑・Z 赤・L オレンジ・J 青）。2026-11-06 オーナー判断（仕様書の「色」）
 const COLORS = {
   I: '#3EC1D3', O: '#E8C53A', T: '#9A68C9', S: '#5DB55A',
@@ -2509,7 +2510,7 @@ document.querySelectorAll('.sb-padbtn').forEach((btn) => {
 
 /* ── 描く ── */
 let CELL = 24;
-let nextShow = { count: NEXT_MAX, small: NEXT_SMALL };
+let nextShow = { count: NEXT_MAX, first: NEXT_FIRST, firstK: 1, slot: NEXT_SMALL.slot, k: NEXT_SMALL.k };
 function isRoomPlayer() {
   const R = roundOf(state.room);
   return !!R && (state.role === 'host' || state.role === 'guest') && R.players.includes(state.nickname);
@@ -2533,7 +2534,9 @@ function layout() {
   sizeCanvas($('board'), CELL * E.W, CELL * (E.H + TOP_ROWS));
   const nc = Math.floor((side - 18) / 4);
   sizeCanvas($('hold'), nc * 4, Math.round(nc * 2.4));
-  // 「つぎ」は5つまで。横の列（とっておく・来るじゃま・ほかの人の一覧など）が盤より長くならない数だけ出す（2つより減らさない）
+  // 「つぎ」は5つ。横の列（とっておく・来るじゃま・ほかの人の一覧など）が盤より長くなるときは、まず2つ目から、つぎに1つ目を縮めて収める。
+  // 縮めきっても入らないとき、広い画面では5つのまま（列が盤より少し長くなる。下の操作のボタンはキーで遊ぶので困らない）、
+  // スマホでは入る数まで減らす（2つより減らさない。操作のボタンを下へ押し出さないため）
   const small = narrow ? NEXT_SMALL_NARROW : NEXT_SMALL;
   const nextBox = $('next').parentElement;
   const sideGap = parseFloat(getComputedStyle(nextBox.parentElement).rowGap) || 0;
@@ -2541,10 +2544,16 @@ function layout() {
     .filter((el) => el !== nextBox && el.offsetHeight > 0)
     .reduce((sum, el) => sum + el.offsetHeight + sideGap, 0);
   const space = CELL * (E.H + TOP_ROWS) - rest - (nextBox.offsetHeight - $('next').offsetHeight);
+  const need = (first, slot, count) => nc * (first + (count - 1) * slot);
+  let first = NEXT_FIRST, slot = small.slot;
+  if (need(first, slot, NEXT_MAX) > space) {
+    slot = Math.max(Math.min(NEXT_MIN.slot, small.slot), (space / nc - first) / (NEXT_MAX - 1));
+    if (need(first, slot, NEXT_MAX) > space) first = Math.max(NEXT_MIN.first, space / nc - slot * (NEXT_MAX - 1));
+  }
   let count = NEXT_MAX;
-  while (count > 2 && nc * (NEXT_FIRST + (count - 1) * small.slot) > space) count--;
-  nextShow = { count, small };
-  sizeCanvas($('next'), nc * 4, Math.round(nc * (NEXT_FIRST + (count - 1) * small.slot)));
+  if (narrow) while (count > 2 && need(first, slot, count) > space) count--;
+  nextShow = { count, first, firstK: first / NEXT_FIRST, slot, k: small.k * slot / small.slot };
+  sizeCanvas($('next'), nc * 4, Math.round(need(first, slot, count)));
   // 一言（送った段・4段すとん！など）は小さく左上に。盤の左に場所があれば盤の外の左に、なければ盤の上の淡い帯の左はしに出す（盤の20段にかぶせない）
   const noteRoom = Math.floor($('board').getBoundingClientRect().left) - 12 - 8;
   const wrap = $('board').parentElement;
@@ -2823,10 +2832,10 @@ function drawNext() {
   const s = w / 4;
   ctx.clearRect(0, 0, w, h);
   // 1つ目は大きく、2つ目からは小さく（スマホではもう少し小さく）
-  const { count, small } = nextShow;
+  const { count, first, firstK, slot, k } = nextShow;
   state.game.queue.slice(0, count).forEach((spec, i) => {
-    const top = i ? NEXT_FIRST + (i - 1) * small.slot : 0;
-    drawSpecIn(ctx, spec, w, top * s, (i ? small.slot : NEXT_FIRST) * s, s * (i ? small.k : 1));
+    const top = i ? first + (i - 1) * slot : 0;
+    drawSpecIn(ctx, spec, w, top * s, (i ? slot : first) * s, s * (i ? k : firstK));
   });
 }
 
