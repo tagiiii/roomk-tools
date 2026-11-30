@@ -1263,6 +1263,9 @@ function wxIcon(code) {
 }
 async function fetchWeather() {
   const today = jstDate(now());
+  // 11時より後は発表から今日の最低気温が消えるので、毎朝のタスクが朝の発表から記録した値を使う（daily/YYYY-MM-DD.weather.json）
+  let savedMin = {};
+  try { const r = await fetch(`daily/${today}.weather.json`, { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j.date === today && j.min) savedMin = j.min; } } catch { /* なければ最高だけ */ }
   const results = await Promise.all(CITIES.map(async (city) => {
     try {
       const res = await fetch(`https://www.jma.go.jp/bosai/forecast/data/forecast/${city.o}.json`, { cache: 'no-store' });
@@ -1283,6 +1286,7 @@ async function fetchWeather() {
         if (v === '' || v == null) return;
         if (td.includes('T09:00')) max = Number(v); else if (td.includes('T00:00') && hasTodayMin) min = Number(v);
       });
+      if (min == null && Number.isFinite(savedMin[city.n])) min = savedMin[city.n];
       return { n: city.n, code: String(code), text, max, min };
     } catch { return { n: city.n, code: null, text: '', max: null, min: null }; }
   }));
