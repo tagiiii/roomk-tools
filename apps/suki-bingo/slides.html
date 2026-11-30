@@ -215,7 +215,7 @@ const SLIDES = [
   /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'好きなものを<span class="hl">9個</span>選んで、<br>ビンゴカードを作るゲーム',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">grid_on</span></div><div><div class="row__t">テーマにそって、好きなものを9個選ぶ</div><div class="row__d">テーマは16個。候補は16・20・24個から選べて、ゲームのたびに顔ぶれが変わる</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">grid_on</span></div><div><div class="row__t">テーマにそって、好きなものを9個選ぶ</div><div class="row__d">テーマは16個。候補の数は、ホストが16・20・24個から選ぶ。ゲームのたびに顔ぶれが変わる</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">ホストが、候補から1つずつひく</div><div class="row__d">ひかれたものがカードにあれば、そのマスが開く</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">celebration</span></div><div><div class="row__t">たて・よこ・ななめに3つそろったらビンゴ</div><div class="row__d">ビンゴになるかは運だけ。順位はつけない</div></div></div>
     </div>`,
@@ -225,7 +225,7 @@ const SLIDES = [
     headline:'カードは、<span class="hl">選ぶだけ</span>で作れる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">好きなものを9個押す</div><div class="row__d">選んだ順に、3×3のカードにならぶ。深く考えなくてOK</div></div></div>
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">まよったら「おまかせで選ぶ」</div><div class="row__d">残りのマスを、アプリが決めてくれる。入れたくないものに ✕ もつけられる</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">まよったら「おまかせで選ぶ」</div><div class="row__d">残りのマスをアプリが決める。「おまかせに入れないものを選ぶ」で ✕ をつけた候補は選ばれない</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">check_circle</span></div><div><div class="row__t">できたら「このカードで決める」</div><div class="row__d">ビンゴが始まるまでは「カードを作りなおす」で選びなおせる</div></div></div>
     </div>`,
     note:'カードの作り方だよ。\n画面に候補が出るので、好きなものを9個押してね。選んだ順に、3×3のカードにならぶよ。深く考えなくてOK。\nまよったら「おまかせで選ぶ」を押すと、残りのマスをアプリが決めてくれます。全部おまかせでもいいよ。\nおまかせに入れたくないものがあるときは、先に「おまかせに入れないものを選ぶ」を押して、その候補を押してね。✕ がついたものは、おまかせで選ばれないよ。\nできたら「このカードで決める」を押してね。ビンゴが始まるまでは、「カードを作りなおす」で選びなおせるよ。' },
@@ -242,20 +242,20 @@ const SLIDES = [
   /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'ルームに入れない人も、<span class="hl">チャットで参加</span>できる',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">chat</span></div><div><div class="row__t">好きなものの番号を9個、チャットで送る</div><div class="row__d">候補には ①〜⑯ の番号がついている</div></div></div>
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">person_add</span></div><div><div class="row__t">ホストが、かわりにカードを作る</div><div class="row__d">「おまかせ」と送ってもOK</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">chat</span></div><div><div class="row__t">好きなものの番号を9個、チャットで送る</div><div class="row__d">候補には、①から順に番号がついている</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">person_add</span></div><div><div class="row__t">ホストが、かわりにカードを作る</div><div class="row__d">「おまかせ」「おまかせ。③は入れないで」と送ってもOK</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">visibility</span></div><div><div class="row__t">共有している画面で、自分のカードを見る</div><div class="row__d">ひかれたマスは、画面の上で開いていく</div></div></div>
     </div>`,
-    note:'自分の画面でルームに入れない人も、参加できるよ。\n候補には①からの番号がついているので、好きなものの番号を9個、チャットで送ってね。ホストが、かわりにカードを作ります。\n選ぶのがたいへんなときは、「おまかせ」と送ってくれればOK。\nカードは、共有している画面に出るよ。ひかれたマスは、画面の上で開いていきます。' },
+    note:'自分の画面でルームに入れない人も、参加できるよ。\n候補には①からの番号がついているので、好きなものの番号を9個、チャットで送ってね。ホストが、かわりにカードを作ります。\n選ぶのがたいへんなときは、「おまかせ」と送ってくれればOK。おまかせに入れたくない番号があれば、「おまかせ。③は入れないで」のように送ってね。\nカードは、共有している画面に出るよ。ひかれたマスは、画面の上で開いていきます。' },
 
   /* 7 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ビンゴにならなかったら？</div><div class="qa__a"><span class="qa__badge a">A</span>ビンゴになるかは運だけ。順位はつけないよ。</div></div>
-      <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>好きなものが9個もないときは？</div><div class="qa__a"><span class="qa__badge a">A</span>「おまかせで選ぶ」が、残りを決めてくれるよ。</div></div>
+      <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>好きなものが9個もないときは？</div><div class="qa__a"><span class="qa__badge a">A</span>「おまかせで選ぶ」が、残りを決めてくれるよ。入ってほしくないものには、先に ✕ をつけておけるよ。</div></div>
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>とちゅうから入ってもいい？</div><div class="qa__a"><span class="qa__badge a">A</span>いいよ。ひいているとちゅうなら、つぎのゲームから遊べるよ。</div></div>
     </div>`,
-    note:'よくある質問だよ\nQ. ビンゴにならなかったら？→ A. ビンゴになるかは運だけ。順位はつけないよ。\nQ. 好きなものが9個もないときは？→ A. 「おまかせで選ぶ」が、残りを決めてくれるよ。\nQ. とちゅうから入ってもいい？→ A. いいよ。ひいているとちゅうなら、つぎのゲームから遊べるよ。' },
+    note:'よくある質問だよ\nQ. ビンゴにならなかったら？→ A. ビンゴになるかは運だけ。順位はつけないよ。\nQ. 好きなものが9個もないときは？→ A. 「おまかせで選ぶ」が、残りを決めてくれるよ。入ってほしくないものには、先に「おまかせに入れないものを選ぶ」で ✕ をつけておけるよ。\nQ. とちゅうから入ってもいい？→ A. いいよ。ひいているとちゅうなら、つぎのゲームから遊べるよ。' },
 
   /* 8 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
@@ -271,7 +271,7 @@ const SLIDES = [
 
   /* 11 */ { type:'divider', accent:'coral', icon:'grid_on', jp:'カードを作ろう', en:'make your card',
     sub:'好きなものを、9個選んでね',
-    note:'テーマが決まったよ。好きなものを9個選んで、「このカードで決める」を押してね。\nまよったら「おまかせで選ぶ」でもOK。\nチャットで参加する人は、好きなものの番号を9個、チャットで送ってね。「おまかせ」でもいいよ。' },
+    note:'テーマが決まったよ。好きなものを9個選んで、「このカードで決める」を押してね。\nまよったら「おまかせで選ぶ」でもOK。おまかせに入れたくないものがあれば、先に「おまかせに入れないものを選ぶ」で ✕ をつけてね。\nチャットで参加する人は、好きなものの番号を9個、チャットで送ってね。「おまかせ」でもいいよ。' },
 
   /* 12 */ { type:'divider', accent:'blue', icon:'casino', jp:'ビンゴタイム', en:'bingo time',
     sub:'何がひかれるかな？',
