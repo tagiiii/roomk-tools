@@ -20,6 +20,11 @@ git worktree add --detach "${TMPDIR:-/tmp}/roomk-circle-daily" origin/main
    ```
    - 失敗したら（Notion のページの作りが変わった・通信できない）、その旨を報告に書いて、何の日の手順へ進む
    - 同じ実行で `daily/once.json`（単発実施プログラムのうち、きょうから先のもの）も書きかわる。作戦会議（`apps/sakusen-kaigi`）の「お知らせ」が読む。日付のつかない名前なので、手順6の古いファイルの掃除では消さない。手順7で `apps/circle-time/daily/` をコミットするときに、いっしょに入る
+0b. 天気の最低気温を記録する（気象庁の公開 JSON を読むだけ。日本時間のきょうの `daily/YYYY-MM-DD.weather.json` を書く。今日の最低は11時の発表で消えるので、11時より前に動かす）
+   ```bash
+   node scripts/circle-time/weather-min.mjs
+   ```
+   - 取れなかったら、その旨を報告に書いて先へ進む（ページは最高気温だけを出す）
 1. 日本時間のきょうと、次の平日（金曜なら月曜）を対象にする。`apps/circle-time/daily/YYYY-MM-DD.json` がもうあり、手順 5 の検査に通るなら、その日は作らない
 2. その日の Wikipedia の日付ページの「記念日・年中行事」を読む（読むだけ）
    ```bash
@@ -65,11 +70,11 @@ git worktree add --detach "${TMPDIR:-/tmp}/roomk-circle-daily" origin/main
    node tests/circle-time/news-check.mjs apps/circle-time/daily/YYYY-MM-DD.news.json
    ```
    - 合うニュースが見つからない日は、ファイルを作らない（準備の画面では前の日の分が出るか、ニュースを選べない）
-6. `apps/circle-time/daily/` の、14日より前の日付のファイル（`.json`・`.program.json`・`.news.json`）を消す（このタスクが作ったものだけ。ほかのファイルには触らない）
+6. `apps/circle-time/daily/` の、14日より前の日付のファイル（`.json`・`.program.json`・`.news.json`・`.weather.json`）を消す（このタスクが作ったものだけ。ほかのファイルには触らない）
 7. `apps/circle-time/daily/` だけをコミットして main に push し、一時的な作業ツリーを消す。ほかのファイルは足さない・変えない。変わったファイルがなければコミットしない
    ```bash
    git add -A apps/circle-time/daily
-   git diff --cached --quiet || git commit -m "chore(circle-time): YYYY-MM-DD の今日は何の日・プログラム・ニュース"
+   git diff --cached --quiet || git commit -m "chore(circle-time): YYYY-MM-DD の今日は何の日・プログラム・ニュース・最低気温"
    git push origin HEAD:main || { git pull -q --rebase origin main && git push origin HEAD:main; }
    cd ~/dev/roomk-tools && git worktree remove --force "${TMPDIR:-/tmp}/roomk-circle-daily"
    ```
