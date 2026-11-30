@@ -96,6 +96,8 @@ async function newPage(context, label) {
     const url = (msg.location() || {}).url || '';
     if (/favicon\.ico$/.test(url)) return;
     if (client.offlineOk && /ERR_INTERNET_DISCONNECTED|WebSocket/.test(msg.text())) return;
+    // 通信が切れたあとのエミュレーターのロングポーリング（.lp）が出す。アプリの不具合ではない
+    if (/Permissions policy violation: unload/.test(msg.text()) && /\/\.lp\?/.test(url)) return;
     client.errors.push(msg.text() + ' @ ' + url);
   });
   page.on('pageerror', (err) => client.errors.push('pageerror: ' + err.message));
