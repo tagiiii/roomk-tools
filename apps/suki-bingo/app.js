@@ -210,10 +210,14 @@ const MAX_GUESTS = 9;
 const MAX_CARDS = 10;
 const MIN_CARDS = 2;
 const CARD_CELLS = 9;
-// 1ゲームで候補に出す数（テーマの24語から、ゲームごとにえらぶ）
-const ITEM_COUNT = 16;
-const DRAW_OPTIONS = [8, 10, 12];
-const DEFAULT_DRAWS = 10;
+// 1ゲームで候補に出す数（テーマの24語から、ゲームごとにえらぶ）。ホストが待機画面で選ぶ
+const COUNT_OPTIONS = [16, 20, 24];
+const DEFAULT_COUNT = 16;
+// 候補の数ごとのひく回数。どの数でも、少ない・ふつう・多いが、1本以上ビンゴになる人の割合で
+// 約56%・約84%・約97%になるようにそろえた（AGENTS.md「心理的安全」）
+const DRAW_OPTIONS_BY_COUNT = { 16: [8, 10, 12], 20: [10, 13, 15], 24: [12, 15, 18] };
+const DEFAULT_DRAWS_BY_COUNT = { 16: 10, 20: 13, 24: 15 };
+const DEFAULT_DRAWS = DEFAULT_DRAWS_BY_COUNT[DEFAULT_COUNT];
 // 3×3 のマス番号（左上が0）でのたて・よこ・ななめ
 const LINES = [
   [0, 1, 2], [3, 4, 5], [6, 7, 8],
@@ -256,10 +260,15 @@ const state = {
   // 端末の中だけで持つ状態。status・ゲーム・テーマが変わったら消す
   uiKey: null,
   themePick: null,
+  countPick: DEFAULT_COUNT,
   drawPick: DEFAULT_DRAWS,
   chosen: [],
   proxyMode: false,
   proxyChosen: [],
+  // おまかせに入れないもの（候補の位置）。端末の中だけで持ち、ルームには書かない
+  avoidMode: false,
+  avoid: [],
+  proxyAvoid: [],
   openDetails: new Set(),
   // ひく演出（端末ごと）。shownCount は画面に出している「ひいた数」
   shownRound: null,
@@ -320,6 +329,8 @@ function icon(name) {
 
 function circledNum(n) {
   if (n >= 1 && n <= 20) return String.fromCharCode(0x2460 + n - 1);
+  // ㉑〜㉔（候補が24個のとき）
+  if (n >= 21 && n <= 35) return String.fromCharCode(0x3251 + n - 21);
   return String(n);
 }
 
@@ -364,20 +375,33 @@ function playingNames(room) {
   return memberNames(room).filter((name) => playsName(room, name));
 }
 
-// そのゲームで候補に出す語の番号（テーマの語から16個）。ルームには番号（items）だけを置く。
-// カード（cells）とひいた記録（drawn）は、この16個の中の位置（0〜15）で持つ
+// そのゲームで候補に出す語の番号（テーマの語から16・20・24個）。ルームには番号（items）だけを置く。
+// カード（cells）とひいた記録（drawn）は、この中の位置（0〜候補の数-1）で持つ
 function gameItems(room, theme) {
   const list = toList(room?.items);
-  const valid = list.length === ITEM_COUNT && new Set(list).size === ITEM_COUNT
+  const valid = COUNT_OPTIONS.includes(list.length) && new Set(list).size === list.length
     && list.every((index) => Number.isInteger(index) && index >= 0 && index < theme.items.length);
   // items のないルーム（最初の版の画面が作ったもの）は、先頭の16個
-  return valid ? list : Array.from({ length: ITEM_COUNT }, (_, i) => i);
+  return valid ? list : Array.from({ length: DEFAULT_COUNT }, (_, i) => i);
 }
 
-// そのゲームのテーマ。items はそのゲームの候補16個（位置の順）、key は描画の作り直しの判定に使う
+// そのゲームの候補の数（16・20・24）
+function itemCountOf(room) {
+  const length = toList(room?.items).length;
+  return COUNT_OPTIONS.includes(length) ? length : DEFAULT_COUNT;
+}
+
+// ルームに置くテーマの id。候補が16個のゲームは themeId、20・24個のゲームは wideThemeId に置く
+// （16個しか知らない古い画面のタブが、20・24個のルームを先頭の16個として取りちがえて出さないよう、
+// 知らないテーマとして「画面が古いみたい」の案内にするため）
+function themeIdOf(room) {
+  return room?.wideThemeId ?? room?.themeId ?? room?.theme;
+}
+
+// そのゲームのテーマ。items はそのゲームの候補（位置の順）、key は描画の作り直しの判定に使う
 // （最初の版はテーマを theme に置いていた。そのルームも読めるようにする）
 function themeOf(room) {
-  const id = room?.themeId ?? room?.theme;
+  const id = themeIdOf(room);
   const theme = THEMES.find((item) => item.id === id);
   if (!theme) return null;
   const picked = gameItems(room, theme);
@@ -389,8 +413,8 @@ function themeOf(room) {
   };
 }
 
-function isItemIndex(value) {
-  return Number.isInteger(value) && value >= 0 && value < ITEM_COUNT;
+function isItemIndex(value, count = COUNT_OPTIONS[COUNT_OPTIONS.length - 1]) {
+  return Number.isInteger(value) && value >= 0 && value < count;
 }
 
 // RTDB の配列は、配列でもオブジェクトでも返ってくることがある
@@ -404,20 +428,22 @@ function toList(value) {
 
 function drawnOf(room) {
   const seen = new Set();
+  const count = itemCountOf(room);
   return toList(room?.drawn).filter((index) => {
-    if (!isItemIndex(index) || seen.has(index)) return false;
+    if (!isItemIndex(index, count) || seen.has(index)) return false;
     seen.add(index);
     return true;
   });
 }
 
 function drawTotalOf(room) {
-  return DRAW_OPTIONS.includes(room?.drawTotal) ? room.drawTotal : DEFAULT_DRAWS;
+  const count = itemCountOf(room);
+  return DRAW_OPTIONS_BY_COUNT[count].includes(room?.drawTotal) ? room.drawTotal : DEFAULT_DRAWS_BY_COUNT[count];
 }
 
-function validCells(cells) {
+function validCells(cells, count) {
   const list = toList(cells);
-  if (list.length !== CARD_CELLS || !list.every(isItemIndex)) return null;
+  if (list.length !== CARD_CELLS || !list.every((index) => isItemIndex(index, count))) return null;
   return new Set(list).size === CARD_CELLS ? list.slice() : null;
 }
 
@@ -430,7 +456,7 @@ function cardOf(room, name) {
   if (!name) return null;
   const card = roundCards(room)[name];
   if (!card || !card.uid) return null;
-  const cells = validCells(card.cells);
+  const cells = validCells(card.cells, itemCountOf(room));
   if (!cells) return null;
   return { cells, uid: card.uid, proxy: !!card.proxy, joinedAt: Number(card.joinedAt) || 0 };
 }
@@ -552,10 +578,14 @@ function clearSession() {
 function resetLocalUi() {
   state.uiKey = null;
   state.themePick = null;
+  state.countPick = DEFAULT_COUNT;
   state.drawPick = DEFAULT_DRAWS;
   state.chosen = [];
   state.proxyMode = false;
   state.proxyChosen = [];
+  state.avoidMode = false;
+  state.avoid = [];
+  state.proxyAvoid = [];
   state.openDetails.clear();
   stopRoll();
   state.shownRound = null;
@@ -1035,13 +1065,16 @@ function updateHostOverlay(room) {
 // 進行が変わったときだけ、端末の中の選び途中を消す。
 // ほかの人の操作で再描画されても、選び途中とフォーカスは残す
 function syncUiKey(room) {
-  const key = [room.status, room.round, room.themeId || room.theme || '', toList(room.items).join('.')].join(':');
+  const key = [room.status, room.round, themeIdOf(room) || '', toList(room.items).join('.')].join(':');
   if (key === state.uiKey) return;
   state.uiKey = key;
   state.focusNext = null;
   state.chosen = [];
   state.proxyMode = false;
   state.proxyChosen = [];
+  state.avoidMode = false;
+  state.avoid = [];
+  state.proxyAvoid = [];
   state.openDetails.clear();
   $('proxyName').value = '';
   setError('proxyError', '');
@@ -1162,7 +1195,7 @@ function renderWaiting(room) {
   showScreen('waiting');
   const host = state.role === 'host';
   $('waitingLead').textContent = host
-    ? 'テーマとひく回数を決めて、「このテーマでカードを作る」を押してね。'
+    ? 'テーマと候補の数、ひく回数を決めて、「このテーマでカードを作る」を押してね。'
     : (state.role === 'spectator'
       ? 'ルームコード ' + state.roomCode + ' で参加できるよ。ルームに入れない人の分は、ホストがカードを作れるよ。'
       : 'ホストがテーマを決めるまで待ってね。');
@@ -1198,8 +1231,27 @@ function renderWaiting(room) {
     button.setAttribute('aria-pressed', button.dataset.id === state.themePick ? 'true' : 'false');
   });
 
-  renderKeyed($('drawChoices'), 'draws', (box) => {
-    DRAW_OPTIONS.forEach((value) => {
+  renderKeyed($('countChoices'), 'counts', (box) => {
+    COUNT_OPTIONS.forEach((value) => {
+      const button = makeElement('button', 'sb-seg__btn', value + '個');
+      button.type = 'button';
+      button.dataset.value = String(value);
+      button.addEventListener('click', () => {
+        if (state.countPick === value) return;
+        // ひく回数は、候補の数ごとの「ふつう」に戻す
+        state.countPick = value;
+        state.drawPick = DEFAULT_DRAWS_BY_COUNT[value];
+        if (state.room) renderRoom(state.room);
+      });
+      box.append(button);
+    });
+  });
+  $('countChoices').querySelectorAll('.sb-seg__btn').forEach((button) => {
+    button.setAttribute('aria-pressed', Number(button.dataset.value) === state.countPick ? 'true' : 'false');
+  });
+
+  renderKeyed($('drawChoices'), 'draws:' + state.countPick, (box) => {
+    DRAW_OPTIONS_BY_COUNT[state.countPick].forEach((value) => {
       const button = makeElement('button', 'sb-seg__btn', value + '回');
       button.type = 'button';
       button.dataset.value = String(value);
@@ -1221,6 +1273,10 @@ function renderWaiting(room) {
 /* ── カードを作る ── */
 function activeChosen() {
   return state.proxyMode ? state.proxyChosen : state.chosen;
+}
+
+function activeAvoid() {
+  return state.proxyMode ? state.proxyAvoid : state.avoid;
 }
 
 // カードを作った本人が、いまルームにいない（ホストが代わりに作ったカードは数えない）
@@ -1249,8 +1305,19 @@ function pickingNames(room) {
 
 function renderPicker(theme) {
   const chosen = activeChosen();
+  const avoid = activeAvoid();
   const full = chosen.length >= CARD_CELLS;
-  $('pickCount').textContent = full ? '9個そろったよ' : 'あと' + (CARD_CELLS - chosen.length) + '個';
+  if (full) state.avoidMode = false;
+  const avoiding = state.avoidMode;
+  const limit = avoidLimit(state.room);
+  const avoidFull = avoid.length >= limit;
+  if (avoiding) {
+    $('pickCount').textContent = avoidFull
+      ? '入れないものは' + limit + '個までだよ'
+      : 'おまかせに入れないものを押してね（あと' + (limit - avoid.length) + '個まで）';
+  } else {
+    $('pickCount').textContent = full ? '9個そろったよ' : 'あと' + (CARD_CELLS - chosen.length) + '個';
+  }
 
   renderKeyed($('pickCands'), 'cands:' + theme.key, (box) => {
     theme.items.forEach((item, index) => {
@@ -1260,16 +1327,24 @@ function renderPicker(theme) {
       button.setAttribute('aria-label', (index + 1) + '番: ' + item.t);
       const body = makeElement('span', 'sb-cand__text');
       itemInto(body, theme, index);
-      button.append(makeElement('span', 'sb-cand__num', circledNum(index + 1)), body);
+      const mark = makeElement('span', 'material-symbols-rounded sb-cand__avoid', 'close');
+      mark.setAttribute('aria-hidden', 'true');
+      button.append(makeElement('span', 'sb-cand__num', circledNum(index + 1)), body, mark);
       button.addEventListener('click', () => toggleCandidate(index));
       box.append(button);
     });
   });
+  $('pickCands').classList.toggle('is-avoiding', avoiding);
   $('pickCands').querySelectorAll('.sb-cand').forEach((button) => {
-    const selected = chosen.includes(Number(button.dataset.index));
+    const index = Number(button.dataset.index);
+    const selected = chosen.includes(index);
+    const avoided = avoid.includes(index);
+    button.classList.toggle('is-avoid', avoided);
+    button.setAttribute('aria-label', (index + 1) + '番: ' + theme.items[index].t + (avoided ? '（おまかせに入れない）' : ''));
     button.setAttribute('aria-pressed', selected ? 'true' : 'false');
     // disabled にするとフォーカスが外れるので、押せないことは aria-disabled と見た目で伝える
-    button.setAttribute('aria-disabled', full && !selected ? 'true' : 'false');
+    const blocked = avoiding ? avoidFull && !avoided : full && !selected;
+    button.setAttribute('aria-disabled', blocked ? 'true' : 'false');
   });
 
   renderKeyed($('pickPreview'), 'preview:' + theme.key + ':' + chosen.join(','), (box) => {
@@ -1278,6 +1353,11 @@ function renderPicker(theme) {
   $('btnSubmitCard').disabled = !full;
   $('btnAutoPick').disabled = full;
   $('btnClearPick').hidden = chosen.length === 0;
+  $('btnAvoid').hidden = full;
+  $('btnAvoid').setAttribute('aria-pressed', avoiding ? 'true' : 'false');
+  $('btnAvoidText').textContent = avoiding
+    ? '入れないものを選びおえる'
+    : (avoid.length ? 'おまかせに入れないもの（' + avoid.length + '個）' : 'おまかせに入れないものを選ぶ');
 }
 
 function renderPicking(room) {
@@ -1384,17 +1464,44 @@ function renderPickingPeople(room, theme, host) {
   });
 }
 
+// おまかせに入れないものは、残りが9個を下回らない数まで（候補の数 - 9）
+function avoidLimit(room) {
+  return itemCountOf(room) - CARD_CELLS;
+}
+
 function toggleCandidate(index) {
   const chosen = activeChosen();
+  const avoid = activeAvoid();
   const at = chosen.indexOf(index);
-  if (at >= 0) chosen.splice(at, 1);
-  else if (chosen.length < CARD_CELLS) chosen.push(index);
+  const avoidAt = avoid.indexOf(index);
+  if (state.avoidMode) {
+    // 入れないものを選ぶ間は、押すたびに ✕ をつけたり外したりする（カードに入れていたら外す）
+    if (avoidAt >= 0) avoid.splice(avoidAt, 1);
+    else if (avoid.length < avoidLimit(state.room)) {
+      if (at >= 0) chosen.splice(at, 1);
+      avoid.push(index);
+    }
+  } else if (at >= 0) {
+    chosen.splice(at, 1);
+  } else if (chosen.length < CARD_CELLS) {
+    // ✕ をつけたものも、自分で押せばカードに入れられる（✕ は外れる）
+    if (avoidAt >= 0) avoid.splice(avoidAt, 1);
+    chosen.push(index);
+  }
+  if (state.room) renderRoom(state.room);
+}
+
+function toggleAvoidMode() {
+  state.avoidMode = !state.avoidMode;
   if (state.room) renderRoom(state.room);
 }
 
 function autoPick() {
   const chosen = activeChosen();
-  const pool = shuffled(Array.from({ length: ITEM_COUNT }, (_, i) => i).filter((i) => !chosen.includes(i)));
+  const avoid = activeAvoid();
+  state.avoidMode = false;
+  const pool = shuffled(Array.from({ length: itemCountOf(state.room) }, (_, i) => i)
+    .filter((i) => !chosen.includes(i) && !avoid.includes(i)));
   while (chosen.length < CARD_CELLS && pool.length) chosen.push(pool.pop());
   if (state.room) renderRoom(state.room);
   focusVisible('#btnSubmitCard');
@@ -1452,7 +1559,7 @@ async function playerTransaction(update, failMessage) {
 }
 
 async function submitMyCard() {
-  const cells = validCells(state.chosen);
+  const cells = validCells(state.chosen, itemCountOf(state.room));
   if (!cells || state.busy) return;
   state.focusNext = '#btnRedoCard';
   const ok = await playerTransaction((room, cards, nickname, uid, fail) => {
@@ -1519,18 +1626,22 @@ async function setHostPlays(value) {
 
 async function startPicking() {
   const themeId = state.themePick;
+  const count = state.countPick;
   const drawTotal = state.drawPick;
   const theme = THEMES.find((item) => item.id === themeId);
-  if (!theme || !DRAW_OPTIONS.includes(drawTotal)) return;
-  // このゲームで候補に出す16個は、transaction の外で1回だけ決める（ならびはテーマの語の順のまま）
-  const items = shuffled(theme.items.map((_, index) => index)).slice(0, ITEM_COUNT).sort((a, b) => a - b);
+  if (!theme || !COUNT_OPTIONS.includes(count) || !DRAW_OPTIONS_BY_COUNT[count].includes(drawTotal)) return;
+  // このゲームで候補に出す語は、transaction の外で1回だけ決める（ならびはテーマの語の順のまま）
+  const items = shuffled(theme.items.map((_, index) => index)).slice(0, count).sort((a, b) => a - b);
+  const wide = count !== DEFAULT_COUNT;
   const ok = await hostTransaction((room) => {
     if (room.status !== STATUS.WAITING) return;
     return {
       ...room,
       status: STATUS.PICKING,
       round: (Number(room.round) || 0) + 1,
-      themeId,
+      // 20・24個のゲームは wideThemeId に置く（themeIdOf の説明）
+      themeId: wide ? null : themeId,
+      wideThemeId: wide ? themeId : null,
       items,
       theme: null,
       drawTotal,
@@ -1561,6 +1672,8 @@ function openProxy() {
   if (state.role !== 'host') return;
   state.proxyMode = true;
   state.proxyChosen = [];
+  state.proxyAvoid = [];
+  state.avoidMode = false;
   $('proxyName').value = '';
   setError('proxyError', '');
   if (state.room) renderRoom(state.room);
@@ -1571,6 +1684,8 @@ function openProxy() {
 function closeProxy() {
   state.proxyMode = false;
   state.proxyChosen = [];
+  state.proxyAvoid = [];
+  state.avoidMode = false;
   setError('proxyError', '');
   if (state.room) renderRoom(state.room);
   focusVisible('#btnAddProxy', '#btnStartPlaying');
@@ -1584,7 +1699,7 @@ async function submitProxyCard() {
     $('proxyName').focus();
     return;
   }
-  const cells = validCells(state.proxyChosen);
+  const cells = validCells(state.proxyChosen, itemCountOf(state.room));
   if (!cells) return;
   setError('proxyError', '');
   const round = state.room?.round;
@@ -1652,7 +1767,7 @@ async function drawNext() {
   const before = drawnOf(state.room);
   const count = before.length;
   // ひく候補は transaction の外で1回だけ決める（再実行されても、ホストの画面に出した候補が入れかわらない）
-  const rest = Array.from({ length: ITEM_COUNT }, (_, i) => i).filter((i) => !before.includes(i));
+  const rest = Array.from({ length: itemCountOf(state.room) }, (_, i) => i).filter((i) => !before.includes(i));
   if (!rest.length) return;
   const picked = rest[Math.floor(Math.random() * rest.length)];
   const ok = await hostTransaction((room) => {
@@ -1711,7 +1826,7 @@ function startRoll() {
   const room = state.room;
   const theme = themeOf(room);
   const shown = drawnOf(room).slice(0, state.shownCount);
-  const order = shuffled(Array.from({ length: ITEM_COUNT }, (_, i) => i).filter((i) => !shown.includes(i)));
+  const order = shuffled(Array.from({ length: itemCountOf(room) }, (_, i) => i).filter((i) => !shown.includes(i)));
   state.rolling = true;
   let step = 0;
   const tick = () => {
@@ -2167,6 +2282,7 @@ $('hostPlays').addEventListener('change', (event) => setHostPlays(event.currentT
 $('btnStartPicking').addEventListener('click', startPicking);
 $('btnBackToWaiting').addEventListener('click', backToWaiting);
 $('btnAutoPick').addEventListener('click', autoPick);
+$('btnAvoid').addEventListener('click', toggleAvoidMode);
 $('btnClearPick').addEventListener('click', clearPick);
 $('btnSubmitCard').addEventListener('click', () => {
   if (state.proxyMode) submitProxyCard();

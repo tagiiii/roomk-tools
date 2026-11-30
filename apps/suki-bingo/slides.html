@@ -215,20 +215,20 @@ const SLIDES = [
   /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'好きなものを<span class="hl">9個</span>選んで、<br>ビンゴカードを作るゲーム',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">grid_on</span></div><div><div class="row__t">テーマにそって、好きなものを9個選ぶ</div><div class="row__d">テーマは16個。候補も16個で、ゲームのたびに顔ぶれが変わる</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">grid_on</span></div><div><div class="row__t">テーマにそって、好きなものを9個選ぶ</div><div class="row__d">テーマは16個。候補は16・20・24個から選べて、ゲームのたびに顔ぶれが変わる</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">ホストが、候補から1つずつひく</div><div class="row__d">ひかれたものがカードにあれば、そのマスが開く</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">celebration</span></div><div><div class="row__t">たて・よこ・ななめに3つそろったらビンゴ</div><div class="row__d">ビンゴになるかは運だけ。順位はつけない</div></div></div>
     </div>`,
-    note:'『好きなものビンゴ』は、好きなものでビンゴカードを作るゲーム。\nテーマは「食べもの」「生きもの」「乗りもの」「ゲーム・あそび」など、16個あるよ。そのテーマの16個の候補から、好きなものを9個選びます。\n候補は、テーマごとに24個ある中から、ゲームのたびに16個が出るよ。同じテーマでも、顔ぶれが変わります。\nホストが候補から1つずつひいて、ひかれたものがカードにあれば、そのマスが開くよ。\nたて・よこ・ななめに3つそろったらビンゴ。ビンゴになるかは運だけで、順位はつけません。' },
+    note:'『好きなものビンゴ』は、好きなものでビンゴカードを作るゲーム。\nテーマは「食べもの」「生きもの」「乗りもの」「ゲーム・あそび」など、16個あるよ。そのテーマの候補から、好きなものを9個選びます。\n候補の数は、ホストが16個・20個・24個から選ぶよ。テーマごとに24個ある中から、ゲームのたびに選んだ数だけ出るので、同じテーマでも顔ぶれが変わります。\nホストが候補から1つずつひいて、ひかれたものがカードにあれば、そのマスが開くよ。\nたて・よこ・ななめに3つそろったらビンゴ。ビンゴになるかは運だけで、順位はつけません。' },
 
   /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'カードは、<span class="hl">選ぶだけ</span>で作れる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">好きなものを9個押す</div><div class="row__d">選んだ順に、3×3のカードにならぶ。深く考えなくてOK</div></div></div>
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">まよったら「おまかせで選ぶ」</div><div class="row__d">残りのマスを、アプリが決めてくれる</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">まよったら「おまかせで選ぶ」</div><div class="row__d">残りのマスを、アプリが決めてくれる。入れたくないものに ✕ もつけられる</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">check_circle</span></div><div><div class="row__t">できたら「このカードで決める」</div><div class="row__d">ビンゴが始まるまでは「カードを作りなおす」で選びなおせる</div></div></div>
     </div>`,
-    note:'カードの作り方だよ。\n画面に16個の候補が出るので、好きなものを9個押してね。選んだ順に、3×3のカードにならぶよ。深く考えなくてOK。\nまよったら「おまかせで選ぶ」を押すと、残りのマスをアプリが決めてくれます。全部おまかせでもいいよ。\nできたら「このカードで決める」を押してね。ビンゴが始まるまでは、「カードを作りなおす」で選びなおせるよ。' },
+    note:'カードの作り方だよ。\n画面に候補が出るので、好きなものを9個押してね。選んだ順に、3×3のカードにならぶよ。深く考えなくてOK。\nまよったら「おまかせで選ぶ」を押すと、残りのマスをアプリが決めてくれます。全部おまかせでもいいよ。\nおまかせに入れたくないものがあるときは、先に「おまかせに入れないものを選ぶ」を押して、その候補を押してね。✕ がついたものは、おまかせで選ばれないよ。\nできたら「このカードで決める」を押してね。ビンゴが始まるまでは、「カードを作りなおす」で選びなおせるよ。' },
 
   /* 5 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'ひかれるたびに、<span class="ul">選んでいた人の名前</span>が出る',
@@ -246,7 +246,7 @@ const SLIDES = [
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">person_add</span></div><div><div class="row__t">ホストが、かわりにカードを作る</div><div class="row__d">「おまかせ」と送ってもOK</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">visibility</span></div><div><div class="row__t">共有している画面で、自分のカードを見る</div><div class="row__d">ひかれたマスは、画面の上で開いていく</div></div></div>
     </div>`,
-    note:'自分の画面でルームに入れない人も、参加できるよ。\n候補には①から⑯の番号がついているので、好きなものの番号を9個、チャットで送ってね。ホストが、かわりにカードを作ります。\n選ぶのがたいへんなときは、「おまかせ」と送ってくれればOK。\nカードは、共有している画面に出るよ。ひかれたマスは、画面の上で開いていきます。' },
+    note:'自分の画面でルームに入れない人も、参加できるよ。\n候補には①からの番号がついているので、好きなものの番号を9個、チャットで送ってね。ホストが、かわりにカードを作ります。\n選ぶのがたいへんなときは、「おまかせ」と送ってくれればOK。\nカードは、共有している画面に出るよ。ひかれたマスは、画面の上で開いていきます。' },
 
   /* 7 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
