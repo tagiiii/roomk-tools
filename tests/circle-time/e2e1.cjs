@@ -36,7 +36,7 @@ const { check, sleep } = L;
   check('B4 はじめはサークルタイムの表紙', room.cur === room.steps[0].id && !room.view);
   const tokyo = (room.weather?.cities || []).find((c) => c.n === '東京');
   check('B5 天気は13都市・東京は晴れ 21/10', room.weather?.cities?.length === 13 && tokyo && tokyo.code === '100' && tokyo.max === 21 && tokyo.min === 10, tokyo);
-  check('B6 天気はホストだけが取りにいく（13回）', H.jma === 13, H.jma);
+  check('B6 天気はホストだけが取りにいく（予報13・アメダスの時刻1・地点13で27回）', H.jma === 27, H.jma);
   check('B7 ホストは大人', Object.values(room.players)[0].adult === true);
   check('B8 何の日は3択・答えは2', room.steps[6].options.length === 3 && room.steps[6].answer === 1 && room.steps[6].mode === 'hide');
   check('B9 プログラムの文とポータルのリンク', room.steps[7].lines.length === 2 && room.steps[7].link === 'https://katariba.notion.site/room-K-277e1247489c4bbe979b0322df284a73' && room.steps[7].note === '見ているだけでOK');

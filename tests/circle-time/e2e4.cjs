@@ -136,7 +136,7 @@ const PROGRAM = [
   check('C1 日本地図（本州・沖縄の2つ）', wx.land === 2 && wx.landLen[0] > 5000 && wx.landLen[1] > 300, wx.landLen);
   check('C2 13都市のカードと点', wx.cards === 13 && wx.dots === 13, wx);
   check('C3 東京は晴れ 21°・10°（天気の言葉は出さない）', /東京.*sunny.*21°.*10°/.test(wx.tokyo || '') && !(wx.tokyo || '').includes('晴れ'), wx.tokyo);
-  check('C3b 11時の発表では今日の最低を出さない（最高と同じ値が入っているため）', wx.naha.length === 1 && wx.naha[0] === 'tp hi 26°', wx.naha);
+  check('C3b 最低は予報でなくアメダスの観測（那覇は11時の発表でも 26°・22°）', wx.naha.length === 2 && wx.naha[0] === 'tp hi 26°' && wx.naha[1] === 'tp lo 22°', wx.naha);
   check('C4 きみのところは？は地図の中', wx.ask);
   // カードどうしが重ならない
   const overlap = await W.page.evaluate(() => {

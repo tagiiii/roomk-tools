@@ -2374,8 +2374,18 @@ async function loadGames0() {
   sel.disabled = false; sel.innerHTML = gameOptions(pool, first.slug); $('game-hk').textContent = first.hk;
 }
 $('seg-session').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) setKind(b.dataset.v); });
+// 「はじめる」で、みんなにみせる画面を別のタブで自動で開く（2026-11-30 オーナー依頼）。ルームを作り終えるのを待ってから
+// window.open すると、押した操作から離れるのでブラウザに止められる。押したその場で空のタブを開き、作り終えたら行き先を入れる
+function openWatchBlank() {
+  let win = null;
+  try { win = window.open('', 'roomk-circle-watch'); } catch { win = null; }
+  if (!win) return null;
+  try { win.document.title = 'みんなにみせる画面'; win.document.body.style.cssText = 'font:20px sans-serif;color:#555;display:grid;place-items:center;height:100vh;margin:0'; win.document.body.textContent = 'ルームを作っています…'; } catch { /* 前に開いた同じ名前のタブ（別の画面）なら書かない */ }
+  return win;
+}
 $('btn-create').addEventListener('click', async () => {
   const btn = $('btn-create'); btn.disabled = true; $('setup-error').hidden = true;
+  const watchWin = openWatchBlank();
   try {
     const dayOpts = [0, 1, 2].map((i) => $('day-' + i).value.trim());
     const all = dayMode === 'all';
@@ -2395,7 +2405,13 @@ $('btn-create').addEventListener('click', async () => {
     savePrefs({ ...loadPrefs(), name: form.name, dayMode, ...(setupKind === 'am' ? { freeMode: freePick } : { lastGame: game?.slug || null }) });
     await createRoom(form);
     history.replaceState(null, '', location.pathname);
-  } catch (e) { $('setup-error').textContent = e.message || '作れませんでした'; $('setup-error').hidden = false; }
+    if (watchWin && !watchWin.closed && ctx?.code) {
+      try { watchWin.opener = null; } catch { /* そのまま */ }
+      watchWin.location.href = new URL(location.pathname + '?watch=' + ctx.code, location.href).href;
+      guideMark('watch');
+      window.focus();
+    } else if (ctx?.code) toast('みんなにみせる画面を開けませんでした。「みんなにみせる画面を開く」を押してね');
+  } catch (e) { try { watchWin?.close(); } catch { /* そのまま */ } $('setup-error').textContent = e.message || '作れませんでした'; $('setup-error').hidden = false; }
   finally { btn.disabled = false; }
 });
 
@@ -2450,7 +2466,7 @@ window.addEventListener('load', async () => {
 </script>
 <script>RoomkHowto.init({ title: 'つかいかた', lead: '午前と午後のサークルタイムを、ひとつのルームで進めるよ。画面を見ながら、ボタン・チャット・声のどれで答えてもいいよ。', sections: [
   { heading: '参加する人', items: ['「ルームに参加する」でニックネーム、ルームコード（6文字）の順に入れて「参加する」。リンクからひらいたときは、ニックネームだけでいいよ。', '画面が変わったら、自分の端末でえらんで「送る」を押してね。選びなおして送りなおすことも、「パスする」もできるよ。', '心・体・ふりかえりでは、わけやひとことを書いて送れるよ（なくてもOK）。心・体で書いたことは、みんなの画面で名前を押すと出るよ。ふりかえりで書いたことも、みんなの画面で名前を押すと出るよ。ルームにいる人が自分の端末の「ルームにいる人・これまでの画面を見る」でも見られるよ。', 'チェックインでは、マイクで話す人は「話したい」、MetaLife のチャットに書いた人は「チャットに書いたよ」を押してね。', '自由タイムは自由にすごしてOK。ニュースやおしゃべりのお題が出たら、MetaLife のチャットで話そう。ニュースは「くわしく読む」で元の記事が開くよ。', 'みんなでゲームは、きょうあそぶゲームが出るよ。進行役がルームを作ると、自分の端末に「ゲームに入る」が出るよ。押して入ってね。', '「ルームにいる人・これまでの画面を見る」で、ルームにいる人と、ここまでの画面（心・体・ふりかえりのみんなの答えと書いたこと、選んだものなど）を自分の端末で見られるよ。', '接続が切れたら、同じニックネームでもう一度入れば、続きから参加できるよ。', '端末がない人は、チャットに数字や言葉を書くか、声で言えばOK。進行役が代わりに入れるよ。'] },
-  { heading: '進行役', items: ['「ルームを作る」を押して、「きょうやること」（午前は自由タイムのあそび、午後はチェックインのお題とみんなでゲーム）をえらんで「はじめる」。天気・今日は何の日・room-K ポータルのプログラム・ニュースは自動で入るよ。直したいときは「中身を確かめる・直す」。', '自由タイムのあそびは「自由タイムのあそびを変える」で変えられるよ。ニュースは「つぎのニュース」で次の話題へ。', 'みんなでゲームは、準備でえらんだゲームが出るよ。「○○のルームを作る（タブを開く）」でゲームのルームを作り、その画面を共有すれば、参加者は自分の端末の「ゲームに入る」から入れるよ。リンクを貼るのは、なくてもOK。子どもたちの声で変えたいときは「ゲームを変える」。', 'セクションごとに表紙が出るよ。「次へ」で表紙から中身に進む。', 'ルームコードは「コードをコピー」、参加用のリンクは「リンクをコピー」でチャットに送れるよ。スマホやタブレットで入る人には、「QRコードを出す」をカメラで読みとってもらってね。', '画面共有には「みんなにみせる画面を開く」でひらいた窓を使ってね。進行役の画面は共有しないよ。', '「次へ」「前へ」（矢印キー）で進める。答えを伏せる画面は「せーので見せる」（スペース）でいっせいに出るよ。', '流れの一覧から、好きな画面へ移る・飛ばす・並べかえる、ができるよ。「文を直す」「その場で聞く」で、その場で変えられるよ。', 'チャットや声で答えた人、端末のない人の分は「代わりに入れる」で名前の横を押してね（入れなくても進められるよ）。わけ・ひとことは参加者の一覧に出るよ。', '終わるときは「ルームを閉じる」。'] },
+  { heading: '進行役', items: ['「ルームを作る」を押して、「きょうやること」（午前は自由タイムのあそび、午後はチェックインのお題とみんなでゲーム）をえらんで「はじめる」。天気・今日は何の日・room-K ポータルのプログラム・ニュースは自動で入るよ。直したいときは「中身を確かめる・直す」。', '自由タイムのあそびは「自由タイムのあそびを変える」で変えられるよ。ニュースは「つぎのニュース」で次の話題へ。', 'みんなでゲームは、準備でえらんだゲームが出るよ。「○○のルームを作る（タブを開く）」でゲームのルームを作り、その画面を共有すれば、参加者は自分の端末の「ゲームに入る」から入れるよ。リンクを貼るのは、なくてもOK。子どもたちの声で変えたいときは「ゲームを変える」。', 'セクションごとに表紙が出るよ。「次へ」で表紙から中身に進む。', 'ルームコードは「コードをコピー」、参加用のリンクは「リンクをコピー」でチャットに送れるよ。スマホやタブレットで入る人には、「QRコードを出す」をカメラで読みとってもらってね。', '「はじめる」を押すと、みんなにみせる画面が別のタブで開くよ。画面共有にはそのタブを使ってね。閉じてしまったら「みんなにみせる画面を開く」でまた開けるよ。進行役の画面は共有しないよ。', '「次へ」「前へ」（矢印キー）で進める。答えを伏せる画面は「せーので見せる」（スペース）でいっせいに出るよ。', '流れの一覧から、好きな画面へ移る・飛ばす・並べかえる、ができるよ。「文を直す」「その場で聞く」で、その場で変えられるよ。', 'チャットや声で答えた人、端末のない人の分は「代わりに入れる」で名前の横を押してね（入れなくても進められるよ）。わけ・ひとことは参加者の一覧に出るよ。', '終わるときは「ルームを閉じる」。'] },
 ] });</script>
 </body>
 </html>
