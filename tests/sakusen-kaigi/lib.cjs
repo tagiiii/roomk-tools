@@ -74,7 +74,8 @@ async function newClient(label, opts = {}) {
   });
   const watchPage = (page) => {
     page.on('pageerror', (e) => T.errors.push(label + ' pageerror ' + e.message));
-    page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) T.errors.push(label + ' console ' + m.text()); });
+    // 通信が切れたあとのエミュレーターのロングポーリング（.lp）が出す unload のエラーは、アプリの不具合ではないので数えない
+    page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()) && !(/Permissions policy violation: unload/.test(m.text()) && /\/\.lp\?/.test((m.location() || {}).url || ''))) T.errors.push(label + ' console ' + m.text()); });
     page.on('websocket', (ws) => { try { if (isProd(new URL(ws.url()).hostname)) T.violations.push(label + ' ws ' + ws.url()); } catch (e) { /* 読めない URL は数えない */ } });
     page.on('dialog', (d) => d.accept());
   };
