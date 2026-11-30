@@ -201,6 +201,15 @@ button.sb-cand:hover:not([aria-disabled="true"]) { border-color: var(--color-acc
 }
 .sb-cand[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .sb-cand--static { cursor: default; }
+/* おまかせに入れないもの（端末の中だけ）。✕ をつけ、文字をうすくする */
+.sb-cand__avoid { display: none; font-size: 18px; color: var(--color-muted); flex-shrink: 0; }
+.sb-cand.is-avoid { border-style: dashed; background: var(--color-bg); }
+.sb-cand.is-avoid .sb-cand__text { color: var(--color-muted); text-decoration: line-through; }
+.sb-cand.is-avoid .sb-cand__avoid { display: inline; }
+.sb-cands.is-avoiding .sb-cand:not(.is-avoid):not([aria-disabled="true"]) { border-style: dashed; }
+.sb-avoid-btn { display: inline-flex; align-items: center; gap: 4px; }
+.sb-avoid-btn .material-symbols-rounded { font-size: 18px; }
+.sb-avoid-btn[aria-pressed="true"] { color: var(--color-accent); font-weight: 700; }
 .sb-cand__num { color: var(--color-accent); font-weight: 700; font-feature-settings: "palt"; flex-shrink: 0; }
 .sb-cand__text { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
 #watchCands { margin-bottom: 16px; }
