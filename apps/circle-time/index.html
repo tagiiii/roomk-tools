@@ -989,11 +989,11 @@ const WORDS = ['たのしかった', 'またやりたい', 'わらった', 'ち�
 const WX_OPTIONS = [{ t: 'はれ', i: 'sunny' }, { t: 'くもり', i: 'cloud' }, { t: 'あめ', i: 'rainy' }];
 // 気象庁の府県予報区（最初の区域＝県庁所在地の地方、気温の最初の地点＝その都市）と、画面の位置（%）
 const CITIES = [
-  { n: '札幌', o: '016000', x: 82, y: 12 }, { n: '釧路', o: '014100', x: 94, y: 26 }, { n: '仙台', o: '040000', x: 76, y: 40 },
-  { n: '新潟', o: '150000', x: 63, y: 30 }, { n: '金沢', o: '170000', x: 51, y: 38 }, { n: '東京', o: '130000', x: 74, y: 66 },
-  { n: '名古屋', o: '230000', x: 59, y: 64 }, { n: '大阪', o: '270000', x: 48, y: 66 }, { n: '広島', o: '340000', x: 37, y: 56 },
-  { n: '高知', o: '390000', x: 35, y: 80 }, { n: '福岡', o: '400000', x: 22, y: 58 }, { n: '鹿児島', o: '460100', x: 24, y: 84 },
-  { n: '那覇', o: '471000', x: 9, y: 62 },
+  { n: '札幌', o: '016000', a: '14163', x: 82, y: 12 }, { n: '釧路', o: '014100', a: '19432', x: 94, y: 26 }, { n: '仙台', o: '040000', a: '34392', x: 76, y: 40 },
+  { n: '新潟', o: '150000', a: '54232', x: 63, y: 30 }, { n: '金沢', o: '170000', a: '56227', x: 51, y: 38 }, { n: '東京', o: '130000', a: '44132', x: 74, y: 66 },
+  { n: '名古屋', o: '230000', a: '51106', x: 59, y: 64 }, { n: '大阪', o: '270000', a: '62078', x: 48, y: 66 }, { n: '広島', o: '340000', a: '67437', x: 37, y: 56 },
+  { n: '高知', o: '390000', a: '74182', x: 35, y: 80 }, { n: '福岡', o: '400000', a: '82182', x: 22, y: 58 }, { n: '鹿児島', o: '460100', a: '88317', x: 24, y: 84 },
+  { n: '那覇', o: '471000', a: '91197', x: 9, y: 62 },
 ];
 const ICONS = { free: 'schedule', scale: 'favorite', weather: 'partly_cloudy_day', choice: 'calendar_today', show: 'event_note', talk: 'forum', review: 'history' };
 const FALLBACK_TOPICS = ['最近ハマっていることは何？', '好きな食べ物は何？', '最近「これ最高！」と思ったものは何？'];
@@ -1261,11 +1261,29 @@ function wxIcon(code) {
   if (h === 4) return 'weather_snowy';
   return 'cloud';
 }
+// 今日の最低気温は、アメダスの観測（その日0時からいままでの最低）を使う。府県予報には今日の朝の最低がない
+// （5時・11時の発表とも、今日の T00:00 の欄には日中の最高と同じ値が入る）。2026-11-30 本番で確かめた
+async function fetchAmedasMin(today) {
+  try {
+    const latest = (await (await fetch('https://www.jma.go.jp/bosai/amedas/data/latest_time.txt', { cache: 'no-store' })).text()).trim();
+    if (!latest.startsWith(today)) return {};
+    const block = String(Math.floor(Number(latest.slice(11, 13)) / 3) * 3).padStart(2, '0');
+    const ymd = today.replace(/-/g, '');
+    const out = {};
+    await Promise.all(CITIES.map(async (city) => {
+      try {
+        const d = await (await fetch(`https://www.jma.go.jp/bosai/amedas/data/point/${city.a}/${ymd}_${block}.json`, { cache: 'no-store' })).json();
+        const last = d[Object.keys(d).sort().pop()];
+        const v = last?.minTemp;
+        if (Array.isArray(v) && v[1] === 0 && Number.isFinite(v[0])) out[city.n] = Math.round(v[0]);
+      } catch { /* その都市は最高だけ */ }
+    }));
+    return out;
+  } catch { return {}; }
+}
 async function fetchWeather() {
   const today = jstDate(now());
-  // 11時より後は発表から今日の最低気温が消えるので、毎朝のタスクが朝の発表から記録した値を使う（daily/YYYY-MM-DD.weather.json）
-  let savedMin = {};
-  try { const r = await fetch(`daily/${today}.weather.json`, { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j.date === today && j.min) savedMin = j.min; } } catch { /* なければ最高だけ */ }
+  const minP = fetchAmedasMin(today);
   const results = await Promise.all(CITIES.map(async (city) => {
     try {
       const res = await fetch(`https://www.jma.go.jp/bosai/forecast/data/forecast/${city.o}.json`, { cache: 'no-store' });
@@ -1275,21 +1293,17 @@ async function fetchWeather() {
       const w = ts[0].areas[0];
       const code = w.weatherCodes[0];
       const text = String(w.weathers?.[0] || '').split(/\s+/).slice(0, 3).join('').slice(0, 8);
-      let max = null, min = null;
-      // 今日の最低気温は5時の発表にだけある。11時・17時の発表では、今日の T00:00 の欄に最高気温と同じ値が入る
-      // （朝の最低は過ぎているため）ので使わない。そのまま使うと「21°／21°」のように最高と最低が同じになる
-      const hasTodayMin = Number(String(d[0].reportDatetime || '').slice(11, 13)) < 11;
+      let max = null;
       const t = ts.find((x) => x.areas?.[0]?.temps);
       if (t) t.timeDefines.forEach((td, i) => {
-        if (!td.startsWith(today)) return;
         const v = t.areas[0].temps[i];
-        if (v === '' || v == null) return;
-        if (td.includes('T09:00')) max = Number(v); else if (td.includes('T00:00') && hasTodayMin) min = Number(v);
+        if (td.startsWith(today) && td.includes('T09:00') && v !== '' && v != null) max = Number(v);
       });
-      if (min == null && Number.isFinite(savedMin[city.n])) min = savedMin[city.n];
-      return { n: city.n, code: String(code), text, max, min };
+      return { n: city.n, code: String(code), text, max, min: null };
     } catch { return { n: city.n, code: null, text: '', max: null, min: null }; }
   }));
+  const mins = await minP;
+  results.forEach((c) => { if (Number.isFinite(mins[c.n])) c.min = mins[c.n]; });
   return { at: now(), date: today, cities: results };
 }
 
