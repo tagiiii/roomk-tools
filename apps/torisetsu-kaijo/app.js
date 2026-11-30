@@ -14,8 +14,13 @@ const MAX_SEATS = E.MAX_PLAYERS;
 const DEFAULT_SET = { hostPlays: false, level: 'normal', sec: 0, slow: false, split: true };
 // ひとこと（決まった言葉。データには番号を置く）
 const SAYS = ['もう一回言って', 'ちょっと待って', 'わかった', 'そのページ持ってるよ', '持ってないよ', '見つけた', '見つからない', 'ちがうかも', 'ナイス！'];
+// 読む人だけに出す、手がかりを聞くひとこと（SAYS の番号の続き。番号で送るので、途中に足さない・並べかえない）
+const ASKS = ['シールは何色？', '番号の最後の数字は？', 'ねじは何本？', 'ふたの中の印は？'];
+const SAY_TEXT = SAYS.concat(ASKS);
 const SAY_GAP_MS = 5000;     // ひとり5秒に1回まで
 const SAY_SHOW_MS = 10000;   // 出しておく時間
+const PIC_SHOW_MS = 20000;   // 解除する人が見せた、しかけ・手がかりの絵を出しておく時間
+const PIC_KEY = /^(s[0-5]|left|right|top|bottom)$/;
 const BOOM_MS = 2400;
 const STRIKE_GUARD_MS = 800;
 const CALM = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -77,6 +82,7 @@ const state = {
   flashTimer: null,
   boomTimer: null,
   zoomTimer: null,
+  shownClosed: '',     // 「とじる」で閉じた、見せてもらった絵（say の id）
 };
 const $ = (id) => document.getElementById(id);
 
@@ -350,7 +356,9 @@ function clearSession() {
 
 /* ── ルームへの出入り ── */
 function resetView() {
-  ['cube', 'zoomBody', 'tabs', 'page', 'says', 'sayList', 'lobbyPeople', 'resultBox'].forEach((id) => $(id).replaceChildren());
+  ['cube', 'zoomBody', 'tabs', 'page', 'says', 'sayList', 'askList', 'shownBody', 'lobbyPeople', 'resultBox'].forEach((id) => $(id).replaceChildren());
+  $('shown').hidden = true;
+  $('shown').dataset.key = '';
   clearTimeout(state.flashTimer);
   clearTimeout(state.boomTimer);
   clearTimeout(state.zoomTimer);
@@ -1089,15 +1097,16 @@ function tickGame(room, game) {
 // ひとこと（決まった言葉）と、説明書の1行を送る。ひとり5秒に1回まで
 function sendSay(payload) {
   const live = liveGame();
-  if (!live || selfSeat(live.game) < 0) return;
+  if (!live || selfSeat(live.game) < 0) return false;
   const wait = SAY_GAP_MS - (Date.now() - state.sayAt);
   if (wait > 0) {
     toast('ひとことは5秒に1回までだよ（あと' + Math.ceil(wait / 1000) + '秒）', false);
-    return;
+    return false;
   }
   state.sayAt = Date.now();
   state.roomRef.child('say').push({ f: state.nickname, g: live.game.id, at: serverTimestamp(), ...payload })
     .catch((error) => writeFailed(error));
+  return true;
 }
 
 /* ── 効果音（2026-11-27 オーナー依頼「音もつくってください」）──
@@ -1484,6 +1493,7 @@ function tickClock() {
     document.querySelectorAll('[data-fuse-fill]').forEach((node) => { node.style.width = (f ? Math.max(0, f.left / E.FUSE_WINDOW) * 100 : 0) + '%'; });
   }
   renderSays(room, game);
+  renderShown(room, game, f);
   tickGame(room, game);
 }
 
@@ -1528,6 +1538,56 @@ function buildSayBox(view) {
     b.dataset.k = String(k);
     list.append(b);
   });
+  // 読む人には、手がかりを聞くひとことも出す
+  const asks = $('askList');
+  asks.replaceChildren();
+  $('askRow').hidden = view !== 'read';
+  if (view !== 'read') return;
+  ASKS.forEach((text, i) => {
+    const k = SAYS.length + i;
+    const b = btn('tk-saybtn', text, () => sendSay({ k }));
+    b.dataset.k = String(k);
+    asks.append(b);
+  });
+}
+
+/* ── 解除する人が見せた絵（2026-11-30 オーナー依頼。マイクを使わない解除する人が、見えたものを伝えられるように）──
+   近くで見ているしかけ・手がかりを、絵のまま 20秒 みんなの画面に出す。出すのはいちばん新しい1つだけ。
+   絵は、見る側の端末が、同じ爆弾（seed）といまの進み具合から描く（送るのは場所の名前だけ）。操作はできない */
+function shownPic(room, game) {
+  const now = RoomkRTDB.now();
+  let last = null;
+  Object.entries(room.say && typeof room.say === 'object' ? room.say : {}).forEach(([id, v]) => {
+    if (!v || typeof v !== 'object' || v.g !== game.id || typeof v.z !== 'string' || !PIC_KEY.test(v.z)) return;
+    // 見せられるのは、解除する人だけ
+    if (v.f !== game.seats[game.def]) return;
+    if (v.z[0] === 's' && !game.bomb.slots[Number(v.z.slice(1))]) return;
+    const at = Number(v.at) || 0;
+    if (now - at > PIC_SHOW_MS) return;
+    if (!last || at > last.at || (at === last.at && id > last.id)) last = { id, at, z: v.z, from: v.f };
+  });
+  return last;
+}
+const picLabel = (z) => (z[0] === 's' ? slotLabel(Number(z.slice(1))) + 'のしかけ' : FACE_LABEL[z] + 'の手がかり');
+function renderShown(room, game, f) {
+  const box = $('shown');
+  const pic = game.G.out ? null : shownPic(room, game);
+  const mine = selfSeat(game) === game.def;
+  if (!pic || state.shownClosed === pic.id) {
+    if (!box.hidden) { box.hidden = true; box.dataset.key = ''; $('shownBody').replaceChildren(); }
+    return;
+  }
+  const isSlot = pic.z[0] === 's';
+  const slot = isSlot ? Number(pic.z.slice(1)) : -1;
+  const key = pic.id + '|' + mine + '|' + (isSlot ? slotKey(game, slot, f) : '');
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.hidden = false;
+  box.classList.toggle('tk-shown--mine', mine);
+  // 解除する人の画面には、絵を重ねない（見せていることだけを出す）
+  $('shownTitle').textContent = mine ? '「' + picLabel(pic.z) + '」を、みんなに見せているよ' : pic.from + 'が見せている: ' + picLabel(pic.z);
+  $('btnShownClose').hidden = mine;
+  $('shownBody').replaceChildren(...(mine ? [] : [isSlot ? modView(game, slot, false, f) : clueView(game, pic.z, true, true)]));
 }
 
 function renderSays(room, game) {
@@ -1539,7 +1599,7 @@ function renderSays(room, game) {
     const seat = game.seats.indexOf(v.f);
     if (seat < 0 || now - at > SAY_SHOW_MS) return;
     let text = '';
-    if (Number.isInteger(v.k) && SAYS[v.k]) text = SAYS[v.k];
+    if (Number.isInteger(v.k) && SAY_TEXT[v.k]) text = SAY_TEXT[v.k];
     else if (typeof v.c === 'string' && Number.isInteger(v.l) && seat !== game.def) {
       const line = E.lineText(v.c, v.l);
       if (line) text = '説明書「' + E.manual(v.c).title + '」 ' + line;
@@ -1846,6 +1906,8 @@ function renderZoom(game, f) {
   if (state.zoomFresh && !CALM.matches) view.classList.add('is-enter');
   state.zoomFresh = false;
   $('zoomBody').replaceChildren(view);
+  // 底のふたは、開けてから見せる（閉じたままの絵では、印が伝わらない）
+  $('btnZoomShow').hidden = !!game.G.out || (z === 'bottom' && !state.lidOpen);
   // 解除できたら、少しして全体にもどる
   if (isSlot && game.G.ok[E.keyOf(slot)] && !game.G.out) {
     clearTimeout(state.zoomTimer);
@@ -1986,7 +2048,8 @@ function modView(game, slot, big, f) {
 }
 
 // 手がかりの絵
-function clueView(game, which, big) {
+// open: 底のふたを開けた絵にするか（みんなに見せる絵は、いつも開けた絵）
+function clueView(game, which, big, open = state.lidOpen) {
   const c = game.bomb.clues;
   const box = el('div', 'tk-clue tk-clue--' + which + (big ? ' tk-clue--big' : ''));
   if (which === 'left') {
@@ -2003,8 +2066,8 @@ function clueView(game, which, big) {
     box.append(row);
     if (big) box.append(el('p', 'tk-clue__text', 'ねじは ' + c.screws + '本'));
   } else {
-    const lid = el('div', 'tk-lid' + (state.lidOpen ? ' is-open' : ''));
-    if (state.lidOpen) {
+    const lid = el('div', 'tk-lid' + (open ? ' is-open' : ''));
+    if (open) {
       lid.append(art('tk-lid__mark', A.mark(c.mark)));
       box.append(lid);
       if (big) box.append(el('p', 'tk-clue__text', 'ふたの中の印は「' + E.MARK_NAME[c.mark] + '」'));
@@ -2182,6 +2245,16 @@ $('btnStartGame').addEventListener('click', startGame);
 $('btnLobby').addEventListener('click', backToLobby);
 
 $('btnZoomBack').addEventListener('click', closeZoom);
+$('btnZoomShow').addEventListener('click', () => {
+  if (!state.zoom || !PIC_KEY.test(state.zoom)) return;
+  if (sendSay({ z: state.zoom })) window.RoomkStats?.count('show-pic');
+});
+$('btnShownClose').addEventListener('click', () => {
+  const game = gameOf(state.room);
+  const pic = game ? shownPic(state.room, game) : null;
+  if (pic) state.shownClosed = pic.id;
+  if (game) renderShown(state.room, game, null);
+});
 $('btnFuseGo').addEventListener('click', () => {
   const game = gameOf(state.room);
   if (!game || !game.bomb.fuse) return;
