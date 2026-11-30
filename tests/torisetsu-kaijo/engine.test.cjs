@@ -133,6 +133,29 @@ assert.strictEqual(seenTypes.size, 4);
   assert.strictEqual(round(S).t, null);
 }
 
+// 制限時間をホストが決める（選べる値だけ。0・ほかの値は、むずかしさのとおり。変わるのは時間だけ）
+{
+  assert.deepStrictEqual(E.TIME_CHOICES, [120, 180, 240, 300, 420, 600]);
+  E.LEVEL_KEYS.forEach((level) => {
+    [0, undefined, null, 1, 90, 601, '180', NaN].forEach((v) => {
+      assert.strictEqual(E.secFor(level, v), E.LEVELS[level].sec);
+      assert.strictEqual(E.newState(level, false, 0, v).t.left, E.LEVELS[level].sec * 1000);
+    });
+    E.TIME_CHOICES.forEach((sec) => {
+      const G = E.newState(level, false, 50, sec);
+      assert.deepStrictEqual(G.t, { left: sec * 1000, at: 50, rate: 1 });
+      assert.strictEqual(E.newState(level, true, 50, sec).t, null);
+    });
+  });
+  const bomb = E.makeBomb(7, 'easy', false);
+  const G = E.newState('easy', false, 0, 120);
+  assert.strictEqual(E.tick(bomb, G, 119999), null);
+  assert.strictEqual(E.tick(bomb, G, 120000).G.why, 'time');
+  const L = E.newState('easy', false, 0, 600);
+  assert.strictEqual(E.tick(bomb, L, 599999), null);
+  assert.strictEqual(E.tick(bomb, L, 600000).G.why, 'time');
+}
+
 // 導火線: 30秒で火がつく・20秒のうちに正しいつまみ・まにあわないとまちがい1回・45秒ごと
 {
   const bomb = E.makeBomb(99, 'normal', false);

@@ -19,6 +19,9 @@
     hard: { label: 'むずかしい', mods: 5, sec: 240, fuse: true },
   };
   const LEVEL_KEYS = ['easy', 'normal', 'hard'];
+  // 制限時間（秒）をホストが決めるときに選べる値。0・ここにない値は「むずかしさのとおり」（LEVELS の sec）
+  const TIME_CHOICES = [120, 180, 240, 300, 420, 600];
+  const secFor = (level, sec) => (TIME_CHOICES.includes(sec) ? sec : (LEVELS[level] || LEVELS.normal).sec);
   const TYPES = ['cord', 'glyph', 'dial', 'arrow'];
   const TYPE_NAME = { cord: 'コード', glyph: '記号スイッチ', dial: 'ダイヤル', arrow: 'やじるし', fuse: '導火線' };
 
@@ -176,9 +179,8 @@
   /* ── 進み具合（ルームに置く形と同じ欄） ──
      t: のこり時間 { left: ミリ秒, at: その時刻, rate: へる速さ }。まちがえるたびに rate が上がる。
      x: まちがいの数・ok: 解除したしかけ・m: しかけごとの途中の様子・fz: 済んだ導火線の回数・out: 'safe' | 'boom' */
-  function newState(level, slow, now) {
-    const L = LEVELS[level] || LEVELS.normal;
-    return { startAt: now, t: slow ? null : { left: L.sec * 1000, at: now, rate: 1 }, x: 0, ok: {}, m: {}, fz: 0, out: null, why: null, endAt: null };
+  function newState(level, slow, now, sec) {
+    return { startAt: now, t: slow ? null : { left: secFor(level, sec) * 1000, at: now, rate: 1 }, x: 0, ok: {}, m: {}, fz: 0, out: null, why: null, endAt: null };
   }
   function clone(G) {
     const m = {};
@@ -444,7 +446,7 @@
   }
 
   return {
-    MIN_PLAYERS, MAX_PLAYERS, MAX_STRIKES, SLOTS, LEVELS, LEVEL_KEYS, TYPES, TYPE_NAME,
+    MIN_PLAYERS, MAX_PLAYERS, MAX_STRIKES, SLOTS, LEVELS, LEVEL_KEYS, TIME_CHOICES, secFor, TYPES, TYPE_NAME,
     COLOR, FOUR, MARKS, MARK_NAME, NUMS, LETTERS, SHAPES, SHAPE_NAME, DIR_NAME, KNOBS, GLYPHS,
     CORD_TABLE, GLYPH_RULES, DIAL_TABLE, ARROW_BASE, FUSE_TABLE, FUSE_FIRST, FUSE_PERIOD, FUSE_WINDOW,
     MANUAL_IDS, rng, keyOf, makeBomb, regularSlots, solvedCount, newState, leftMs, fuseInfo, act, tick,
