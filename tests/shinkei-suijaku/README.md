@@ -37,6 +37,7 @@ node tests/shinkei-suijaku/e2e1.cjs
 node tests/shinkei-suijaku/e2e2.cjs
 ```
 
+- エミュレーターのロングポーリング（`.lp`）が出す「Permissions policy violation: unload」は、アプリの不具合ではないので集計から外している（ホストの切断と復帰のあとに出る）
 - ポートを別のセッションが使っていたら、相手は止めずに、`firebase.json`・`sync-site.sh`・`lib.cjs` のポートをそろえて変える
 - 山札は毎回くじで並ぶ。テストはエミュレーターの `game/deck` を読んで、そろう2枚・ちがう2枚を選ぶ。おわりを試すときは `game/got` を書きかえて最後の1組だけ残す
 - ページは `?fast=1` で開く（めくったあとの待ち時間を短くする）
