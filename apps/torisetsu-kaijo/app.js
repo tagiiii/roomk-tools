@@ -11,7 +11,7 @@ const A = window.KaijoArt;
 
 const MIN_SEATS = E.MIN_PLAYERS;
 const MAX_SEATS = E.MAX_PLAYERS;
-const DEFAULT_SET = { hostPlays: false, level: 'normal', slow: false, split: true };
+const DEFAULT_SET = { hostPlays: false, level: 'normal', sec: 0, slow: false, split: true };
 // ひとこと（決まった言葉。データには番号を置く）
 const SAYS = ['もう一回言って', 'ちょっと待って', 'わかった', 'そのページ持ってるよ', '持ってないよ', '見つけた', '見つからない', 'ちがうかも', 'ナイス！'];
 const SAY_GAP_MS = 5000;     // ひとり5秒に1回まで
@@ -163,16 +163,19 @@ function normSet(raw) {
   return {
     hostPlays: typeof s.hostPlays === 'boolean' ? s.hostPlays : DEFAULT_SET.hostPlays,
     level: E.LEVELS[s.level] ? s.level : DEFAULT_SET.level,
+    // 制限時間（秒）。0 は「むずかしさのとおり」
+    sec: E.TIME_CHOICES.includes(s.sec) ? s.sec : 0,
     slow: s.slow === true,
     split: typeof s.split === 'boolean' ? s.split : DEFAULT_SET.split,
   };
 }
-function levelNote(level, slow) {
+const minText = (sec) => Math.floor(sec / 60) + '分';
+function levelNote(level, slow, sec) {
   const L = E.LEVELS[level];
-  const time = slow ? '時間をはからない' : Math.floor(L.sec / 60) + '分';
+  const time = slow ? '時間をはからない' : minText(E.secFor(level, sec));
   return 'しかけ' + L.mods + 'つ・' + time + (L.fuse && !slow ? '・導火線あり' : '');
 }
-const settingSummary = (set) => 'むずかしさは「' + E.LEVELS[set.level].label + '」（' + levelNote(set.level, set.slow) + '）' + (set.split ? '・説明書は分けて配る' : '・説明書はみんなが全部読める');
+const settingSummary = (set) => 'むずかしさは「' + E.LEVELS[set.level].label + '」（' + levelNote(set.level, set.slow, set.sec) + '）' + (set.split ? '・説明書は分けて配る' : '・説明書はみんなが全部読める');
 
 /* ── ルームの読み取り ── */
 function byJoined(entries) {
@@ -942,9 +945,9 @@ function newGameFor(room, seats) {
   const set = normSet(room.set);
   const now = RoomkRTDB.now();
   const game = {
-    id, seed: Math.floor(Math.random() * 2147483647) + 1, level: set.level, slow: set.slow, split: set.split,
+    id, seed: Math.floor(Math.random() * 2147483647) + 1, level: set.level, sec: set.slow ? 0 : set.sec, slow: set.slow, split: set.split,
     seats: seats.slice(), uids: seats.map((name) => room.players[name].uid), def,
-    ...E.toRoom(E.newState(set.level, set.slow, now)),
+    ...E.toRoom(E.newState(set.level, set.slow, now, set.sec)),
   };
   return { game, turn: turn + 1 };
 }
@@ -953,6 +956,7 @@ function countStart(game) {
   window.RoomkStats?.count('players-' + game.seats.length);
   window.RoomkStats?.count('level-' + game.level);
   if (game.slow) window.RoomkStats?.count('slow');
+  else if (game.sec) window.RoomkStats?.count('time-' + game.sec);
 }
 const START_FAIL = '遊ぶ人が2人そろっていないか、みんなが「読むだけ」になっているよ';
 
@@ -1316,11 +1320,14 @@ function renderWaiting(room) {
   $('lobbySet').hidden = !host;
   $('lobbySetView').hidden = host;
   if (host) {
-    const key = set.level + ':' + set.slow + ':' + set.split;
+    const key = set.level + ':' + set.sec + ':' + set.slow + ':' + set.split;
     if (state.setKey !== key) {
       state.setKey = key;
       seg($('levelSeg'), E.LEVEL_KEYS.map((k) => [k, E.LEVELS[k].label]), set.level, (v) => saveSet((s) => ({ ...s, level: v })));
-      $('levelNote').textContent = levelNote(set.level, set.slow);
+      $('levelNote').textContent = levelNote(set.level, set.slow, set.sec);
+      seg($('timeSeg'), [[0, 'むずかしさのとおり'], ...E.TIME_CHOICES.map((s) => [s, minText(s)])], set.slow ? null : set.sec, (v) => saveSet((s) => ({ ...s, sec: v, slow: false })));
+      $('timeNote').hidden = !set.slow && !!set.sec;
+      $('timeNote').textContent = set.slow ? '「ゆっくり」になっているよ。時間をえらぶと、「ゆっくり」は外れる。' : set.sec ? '' : 'むずかしさで決まる時間（いまは' + minText(E.secFor(set.level, 0)) + '）にする。';
       $('setSlow').checked = set.slow;
       $('setSplit').checked = set.split;
     }

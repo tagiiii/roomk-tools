@@ -137,9 +137,15 @@ async function solve(c, code, slot) {
   // ── 待合室へ → ふつう・時間あり・3人（メンター読むだけ・あおい・みどり） ──
   await host.page.click('#resultBox .tk-quiet');
   for (const c of [host, a, late, watch]) await waitScreen(c, 'waiting');
-  await host.page.uncheck('#setSlow');
   await host.page.click('#levelSeg .tk-seg__btn:has-text("ふつう")');
-  await roomWhen(code, (r) => r.set.slow === false && r.set.level === 'normal');
+  // 制限時間をえらぶと「ゆっくり」が外れ、参加者の待合室にも出る。「むずかしさのとおり」にもどす
+  await host.page.click('#timeSeg .tk-seg__btn:has-text("3分")');
+  await roomWhen(code, (r) => r.set.slow === false && r.set.sec === 180 && r.set.level === 'normal');
+  await waitText(a, '#lobbySetView', '3分');
+  check('time 3min: slow off + notes', !(await host.page.isChecked('#setSlow')) && (await text(host, '#levelNote')).includes('3分') && (await text(a, '#lobbySetView')).includes('導火線あり'));
+  await host.page.click('#timeSeg .tk-seg__btn:has-text("むずかしさのとおり")');
+  await roomWhen(code, (r) => r.set.slow === false && r.set.sec === 0 && r.set.level === 'normal');
+  await waitText(a, '#lobbySetView', '5分');
 
   // 7人目は入れない（遊ぶ人は6人まで）
   const extras = [];
