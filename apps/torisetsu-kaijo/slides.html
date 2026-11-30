@@ -262,8 +262,8 @@
   <div class="pv-conn" id="pvConn">スライド画面と接続中…</div>
 </div>
 
-<script src="engine.js?v=20261130"></script>
-<script src="art.js?v=20261130"></script>
+<script src="engine.js?v=20261130b"></script>
+<script src="art.js?v=20261130b"></script>
 <script>
 const E = KaijoEngine, A = KaijoArt;
 const row = (icon, title, desc) => `<div class="row"><div class="row__ic"><span class="material-symbols-rounded">${icon}</span></div><div><div class="row__t">${title}</div><div class="row__d">${desc}</div></div></div>`;
@@ -358,11 +358,12 @@ const SLIDES = [
 
   /* 10 */ { type:'content', accent:'blue', section:'声を出さないとき', sectionEn:'without voice',
     headline:'<span class="hl">ボタン</span>でも伝えられる',
-    body:`<div class="says">${['もう一回言って', 'ちょっと待って', 'わかった', 'そのページ持ってるよ', '見つけた', 'ちがうかも'].map((t) => `<span class="say">${t}</span>`).join('')}</div>${rows(
-      ['chat_bubble', '「ひとこと」のボタンを押すと、みんなの画面に出る', 'ひとり5秒に1回まで'],
+    body:`<div class="says">${['もう一回言って', 'ちょっと待って', 'わかった', '見つけた', 'シールは何色？'].map((t) => `<span class="say">${t}</span>`).join('')}</div>${rows(
+      ['chat_bubble', '「ひとこと」のボタンを押すと、みんなの画面に出る', 'ひとり5秒に1回まで。読む人には、解除する人に聞くボタンもある'],
+      ['visibility', '解除する人は、「みんなに見せる」で、近くで見ているしかけの絵を出せる', '20秒、みんなの画面に出る'],
       ['campaign', '読む人は、説明書の行の右のボタンで、その行をみんなの画面に出せる', '読み上げなくても、止め方を伝えられる'],
     )}`,
-    note:'声を出さないときは、ボタンでも伝えられるよ。\n画面の下の「ひとこと」に、「もう一回言って」「ちょっと待って」「わかった」「そのページ持ってるよ」などのボタンがある。押すと、みんなの画面に出るよ。\n説明書を読む人は、行の右のボタンを押すと、その行をみんなの画面に出せる。読み上げなくても、止め方を伝えられるよ。' },
+    note:'声を出さないときは、ボタンでも伝えられるよ。\n画面の下の「ひとこと」に、「もう一回言って」「ちょっと待って」「わかった」「そのページ持ってるよ」などのボタンがある。押すと、みんなの画面に出るよ。\n説明書を読む人は、行の右のボタンを押すと、その行をみんなの画面に出せる。読み上げなくても、止め方を伝えられるよ。「シールは何色？」みたいに、解除する人に聞くボタンもある。\n解除する人は、しかけを近くで見ているときに「みんなに見せる」を押すと、その絵がみんなの画面に20秒出るよ。言葉にしにくいときに使ってね。' },
 
   /* 11 */ { type:'content', accent:'coral', section:'おわり', sectionEn:'finish',
     headline:'しかけを全部止めたら、<span class="hl">解除成功</span>',

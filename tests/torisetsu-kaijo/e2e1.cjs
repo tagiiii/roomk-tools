@@ -213,6 +213,22 @@ async function mistake(c, code) {
   await shot(a, '06-says');
   check('no say box on board', !(await visible(host, '#sayBox')) && !(await visible(watch, '#sayBox')));
 
+  // 解除する人が、近くで見ているしかけを「みんなに見せる」（絵が、読む人・ホスト・みんなにみせる画面に出る）。読む人には、聞くひとことが出る
+  await zoomSlot(a, E.regularSlots(g.bomb)[0]);
+  await a.page.click('#btnZoomShow');
+  for (const c of [b, m, host, watch]) await waitVisible(c, '#shownBody > .tk-mod');
+  check('shown: label + sender', (await text(b, '#shownTitle')).includes('あおい') && (await text(b, '#shownTitle')).includes('のしかけ'), await text(b, '#shownTitle'));
+  check('shown: no controls for others', (await b.page.evaluate(() => document.querySelectorAll('#shownBody button, #shownBody [data-a], .tk-slot').length)) === 0);
+  check('shown: defuser gets a note only', (await text(a, '#shownTitle')).includes('見せているよ') && (await a.page.evaluate(() => document.querySelectorAll('#shownBody > *').length)) === 0);
+  check('shown: mobile no overflow', (await overflow(m)) <= 0);
+  await shot(m, '06-shown-mobile');
+  await shot(watch, '06-shown-watch');
+  check('ask buttons: readers only', (await visible(b, '#askRow')) && (await visible(m, '#askRow')) && !(await visible(a, '#askRow')) && !(await visible(host, '#askRow')));
+  await b.page.evaluate(() => { window.__tk.state.sayAt = 0; });
+  await b.page.click('#askList .tk-saybtn:has-text("シールは何色？")');
+  for (const c of [a, m, host, watch]) await waitText(c, '#says', 'シールは何色？');
+  await a.page.click('#btnZoomBack');
+
   // しかけ: 1つずつ近くで見て、正しく解除する
   const slots = E.regularSlots(g.bomb);
   await zoomSlot(a, slots[0]);

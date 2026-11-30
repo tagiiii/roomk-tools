@@ -156,6 +156,21 @@ body .tk-panel.app-entry > .app-title:first-child { margin-top: 28px; }
 .tk-zoom__head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .tk-zoom__head .btn { background: #F6ECD8; }
 .tk-zoom__title { margin: 0; color: #F6ECD8; font-weight: 700; }
+.tk-zoom__show { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.tk-zoom__show[hidden] { display: none; }
+.tk-zoom__show .material-symbols-rounded { font-size: 20px; }
+/* 解除する人が見せた絵（みんなの画面に 20秒） */
+.tk-shown { padding: 10px 14px 14px; border-radius: 12px; background: var(--color-surface); border: 2px solid var(--color-accent); }
+.tk-shown[hidden] { display: none; }
+.tk-shown__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tk-shown__head .btn { flex-shrink: 0; white-space: nowrap; }
+.tk-shown__title { margin: 0; font-weight: 700; color: var(--color-primary); line-height: 1.5; }
+.tk-shown__body { display: flex; justify-content: center; margin-top: 10px; }
+.tk-shown__body:empty { display: none; }
+.tk-shown__body > .tk-mod, .tk-shown__body > .tk-clue { background: #E9E2D3; border: 3px solid #1C2327; border-radius: 14px; }
+.tk-shown__body > .tk-mod { font-size: min(13px, calc((100vw - 70px) / 20)); }
+.tk-shown__body > .tk-clue--big { min-height: 200px; pointer-events: none; }
+.tk-shown--mine { padding: 8px 14px; }
 .tk-zoom__body { display: flex; justify-content: center; }
 .tk-zoom__body > .tk-mod, .tk-zoom__body > .tk-clue { background: #E9E2D3; border: 3px solid #1C2327; border-radius: 14px; }
 .tk-zoom__body > .is-enter { animation: tk-zoomin 0.18s ease-out; }
@@ -286,6 +301,7 @@ button.tk-knob { width: 64px; height: 56px; border-width: 2px; border-radius: va
 .tk-saybox { background: var(--color-surface); border-radius: var(--radius-card); padding: 12px 14px; }
 .tk-saybox__title { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--color-muted); }
 .tk-saybox__list { display: flex; flex-wrap: wrap; gap: 6px; }
+.tk-saybox__title--sub { margin-top: 12px; }
 .tk-saybtn { min-height: 48px; padding: 6px 12px; border: 2px solid var(--color-border); border-radius: var(--radius-btn); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 500; cursor: pointer; }
 .tk-saybtn:hover { border-color: var(--color-accent); }
 
