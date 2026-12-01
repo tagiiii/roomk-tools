@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-02",
+  "items": [
+    {
+      "title": "今年の流行語大賞は「りくりゅう」",
+      "text": "今年よく使われた言葉を選ぶ「新語・流行語大賞」が12月1日に発表されました。年間大賞は、フィギュアスケートの三浦璃来さんと木原龍一さんのペアの呼び名「りくりゅう」に決まりました。",
+      "ask": "今年、自分がよく使った言葉は？",
+      "source": "NHK",
+      "url": "https://news.web.nhk/newsweb/na/nd-20261201de84148",
+      "on": "12月1日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/26/White_figure_skates.jpg/960px-White_figure_skates.jpg", "credit": "Santeri Viinamäki", "license": "CC BY-SA 4.0" }
+    },
+    {
+      "title": "那須どうぶつ王国でケープペンギンのヒナ",
+      "text": "栃木県那須町の那須どうぶつ王国で、9月22日にケープペンギンのヒナが1羽生まれました。お父さんは「銀」、お母さんは「白」です。寒さに強くないので、暖かい日の午後だけ「ペンギンビレッジ」で会えます。",
+      "ask": "ペンギンのどんなところが好き？",
+      "source": "那須どうぶつ王国",
+      "url": "https://nasu-oukoku.com/?p=14166",
+      "on": "11月30日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/African_penguins_with_chicks.jpg/960px-African_penguins_with_chicks.jpg", "credit": "D. Gordon E. Robertson", "license": "CC BY-SA 3.0" }
+    },
+    {
+      "title": "円山動物園、来年の干支「未」の展示へ",
+      "text": "札幌市の円山動物園で、来年の干支のヒツジをテーマにした「干支展」が12月10日から1月12日まで開かれます。ヒツジのくらしを紹介するパネルや、ヒツジの福笑いで遊べるコーナーが用意されます。",
+      "ask": "ヒツジと聞いて思いうかぶものは？",
+      "source": "札幌市円山動物園",
+      "url": "https://www.city.sapporo.jp/zoo/04event/r8/241777.html",
+      "on": "12月1日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Sheep_flock_Niesgrau.jpg/960px-Sheep_flock_Niesgrau.jpg", "credit": "Aschroet", "license": "CC0" }
+    }
+  ]
+}
