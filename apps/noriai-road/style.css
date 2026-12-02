@@ -94,6 +94,7 @@ html.nr-playing .howto-fab, html.nr-playing .howto-feedback-fab { display: none;
 .nr-over__time[hidden] { display: none; }
 .nr-over__time strong { font-size: var(--font-size-lg); color: var(--color-primary); font-variant-numeric: tabular-nums; }
 .nr-over__time span { color: var(--color-muted); font-size: var(--font-size-sm); }
+.nr-over__time .nr-over__total { margin-top: 6px; font-size: var(--font-size-base); color: var(--color-text); }
 .nr-time { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-text); }
 .nr-time[hidden] { display: none; }
 .nr-over__btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }

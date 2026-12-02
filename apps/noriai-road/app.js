@@ -117,7 +117,7 @@ const state = {
   last: 0,
   clearShown: null,
   hintOpen: false,
-  local: { stage: 0, n: 2, timer: false, timerRun: false, t0: 0, clearMs: null, best: {}, prevBest: null },
+  local: { stage: 0, n: 2, timer: false, timerRun: false, t0: 0, clearMs: null, best: {}, prevBest: null, runFrom: 0, runMs: 0 },
   frozenMs: null,      // タイムアタック: クリアが見えた時点の時間（ホストの書いた時間が届くまで）
   timeText: null,
   clearSent: null,
@@ -237,6 +237,9 @@ function gameOf(room) {
     id: Number(g.id) || 0, seats: seats.slice(), uids: seats.map((_, i) => (typeof uids[i] === 'string' ? uids[i] : '')), stage, n,
     // タイムアタック: はじめた時刻（サーバーの時刻）と、クリアまでの時間（ホストが1回だけ書く）
     timer: g.timer === true, startedAt: ms(g.startedAt), clearMs: ms(g.clearMs),
+    // 合計タイム: 「次のステージへ」で続けて遊んでいる間の、はじめのステージと、前のステージまでの合計
+    runFrom: Number.isInteger(Number(g.runFrom)) && Number(g.runFrom) >= 0 && Number(g.runFrom) <= stage ? Number(g.runFrom) : stage,
+    runMs: Number(g.runFrom) <= stage ? ms(g.runMs) ?? 0 : 0,
   };
 }
 // このルームで、ステージごとのいちばん速いタイム（ルームを閉じると消える）
@@ -688,12 +691,16 @@ async function saveSet(change) {
 }
 
 // 遊ぶ人たちで新しいステージを作る（人数がそろわなければ null）
-function newGameFor(room, seats, stage) {
+// run: 合計タイムの続き { from, ms }（なければ、このステージから数えなおす）
+function newGameFor(room, seats, stage, run) {
   if (seats.length < MIN_SEATS || seats.length > MAX_SEATS || new Set(seats).size !== seats.length) return null;
   if (!seats.every((name) => seatable(room, name))) return null;
   const id = (Number(room.lastGameId) || 0) + 1;
   const made = { id, seats: seats.slice(), uids: seats.map((name) => room.players[name].uid), stage, n: seats.length };
-  if (normSet(room.set).timer) Object.assign(made, { timer: true, startedAt: serverTimestamp() });
+  if (normSet(room.set).timer) {
+    Object.assign(made, { timer: true, startedAt: serverTimestamp(), runFrom: stage, runMs: 0 });
+    if (run && run.from <= stage) Object.assign(made, { runFrom: run.from, runMs: Math.max(0, Math.round(run.ms)) });
+  }
   return made;
 }
 
@@ -728,7 +735,7 @@ async function restartGame(mode) {
   if (room.hostUid !== currentUid() || room.status !== STATUS.PLAY) return;
   const seats = seatList(room);
   const stage = mode === 'again' ? cur.stage : (cur.stage + 1) % STAGE_COUNT;
-  const made = newGameFor(room, seats, stage);
+  const made = newGameFor(room, seats, stage, nextRun(mode, cur.stage, cur.runFrom, cur.runMs, cleared ? cur.clearMs ?? state.frozenMs : null));
   if (!made) {
     toast('遊ぶ人が2人そろっていないよ。「待合室へ」でだれかが入るのを待ってね');
     return;
@@ -916,13 +923,21 @@ function timeInfo() {
     const L = state.local;
     if (!L.timerRun || !state.world) return { on: false };
     const done = L.clearMs != null;
-    return { on: true, ms: done ? L.clearMs : performance.now() - L.t0, done, best: L.best[state.world.stage] ?? null, prev: L.prevBest };
+    return { on: true, ms: done ? L.clearMs : performance.now() - L.t0, done, best: L.best[state.world.stage] ?? null, prev: L.prevBest, stage: state.world.stage, runFrom: L.runFrom, runMs: L.runMs };
   }
   const game = gameOf(state.room);
   if (!game || !game.timer || game.startedAt == null) return { on: false };
   const done = game.clearMs != null;
   const ms = done ? game.clearMs : (state.world?.clear ? state.frozenMs ?? RoomkRTDB.now() - game.startedAt : RoomkRTDB.now() - game.startedAt);
-  return { on: true, ms, done, best: bestOf(state.room, game.stage), prev: state.prevBest };
+  return { on: true, ms, done, best: bestOf(state.room, game.stage), prev: state.prevBest, stage: game.stage, runFrom: game.runFrom, runMs: game.runMs };
+}
+// 次のステージの合計タイムの続き { from, ms }。null なら、次のステージから数えなおす
+// 「次のステージへ」はクリアの時間を足す。「もう一回」「やりなおす」は同じ所から（そのステージを、はかりなおす）
+// クリアせずに次へ・さいごのステージのあと・時間がわからないときは、数えなおす
+function nextRun(mode, stage, from, sum, clearMs) {
+  if (mode === 'again') return { from, ms: sum };
+  if (mode !== 'next' || clearMs == null || stage === STAGE_COUNT - 1) return null;
+  return { from, ms: sum + clearMs };
 }
 // ステージの上の時間（1こまごとに呼ぶ。文字が変わったときだけ書きかえる）
 function updateTimeLine() {
@@ -943,7 +958,14 @@ function renderClearTime() {
   // いちばん速いタイムは、このルーム（1台のときは、この画面を開いている間）の、同じステージで
   if (t.best != null && t.ms <= t.best && t.prev != null) lines.push('このステージで、いちばん速いタイム！（前は ' + fmtTime(t.prev, true) + '）');
   else if (t.best != null && t.ms > t.best) lines.push('このステージのいちばん速いタイム ' + fmtTime(t.best, true));
-  box.replaceChildren(...lines.map((x, i) => el(i ? 'span' : 'strong', '', x)));
+  // 2つ以上のステージを続けてクリアしたら、合計のタイム（さいごのステージまで来たら「ぜんぶの」）
+  let total = null;
+  if (t.runFrom != null && t.stage > t.runFrom) {
+    const all = t.runFrom === 0 && t.stage === STAGE_COUNT - 1;
+    const range = all ? 'ぜんぶのステージ' : 'ステージ' + (t.runFrom + 1) + '〜' + (t.stage + 1);
+    total = range + 'の合計タイム ' + fmtTime(t.runMs + t.ms, true);
+  }
+  box.replaceChildren(...lines.map((x, i) => el(i ? 'span' : 'strong', '', x)), ...(total ? [el('strong', 'nr-over__total', total)] : []));
   box.hidden = false;
 }
 // ホスト: クリアしたら、クリアまでの時間と、いちばん速いタイムを1回だけ書く
@@ -1232,13 +1254,13 @@ function renderLocalSet() {
   seg($('localStageSeg'), E.STAGES.map((s, k) => [k, stageLabel(k), STAGE_NOTE[k]]), state.local.stage, (v) => { state.local.stage = v; renderLocalSet(); });
   $('localTimer').checked = state.local.timer;
 }
-function startLocal(stage) {
+function startLocal(stage, run) {
   state.mode = 'local';
   resetGame();
   state.world = E.createWorld(stage, state.local.n);
   state.local.stage = stage;
   // タイムアタック（はかるときだけ）。いちばん速いタイムは、この画面を開いている間だけ覚える
-  Object.assign(state.local, { timerRun: state.local.timer, t0: performance.now(), clearMs: null, prevBest: null });
+  Object.assign(state.local, { timerRun: state.local.timer, t0: performance.now(), clearMs: null, prevBest: null, runFrom: run ? run.from : stage, runMs: run ? run.ms : 0 });
   state.camX = E.camLeft(state.world, state.world.players) || 0;
   state.pick = Math.min(state.pick, state.local.n);
   state.hintOpen = stage === 0 || state.hintOpen;
@@ -1884,7 +1906,9 @@ function localGo(mode) {
   const w = state.world;
   if (!w) return;
   if ((mode === 'again' || mode === 'skip') && !w.clear && !window.confirm(mode === 'again' ? 'このステージを、はじめからやりなおす？' : '次のステージにする？')) return;
-  startLocal(mode === 'again' ? w.stage : (w.stage + 1) % STAGE_COUNT);
+  const L = state.local;
+  const run = L.timerRun ? nextRun(mode, w.stage, L.runFrom, L.runMs, w.clear ? L.clearMs : null) : null;
+  startLocal(mode === 'again' ? w.stage : (w.stage + 1) % STAGE_COUNT, run);
 }
 $('btnGoCreate').addEventListener('click', () => { setError('createError', ''); showScreen('create'); $('hostName').focus({ preventScroll: true }); });
 $('btnGoJoin').addEventListener('click', () => { setError('joinError', ''); $('joinLinkHint').hidden = true; showScreen('join'); $('guestName').focus({ preventScroll: true }); });
