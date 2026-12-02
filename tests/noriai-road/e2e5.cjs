@@ -1,5 +1,5 @@
 // のりあいロード E2E その5: タイムアタック（はじめはオフ・ホストがオンにする・時計・クリアのタイムを両方の画面に・
-// いちばん速いタイム（速くなったとき・遅かったとき）・オフにもどす・1台のパソコンで遊ぶ）
+// いちばん速いタイム（速くなったとき・遅かったとき）・続けてクリアしたときの合計・オフにもどす・1台のパソコンで遊ぶ）
 const L = require('./lib.cjs');
 const { check, sleep, until, st } = L;
 
@@ -107,6 +107,31 @@ async function startStage(host, guest) {
     await L.waitVisible(host, '#clearTime');
     check('読み込み直したホストにもタイム', (await L.text(host, '#clearTime')).startsWith('クリアまでのタイム ' + fmt(g5.game.clearMs)));
 
+    // 次のステージへ → 合計のタイム（2つ目のステージから）
+    await host.page.click('#btnNext');
+    const n1 = await L.roomWhen(code, (r) => r.game && r.game.stage === 2 && typeof r.game.startedAt === 'number' && r.game.clearMs === undefined);
+    check('次のステージへ: 続けはじめたステージと、前までの合計を書く', n1.game.runFrom === 1 && n1.game.runMs === g5.game.clearMs, n1.game);
+    await sleep(800);
+    await allIn(host, guest);
+    const n2 = await L.roomWhen(code, (r) => typeof r.game.clearMs === 'number');
+    await L.waitVisible(guest, '#clearTime');
+    const wantTotal = 'ステージ2〜3の合計タイム ' + fmt(g5.game.clearMs + n2.game.clearMs);
+    for (const c of [host, guest]) {
+      await c.page.waitForFunction((w) => document.querySelector('#clearTime').textContent.includes(w), wantTotal);
+      check(c.label + ': クリアの札に合計のタイム', (await L.text(c, '#clearTime')).includes(wantTotal), await L.text(c, '#clearTime'));
+    }
+    await L.shot(guest, 'timer-05-total-guest');
+    // もう一回は、同じ合計から（そのステージをはかりなおす）
+    await host.page.click('#btnAgain');
+    const n3 = await L.roomWhen(code, (r) => r.game && r.game.id === n2.game.id + 1 && r.game.clearMs === undefined);
+    check('もう一回: 合計は前のステージまでのまま', n3.game.runFrom === 1 && n3.game.runMs === g5.game.clearMs, n3.game);
+    // クリアせずに次へは、数えなおす
+    await host.page.click('#hostMenu summary');
+    await host.page.click('#btnSkip');
+    const n4 = await L.roomWhen(code, (r) => r.game && r.game.id === n3.game.id + 1);
+    await host.page.evaluate(() => { document.querySelector('#hostMenu').open = false; });
+    check('クリアせずに次へ: 数えなおす', n4.game.stage === 3 && n4.game.runFrom === 3 && n4.game.runMs === 0, n4.game);
+
     // 待合室へ → オフにもどす → 時計は出ない
     await host.page.click('#hostMenu summary');
     await host.page.click('#btnLobby');
@@ -117,6 +142,8 @@ async function startStage(host, guest) {
     await L.roomWhen(code, (r) => r.set.timer === false);
     await guest.page.waitForFunction(() => document.querySelector('#lobbyTimerNote').hidden);
     check('オフにすると、参加者の知らせも消える', true);
+    await host.page.click('#lobbySet .nr-seg__btn:nth-child(2)'); // 上の「次のステージにする」で変わったステージを、カギのいらないとびらへもどす
+    await L.roomWhen(code, (r) => r.set.stage === 1);
     await startStage(host, guest);
     const g7 = await L.roomWhen(code, (r) => r.game && r.status === 'play');
     check('オフのとき、ステージに timer を書かない', g7.game.timer === undefined && g7.game.startedAt === undefined, g7.game);
@@ -164,6 +191,33 @@ async function startStage(host, guest) {
     await st(solo, inAll);
     await L.waitVisible(solo, '#clearTime');
     check('1台: 速くなったら「いちばん速いタイム！」', (await L.text(solo, '#clearTime')).includes('いちばん速いタイム！（前は 16:39.9）'), await L.text(solo, '#clearTime'));
+    // 1台: 次のステージへ → 合計
+    const soloMs1 = await st(solo, (s) => s.local.clearMs);
+    await solo.page.click('#btnNext');
+    await sleep(300);
+    check('1台: 次のステージへで合計を引きつぐ', (await st(solo, (s) => (s.local.runFrom === 1 && s.world.stage === 2 ? s.local.runMs : -1))) === soloMs1);
+    await sleep(600);
+    await st(solo, inAll);
+    await L.waitVisible(solo, '#clearTime');
+    const soloMs2 = await st(solo, (s) => s.local.clearMs);
+    check('1台: 合計のタイム', (await L.text(solo, '#clearTime')).includes('ステージ2〜3の合計タイム ' + fmt(soloMs1 + soloMs2)), await L.text(solo, '#clearTime'));
+    // さいごのステージまで続けたら「ぜんぶのステージ」
+    await solo.page.click('#btnLocalTop');
+    await solo.page.click('#btnGoLocal');
+    await solo.page.click('#localStageSeg .nr-seg__btn:last-child');
+    await solo.page.click('#btnLocalStart');
+    await L.waitScreen(solo, 'game');
+    check('1台: ステージを選んではじめると数えなおす', (await st(solo, (s) => s.local.runFrom === s.world.stage && s.local.runMs === 0 ? 1 : 0)) === 1);
+    await st(solo, (s) => { s.local.runFrom = 0; s.local.runMs = 600000; return 1; });
+    await sleep(300);
+    await st(solo, inAll);
+    await L.waitVisible(solo, '#clearTime');
+    const soloMs3 = await st(solo, (s) => s.local.clearMs);
+    check('1台: さいごのステージで「ぜんぶのステージの合計タイム」', (await L.text(solo, '#clearTime')).includes('ぜんぶのステージの合計タイム ' + fmt(600000 + soloMs3)), await L.text(solo, '#clearTime'));
+    await L.shot(solo, 'timer-06-local-all');
+    await solo.page.click('#btnNext');
+    await sleep(300);
+    check('1台: さいごのステージのあとは数えなおす', (await st(solo, (s) => s.world.stage === 0 && s.local.runFrom === 0 && s.local.runMs === 0 ? 1 : 0)) === 1);
     check('1台: 保存しない（localStorage を使わない）', (await solo.page.evaluate(() => localStorage.length)) === 0);
   } catch (e) {
     check('例外なし', false, e && e.stack || e);
