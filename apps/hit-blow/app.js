@@ -42,9 +42,13 @@ const state = {
   watchTimer: null,
   // 端末の中だけで持つ状態
   local: null,         // 1台の画面のゲーム { S, set }
-  localSet: { mode: 'duel', level: 'easy', n: 3 },
-  pick: [],            // 組み立て中の予想
+  localSet: { mode: 'duel', level: 'easy', dup: false, n: 3 },
+  pick: [],            // 組み立て中の予想（場所ごと。空いた場所は null）
   secretPick: [],      // 組み立て中の答え（2人で対戦）
+  cursor: { pick: null, secretPick: null },   // 押して選んだ「次に色が入る場所」（選んでいなければ、左の空いた場所）
+  fresh: null,         // 増えたばかりの予想の行（描きなおしても、動きを途中から続ける）
+  endFx: null,         // 結果の動き（そのゲームで1回だけ）
+  phaseSeen: null,
   pickKey: null,       // 番が変わったら組み立て中の予想を空にする
   logKey: null,        // 新しく増えた予想の行に動きを付ける
   statusKey: null,
@@ -110,10 +114,12 @@ function asList(value) {
 const colorOf = (id) => E.COLORS.find((c) => c.id === id);
 const modeOf = (v) => (E.MODES[v] ? v : 'duel');
 const levelIdOf = (v) => (E.LEVELS[v] ? v : 'easy');
-const levelText = (id) => {
+const levelText = (id, dup) => {
   const L = E.levelOf(id);
-  return L.name + '（' + L.colors + '色から' + L.slots + 'つ）';
+  return L.name + '（' + L.colors + '色から' + L.slots + 'つ' + (dup ? '・同じ色あり' : '') + '）';
 };
+const DUP_OPTIONS = [{ value: false, label: 'なし' }, { value: true, label: 'あり' }];
+const DUP_NOTE = '同じ色あり: 答えに同じ色が入ることがある（入らないこともある）。予想にも同じ色をならべられる。';
 const MODE_NOTE = {
   duel: 'おたがいに答えをかくして、相手の答えを交互に当てる。先に当てた人の勝ち（先の番の人が当てたら、後の人にもう1回だけ番がある）。',
   party: 'コンピューターがかくした答えを、順番に1つずつ予想する。みんなの予想とヒントは全員に見える。最初に当てた人の勝ち。',
@@ -339,9 +345,14 @@ function clearSession() {
 function resetBoxes() {
   state.pick = [];
   state.secretPick = [];
+  state.cursor = { pick: null, secretPick: null };
   state.pickKey = null;
   state.logKey = null;
   state.statusKey = null;
+  state.fresh = null;
+  state.endFx = null;
+  state.phaseSeen = null;
+  cancelDrag();
   $('boards').replaceChildren();
   $('seats').replaceChildren();
 }
@@ -548,6 +559,7 @@ async function createRoom() {
           lastGameId: 0,
           mode: 'duel',
           level: 'easy',
+          dup: false,
           // ホストも遊ぶ（はじめの値）。待合室で「見る」に変えられる
           seated: { [nickname]: true },
           players: {
@@ -917,6 +929,14 @@ async function setRoomLevel(level) {
   if (!ok && state.room) renderRoom(state.room);
 }
 
+async function setRoomDup(dup) {
+  const ok = await hostTransaction((room) => {
+    if (room.status !== STATUS.WAITING) return;
+    return { ...room, dup: dup === true };
+  }, '変えられませんでした。もう一度ためしてね', false);
+  if (!ok && state.room) renderRoom(state.room);
+}
+
 async function setSeated(name, on) {
   let full = false;
   const ok = await hostTransaction((room) => {
@@ -976,7 +996,7 @@ function newGameFor(room, names, round) {
   const id = (Number(room.lastGameId) || 0) + 1;
   const proxy = names.map((n) => !!room.proxies?.[n]);
   const uids = names.map((n, i) => (proxy[i] ? '' : room.players[n].uid || ''));
-  const S = E.create({ mode, level: levelIdOf(room.level), n: names.length, round, autoSeats: proxy.map((p, i) => (p ? i : -1)).filter((i) => i >= 0) });
+  const S = E.create({ mode, level: levelIdOf(room.level), dup: room.dup === true, n: names.length, round, autoSeats: proxy.map((p, i) => (p ? i : -1)).filter((i) => i >= 0) });
   return { ...S, id, names: names.slice(), uids, proxy, rev: 0 };
 }
 
@@ -1007,7 +1027,7 @@ async function playAgain() {
     reason = '';
     const game = gameOf(room);
     if (room.status !== STATUS.PLAY || !game || game.id !== gid || game.S.phase !== 'end') return;
-    const next = newGameFor({ ...room, mode: game.S.mode, level: game.S.level }, game.names, game.S.round);
+    const next = newGameFor({ ...room, mode: game.S.mode, level: game.S.level, dup: game.S.dup }, game.names, game.S.round);
     if (!next) { reason = 'そろっていない'; return; }
     n = next.n;
     return { ...room, lastGameId: next.id, game: next };
@@ -1031,7 +1051,7 @@ async function backToLobby() {
     if (room.status !== STATUS.PLAY || !cur || cur.id !== gid) return;
     const seated = {};
     cur.names.forEach((n) => { if (present(room, n)) seated[n] = true; });
-    return { ...room, status: STATUS.WAITING, game: null, seated, mode: cur.S.mode, level: cur.S.level };
+    return { ...room, status: STATUS.WAITING, game: null, seated, mode: cur.S.mode, level: cur.S.level, dup: cur.S.dup };
   }, 'もどれませんでした。もう一度ためしてね');
   if (ok && wasOver) window.RoomkStats?.count('again');
 }
@@ -1064,7 +1084,7 @@ async function autoSecrets() {
     if (room.status !== STATUS.PLAY || !cur || cur.id !== gid || cur.S.phase !== 'setup') return;
     let S = cur.S;
     cur.names.forEach((_, i) => {
-      if (!S.secrets[i] && !seatPresent(room, cur, i)) S = E.setSecret(S, i, E.randomCode(S.level));
+      if (!S.secrets[i] && !seatPresent(room, cur, i)) S = E.setSecret(S, i, E.randomCode(S.level, null, S.dup));
     });
     if (S === cur.S) return;
     return { ...room, game: storeGame(cur, S) };
@@ -1157,7 +1177,9 @@ function renderLocalSetup() {
   $('localModeNote').textContent = MODE_NOTE[set.mode] + (set.mode === 'duel' ? '1台の画面では、2人の答えをコンピューターが決める（画面を見せ合うと、かくせないため）。' : '');
   seg($('localLevelSeg'), Object.values(E.LEVELS).map((l) => ({ value: l.id, label: l.name })), set.level, (v) => { set.level = v; renderLocalSetup(); });
   const L = E.levelOf(set.level);
-  $('localLevelNote').textContent = L.colors + '色から' + L.slots + 'つを、同じ色を使わずにならべる。';
+  $('localLevelNote').textContent = L.colors + '色から' + L.slots + 'つを、' + (set.dup ? 'ならべる。' : '同じ色を使わずにならべる。');
+  seg($('localDupSeg'), DUP_OPTIONS, set.dup === true, (v) => { set.dup = v; renderLocalSetup(); });
+  $('localDupNote').textContent = set.dup ? DUP_NOTE : '';
   const n = localCount(set);
   $('localCountField').hidden = set.mode === 'duel';
   $('localCountNum').textContent = n + '人';
@@ -1172,7 +1194,7 @@ function openLocalSetup() {
 
 function newLocal(S) {
   const set = S || state.localSet;
-  return E.create({ mode: set.mode, level: set.level, n: S ? S.n : localCount(set), autoSecret: true, round: S ? S.round : 0 });
+  return E.create({ mode: set.mode, level: set.level, dup: set.dup === true, n: S ? S.n : localCount(set), autoSecret: true, round: S ? S.round : 0 });
 }
 
 function startLocal() {
@@ -1268,6 +1290,7 @@ function renderWaiting(room) {
   const watch = state.role === 'spectator';
   const mode = modeOf(room.mode);
   const level = levelIdOf(room.level);
+  const dup = room.dup === true;
   const M = E.MODES[mode];
   $('lobbyJoin').hidden = !watch;
   $('lobbyJoinCode').textContent = state.roomCode || '';
@@ -1278,10 +1301,11 @@ function renderWaiting(room) {
   if (host) {
     seg($('lobbyModeSeg'), Object.values(E.MODES).map((m) => ({ value: m.id, label: m.name + '（' + m.min + (m.max > m.min ? '〜' + m.max : '') + '人）' })), mode, setRoomMode);
     seg($('lobbyLevelSeg'), Object.values(E.LEVELS).map((l) => ({ value: l.id, label: l.name })), level, setRoomLevel);
+    seg($('lobbyDupSeg'), DUP_OPTIONS, dup, setRoomDup);
   } else {
-    $('lobbyModeView').textContent = M.name + '・' + levelText(level);
+    $('lobbyModeView').textContent = M.name + '・' + levelText(level, dup);
   }
-  $('lobbyModeNote').textContent = MODE_NOTE[mode] + (host ? ' むずかしさ: ' + levelText(level) + '。' : '');
+  $('lobbyModeNote').textContent = MODE_NOTE[mode] + (host ? ' むずかしさ: ' + levelText(level, dup) + '。' : '') + (dup ? ' ' + DUP_NOTE : '');
 
   // 参加している人
   const people = peopleOf(room);
@@ -1372,23 +1396,40 @@ function renderGame() {
   const S = V.S;
   const duel = S.mode === 'duel';
   const local = state.role === 'local';
-  $('gameSub').textContent = E.MODES[S.mode].name + '・' + levelText(S.level);
+  $('gameSub').textContent = E.MODES[S.mode].name + '・' + levelText(S.level, S.dup);
 
   // 番が変わったら、組み立て中の予想を空にする
   const pickKey = V.gid + ':' + S.phase + ':' + S.turn + ':' + S.log.length;
   if (state.pickKey !== pickKey) {
-    if (state.pickKey && state.pickKey.split(':').slice(0, 2).join(':') !== V.gid.split(':').slice(0, 2).join(':')) state.secretPick = [];
+    if (state.pickKey && state.pickKey.split(':').slice(0, 2).join(':') !== V.gid.split(':').slice(0, 2).join(':')) {
+      state.secretPick = [];
+      state.cursor.secretPick = null;
+    }
     state.pick = [];
+    state.cursor.pick = null;
     state.pickKey = pickKey;
   }
+
+  // 結果の動きは、このタブでゲームがおわるのを見たときに1回だけ（読み込み直し・途中から入ったときは動かさない）。
+  // 描きなおしても途中から続くよう、はじまった時刻からのずれ（--t0）を渡す
+  const now = performance.now();
+  if (S.phase === 'end' && state.endFx?.gid !== V.gid) state.endFx = { gid: V.gid, at: state.phaseSeen === V.gid + ':play' ? now : null };
+  state.phaseSeen = V.gid + ':' + S.phase;
+  const endAgo = S.phase === 'end' && state.endFx.at != null && now - state.endFx.at < END_FX_MS ? now - state.endFx.at : -1;
 
   // 遊ぶ人の札
   $('seats').replaceChildren(...V.names.map((name, i) => {
     const chip = makeElement('span', 'hbw-seat');
     if (S.phase === 'play' && S.turn === i) chip.classList.add('is-turn');
     if (V.away(i)) chip.classList.add('is-away');
-    if (S.phase === 'end' && S.winners.includes(i)) chip.append(msIcon('emoji_events'));
-    else if (duel && S.phase === 'setup' && S.secrets[i]) chip.append(msIcon('check_circle'));
+    if (S.phase === 'end' && S.winners.includes(i)) {
+      chip.append(msIcon('emoji_events'));
+      if (endAgo >= 0) {
+        chip.classList.add('is-new');
+        chip.style.setProperty('--t0', -Math.round(endAgo) + 'ms');
+      }
+    }
+    if (duel && S.phase === 'setup' && S.secrets[i]) chip.append(msIcon('check_circle'));
     chip.append(makeElement('span', '', name + (i === V.me ? '（あなた）' : '')));
     if (V.away(i)) chip.append(makeElement('span', 'hbw-tag hbw-tag--warn', '通信が切れた'));
     return chip;
@@ -1450,11 +1491,15 @@ function renderGame() {
     const answers = duel
       ? [0, 1].map((i) => [V.label(i) + 'の答え', S.secrets[i]])
       : [['かくれていた答え', S.secrets[0]]];
-    $('resultAnswers').replaceChildren(...answers.map(([label, code]) => {
+    $('resultAnswers').replaceChildren(...answers.map(([label, code], n) => {
       const a = makeElement('div', 'hbw-result__answer');
-      a.append(makeElement('p', null, label), codeRow(code));
+      const row = codeRow(code);
+      Array.from(row.children).forEach((node, i) => node.style.setProperty('--i', String(n * code.length + i)));
+      a.append(makeElement('p', null, label), row);
       return a;
     }));
+    $('resultAnswers').classList.toggle('is-new', endAgo >= 0);
+    $('resultAnswers').style.setProperty('--t0', -Math.round(Math.max(0, endAgo)) + 'ms');
     $('resultHost').hidden = !V.host;
     $('resultWait').hidden = V.host || state.role === 'spectator';
     $('btnRelobby').textContent = local ? 'あそびかたを変える' : '遊ぶ人・あそびかたを変える';
@@ -1485,6 +1530,10 @@ function renderBoards(V) {
   const logKey = V.gid;
   const prev = state.logKey && state.logKey.startsWith(logKey + '#') ? Number(state.logKey.split('#')[1]) : S.log.length;
   state.logKey = logKey + '#' + S.log.length;
+  // 増えた行は、ヒントを順に出す。送ったあとの描きなおしで動きが切れないよう、はじまった時刻をおぼえて途中から続ける
+  const now = performance.now();
+  if (S.log.length > prev) state.fresh = { gid: V.gid, from: prev, at: now };
+  const fresh = state.fresh && state.fresh.gid === V.gid && now - state.fresh.at < FRESH_MS ? state.fresh : null;
   const boards = $('boards');
   const lists = [];
   const make = (title, entries, active, withWho) => {
@@ -1497,7 +1546,7 @@ function renderBoards(V) {
     const counts = {};
     entries.forEach(({ t, k }) => {
       counts[t.by] = (counts[t.by] || 0) + 1;
-      list.append(tryRow(t, counts[t.by], k >= prev, withWho ? V.label(t.by) : null));
+      list.append(tryRow(t, counts[t.by], fresh && k >= fresh.from ? now - fresh.at : -1, withWho ? V.label(t.by) : null));
     });
     b.append(list);
     lists.push(list);
@@ -1523,46 +1572,120 @@ function renderBoards(V) {
   lists.forEach((l) => { l.scrollTop = l.scrollHeight; });
 }
 
-function tryRow(t, no, isNew, who) {
+// newAgo: 増えたばかりの行なら、増えてからの時間（ミリ秒）。そうでなければ -1
+function tryRow(t, no, newAgo, who) {
   const r = makeElement('div', 'hbw-try');
-  if (isNew) r.classList.add('is-new');
+  if (newAgo >= 0) {
+    r.classList.add('is-new');
+    r.style.setProperty('--t0', -Math.round(newAgo) + 'ms');
+    r.style.setProperty('--n', String(t.guess.length));
+  }
   if (t.hit === t.guess.length) r.classList.add('is-solved');
   const head = makeElement('div', 'hbw-try__no', no + '回め');
   if (who) head.prepend(makeElement('span', 'hbw-try__who', who));
-  r.append(head, codeRow(t.guess));
+  const pegs = codeRow(t.guess);
+  Array.from(pegs.children).forEach((node, i) => node.style.setProperty('--i', String(i)));
+  r.append(head, pegs);
   const res = makeElement('div', 'hbw-try__res');
   const dots = makeElement('div', 'hbw-try__dots');
   dots.setAttribute('aria-hidden', 'true');
   for (let i = 0; i < t.guess.length; i += 1) {
-    dots.append(makeElement('span', 'hbw-dot ' + (i < t.hit ? 'is-hit' : i < t.hit + t.blow ? 'is-blow' : 'is-none')));
+    const dot = makeElement('span', 'hbw-dot ' + (i < t.hit ? 'is-hit' : i < t.hit + t.blow ? 'is-blow' : 'is-none'));
+    dot.style.setProperty('--i', String(i));
+    dots.append(dot);
   }
   res.append(dots, makeElement('span', 'hbw-try__text', t.hit === t.guess.length ? 'ぜんぶヒット' : 'ヒット' + t.hit + '・ブロー' + t.blow));
   r.append(res);
   return r;
 }
 
-/* ── 色をならべる入力 ── */
+/* ── 色をならべる入力 ──
+   ・色を押すと、「次に入る場所」（点線の濃い場所）に入る。はじめは左の空いた場所。空いた場所を押すと、そこが次に入る場所になる
+   ・ならべた色を押すとけせる（その場所が、次に入る場所になる）
+   ・ならべた色をドラッグしてほかの場所に重ねると、入れかわる（空いた場所なら移る）。下の色をドラッグして場所に置くこともできる（マウス・ペン） */
+const SLOT_BOX = { pick: 'guessSlots', secretPick: 'setupSlots' };
+const FRESH_MS = 2200;     // 増えた行のヒントを順に出す時間
+const END_FX_MS = 3200;    // 結果の動きの時間
+const DRAG_START_PX = 8;   // これより動いたらドラッグ（それまでは、押しただけ）
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+
+// いま画面に出ているゲーム（なければ null）
+function currentS() {
+  if (state.currentScreen !== 'game') return null;
+  if (state.role === 'local') return state.local?.S || null;
+  return gameOf(state.room)?.S || null;
+}
+
+function slotsOf(key, S) {
+  const n = E.levelOf(S.level).slots;
+  const p = state[key].slice(0, n);
+  while (p.length < n) p.push(null);
+  return p;
+}
+
+// 次に色が入る場所（選んだ場所が空いていればそこ。そうでなければ左の空いた場所。なければ -1）
+function targetSlot(key, p) {
+  const c = state.cursor[key];
+  if (Number.isInteger(c) && c >= 0 && c < p.length && !p[c]) return c;
+  return p.findIndex((x) => !x);
+}
+
+// 色を場所に置く。同じ色なしのゲームでは、ほかの場所にある同じ色をどける
+function placeColor(key, S, at, id) {
+  const p = slotsOf(key, S);
+  if (at < 0 || at >= p.length) return false;
+  if (!S.dup) p.forEach((x, i) => { if (x === id && i !== at) p[i] = null; });
+  p[at] = id;
+  state[key] = p;
+  state.cursor[key] = null;
+  return true;
+}
+
+function popSlot(key, at) {
+  $(SLOT_BOX[key]).children[at]?.classList.add('is-new');
+}
+
+// 前の位置（left・top）から今の位置へすべらせる
+function slideFrom(node, from) {
+  if (!node || !from || reducedMotion() || !node.animate) return;
+  const r = node.getBoundingClientRect();
+  const dx = from.left - r.left;
+  const dy = from.top - r.top;
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+  node.animate(
+    [{ transform: 'translate(' + dx + 'px, ' + dy + 'px)', zIndex: 2 }, { transform: 'none', zIndex: 2 }],
+    { duration: 240, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.15)' },
+  );
+}
+
 function buildInput(slotsBox, palBox, okBtn, key, S, enabled) {
   const L = E.levelOf(S.level);
-  const pick = state[key].slice(0, L.slots);
-  while (pick.length < L.slots) pick.push(null);
-  const nextIdx = pick.findIndex((x) => !x);
+  const pick = slotsOf(key, S);
+  const target = targetSlot(key, pick);
   slotsBox.replaceChildren(...pick.map((id, i) => {
     const b = peg(id, 'button');
     b.type = 'button';
+    b.disabled = !enabled;
+    b.dataset.key = key;
+    b.dataset.slot = String(i);
     if (id) {
       b.setAttribute('aria-label', (i + 1) + 'つめ ' + colorOf(id).name + '（押すとけす）');
-      b.disabled = !enabled;
+      if (drag && drag.active && drag.key === key && drag.from === i) b.classList.add('is-dragging');
       b.addEventListener('click', () => {
-        const p = state[key].slice();
+        const p = slotsOf(key, S);
         p[i] = null;
         state[key] = p;
+        state.cursor[key] = i;
         rerender();
       });
     } else {
-      b.disabled = true;
-      b.setAttribute('aria-label', (i + 1) + 'つめ まだ');
-      if (i === nextIdx) b.classList.add('is-next');
+      b.setAttribute('aria-label', (i + 1) + 'つめ まだ' + (i === target ? '（次の色はここに入る）' : '（押すと、次の色がここに入る）'));
+      if (i === target) b.classList.add('is-next');
+      b.addEventListener('click', () => {
+        state.cursor[key] = i;
+        rerender();
+      });
     }
     return b;
   }));
@@ -1570,20 +1693,131 @@ function buildInput(slotsBox, palBox, okBtn, key, S, enabled) {
   palBox.replaceChildren(...E.palette(S.level).map((c) => {
     const b = peg(c.id, 'button');
     b.type = 'button';
-    b.disabled = !enabled || pick.includes(c.id) || filled >= L.slots;
+    b.dataset.key = key;
+    b.dataset.color = c.id;
+    b.disabled = !enabled || (!S.dup && pick.includes(c.id)) || filled >= L.slots;
     b.addEventListener('click', () => {
-      const p = state[key].slice(0, L.slots);
-      while (p.length < L.slots) p.push(null);
-      const at = p.findIndex((x) => !x);
-      if (at < 0 || p.includes(c.id)) return;
-      p[at] = c.id;
-      state[key] = p;
+      const p = slotsOf(key, S);
+      const at = targetSlot(key, p);
+      if (at < 0 || (!S.dup && p.includes(c.id))) return;
+      placeColor(key, S, at, c.id);
       rerender();
-      slotsBox.children[at]?.classList.add('is-new');
+      popSlot(key, at);
     });
     return b;
   }));
   okBtn.disabled = !enabled || filled < L.slots;
+}
+
+/* ── ドラッグで入れかえる ──
+   画面はルームの変化のたびに作りなおすので、ドラッグ中の印は要素ではなく番号で持ち、動き・はなす操作は window で受ける */
+let drag = null;             // { key, from: 場所の番号（下の色からなら -1）, color, id: pointerId, x0, y0, size, active, ghost }
+let suppressClickUntil = 0;  // ドラッグをはなした直後の click を通さない
+
+function slotIndexAt(key, x, y) {
+  let best = -1;
+  let bestD = Infinity;
+  Array.from($(SLOT_BOX[key]).children).forEach((node, i) => {
+    const r = node.getBoundingClientRect();
+    if (!r.width || node.disabled) return;
+    const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+    if (d < r.width * 0.85 && d < bestD) { best = i; bestD = d; }
+  });
+  return best;
+}
+
+function markOver(key, at) {
+  Array.from($(SLOT_BOX[key]).children).forEach((node, i) => node.classList.toggle('is-over', i === at));
+}
+
+function cancelDrag() {
+  if (!drag) return false;
+  const d = drag;
+  drag = null;
+  d.ghost?.remove();
+  document.body.classList.remove('is-dragging-peg');
+  return d.active;
+}
+
+document.addEventListener('pointerdown', (event) => {
+  if (drag || event.button > 0 || event.isPrimary === false) return;
+  const node = event.target instanceof Element ? event.target.closest('.hbw-slots .hbw-peg, .hbw-palette .hbw-peg') : null;
+  if (!node || node.disabled || node.classList.contains('hbw-peg--empty')) return;
+  const key = node.dataset.key;
+  if (!SLOT_BOX[key]) return;
+  const fromPalette = !!node.dataset.color;
+  // 下の色は、指ではドラッグしない（画面のスクロールを止めないため。指では、場所を押してから色を押す）
+  if (fromPalette && event.pointerType === 'touch') return;
+  const from = fromPalette ? -1 : Number(node.dataset.slot);
+  const color = fromPalette ? node.dataset.color : state[key][from];
+  if (!color) return;
+  drag = { key, from, color, id: event.pointerId, x0: event.clientX, y0: event.clientY, size: node.getBoundingClientRect().width, active: false, ghost: null };
+});
+
+window.addEventListener('pointermove', (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  if (!drag.active) {
+    if (Math.hypot(event.clientX - drag.x0, event.clientY - drag.y0) < DRAG_START_PX) return;
+    drag.active = true;
+    const ghost = peg(drag.color);
+    ghost.classList.add('hbw-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.setProperty('--hbw-peg', drag.size + 'px');
+    document.body.append(ghost);
+    document.body.classList.add('is-dragging-peg');
+    drag.ghost = ghost;
+    if (drag.from >= 0) $(SLOT_BOX[drag.key]).children[drag.from]?.classList.add('is-dragging');
+  }
+  drag.ghost.style.transform = 'translate(' + (event.clientX - drag.size / 2) + 'px, ' + (event.clientY - drag.size / 2) + 'px) scale(1.12)';
+  markOver(drag.key, slotIndexAt(drag.key, event.clientX, event.clientY));
+});
+
+window.addEventListener('pointerup', (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  const d = drag;
+  if (!cancelDrag()) return;   // 動かしていなければ、ふつうの click にまかせる
+  suppressClickUntil = performance.now() + 400;
+  dropPeg(d, event.clientX, event.clientY);
+});
+
+window.addEventListener('pointercancel', (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  if (cancelDrag()) rerender();
+});
+
+document.addEventListener('click', (event) => {
+  if (performance.now() >= suppressClickUntil) return;
+  suppressClickUntil = 0;
+  event.stopPropagation();
+  event.preventDefault();
+}, true);
+
+function dropPeg(d, x, y) {
+  const S = currentS();
+  const box = $(SLOT_BOX[d.key]);
+  const to = S && !state.sending && !box.closest('[hidden]') ? slotIndexAt(d.key, x, y) : -1;
+  const p = S ? slotsOf(d.key, S) : [];
+  // 置けないとき（場所の外・番が変わって中身が変わった）は、元のまま描きなおす
+  if (to < 0 || (d.from >= 0 && (p[d.from] !== d.color || to === d.from))) {
+    rerender();
+    return;
+  }
+  const hand = { left: x - d.size / 2, top: y - d.size / 2 };
+  if (d.from >= 0) {
+    const toRect = box.children[to].getBoundingClientRect();
+    const moved = p[to];
+    p[d.from] = moved;
+    p[to] = d.color;
+    state[d.key] = p;
+    state.cursor[d.key] = null;
+    rerender();
+    // 入れかわった色は、元の場所からすべってくる
+    if (moved) slideFrom(box.children[d.from], toRect);
+  } else {
+    placeColor(d.key, S, to, d.color);
+    rerender();
+  }
+  slideFrom(box.children[to], hand);
 }
 
 function fullPick(p, S) {
@@ -1679,7 +1913,7 @@ $('btnLocalStart').addEventListener('click', startLocal);
 $('btnSetupBlind').addEventListener('click', async () => {
   const V = viewModel();
   if (state.role !== 'host' || V.me < 0) return;
-  await sendRoom('secret', V.me, E.randomCode(V.S.level));
+  await sendRoom('secret', V.me, E.randomCode(V.S.level, null, V.S.dup));
 });
 $('btnMineToggle').addEventListener('click', () => {
   const V = viewModel();
@@ -1688,8 +1922,13 @@ $('btnMineToggle').addEventListener('click', () => {
 });
 $('btnSetupRandom').addEventListener('click', () => {
   const V = viewModel();
-  state.secretPick = E.randomCode(V.S.level);
+  state.secretPick = E.randomCode(V.S.level, null, V.S.dup);
+  state.cursor.secretPick = null;
   rerender();
+  Array.from($('setupSlots').children).forEach((node, i) => {
+    node.style.setProperty('--i', String(i));
+    node.classList.add('is-new', 'is-seq');
+  });
 });
 $('btnSetupOk').addEventListener('click', async () => {
   if (state.role === 'local') return;
@@ -1698,7 +1937,7 @@ $('btnSetupOk').addEventListener('click', async () => {
   if (!code || V.me < 0) return;
   await sendRoom('secret', V.me, code);
 });
-$('btnGuessClear').addEventListener('click', () => { state.pick = []; rerender(); });
+$('btnGuessClear').addEventListener('click', () => { state.pick = []; state.cursor.pick = null; rerender(); });
 $('btnGuessOk').addEventListener('click', async () => {
   const V = viewModel();
   const code = fullPick(state.pick, V.S);
@@ -1725,7 +1964,7 @@ $('btnReset').addEventListener('click', () => {
   if (state.role === 'local') {
     const S = state.local.S;
     if (S.phase !== 'end' && S.log.length && !window.confirm('最初からやりなおす？')) return;
-    state.local.S = E.create({ mode: S.mode, level: S.level, n: S.n, autoSecret: true, round: S.round - 1 });
+    state.local.S = E.create({ mode: S.mode, level: S.level, dup: S.dup, n: S.n, autoSecret: true, round: S.round - 1 });
     resetBoxes();
     saveLocal();
     window.RoomkStats?.count('local-start');
@@ -1750,7 +1989,7 @@ $('btnRelobby').addEventListener('click', () => {
   if (state.role === 'local') {
     const S = state.local.S;
     // 人数は、みんなで対戦で遊んでいたときだけ引き継ぐ（2人で対戦のあとに切りかえても、前の人数のまま）
-    state.localSet = { mode: S.mode, level: S.level, n: S.mode === 'party' ? S.n : state.localSet.n };
+    state.localSet = { mode: S.mode, level: S.level, dup: S.dup, n: S.mode === 'party' ? S.n : state.localSet.n };
     clearLocal();
     state.local = null;
     state.role = null;

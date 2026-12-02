@@ -259,11 +259,11 @@ const SLIDES = [
   /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'かくれた<span class="hl">色のならび</span>を、<br>ヒントで当てよう',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">visibility_off</span></div><div><div class="row__t">色のならびが、かくれている</div><div class="row__d">同じ色は使われていないよ</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">visibility_off</span></div><div><div class="row__t">色のならびが、かくれている</div><div class="row__d">ふつうは、同じ色は使われていないよ</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">palette</span></div><div><div class="row__t">自分の番に、色をならべて予想する</div><div class="row__d">予想するたびに、ヒントがわかる</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">emoji_events</span></div><div><div class="row__t">先にぜんぶそろえた人の勝ち</div><div class="row__d">遊ばない人も、自分の画面で予想とヒントを見られるよ</div></div></div>
     </div>`,
-    note:'ヒット&ブローは、かくれた色のならびを当てるゲーム。答えには、同じ色は使われていないよ。\n自分の番に色をならべて予想すると、ヒントがわかる。\n先にぜんぶそろえた人の勝ち！ 遊ばない人も、自分の画面で予想とヒントを見られるよ。' },
+    note:'ヒット&ブローは、かくれた色のならびを当てるゲーム。答えには、ふつうは同じ色は使われていないよ（ホストが「同じ色」を「あり」にしたときだけ、入ることがある）。\n自分の番に色をならべて予想すると、ヒントがわかる。\n先にぜんぶそろえた人の勝ち！ 遊ばない人も、自分の画面で予想とヒントを見られるよ。' },
 
   /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'ヒントは<span class="hl">ヒット</span>と<span class="hl">ブロー</span>の数',
@@ -298,11 +298,11 @@ const SLIDES = [
   /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'色を押して、<span class="hl">ならべて</span>聞く',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">色を押すと、左の空いている場所から入る</div><div class="row__d">もう使った色は押せないよ</div></div></div>
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">backspace</span></div><div><div class="row__t">ならべた色を押すと、その色をけせる</div><div class="row__d">「ぜんぶけす」で、はじめからならべなおせる</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">色を押すと、左の空いている場所から入る</div><div class="row__d">空いた場所を先に押すと、そこから置ける</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">backspace</span></div><div><div class="row__t">ならべた色を押すと、その色をけせる</div><div class="row__d">ドラッグしてほかの場所に重ねると、入れかわる</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">send</span></div><div><div class="row__t">そろったら「これで聞く」</div><div class="row__d">ヒントが出て、次の人の番になるよ</div></div></div>
     </div>`,
-    note:'自分の番になったら、色を押してならべよう。押した色は、左の空いている場所から入るよ。もう使った色は押せない。\nならべた色を押すと、その色をけせる。「ぜんぶけす」で、はじめからならべなおせるよ。\nそろったら「これで聞く」。ヒントが出て、次の人の番になるよ。' },
+    note:'自分の番になったら、色を押してならべよう。押した色は、左の空いている場所から入るよ。空いた場所を先に押すと、そこから置ける。\nならべた色を押すと、その色をけせる。ならべた色をドラッグしてほかの場所に重ねると、入れかわるよ。「ぜんぶけす」で、はじめからならべなおせる。\nそろったら「これで聞く」。ヒントが出て、次の人の番になるよ。' },
 
   /* 8 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'two players', num:'A',
     headline:'<span class="hl">2人で対戦</span><br>おたがいの答えを当て合う',
@@ -335,10 +335,10 @@ const SLIDES = [
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>どの色がヒットかはわかる？</div><div class="qa__a"><span class="qa__badge a">A</span>わからないよ。数だけがヒント。予想を変えながら考えよう。</div></div>
-      <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>同じ色を2回ならべられる？</div><div class="qa__a"><span class="qa__badge a">A</span>ならべられないよ。答えにも、同じ色は使われていない。</div></div>
+      <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>同じ色を2回ならべられる？</div><div class="qa__a"><span class="qa__badge a">A</span>ふつうは、ならべられないよ。答えにも、同じ色は使われていない。ホストが「同じ色」を「あり」にしたときだけ、ならべられる。</div></div>
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ほかの人の番のときは？</div><div class="qa__a"><span class="qa__badge a">A</span>色は押せないよ。出てくるヒントを見て、次の予想を考えておこう。</div></div>
     </div>`,
-    note:'よくある質問だよ\nQ. どの色がヒットかはわかる？→ A. わからないよ。数だけがヒント。\nQ. 同じ色を2回ならべられる？→ A. ならべられないよ。答えにも、同じ色は使われていない。\nQ. ほかの人の番のときは？→ A. 色は押せないよ。出てくるヒントを見て、次の予想を考えておこう。' },
+    note:'よくある質問だよ\nQ. どの色がヒットかはわかる？→ A. わからないよ。数だけがヒント。\nQ. 同じ色を2回ならべられる？→ A. ふつうは、ならべられないよ。答えにも、同じ色は使われていない。ホストが「同じ色」を「あり」にしたときだけ、ならべられる。\nQ. ほかの人の番のときは？→ A. 色は押せないよ。出てくるヒントを見て、次の予想を考えておこう。' },
 
   /* 12 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
