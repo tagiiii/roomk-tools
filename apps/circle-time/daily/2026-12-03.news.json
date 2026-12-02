@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-03",
+  "items": [
+    {
+      "title": "天の川の新しい地図、20億をこえる星",
+      "text": "ヨーロッパ宇宙機関（ESA）が12月2日、宇宙望遠鏡「ガイア」が集めた新しいデータを公開しました。わたしたちの天の川銀河にある20億をこえる星などの位置や動きがわかる、これまでで一番くわしい地図です。",
+      "ask": "宇宙で行ってみたい場所はある？",
+      "source": "ESA",
+      "url": "https://www.cosmos.esa.int/web/gaia/news-2026",
+      "on": "12月2日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Gaia_Milky_Way_star_density_map_2015-07-03.png/960px-Gaia_Milky_Way_star_density_map_2015-07-03.png", "credit": "ESA/Gaia. this image was prepared by ほか", "license": "CC BY-SA 3.0 igo" }
+    },
+    {
+      "title": "函館で巨大ツリーが点灯",
+      "text": "北海道函館市の冬のイベント「はこだてクリスマスファンタジー」が12月1日に始まりました。赤レンガ倉庫の前の海に、高さ20メートルをこえるツリーが浮かび、明かりがともりました。12月25日まで続きます。",
+      "ask": "冬になると楽しみなことは？",
+      "source": "NHK",
+      "url": "https://news.web.nhk/newsweb/na/nd-20261201de84617",
+      "on": "12月1日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Tree_of_Hakodate_Christmas_Fantasy_in_sunset_time.jpg/960px-Tree_of_Hakodate_Christmas_Fantasy_in_sunset_time.jpg", "credit": "掬茶", "license": "CC BY-SA 4.0" }
+    },
+    {
+      "title": "神戸どうぶつ王国にトナカイがやってきた",
+      "text": "神戸市中央区の神戸どうぶつ王国で、12月1日からトナカイの公開が始まりました。ふだんは栃木県の動物園でくらしているトナカイで、毎年クリスマスの時期に神戸へやってきます。",
+      "ask": "サンタのそりをひくなら、どの動物がいい？",
+      "source": "NHK",
+      "url": "https://news.web.nhk/newsweb/na/nd-20261201de84449",
+      "on": "12月1日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Reindeer_Torkilst%C3%B6ten_2012b.jpg/960px-Reindeer_Torkilst%C3%B6ten_2012b.jpg", "credit": "Arild Vågen", "license": "CC BY-SA 3.0" }
+    }
+  ]
+}
