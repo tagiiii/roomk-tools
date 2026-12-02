@@ -97,6 +97,18 @@
   .lv{ display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-top:28px; }
   .lv__c{ background:var(--white); border:1.5px solid var(--line); border-radius:16px; padding:18px; text-align:center; }
   .lv__t{ font-size:26px; font-weight:900; color:var(--ink); } .lv__d{ font-size:20px; color:var(--ink-soft); margin-top:6px; }
+  /* 色をならべる場所の見本（空いた場所・次に入る場所・矢印） */
+  .pg.e{ background:#EFE3CC; box-shadow:inset 0 3px 4px rgba(0,0,0,.12); outline:4px dashed #D2C2A4; outline-offset:-4px; }
+  .pg.e.nx{ background:#F5E6D3; outline-color:#8A4A10; }
+  .pg.lift{ transform:translateY(-6px) scale(1.06); box-shadow:inset 0 -5px 0 rgba(0,0,0,.18), 0 10px 16px rgba(0,0,0,.25); }
+  .demo{ display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:6px; }
+  .demo__arrow{ font-size:40px !important; color:var(--acc) !important; margin:0 !important; }
+  .demo__tap{ display:flex; align-items:center; gap:8px; font-size:19px; font-weight:900; color:var(--acc); }
+  .demo__tap .material-symbols-rounded{ font-size:26px; color:var(--acc); margin:0; }
+  .cols .panel .row__d{ margin-top:auto; text-align:center; }
+  .setting{ display:flex; align-items:center; justify-content:center; gap:18px; margin-top:22px; font-size:23px; font-weight:900; color:var(--ink); }
+  .setting__opt{ padding:10px 26px; border-radius:12px; border:1.5px solid var(--line); background:var(--white); color:var(--ink-soft); }
+  .setting__opt.on{ border:3px solid var(--acc); background:var(--acc-tint); color:var(--ink); }
   .legend{ display:flex; gap:34px; justify-content:center; font-size:23px; font-weight:900; color:var(--ink); margin-top:22px; }
   .legend span{ display:inline-flex; align-items:center; gap:10px; }
   /* Q&A */
@@ -233,8 +245,10 @@ const COL = {
   red:['#D64545','favorite',0,'赤'], blue:['#2F78C8','water_drop',0,'青'], yellow:['#F2C230','star',1,'黄'], green:['#3A9A55','eco',0,'緑'],
   purple:['#8A5CC4','diamond',0,'紫'], orange:['#E8812B','circle',0,'オレンジ'], pink:['#F08CB4','local_florist',1,'ピンク'], brown:['#8B5E3C','square',0,'茶'],
 };
-function pg(id, size){
+function pg(id, size, extra){
   const st = size ? `--p:${size}px;` : '';
+  if (extra) return pg(id, size).replace('class="pg', `class="pg ${extra}`);
+  if (id === 'e' || id === 'nx') return `<span class="pg e${id === 'nx' ? ' nx' : ''}" style="${st}"></span>`;
   if (id === '?') return `<span class="pg q" style="${st}"><span class="material-symbols-rounded">question_mark</span></span>`;
   const c = COL[id];
   return `<span class="pg${c[2] ? ' dk' : ''}" style="--c:${c[0]};${st}"><span class="material-symbols-rounded">${c[1]}</span></span>`;
@@ -298,13 +312,51 @@ const SLIDES = [
   /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'色を押して、<span class="hl">ならべて</span>聞く',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">色を押すと、左の空いている場所から入る</div><div class="row__d">空いた場所を先に押すと、そこから置ける</div></div></div>
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">backspace</span></div><div><div class="row__t">ならべた色を押すと、その色をけせる</div><div class="row__d">ドラッグしてほかの場所に重ねると、入れかわる</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">色を押すと、左の空いている場所から入る</div><div class="row__d">同じ色なしのときは、もう使った色は押せないよ</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">backspace</span></div><div><div class="row__t">ならべた色を押すと、その色をけせる</div><div class="row__d">「ぜんぶけす」で、はじめからならべなおせる</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">send</span></div><div><div class="row__t">そろったら「これで聞く」</div><div class="row__d">ヒントが出て、次の人の番になるよ</div></div></div>
     </div>`,
-    note:'自分の番になったら、色を押してならべよう。押した色は、左の空いている場所から入るよ。空いた場所を先に押すと、そこから置ける。\nならべた色を押すと、その色をけせる。ならべた色をドラッグしてほかの場所に重ねると、入れかわるよ。「ぜんぶけす」で、はじめからならべなおせる。\nそろったら「これで聞く」。ヒントが出て、次の人の番になるよ。' },
+    note:'自分の番になったら、色を押してならべよう。押した色は、左の空いている場所から入るよ。同じ色なしのときは、もう使った色は押せない。\nならべた色を押すと、その色をけせる。「ぜんぶけす」で、はじめからならべなおせるよ。\nそろったら「これで聞く」。ヒントが出て、次の人の番になるよ。' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'two players', num:'A',
+  /* 8 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'5',
+    headline:'置く<span class="hl">場所を選べる</span>・<span class="hl">入れかえられる</span>',
+    body:`<div class="cols">
+      <div class="panel">
+        <div class="role-row"><span class="material-symbols-rounded">ads_click</span><div><b>空いた場所を押すと、そこから置ける</b></div></div>
+        <div class="demo">
+          <div class="pgrow">${pg('e', 60)}${pg('e', 60)}${pg('nx', 60)}${pg('e', 60)}</div>
+          <div class="demo__tap"><span class="material-symbols-rounded">touch_app</span>3つめを押してから、赤を押す</div>
+          <span class="material-symbols-rounded demo__arrow">arrow_downward</span>
+          <div class="pgrow">${pg('nx', 60)}${pg('e', 60)}${pg('red', 60)}${pg('e', 60)}</div>
+        </div>
+        <div class="row__d">場所がわかった色から、先に置けるよ</div>
+      </div>
+      <div class="panel">
+        <div class="role-row"><span class="material-symbols-rounded">swap_horiz</span><div><b>ドラッグして重ねると、入れかわる</b></div></div>
+        <div class="demo">
+          <div class="pgrow">${pg('red', 60, 'lift')}${pg('blue', 60)}${pg('yellow', 60)}${pg('e', 60)}</div>
+          <div class="demo__tap"><span class="material-symbols-rounded">drag_pan</span>赤を、青の上に重ねる</div>
+          <span class="material-symbols-rounded demo__arrow">arrow_downward</span>
+          <div class="pgrow">${pg('blue', 60)}${pg('red', 60)}${pg('yellow', 60)}${pg('e', 60)}</div>
+        </div>
+        <div class="row__d">空いた場所に重ねると、そこへ移るよ</div>
+      </div>
+    </div>`,
+    note:'色を置く場所は、選べるよ。\n空いた場所を押すと、次の色はそこに入る。たとえば、3つめを押してから赤を押すと、赤は3つめに入るよ。場所がわかった色から、先に置けるね。\nならべた色は、ドラッグしてほかの場所に重ねると、入れかわる。空いた場所に重ねると、そこへ移るよ。' },
+
+  /* 9 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'6',
+    headline:'ホストが選べる「<span class="hl">同じ色あり</span>」',
+    body:`<div class="rows">
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">tune</span></div><div><div class="row__t">「あり」にすると、答えに同じ色が入ることがある</div><div class="row__d">入らないこともあるよ。予想にも、同じ色をならべられる。はじめは「なし」</div></div></div>
+    </div>
+    <div class="setting"><span>同じ色</span><span class="setting__opt">なし</span><span class="setting__opt on">あり</span></div>
+    <div class="tries" style="margin-top:20px">
+      <div class="try"><div class="try__lab">答え</div>${row(['red','blue','yellow'])}<div class="try__res" style="font-size:20px;color:var(--ink-soft)">（説明のために見せているよ）</div></div>
+      ${tryRow('予想', ['red','red','green'], 1, 0, '赤のヒントは1つまで')}
+    </div>`,
+    note:'「同じ色」は、ホストが待合室で選べるよ（1台の画面では、はじめる前の画面で選ぶ）。はじめは「なし」。\n「あり」にすると、答えに同じ色が入ることがある。入らないこともあるよ。予想にも、同じ色をならべられる。\nヒントの数え方に気をつけてね。答えに赤が1つなら、赤を2つならべても、赤のヒントは1つまで。この例だと、1つめの赤がヒットで、2つめの赤は数えないので、ヒット1・ブロー0になるよ。' },
+
+  /* 10 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'two players', num:'A',
     headline:'<span class="hl">2人で対戦</span><br>おたがいの答えを当て合う',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">lock</span></div><div><div class="row__t">はじめに、相手に当ててもらう答えを決める</div><div class="row__d">色をならべて「これにする」。「おまかせ」でも決められる</div></div></div>
@@ -313,7 +365,7 @@ const SLIDES = [
     </div>`,
     note:'2人で対戦は、おたがいの答えを当て合うあそびかた。\nはじめに、相手に当ててもらう答えを決めるよ。色をならべて「これにする」。「おまかせ」でも決められる。\nそれから、相手の答えを交互に当てていく。先にそろえた人の勝ち！\n先の番の人が当てたら、後の人にもう1回だけ番があるよ。後の人も当てたら、引き分け。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'everyone', num:'B',
+  /* 11 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'everyone', num:'B',
     headline:'<span class="hl">みんなで対戦</span><br>コンピューターの答えを順番に',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">smart_toy</span></div><div><div class="row__t">答えはコンピューターがかくす</div><div class="row__d">2〜6人で遊べるよ</div></div></div>
@@ -322,7 +374,7 @@ const SLIDES = [
     </div>`,
     note:'みんなで対戦は、コンピューターがかくした答えを、順番に当てるあそびかた。2人から6人で遊べるよ。\nみんなの予想とヒントは全員に見えるから、ほかの人のヒントも手がかりになる。\n最初にそろえた人の勝ち！' },
 
-  /* 10 */ { type:'content', accent:'teal', section:'はじめかた', sectionEn:'how to join',
+  /* 12 */ { type:'content', accent:'teal', section:'はじめかた', sectionEn:'how to join',
     headline:'名前 → ルームコード →<br>「参加する」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">名前、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -331,7 +383,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、名前、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクから開いたときは、ルームコードは入っているので名前だけ入れてね。スマホやタブレットの人は、QR コードを読み取ってもOK。\nだれが遊んで、だれが見るかは、ホストが決めるよ。端末がない人は、ホストが名前を足して、代わりに押すよ。\n1台の画面でみんなで遊ぶときは、ならべたい色を声かチャットで教えてね。' },
 
-  /* 11 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 13 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>どの色がヒットかはわかる？</div><div class="qa__a"><span class="qa__badge a">A</span>わからないよ。数だけがヒント。予想を変えながら考えよう。</div></div>
@@ -340,19 +392,19 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. どの色がヒットかはわかる？→ A. わからないよ。数だけがヒント。\nQ. 同じ色を2回ならべられる？→ A. ふつうは、ならべられないよ。答えにも、同じ色は使われていない。ホストが「同じ色」を「あり」にしたときだけ、ならべられる。\nQ. ほかの人の番のときは？→ A. 色は押せないよ。出てくるヒントを見て、次の予想を考えておこう。' },
 
-  /* 12 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 14 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 13 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 15 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'遊んでみたい人〜？\n「①遊びたい」「②見ていたい」「③その他」を、チャットで教えてね！' },
 
-  /* 14 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'色をならべて、当てよう！',
     note:'それでは、ヒット&ブロースタート！\nルームに入る人は、まずはルームに参加してね。わからなくなったら、いつでも聞いてね' },
 
-  /* 15 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 17 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nおつかれさま。最後にひとことずつ、ふりかえってみよう。' },
 ];
