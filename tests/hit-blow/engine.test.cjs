@@ -46,6 +46,47 @@ for (let k = 0; k < 30000; k++) E.randomCode('hard').forEach((x) => { freq[x] = 
 const fv = Object.values(freq);
 check('C6 くじの色の偏りが小さい', fv.length === 8 && Math.max(...fv) / Math.min(...fv) < 1.1, freq);
 
+// ── 同じ色あり ──
+check('D1 同じ色ありなら、同じ色をならべられる', E.validCode(['red', 'red', 'blue'], 'easy', true) && !E.validCode(['red', 'red', 'blue'], 'easy', false));
+check('D2 答えに1つ・予想に2つ（1つはヒット）→ ヒット1・ブロー0', eq(E.judge(['red', 'blue', 'yellow'], ['red', 'red', 'green']), { hit: 1, blow: 0 }));
+check('D3 答えに1つ・予想に2つ（場所ちがい）→ ブロー1', eq(E.judge(['blue', 'yellow', 'red'], ['red', 'red', 'green']), { hit: 0, blow: 1 }));
+check('D4 答えに2つ・予想に1つ（場所ちがい）→ ブロー1', eq(E.judge(['red', 'red', 'blue', 'green'], ['yellow', 'purple', 'red', 'orange']), { hit: 0, blow: 1 }));
+check('D5 答えに2つ・予想に2つ（1つヒット・1つ場所ちがい）', eq(E.judge(['red', 'red', 'blue', 'green'], ['red', 'yellow', 'red', 'purple']), { hit: 1, blow: 1 }));
+check('D6 ぜんぶ同じ色でも当たり', eq(E.judge(['red', 'red', 'red'], ['red', 'red', 'red']), { hit: 3, blow: 0 }));
+// でたらめに照合: ヒットは同じ場所の数、ヒット＋ブローは色ごとの少ないほうの合計、入れかえても同じ
+let dupOk = true;
+let dupSeen = false;
+let dupShape = true;
+for (let k = 0; k < 20000; k++) {
+  const level = ['easy', 'normal', 'hard'][k % 3];
+  const s2 = E.randomCode(level, null, true);
+  const g2 = E.randomCode(level, null, true);
+  if (!E.validCode(s2, level, true)) dupShape = false;
+  if (new Set(s2).size < s2.length) dupSeen = true;
+  const r = E.judge(s2, g2);
+  const r2 = E.judge(g2, s2);
+  const same = g2.filter((x, i) => s2[i] === x).length;
+  let both = 0;
+  ids(level).forEach((c) => { both += Math.min(s2.filter((x) => x === c).length, g2.filter((x) => x === c).length); });
+  if (r.hit !== same || r.hit + r.blow !== both || r.blow < 0 || !eq(r, r2)) { dupOk = false; break; }
+}
+check('D7 でたらめ2万回で数え方が合う（同じ色あり）', dupOk);
+check('D8 同じ色ありのくじは正しい形で、同じ色が入ることがある', dupShape && dupSeen);
+let SD = E.create({ mode: 'party', level: 'easy', n: 2, dup: true });
+check('D9 同じ色ありのゲームは dup を持つ・ふつうは持たない', SD.dup === true && E.create({ mode: 'party', level: 'easy', n: 2 }).dup === false);
+SD.secrets = [['red', 'red', 'blue']];
+SD = E.guess(SD, 0, ['blue', 'blue', 'red']);
+check('D10 同じ色の予想を出せる', SD.log.length === 1 && SD.log[0].hit === 0 && SD.log[0].blow === 2, SD.log);
+const SDn = E.normalize(JSON.parse(JSON.stringify(SD)));
+check('D11 保存先から読んでも同じ色の答え・予想が残る', !!SDn && SDn.dup === true && eq(SDn.secrets[0], ['red', 'red', 'blue']) && SDn.log.length === 1);
+const SDx = JSON.parse(JSON.stringify(SD));
+delete SDx.dup;
+check('D12 dup のないゲームに同じ色の答えがあれば、壊れた値として読まない', E.normalize(SDx) === null);
+let DD = E.create({ mode: 'duel', level: 'easy', n: 2, dup: true });
+DD = E.setSecret(DD, 0, ['red', 'red', 'red']);
+check('D13 2人で対戦の答えにも同じ色を使える', eq(DD.secrets[0], ['red', 'red', 'red']));
+check('D14 同じ色なしでは使えない', E.setSecret(E.create({ mode: 'duel', level: 'easy', n: 2 }), 0, ['red', 'red', 'red']).secrets[0] === null);
+
 // ── みんなで対戦 ──
 let S = E.create({ mode: 'party', level: 'easy', n: 3 });
 const sec = S.secrets[0];

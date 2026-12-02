@@ -68,7 +68,7 @@ let browser;
 const clients = [];
 async function launch() { browser = await chromium.launch({ channel: 'chrome' }); return browser; }
 async function newContext(label, opts = {}) {
-  const context = await browser.newContext({ viewport: opts.viewport || { width: 1100, height: 900 } });
+  const context = await browser.newContext({ viewport: opts.viewport || { width: 1100, height: 900 }, ...(opts.touch ? { hasTouch: true, isMobile: true } : {}) });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
   await context.route('**/*', (route) => {
     const host = new URL(route.request().url()).hostname;
