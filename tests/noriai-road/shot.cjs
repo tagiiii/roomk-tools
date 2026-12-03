@@ -9,6 +9,8 @@
 // 2026-11-19、ステージ14「細い橋」の場面にした: 「1人まで」の橋の上に2番、手前で待つ1番（「待って」）と3番、
 // わたり終えた4番。時計は「タイム 0:48」（位置・時間・カメラは撮影用。撮る間だけ動きを止める。
 // 説明スライドの3枚目は、この画像を正方形に左から切って出すので、場面が左の約15マスに入るようカメラを置く）
+// 2026-12-03、ステージ17「運べるブロック」の場面にした: 台の上に1番、ブロックを頭の上に持って歩く2番、
+// かべの手前に置いたブロック2つ（1段目の上で3番が「待って」）、かべの上の4番（「いいね」）。時計は「タイム 1:12」
 // → $NR_WORK/out/thumb-raw.png（上の行からステージの枠の下まで）
 const L = require('./lib.cjs');
 const path = require('path');
@@ -22,28 +24,34 @@ const path = require('path');
     await c.page.click('#btnGoLocal');
     await L.waitScreen(c, 'local');
     await c.page.click('#localCountSeg .nr-seg__btn:nth-child(3)'); // 4人
-    await c.page.click('#localStageSeg .nr-seg__btn:nth-child(14)');
+    await c.page.click('#localStageSeg .nr-seg__btn:nth-child(17)');
     await c.page.check('#localTimer'); // タイムアタック
     await c.page.click('#btnLocalStart');
     await L.waitScreen(c, 'game');
     const place = (s, E) => {
       const w = s.world;
-      const br = w.plats[0]; // 1人までの細い橋
-      // 2番が橋の上、1番・3番は手前で待つ、4番はわたり終えた
-      const at = [[br.x - 1.6, 10 - E.PH, 1], [br.x + 2.6, br.y - E.PH, 1], [br.x - 2.7, 10 - E.PH, 1], [br.x + br.w + 1.0, 10 - E.PH, -1]];
+      const blk = w.boxes.filter((b) => b.carry).slice(0, 3); // はじめの区間の運べるブロック
+      const o = Math.round(blk[0].x0 - 3.1); // 区間のはじめ
+      // 1段目のブロックはかべの2マス手前、2段目の下はかべのとなり。のこりの1つは2番が運んでいる
+      const setBox = (b, x, y, holder) => { b.x = x; b.y = y; b.vx = 0; b.vy = 0; b.holder = holder; b.ground = null; };
+      setBox(blk[0], o + 11, 9, 0);
+      setBox(blk[1], o + 12, 9, 0);
+      // 1番は台の上、2番はブロックを持って歩く、3番は1段目の上で待つ、4番はかべの上
+      const at = [[o + 4.6, 8 - E.PH, 1], [o + 8.6, 10 - E.PH, 1], [o + 11.05, 9 - E.PH, 1], [o + 14.4, 7 - E.PH, -1]];
       w.players.forEach((p, i) => { p.x = at[i][0]; p.y = at[i][1]; p.vx = 0; p.vy = 0; p.ground = null; p.face = at[i][2]; });
-      br.riders = 1;
+      const q = w.players[1];
+      setBox(blk[2], q.x + E.PW / 2 - 0.5, q.y - 1 - 0.02, 2);
       // 撮る間だけ、動きを止める（描くのは続ける）
       E.stepLocal = () => {};
       // カメラは撮影用に決める: 説明スライドは画像を正方形に左から切って出すので、場面を左の約15マスに入れる
-      const camL = br.x - 4.2;
+      const camL = o + 1.2;
       E.camLeft = () => camL;
       s.camX = camL;
       return 1;
     };
     await L.st(c, place);
     await c.page.waitForTimeout(1500);
-    await L.st(c, (s) => { s.says[1] = { text: '待って', until: performance.now() + 60000 }; s.local.t0 = performance.now() - 48300; return 1; });
+    await L.st(c, (s) => { s.says[3] = { text: '待って', until: performance.now() + 60000 }; s.says[4] = { text: 'いいね', until: performance.now() + 60000 }; s.local.t0 = performance.now() - 71500; return 1; });
     await c.page.evaluate(() => {
       // 右下の「？」とフィードバックのボタンは撮影時だけ隠す（body の howto-has-fab は残す）
       document.querySelectorAll('[class*="fab"]').forEach((n) => { if (n !== document.body && n !== document.documentElement) n.style.visibility = 'hidden'; });
