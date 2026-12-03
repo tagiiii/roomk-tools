@@ -3,6 +3,10 @@
 
 ## 手順
 
+0. 先に、前の回で PR を作った分を片づける。`requests` の `status == "approved"` で `pr` があるものを、`gh pr view` で見る。
+   PR が `MERGED` で、そのあとの GitHub Pages の公開（`gh run list`）が成功していたら、`ArtifactData` の `update` で `{ status: "done", updatedAt }` を書く（`if_version` を付ける。画面の表示は「完了」）。
+   `reply` が公開前の内容のまま（あとから足した PR がある、など）なら、出したものと確かめた結果に合わせて同じ `update` で直す。
+   まだマージされていない PR・閉じられた PR はそのままにして、報告に書く
 1. `ArtifactData` の `query` で `requests` から `status == "approved"` を読み、`pr` が無いものを `at` の古い順に並べる。無ければ「直すものはありません」と報告して終わる。一度に最大3件
 2. 1件ごとに:
    1. `AGENTS.md`、対象アプリの `apps/{app}/AGENTS.md`、`docs/development/ui.md` を読む
@@ -16,7 +20,8 @@
    7. `ArtifactData` の `update` で `requests/{id}` に `{ pr: <PRのURL>, reply: <直した内容と確認結果を2〜3文>, updatedAt: <今の ms> }` を書く（`if_version` を付ける）
 3. 直せない・あいまい・対象外（同期や切断に関わる／`apps/shared/**` が要る／お題・方針の中身）のときは、直さずに
    `{ status: "hold", reply: "<理由と、オーナーに確認したいこと>", updatedAt }` を書いて次へ
-4. 報告: 件ごとに PR のリンクと一言。`main` へは push しない。マージはオーナー
+4. 報告: 件ごとに PR のリンクと一言。手順0で「完了」にした分も書く。`main` へは push しない。マージはオーナー
+5. 同じセッションのうちにオーナーがマージした（または、マージを頼まれてマージした）ときは、次の回を待たずに、公開の成功を確かめてから手順0と同じように「完了」にする
 
 ## 守ること
 
