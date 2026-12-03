@@ -1,7 +1,7 @@
 # ことばひろい — グレーに足す言葉の候補（2026-12-03）
 
 作成: 2026-12-03 ／ 元の候補表: [moji-erabi-puzzles-2026-11-25.md](moji-erabi-puzzles-2026-11-25.md)・[kotoba-hiroi-puzzles-2026-12-02.md](kotoba-hiroi-puzzles-2026-12-02.md)
-ステータス: **オーナーの選定待ち**
+ステータス: **2026-12-03 オーナーが◎の26語と、外す言葉の4つを採用**（`apps/kotoba-hiroi/data.js` に入れた・PR #444）。△の8語は入れていない
 
 ## きっかけ
 
