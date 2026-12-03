@@ -506,9 +506,10 @@ test('10人: 頭の上に積み重なっても、リフトの人数に数える'
 const STAGE = Object.fromEntries(E.STAGES.map((st, i) => [st.name, i]));
 const GROUND = 10 - E.PH;
 
-test('ステージは14こ', () => {
-  assert.strictEqual(E.STAGES.length, 14);
-  for (const name of ['高い台', 'ばねでとぶ', '手分けの道', 'ひもと高い台', 'さいごの道', 'ひもでつながる長い道', 'いちばん長い道', 'しかけブロック', '細い橋']) assert(name in STAGE, name);
+test('ステージは19こ（さいごは、おまかせの道）', () => {
+  assert.strictEqual(E.STAGES.length, 19);
+  for (const name of ['高い台', 'ばねでとぶ', '手分けの道', 'ひもと高い台', 'さいごの道', 'ひもでつながる長い道', 'いちばん長い道', 'しかけブロック', '細い橋', 'つるべの床', '切りかえブロック', '運べるブロック', 'あかりの道', 'おまかせの道']) assert(name in STAGE, name);
+  assert(E.STAGES[E.STAGES.length - 1].random, 'さいごがおまかせの道');
 });
 test('むずかしい道（11・12）: これまでのステージで使った区間だけで、前より長い', () => {
   const old = E.STAGES.slice(0, 10);
@@ -727,7 +728,7 @@ test('シーソー: 箱は重さ2（押すのに2人）。最後の1人は、左
   assert(near(a.y, 7 - E.PH, 0.05), '段に上がれた y=' + a.y);
 });
 // 2026-11-19: 前は、上がった右のシーソーが左の床から遠く、箱を押した人のうち最後の1人が進めなかった
-const SEESAW_STAGES = E.STAGES.map((st, i) => (st.parts.some(([name]) => name === 'seesaw') ? i : -1)).filter((i) => i >= 0);
+const SEESAW_STAGES = E.STAGES.map((st, i) => ((st.parts || []).some(([name]) => name === 'seesaw') ? i : -1)).filter((i) => i >= 0);
 test('シーソー: 2人で押すと、箱は左のシーソーに乗って右が上がる', () => {
   for (const stage of SEESAW_STAGES) {
     const w = E.createWorld(stage, 2);
@@ -994,5 +995,178 @@ test('細い橋: 画面の下まで沈んだら、人数がへっても1秒ほ�
   assert(br.y >= keep - 0.01, '人数がへっても、すぐには戻らない y=' + br.y);
   run(w, 60 * 5);
   assert(near(br.y, 10), 'あとで戻る y=' + br.y);
+});
+
+/* ── 2026-12-03 新しいしかけ・おまかせの道 ── */
+const segOrigin = (w, name) => w.checkpoints[w.parts.findIndex((p) => p[0] === name)] - 0.6;
+test('つるべの床: 板に人が乗っている間だけ上がり、おりると下がる。上の板でも上がる', () => {
+  const w = E.createWorld(STAGE['つるべの床'], 2);
+  const o = segOrigin(w, 'pulley');
+  const pl = w.plats.find((p) => p.sw);
+  const [a, b] = w.players;
+  place(a, o + 4.5, 10 - E.PH);
+  place(b, o - 1, GROUND);
+  run(w, 90);
+  assert(near(pl.y, 10), '板にだれもいないと上がらない y=' + pl.y);
+  place(b, o + 1.1, GROUND);
+  run(w, 150);
+  assert(near(pl.y, 5), '下の板に乗ると上がる y=' + pl.y);
+  assert(near(a.y + E.PH, 5, 0.06), '床に乗った人もいっしょに上がる');
+  place(b, o - 1, GROUND);
+  run(w, 150);
+  assert(near(pl.y, 10), '板からおりると下がる y=' + pl.y);
+  place(b, o + 10.1, 5 - E.PH);
+  run(w, 150);
+  assert(near(pl.y, 5), '上の板でも上がる y=' + pl.y);
+});
+test('つるべの床: 5マスの台は、2人重なっても上がれない', () => {
+  const w = E.createWorld(STAGE['つるべの床'], 2);
+  const o = segOrigin(w, 'pulley');
+  assert(E.solidTile(w, o + 7, 5, 1) && !E.solidTile(w, o + 7, 4, 1), '台の上は y=5');
+  assert(2 * E.PH + E.JUMP_H < 5, '頭2つぶん＋ジャンプでもとどかない');
+});
+test('切りかえブロック: ふむたびに赤と青が入れかわる（おさえたままでは1回だけ）', () => {
+  const w = E.createWorld(STAGE['切りかえブロック'], 2);
+  const o = segOrigin(w, 'toggle');
+  const [a, b] = w.players;
+  place(b, o - 1, GROUND);
+  assert(E.solidTile(w, o + 4, 9, 1) && !E.solidTile(w, o + 7, 9, 1), 'はじめは赤が出ている');
+  place(a, o + 1.1, GROUND);
+  run(w, 60);
+  assert.strictEqual(w.tog, 1, 'ふむと入れかわる');
+  assert(!E.solidTile(w, o + 4, 9, 1) && E.solidTile(w, o + 7, 9, 1), '青が出て、赤が消える');
+  run(w, 60);
+  assert.strictEqual(w.tog, 1, 'おさえたままでは、もう入れかわらない');
+  place(a, o - 2, GROUND); run(w, 20);
+  place(a, o + 1.1, GROUND); run(w, 20);
+  assert.strictEqual(w.tog, 0, 'もう一度ふむと、もどる');
+  const w2 = E.createWorld(STAGE['切りかえブロック'], 2);
+  E.applySnapshot(w2, E.snapshot(w), false);
+  assert.strictEqual(w2.tog, 0);
+  w.tog = 1; E.applySnapshot(w2, E.snapshot(w), false);
+  assert.strictEqual(w2.tog, 1, 'ほかの端末にも伝わる');
+});
+test('切りかえブロック: かべは天井まであって、頭に乗ってもこえられない', () => {
+  const w = E.createWorld(STAGE['切りかえブロック'], 2);
+  const o = segOrigin(w, 'toggle');
+  for (let y = 0; y <= 9; y++) assert(E.solidTile(w, o + 4, y, 1), 'y=' + y);
+});
+test('運べるブロック: ひろうと頭の上に持ち、持っている間はジャンプできず、置くと目の前に落ちる', () => {
+  const w = E.createWorld(STAGE['運べるブロック'], 2);
+  const o = segOrigin(w, 'carry');
+  const blk = w.boxes.filter((b) => b.carry && b.x0 > o && b.x0 < o + 7);
+  assert.strictEqual(blk.length, 3);
+  const [a, b] = w.players;
+  place(b, o - 2, GROUND);
+  run(w, 10);
+  const top = blk[2];
+  place(a, top.x + 1.15, 8 - E.PH);
+  run(w, 10);
+  assert(E.pickable(w, a), 'となりのブロックはひろえる');
+  run(w, 3, () => [{ act: true }]);
+  assert.strictEqual(top.holder, 1, 'ひろった');
+  assert.strictEqual(E.holdingOf(w, 1), 'block');
+  const y0 = a.y;
+  run(w, 20, (f) => [{ jump: f < 10 }]);
+  assert(near(a.y, y0, 0.01), '持っている間はジャンプできない');
+  place(a, o + 6.3, 8 - E.PH); a.face = 1;
+  run(w, 5);
+  run(w, 3, () => [{ act: true }]);
+  run(w, 60);
+  assert(!top.holder, '置いた');
+  assert(near(top.x, o + 7) && near(top.y, 7), '台の上の目の前に置く x=' + (top.x - o) + ' y=' + top.y);
+  const s1 = E.snapshot(w);
+  const w2 = E.createWorld(STAGE['運べるブロック'], 2);
+  top.holder = 1;
+  E.applySnapshot(w2, E.snapshot(w), true);
+  assert.strictEqual(w2.boxes[w.boxes.indexOf(top)].holder, 1, '持ち主がほかの端末にも伝わる');
+  void s1;
+});
+test('運べるブロック: 参加者の画面（箱の動きを計算しない）でも、近くのブロックは「ひろう」になる', () => {
+  const w = E.createWorld(STAGE['運べるブロック'], 2);
+  const o = segOrigin(w, 'carry');
+  const blk = w.boxes.filter((b) => b.carry && b.x0 > o && b.x0 < o + 7);
+  run(w, 10);
+  const top = blk[2];
+  // 参加者の画面: ホストのワールドを受け取るだけ
+  const v = E.createWorld(STAGE['運べるブロック'], 2);
+  E.applySnapshot(v, JSON.parse(JSON.stringify(E.snapshot(w))), false);
+  const me = v.players[1];
+  place(me, top.x + 1.15, 8 - E.PH);
+  assert(E.pickable(v, me), '参加者の画面でも、となりのブロックはひろえる');
+  // 上にブロックが積まれていたら、参加者の画面でもひろえない
+  const k = w.boxes.indexOf(top), j = w.boxes.indexOf(blk[1]);
+  w.boxes[j].x = top.x; w.boxes[j].y = top.y - 1; w.boxes[j].vy = 0;
+  run(w, 5);
+  assert.strictEqual(w.boxes[j].ground, 'b' + k, '積んだ');
+  E.applySnapshot(v, JSON.parse(JSON.stringify(E.snapshot(w))), false);
+  assert(!E.pickable(v, me), '積まれたブロックは参加者の画面でもひろえない');
+  // ホストの読み込み直しでは覚えない（自分で計算しなおす）
+  E.applySnapshot(v, E.snapshot(w), true);
+  assert(v.boxes.every((b) => !b.rest));
+});
+
+test('運べるブロック: 積んだブロックの上にも置けて、階段になる。台はひとりでは上がれない', () => {
+  const w = E.createWorld(STAGE['運べるブロック'], 2);
+  const o = segOrigin(w, 'carry');
+  const blk = w.boxes.filter((b) => b.carry && b.x0 > o && b.x0 < o + 7);
+  const [a, b] = w.players;
+  place(b, o - 2, GROUND);
+  for (const k of [0, 1]) {
+    blk[k].holder = 1; blk[k].ground = null;
+    place(a, o + 11.2, GROUND); a.face = 1;
+    run(w, 5);
+    run(w, 3, () => [{ act: true }]);
+    run(w, 60);
+  }
+  assert(near(blk[0].x, o + 12) && near(blk[0].y, 9), '1つ目は足もと');
+  assert(near(blk[1].x, o + 12) && near(blk[1].y, 8), '2つ目は1つ目の上');
+  assert(!E.solidTile(w, o + 3, 9, 1) && E.solidTile(w, o + 3, 8, 1), '台は宙に浮いていて、下を通れる');
+  assert(E.PH + E.JUMP_H > 2 && E.JUMP_H < 2, '台（2マス）は頭からでないと上がれない');
+});
+test('あかりの道: ランプがあり（6人から2つ）、ふれると持つ。持ったままとびらに入ると、とびらの左に置いていく', () => {
+  const w = E.createWorld(STAGE['あかりの道'], 2);
+  assert(w.dark);
+  const lamps = w.items.filter((it) => it.kind === 'lamp');
+  assert.strictEqual(lamps.length, 1);
+  assert.strictEqual(E.createWorld(STAGE['あかりの道'], 6).items.filter((it) => it.kind === 'lamp').length, 2);
+  const [a, b] = w.players;
+  place(a, lamps[0].x - 0.2, GROUND);
+  run(w, 5);
+  assert.strictEqual(lamps[0].holder, 1, 'ふれると持つ');
+  place(b, 3, GROUND);
+  place(a, w.door.x + 0.2, w.door.y + 2 - E.PH);
+  run(w, 10);
+  assert(a.entered, 'とびらに入った');
+  assert(!lamps[0].holder && lamps[0].x < w.door.x, 'ランプは、とびらの左に置いていく');
+});
+test('おまかせの道: 同じ種なら同じ道。種がちがうと道もかわる', () => {
+  const R = STAGE['おまかせの道'];
+  const a = E.createWorld(R, 3, { seed: 12345, len: 1 });
+  const b = E.createWorld(R, 3, { seed: 12345, len: 1 });
+  assert.deepStrictEqual(a.parts, b.parts);
+  assert.strictEqual(a.W, b.W);
+  const kinds = new Set();
+  for (let seed = 1; seed <= 30; seed++) kinds.add(JSON.stringify(E.randomParts(seed, 1)));
+  assert(kinds.size >= 25, 'ちがう道になる ' + kinds.size);
+});
+test('おまかせの道の決まり: 長さ・カギは1つまで・ボールと運べるブロックはカギより前・カギがあればとびらはカギつき', () => {
+  for (let seed = 1; seed <= 400; seed++) {
+    for (let len = 0; len < 3; len++) {
+      const parts = E.randomParts(seed, len);
+      const mid = parts.filter(([nm]) => nm !== 'start' && nm !== 'door' && nm !== 'flat' && !(nm === 'ballHoop' && parts[parts.indexOf(parts.find((p) => p[0] === 'ballHoop')) - 1][1] === 'ball'));
+      assert.strictEqual(mid.length, E.RANDOM_LEN[len], 'seed ' + seed + ' len ' + len + ' ' + JSON.stringify(parts));
+      assert.strictEqual(parts[0][0], 'start');
+      const keyAt = parts.findIndex(([nm, a]) => nm === 'keyBlock' || ((nm === 'springWall' || nm === 'seesaw') && a === 'key'));
+      const keys = parts.filter(([nm, a]) => nm === 'keyBlock' || ((nm === 'springWall' || nm === 'seesaw') && a === 'key')).length;
+      assert(keys <= 1, 'カギは1つまで ' + JSON.stringify(parts));
+      assert.strictEqual(parts[parts.length - 1][0], 'door');
+      assert.strictEqual(parts[parts.length - 1][1], keys === 1, 'カギがあれば、とびらはカギつき');
+      const twoHands = parts.map(([nm, a], i) => (nm === 'ballHoop' || nm === 'carry' || (nm === 'seesaw' && a === 'ball') ? i : -1)).filter((i) => i >= 0);
+      if (keyAt >= 0) for (const i of twoHands) assert(i < keyAt, 'ボール・運べるブロックはカギより前 ' + JSON.stringify(parts));
+      for (let i = 1; i < parts.length; i++) assert(parts[i][0] !== parts[i - 1][0] || parts[i][0] === 'flat', 'となりに同じ区間を並べない ' + JSON.stringify(parts));
+      assert(!parts.some(([nm]) => nm === 'start' && parts.indexOf(['start']) > 0));
+    }
+  }
 });
 console.log(`\n${passed} ok`);

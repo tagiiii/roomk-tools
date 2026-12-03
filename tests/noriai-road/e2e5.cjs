@@ -201,10 +201,10 @@ async function startStage(host, guest) {
     await L.waitVisible(solo, '#clearTime');
     const soloMs2 = await st(solo, (s) => s.local.clearMs);
     check('1台: 合計のタイム', (await L.text(solo, '#clearTime')).includes('ステージ2〜3の合計タイム ' + fmt(soloMs1 + soloMs2)), await L.text(solo, '#clearTime'));
-    // さいごのステージまで続けたら「ぜんぶのステージ」
+    // 決まった道のさいご（ステージ18）まで続けたら「ぜんぶのステージ」
     await solo.page.click('#btnLocalTop');
     await solo.page.click('#btnGoLocal');
-    await solo.page.click('#localStageSeg .nr-seg__btn:last-child');
+    await solo.page.click('#localStageSeg .nr-seg__btn:nth-child(18)');
     await solo.page.click('#btnLocalStart');
     await L.waitScreen(solo, 'game');
     check('1台: ステージを選んではじめると数えなおす', (await st(solo, (s) => s.local.runFrom === s.world.stage && s.local.runMs === 0 ? 1 : 0)) === 1);
@@ -217,7 +217,16 @@ async function startStage(host, guest) {
     await L.shot(solo, 'timer-06-local-all');
     await solo.page.click('#btnNext');
     await sleep(300);
-    check('1台: さいごのステージのあとは数えなおす', (await st(solo, (s) => s.world.stage === 0 && s.local.runFrom === 0 && s.local.runMs === 0 ? 1 : 0)) === 1);
+    check('1台: ステージ18のあとは、おまかせの道で数えなおす', (await st(solo, (s) => s.world.stage === 18 && s.local.runMs === 0 ? 1 : 0)) === 1);
+    // おまかせの道のあとも、べつのおまかせの道（合計もいちばん速いタイムも出さない）
+    await sleep(300);
+    await st(solo, inAll);
+    await L.waitVisible(solo, '#clearTime');
+    check('1台: おまかせの道は「いちばん速い」「合計」を出さない', !/いちばん速い|合計/.test(await L.text(solo, '#clearTime')), await L.text(solo, '#clearTime'));
+    const seedA = await st(solo, (s) => s.world.seed);
+    await solo.page.click('#btnNext');
+    await sleep(300);
+    check('1台: 「べつの道へ」は、おまかせの道のまま新しい種', (await st(solo, (s, E, a) => (s.world.stage === 18 && s.world.seed !== a && s.local.runMs === 0 ? 1 : 0), seedA)) === 1);
     check('1台: 保存しない（localStorage を使わない）', (await solo.page.evaluate(() => localStorage.length)) === 0);
   } catch (e) {
     check('例外なし', false, e && e.stack || e);
