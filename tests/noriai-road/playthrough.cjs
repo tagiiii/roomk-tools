@@ -6,6 +6,7 @@
 // 新しい区間（SEG）を足したら、ここにも越え方を足す。
 //   node tests/noriai-road/playthrough.cjs            全部（14ステージ × 2〜10人。1秒ほど）
 //   node tests/noriai-road/playthrough.cjs 5 2        ステージ5を2人で（区間ごとの時間も出す）
+//   NR_SEEDS=100 node tests/noriai-road/playthrough.cjs 19   おまかせの道を、種100通りで
 'use strict';
 const { E, makeBot, Stuck, PW, PH } = require('./playthrough-bot.cjs');
 const near = (a, b, e = 0.05) => Math.abs(a - b) <= e;
@@ -13,12 +14,13 @@ const near = (a, b, e = 0.05) => Math.abs(a - b) <= e;
 const freeSeat = (w, avoid = []) => (w.players.find((p) => !E.holdingOf(w, p.seat) && !avoid.includes(p.seat)) || {}).seat;
 function holderOf(w, kind) { const it = w.items.find((x) => x.kind === kind && x.holder && !x.gone); return it ? it.holder : 0; }
 
+// opts.seed・opts.len: おまかせの道の種と長さ
 function play(stageIndex, n, opts = {}) {
-  const w = E.createWorld(stageIndex, n);
+  const w = E.createWorld(stageIndex, n, { seed: opts.seed, len: opts.len });
   const bot = makeBot(w);
   const P = bot.P;
   const all = w.players.map((p) => p.seat);
-  const parts = E.STAGES[stageIndex].parts;
+  const parts = w.parts;
   const org = w.checkpoints.map((c) => c - 0.6);
   const log = [];
   const T = 60 * 40; // 1つの待ちの上限（40秒）
@@ -44,6 +46,8 @@ function play(stageIndex, n, opts = {}) {
     throw new Stuck(label + ' (頭に乗れない)');
   }
 
+  // その人が（人の頭をたどって）乗っているもの
+  const rootIs = (s, ref) => E.rootOf(P(s).ground, w.players, 0) === ref;
   // 人の頭に乗っている人は、横へ歩いて降りる（下の人は止まる）
   function settle(label) {
     for (let k = 0; k < 4; k++) {
@@ -55,7 +59,10 @@ function play(stageIndex, n, opts = {}) {
       up.forEach((p) => {
         const okL = floorAt(p.x - 1.2) && floorAt(p.x - 0.4), okR = floorAt(p.x + PW + 1.2) && floorAt(p.x + PW + 0.4);
         const d = okL && okR ? (k % 2 ? 1 : -1) : okR ? 1 : -1;
-        bot.set(p.seat, { dir: d, hop: false });
+        // 3回目からは、行く先が段なら跳ぶ（頭の上で、かべと段にはさまれて歩いて降りられないとき）
+        const wallTo = (dd) => E.solidTile(w, Math.floor(dd > 0 ? p.x + PW + 0.1 : p.x - 0.1), Math.floor(p.y + PH - 0.1), p.seat);
+        const jump = k >= 2 && wallTo(d);
+        bot.set(p.seat, jump ? { dir: d, hop: false, jumpNow: true, jumpHold: 30 } : { dir: d, hop: false });
       });
       // 頭から離れたら止まる
       for (let f = 0; f < 30; f++) {
@@ -75,7 +82,7 @@ function play(stageIndex, n, opts = {}) {
     const rope = w.rope;
     switch (name) {
       case 'start': return;
-      case 'bump': case 'pit': case 'stairs': case 'floats': case 'springPit': {
+      case 'flat': case 'bump': case 'pit': case 'stairs': case 'floats': case 'springPit': {
         if (rope && (name === 'floats' || name === 'pit')) {
           // ひも: 足場ごとに、1人ずつ跳ぶ
           if (name === 'pit') { bot.setAll({ go: o + 1.8, tol: 0.1, hop: false, ropeJump: true }); bot.until(() => all.every((sN) => near(P(sN).x, o + 1.8, 0.2) && P(sN).ground), T, 'pit(rope) gather'); }
@@ -382,6 +389,118 @@ function play(stageIndex, n, opts = {}) {
         goAll(end, all, name + ' after');
         return;
       }
+      case 'pulley': {
+        // つるべの床: 1人が下の板をおさえて、ほかの人は床で上へ。さいごに、上の人が上の板をおさえて、下の板の人を上げる
+        const pi = w.plats.findIndex((p) => p.sw && near(p.ax, o + 4));
+        const pl = w.plats[pi];
+        const low = w.switches.find((x) => x.pedal && near(x.x, o + 1));
+        const high = w.switches.find((x) => x.pedal && near(x.x, o + 10));
+        const A = 1, B = 2;
+        const riders = all.filter((x) => x !== A);
+        const topY = 5 - PH;
+        bot.setAll({ go: o - 0.4, tol: 0.25, hop: false });
+        bot.until(() => near(pl.y, pl.ay, 0.02), T, 'pulley home');
+        bot.setAll({ go: o + 5.0, tol: 0.2, hop: false }, riders);
+        bot.until(() => riders.every((x) => rootIs(x, 'p' + pi)), T, 'pulley board');
+        bot.setAll({}, riders);
+        bot.set(A, { go: low.x + 0.3, tol: 0.1, hop: false });
+        bot.until(() => near(pl.y, pl.by, 0.02), T, 'pulley up');
+        settle('pulley settle');
+        bot.setAll({ go: o + 12.5, tol: 0.3, hop: false }, riders);
+        bot.until(() => riders.every((x) => P(x).ground === 't' && P(x).y < topY + 0.05), T, 'pulley step off');
+        // A は板からおりて床へ（床が下りるのを待つ）。乗ったら、上の B が板をふむ
+        bot.set(A, { go: o + 5.0, tol: 0.2, hop: false });
+        bot.until(() => P(A).ground === 'p' + pi && near(pl.y, pl.ay, 0.02), T, 'pulley A board');
+        bot.set(A, {});
+        bot.set(B, { go: high.x + 0.3, tol: 0.1, hop: false });
+        bot.until(() => near(pl.y, pl.by, 0.02), T, 'pulley A up');
+        bot.set(A, { go: o + 12.5, tol: 0.3, hop: false });
+        bot.until(() => P(A).ground === 't' && P(A).y < topY + 0.05, T, 'pulley A off');
+        goAll(end, all, 'pulley after');
+        return;
+      }
+      case 'toggle': {
+        // 切りかえブロック: 1人が手前のスイッチで切りかえ、ほかの人はかべの間を進む。さいごの人は、向こうの人が切りかえる
+        const near1 = w.switches.find((x) => x.toggle && near(x.x, o + 1));
+        const far1 = w.switches.find((x) => x.toggle && near(x.x, o + 13));
+        const A = 1, B = 2;
+        const rest = all.filter((x) => x !== A);
+        const toggleTo = (want, sw, who, back, label) => {
+          if (w.tog === want) return;
+          bot.set(who, { go: sw.x + 0.15, tol: 0.08, hop: false });
+          bot.until(() => w.tog === want, T, label + ' press');
+          bot.set(who, { go: back, tol: 0.1, hop: false });
+          bot.until(() => !sw.on, T, label + ' release');
+        };
+        const cells = [o + 3.0, o + 5.6, o + 8.6, o + 11.4];
+        bot.setAll({ go: cells[0], tol: 0.15, hop: false });
+        bot.until(() => all.every((x) => P(x).x < o + 3.3 && P(x).ground), T, 'toggle gather');
+        bot.set(A, { go: o + 2.2, tol: 0.1, hop: false });
+        bot.until(() => !near1.on && near(P(A).x, o + 2.2, 0.15), T, 'toggle A ready');
+        for (let k = 1; k <= 3; k++) {
+          toggleTo(k % 2, near1, A, o + 2.2, 'toggle ' + k);
+          bot.setAll({ go: cells[k], tol: 0.15, hop: false }, rest);
+          bot.until(() => rest.every((x) => near(P(x).x, cells[k], 0.3) && P(x).ground), T, 'toggle walk ' + k);
+        }
+        bot.set(A, { go: cells[1], tol: 0.15, hop: false });
+        bot.until(() => near(P(A).x, cells[1], 0.3) && P(A).ground, T, 'toggle A in');
+        bot.set(A, {});
+        toggleTo(0, far1, B, cells[3], 'toggle far 1');
+        bot.set(A, { go: cells[2], tol: 0.15, hop: false });
+        bot.until(() => near(P(A).x, cells[2], 0.3) && P(A).ground, T, 'toggle A mid');
+        bot.set(A, {});
+        toggleTo(1, far1, B, cells[3], 'toggle far 2');
+        goAll(o + 12.4, all.filter((x) => x !== B), 'toggle out');
+        goAll(end, all, 'toggle after');
+        return;
+      }
+      case 'carry': {
+        // 運べるブロック: 1人を台にして C が台へ上がり、ブロックを台の右はしから下へ落とす。下の A が受けとって、かべの前に階段を作る
+        const blocks = w.boxes.filter((b) => b.carry && b.x0 > o && b.x0 < o + 7);
+        const A = freeSeat(w), C = freeSeat(w, [A]);
+        if (!A || !C) throw new Stuck('carry: 手のあいている人が2人いない');
+        bot.setAll({ go: o + 9.5, tol: 0.4 });
+        bot.until(() => all.every((x) => P(x).x > o + 8.6 && P(x).ground), T, 'carry gather');
+        bot.set(A, { go: o + 8.1, tol: 0.06, hop: false });
+        bot.until(() => near(P(A).x, o + 8.1, 0.08), T, 'carry base');
+        stackOn(C, A, 'carry C');
+        bot.set(C, { go: o + 6.6, tol: 0.1 });
+        bot.until(() => P(C).ground === 't' && P(C).y < 8 - PH + 0.05, 300, 'carry C on shelf');
+        bot.set(A, { go: o + 9.2, tol: 0.08, hop: false });
+        // [置く人の位置, 向き]: 12 に1つ、12 の上に1つ、11 に1つ（右へ1・2・3マスの階段）
+        const spots = [[o + 11.2, 1], [o + 11.2, 1], [o + 10.2, 1]];
+        const order = blocks.slice().sort((a, b) => b.x - a.x);
+        for (let k = 0; k < order.length; k++) {
+          const b = order[k];
+          const cx = b.x + b.w + 0.3;
+          bot.set(C, { go: cx, tol: 0.1, hop: false });
+          bot.until(() => near(P(C).x, cx, 0.15) && P(C).ground, T, 'carry C to ' + k);
+          bot.set(C, {}); bot.run(2);
+          bot.set(C, { act: true }); bot.run(3);
+          bot.until(() => b.holder === C, 30, 'carry C pick ' + k);
+          bot.set(C, { go: o + 7.2, tol: 0.06, hop: false });
+          bot.until(() => near(P(C).x, o + 7.2, 0.08), T, 'carry C to edge ' + k);
+          bot.set(C, { dir: 1, hop: false }); bot.run(1); bot.set(C, {}); bot.run(2);
+          bot.until(() => near(P(A).x, o + 9.2, 0.1), T, 'carry A wait ' + k);
+          bot.set(C, { act: true }); bot.run(3);
+          bot.until(() => !b.holder && b.ground, 120, 'carry drop ' + k);
+          bot.set(A, { act: true }); bot.run(3);
+          bot.until(() => b.holder === A, 30, 'carry A pick ' + k);
+          const [sx, f] = spots[k];
+          bot.set(A, { go: sx, tol: 0.05, hop: false });
+          bot.until(() => near(P(A).x, sx, 0.07) && P(A).ground, T, 'carry A to spot ' + k);
+          bot.set(A, { dir: f, hop: false }); bot.run(1); bot.set(A, {}); bot.run(2);
+          bot.set(A, { act: true }); bot.run(3);
+          bot.until(() => !b.holder && b.ground, 120, 'carry A place ' + k);
+          bot.set(A, { go: o + 9.2, tol: 0.08, hop: false });
+          bot.run(5);
+        }
+        bot.set(C, { go: o + 9.5, tol: 0.2 });
+        bot.until(() => P(C).ground && P(C).y > 7.5, T, 'carry C down');
+        goAll(o + 14.5, all, 'carry climb');
+        goAll(end, all, 'carry after');
+        return;
+      }
       case 'door': {
         const d = w.door;
         if (d.locked) {
@@ -416,7 +535,24 @@ module.exports = { play };
 if (require.main === module) {
   const st = process.argv[2] ? [Number(process.argv[2]) - 1] : E.STAGES.map((_, i) => i);
   const ns = process.argv[3] ? [Number(process.argv[3])] : [2, 3, 4, 5, 6, 7, 8, 9, 10];
+  // おまかせの道は、種をかえて何通りも（NR_SEEDS 通り × 長さ3つ）
+  const seeds = Number(process.env.NR_SEEDS) || 30;
   for (const s of st) {
+    if (E.STAGES[s].random) {
+      let ng = 0, total = 0;
+      for (let seed = 1; seed <= seeds; seed++) {
+        for (let len = 0; len < E.RANDOM_LEN.length; len++) {
+          for (const n of ns) {
+            total++;
+            const r = play(s, n, { seed, len });
+            if (!r.ok) { ng++; if (ng <= 15) console.log(`  stage ${s + 1} seed=${seed} len=${len} n=${n}: NG at ${r.at} — ${r.why}  parts=${JSON.stringify(r.w.parts.map((p) => p[0]))}`); }
+          }
+        }
+      }
+      console.log(`${ng ? 'NG' : 'ok'}  stage ${s + 1} ${E.STAGES[s].name}: ${total - ng}/${total}  (種 1〜${seeds} × 長さ ${E.RANDOM_LEN.join('・')} × n=${ns.join(',')})`);
+      if (ng) process.exitCode = 1;
+      continue;
+    }
     const row = [];
     for (const n of ns) {
       const r = play(s, n);

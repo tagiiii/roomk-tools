@@ -36,7 +36,7 @@
   const SEESAW_MAX = 1.5;     // 傾きの上限（下がった側からも床へ跳んで出られる高さ）
   const SEESAW_SPEED = 2.2;
   const ITEM = 0.6;           // カギ・ボールの大きさ
-  const THROW = { ball: { vx: 6.5, vy: -16 }, key: { vx: 4, vy: -7 } };
+  const THROW = { ball: { vx: 6.5, vy: -16 }, key: { vx: 4, vy: -7 }, lamp: { vx: 4, vy: -7 } };
   const PICK_REACH = 0.5;      // 持ち運べるばねを「ひろう」で取れる近さ
   const EPS = 1e-4;
   const LINKS = 'ABCDEFGH';
@@ -81,6 +81,11 @@
       b.fill(0, 0, 0, H - 1, '#');
       b.meta.spawn = 1.2;
       b.advance(Math.max(7, Math.ceil(1.2 + (n || 1) * SPAWN_GAP + 1)));
+    },
+    // 平らな床（おまかせの道で、しかけの間をあけるのに使う）
+    flat(b, w) {
+      b.begin();
+      b.advance(w || 3);
     },
     // 1マスの段（跳ぶ練習）
     bump(b) {
@@ -290,6 +295,43 @@
       b.fill(o + 14, o + 22, 8, 9, '#');
       b.advance(24);
     },
+    // つるべの床（2026-12-03）: 板（下と、高い台の上に1つずつ）に乗っている間だけ、ひもでつながった床が上がる。
+    // だれも板に乗っていないと、床は下へもどる。床に乗った人は、自分では板をおさえられない（板は床から遠い）。
+    // 5マスの台は、ひとりでも2人重なっても上がれない。下の板はさいしょの人のために、上の板はさいごの人のために使う
+    pulley(b) {
+      b.begin();
+      const o = b.ox;
+      const L = b.nextLink();
+      b.meta.switches.push({ letter: L, x: o + 1, y: 9, pedal: true });
+      b.meta.plats.push({ x: o + 4, y: 10, w: 2.5, ax: o + 4, ay: 10, bx: o + 4, by: 5, need: 0, sw: L });
+      b.fill(o + 7, o + 16, 5, 9, '#');
+      b.meta.switches.push({ letter: L, x: o + 10, y: 4, pedal: true });
+      b.advance(19);
+    },
+    // 切りかえブロック（2026-12-03）: 赤（r）と青（u）のかべ。切りかえスイッチをふむたびに、出ている色が入れかわる。
+    // かべは天井まであって、こえられない。3枚（赤・青・赤）の間に入った人は、ほかの人に切りかえてもらって進む。
+    // スイッチは、かべの手前と向こうに1つずつ（さいごの人は、向こうの人に切りかえてもらう）
+    toggle(b) {
+      b.begin();
+      const o = b.ox;
+      b.meta.switches.push({ letter: '', x: o + 1, y: 9, toggle: true });
+      b.fill(o + 4, o + 4, 0, 9, 'r');
+      b.fill(o + 7, o + 7, 0, 9, 'u');
+      b.fill(o + 10, o + 10, 0, 9, 'r');
+      b.meta.switches.push({ letter: '', x: o + 13, y: 9, toggle: true });
+      b.advance(16);
+    },
+    // 運べるブロック（2026-12-03）: 宙に浮いた2マスの高さの台の左に、運べるブロックが3つ（台の下は歩いて通れる）。台へは人の頭から上がる（5マスはなれた向こうのかべへは、台から跳んでもとどかない）。
+    // 「ひろう」で持ち、「置く」で目の前に置く（持っている間はジャンプできない）。向こうの3マスのかべは、
+    // ブロックで階段を作って上がる（さいごの1人は、下にだれもいないので、ブロックがないと上がれない）
+    carry(b) {
+      b.begin();
+      const o = b.ox;
+      b.fill(o + 3, o + 7, 8, 8, '#');
+      for (const dx of [3.1, 4.2, 5.3]) b.meta.boxes.push({ x: o + dx, y: 7, need: 1, carry: true });
+      b.fill(o + 13, o + 21, 7, 9, '#');
+      b.advance(23);
+    },
     // ゴールのとびら。locked ならカギを持った人がふれると開く
     door(b, locked) {
       b.begin();
@@ -380,12 +422,123 @@
       hint: '細い橋は、書いてある人数までしか乗れない。それより多く乗ると沈むよ（人の頭の上の人や、箱も数える）。「待って」「行くよ」と声をかけて、順番にわたろう。箱は、押す人と2人で橋をわたれる。',
       parts: [['start'], ['thinBridge', 1], ['ledge'], ['thinBox'], ['thinBridge', 2], ['door', false]],
     },
+    // 15〜18: 新しいしかけ（2026-12-03。「同じ場面ばかりで飽きる」の声で、オーナーが4つとも選んだ）
+    {
+      name: 'つるべの床',
+      hint: '板に乗っている間だけ、ひもでつながった床が上がる。床に乗った人は、板をおさえられない。下の板と、高い台の上の板があるよ。「乗ったよ」「上げるね」と声をかけよう。',
+      parts: [['start'], ['pulley'], ['pit', 2], ['ledge'], ['pulley'], ['door', false]],
+    },
+    {
+      name: '切りかえブロック',
+      hint: '赤と青のかべは、切りかえスイッチをふむたびに、出ている色が入れかわる。かべの間に入ったら、ほかの人に切りかえてもらおう。スイッチは、かべの手前と向こうにあるよ。',
+      parts: [['start'], ['toggle'], ['split'], ['toggle'], ['door', false]],
+    },
+    {
+      name: '運べるブロック',
+      hint: '台の上のブロックは「ひろう」で持って、「置く」で目の前に置ける。持っている間はジャンプできない。ブロックを積んで、高いかべに上がる階段を作ろう。',
+      parts: [['start'], ['carry'], ['colorGate', 2], ['carry'], ['door', false]],
+    },
+    {
+      name: 'あかりの道',
+      dark: true,
+      hint: '夜の道。ランプを持っている人のまわりだけ見える。ランプは、だれかが持つと、ほかの人は近くにいないと足もとが見えない。「こっち照らして」と声をかけよう。下で投げてわたせるよ。',
+      parts: [['start'], ['bump'], ['pit', 2], ['ledge'], ['floats'], ['tower'], ['stairs'], ['door', false]],
+    },
+    // 19: おまかせの道（2026-12-03）。はじめるたびに、区間を並べかえた新しい道になる（parts は randomParts で作る）
+    {
+      name: 'おまかせの道',
+      random: true,
+      hint: 'はじめるたびに、しかけの並びがかわる道。どんなしかけが出てくるかは、進んでみてのおたのしみ。',
+      parts: null,
+    },
   ];
 
-  function buildStage(index, n) {
+  /* ── おまかせの道 ──
+   * 種（seed）から区間の並びを決める。ルームでは、ホストが決めた種で、みんなが同じ道を作る。
+   * 決まり: 同じ区間は1回まで（穴・段はのぞく）。カギは1つまで、ボールは1つまで。ボールと運べるブロックはカギより前
+   * （2人で、1人がカギ・1人がボールを持つと、頭の上で受けとれないため。ステージ5の 2026-11-19 の直し）。
+   * カギがあれば、ゴールのとびらはカギつき。ひもは使わない（ひものステージに合わない区間があるため）
+   */
+  const RANDOM_LEN = [4, 6, 9];   // 短い・ふつう・長い（区間の数。はじめとゴールはのぞく）
+  function rng(seed) {
+    let a = (Number(seed) >>> 0) || 1;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // [名前, 引数を決める関数, 何回まで, 組（カギ・ボール）]
+  const RANDOM_POOL = [
+    ['bump', null, 2], ['pit', (r) => (r() < 0.5 ? 2 : 3), 2], ['stairs', null, 1], ['floats', null, 1],
+    ['ledge', null, 1], ['colorGate', (r) => 2 + Math.floor(r() * 3), 1], ['tower', null, 1], ['boxStep', null, 1],
+    ['boxSwitch', (r) => (r() < 0.5 ? 2 : 'all'), 1], ['lift', () => 'all', 1], ['bridge', () => 'all', 1],
+    ['split', null, 1], ['numPair', null, 1], ['springPit', null, 1], ['springWall', null, 1],
+    ['springBlock', (r) => (r() < 0.5 ? 2 : 'all'), 1], ['thinBridge', (r) => (r() < 0.5 ? 1 : 2), 1], ['thinBox', null, 1],
+    ['seesaw', null, 1], ['pulley', null, 1], ['toggle', null, 1], ['carry', null, 1],
+    ['keyBlock', (r) => 1 + Math.floor(r() * 4), 1, 'key'], ['springWall', () => 'key', 1, 'key'], ['seesaw', () => 'key', 1, 'key'],
+    ['ballHoop', () => true, 1, 'ball'], ['seesaw', () => 'ball', 1, 'ball'],
+  ];
+  const TALL_END = ['boxStep', 'thinBox', 'lift', 'carry', 'pulley', 'ledge', 'stairs', 'tower'];
+  function randomParts(seed, len) {
+    const r = rng(seed);
+    const want = RANDOM_LEN[len] || RANDOM_LEN[1];
+    // 決まりに合わない並び（カギを後ろへ回して、同じ区間がとなり合ったとき）は、作りなおす
+    for (let tries = 0; tries < 30; tries++) {
+      const parts = randomOnce(r, want);
+      if (parts.every((p, i) => i === 0 || p[0] !== parts[i - 1][0] || p[0] === 'flat')) return parts;
+    }
+    return randomOnce(r, want);
+  }
+  function randomOnce(r, want) {
+    const used = {};
+    const groups = {};
+    const mid = [];
+    let guard = 0;
+    while (mid.length < want && guard++ < 500) {
+      const [name, argFn, max, group] = RANDOM_POOL[Math.floor(r() * RANDOM_POOL.length)];
+      if ((used[name] || 0) >= max) continue;
+      if (group && groups[group] != null) continue;
+      // カギ・ボールの区間は、長い道でだけ2つとも出る（短い道は1つまで）
+      if (group && Object.keys(groups).length && want < RANDOM_LEN[2]) continue;
+      const last = mid[mid.length - 1];
+      if (last && last[0][0] === name) continue;
+      const arg = argFn ? argFn(r) : undefined;
+      // シーソーのボールは、すぐ後ろのかごといっしょ
+      const unit = name === 'seesaw' && arg === 'ball' ? [[name, arg], ['ballHoop', false]] : [[name, arg]];
+      // 高いかべ・台で終わる区間は、おりた先の床が1〜2マスしかない。次のしかけとの間に、平らな床をはさむ
+      // （せまいと、おりた人が人の頭の上に重なって動けなくなりやすい）
+      if (TALL_END.includes(name)) unit.push(['flat', 3]);
+      used[name] = (used[name] || 0) + 1;
+      if (name === 'seesaw' && arg === 'ball') used.ballHoop = 1;
+      if (group) groups[group] = mid.length;
+      mid.push(unit);
+    }
+    // ボールと運べるブロック（どちらも2人の手が要る）は、カギより前に
+    if (groups.key != null) {
+      const two = (u) => u.some(([nm, a]) => nm === 'ballHoop' || nm === 'carry' || (nm === 'seesaw' && a === 'ball'));
+      let lastTwo = -1;
+      mid.forEach((u, i) => { if (two(u)) lastTwo = i; });
+      if (lastTwo > groups.key) {
+        const [kU] = mid.splice(groups.key, 1);
+        mid.splice(lastTwo, 0, kU);
+      }
+    }
+    const parts = [['start']];
+    for (const u of mid) for (const p of u) parts.push(p);
+    parts.push(['door', groups.key != null]);
+    return parts;
+  }
+
+  function stageParts(index, opts) {
     const st = STAGES[index];
+    return st.random ? randomParts((opts && opts.seed) || 1, opts && opts.len) : st.parts;
+  }
+  function buildStage(index, n, opts) {
     const b = builder();
-    for (const [name, arg] of st.parts) SEG[name](b, arg, n);
+    for (const [name, arg] of stageParts(index, opts)) SEG[name](b, arg, n);
     return { cols: b.cols, meta: b.meta, W: b.cols.length };
   }
 
@@ -414,7 +567,7 @@
   // 動く床が動くのに要る人数: 数字の人数と、まだ向こうへ行っていない人の少ないほう
   // （人数が多くて何回かに分けて運ぶとき、最後の組が数字より少なくても動けるように）
   function platNeed(p, players) {
-    if (p.seesaw >= 0 || p.cap) return 0;
+    if (p.seesaw >= 0 || p.cap || p.sw) return 0;
     const edge = p.bx !== p.ax ? Math.max(p.ax, p.bx) : p.ax + p.w;
     let left = 0;
     for (const q of players) if (!q.entered && !q.absent && q.x + PW / 2 < edge) left++;
@@ -422,17 +575,24 @@
   }
 
   /* ── ワールド ── */
-  function createWorld(stage, n) {
-    const { cols, meta, W } = buildStage(stage, n);
+  // opts: おまかせの道のときの { seed, len }
+  function createWorld(stage, n, opts) {
+    const { cols, meta, W } = buildStage(stage, n, opts);
+    const st = STAGES[stage];
     const world = {
       stage, n, W, cols,
-      rope: !!STAGES[stage].rope,
+      parts: stageParts(stage, opts),
+      seed: st.random ? (opts && opts.seed) || 1 : 0,
+      len: st.random ? (RANDOM_LEN[opts && opts.len] ? opts.len : 1) : 0,
+      rope: !!st.rope,
+      dark: !!st.dark,
+      tog: 0,
       gates: meta.gates.map((g) => ({ ...g, seatN: g.seat ? mapSeat(g.seat, n) : 0, open: false, latched: false, anim: 0 })),
       switches: meta.switches.map((s) => ({ ...s, seatN: s.seat === 'last' ? n : s.seat ? mapSeat(s.seat, n) : 0, on: false })),
-      boxes: meta.boxes.map((b) => ({ x: b.x, y: b.y, w: 1, h: 1, x0: b.x, y0: b.y, need: resolveNeed(b.need, n), vx: 0, vy: 0, ground: null, dx: 0, dy: 0, pushers: 0 })),
+      boxes: meta.boxes.map((b) => ({ x: b.x, y: b.y, w: 1, h: 1, x0: b.x, y0: b.y, need: resolveNeed(b.need, n), vx: 0, vy: 0, ground: null, dx: 0, dy: 0, pushers: 0, carry: !!b.carry, holder: 0 })),
       plats: meta.plats.map((p) => ({
         x: p.x, y: p.y, w: p.w, h: 0.35, ax: p.ax, ay: p.ay, bx: p.bx, by: p.by,
-        need: p.seesaw == null && !p.cap ? resolveNeed(p.need, n) : 0, seesaw: p.seesaw == null ? -1 : p.seesaw, side: p.side || 0, cap: p.cap || 0,
+        need: p.seesaw == null && !p.cap && !p.sw ? resolveNeed(p.need, n) : 0, seesaw: p.seesaw == null ? -1 : p.seesaw, side: p.side || 0, cap: p.cap || 0, sw: p.sw || '',
         riders: 0, dx: 0, dy: 0,
       })),
       seesaws: meta.seesaws.map((s) => ({ ...s, off: 0, wl: 0, wr: 0 })),
@@ -447,6 +607,11 @@
       clear: false,
     };
     for (let s = 1; s <= n; s++) world.players.push(makePlayer(s, spawnX(world, s), 10 - PH));
+    // あかりの道: ランプ（5人までは1つ、6人からは2つ）。はじめの場所の右に置く
+    if (world.dark) {
+      const x = spawnX(world, n) + 1.2;
+      for (let k = 0; k < (n > 5 ? 2 : 1); k++) world.items.push({ kind: 'lamp', x: x + k * 1.2, y: 10 - ITEM, x0: x + k * 1.2, y0: 10 - ITEM, w: ITEM, h: ITEM, vx: 0, vy: 0, holder: 0, cool: {}, hooped: false, gone: false, hidden: false, armed: false });
+    }
     return world;
   }
   function spawnX(world, seat) { return world.spawn + (seat - 1) * SPAWN_GAP; }
@@ -465,6 +630,9 @@
     if (ty < 0 || ty >= H) return false;
     const c = world.cols[tx][ty];
     if (c === '#') return true;
+    // 切りかえブロック: tog が 0 なら赤、1 なら青が出ている
+    if (c === 'r') return !world.tog;
+    if (c === 'u') return !!world.tog;
     if (c >= '1' && c <= '4') {
       if (mode < 0) return false;
       return mode === 0 || mapSeat(+c, world.n) !== mode;
@@ -484,7 +652,7 @@
       const closed = mode === 0 ? true : (!g.open && !(mode > 0 && g.seatN === mode));
       if (closed) out.push({ ...gateRect(g), ref: 'g' });
     }
-    ctx.boxes.forEach((b, i) => { if (i !== selfBox) out.push({ x: b.x, y: b.y, w: b.w, h: b.h, ref: 'b' + i }); });
+    ctx.boxes.forEach((b, i) => { if (i !== selfBox && !b.holder) out.push({ x: b.x, y: b.y, w: b.w, h: b.h, ref: 'b' + i }); });
     return out;
   }
   // 上からだけ乗れるもの（動く床・人の頭）
@@ -687,7 +855,8 @@
     p.coyote = p.ground ? 0.08 : Math.max(0, p.coyote - dt);
     p.jumpBuf = inp.jumpPressed ? 0.12 : Math.max(0, p.jumpBuf - dt);
     const holdKind = ctx.holding ? ctx.holding(p.seat) : null;
-    const canJump = holdKind !== 'ball' && (p.coyote > 0 || p.ropeTaut);
+    // ボールと運べるブロックは、持っている間ジャンプできない
+    const canJump = holdKind !== 'ball' && holdKind !== 'block' && (p.coyote > 0 || p.ropeTaut);
     if (p.jumpBuf > 0 && canJump) {
       p.vy = -JUMP_V;
       p.jumpBuf = 0;
@@ -753,16 +922,54 @@
     const r = { x: p.x - PICK_REACH, y: p.y - 0.2, w: PW + PICK_REACH * 2, h: PH + 0.4 };
     return world.items.findIndex((it) => it.kind === 'spring' && !it.holder && !it.hidden && !it.gone && overlap(it, r));
   }
-  const pickable = (world, p) => pickableIndex(world, p) >= 0;
+  // 近くに「ひろう」で取れる運べるブロックがあれば、その番号（なければ -1）。足もとと同じ高さで、
+  // だれも上に乗っていない・上にブロックが積まれていないものだけ
+  function pickableBox(world, p, players) {
+    if (holdingOf(world, p.seat)) return -1;
+    const r = { x: p.x - PICK_REACH, y: p.y, w: PW + PICK_REACH * 2, h: PH };
+    const feet = p.y + PH;
+    return world.boxes.findIndex((b, i) => {
+      if (!b.carry || b.holder || !(b.ground || b.rest) || Math.abs(b.y + b.h - feet) > 0.3 || !overlap(b, r)) return false;
+      if ((players || world.players).some((q) => q.ground === 'b' + i && !q.entered)) return false;
+      return !world.boxes.some((o) => o !== b && !o.holder && (o.ground || o.rest) === 'b' + i);
+    });
+  }
+  const pickable = (world, p) => pickableIndex(world, p) >= 0 || pickableBox(world, p) >= 0;
+  // ひろえるものの種類（ボタンの読み上げに使う）。ばねが先（pickItem と同じ順）
+  const pickKind = (world, p) => (pickableIndex(world, p) >= 0 ? 'spring' : pickableBox(world, p) >= 0 ? 'block' : null);
   // 「ひろう」（ホスト・1台の画面が決める）。x, y はひろう人の位置
   function pickItem(world, seat, x, y) {
-    const k = pickableIndex(world, { seat, x, y });
-    if (k < 0) return false;
-    const it = world.items[k];
-    it.holder = seat;
-    it.vx = 0; it.vy = 0;
-    it.armed = false;
+    const p = { seat, x, y };
+    const k = pickableIndex(world, p);
+    if (k >= 0) {
+      const it = world.items[k];
+      it.holder = seat;
+      it.vx = 0; it.vy = 0;
+      it.armed = false;
+      return true;
+    }
+    const bi = pickableBox(world, p);
+    if (bi < 0) return false;
+    const b = world.boxes[bi];
+    b.holder = seat;
+    b.vx = 0; b.vy = 0; b.ground = null;
     return true;
+  }
+  // 運べるブロックを目の前に置く。足もとの高さに置けなければ、1つ上・2つ上（積んだブロックの上）をためす
+  function placeBox(world, b, face, x, y) {
+    // 立っている人の真ん中のマスの、となりのマス（体と少し重なったら、人のほうを押し出す）
+    const tx = Math.floor(x + PW / 2) + (face > 0 ? 1 : -1);
+    const ty = Math.round(y + PH) - 1;
+    const others = world.boxes.filter((o) => o !== b && !o.holder);
+    for (let lv = ty; lv >= ty - 2; lv--) {
+      const r = { x: tx, y: lv, w: 1, h: 1 };
+      if (solidTile(world, tx, lv, 0)) continue;
+      if (others.some((o) => overlap(o, r))) continue;
+      if (world.gates.some((g) => !g.open && overlap(gateRect(g), r))) continue;
+      b.x = tx; b.y = lv; b.vx = 0; b.vy = 0; b.ground = null; b.holder = 0;
+      return true;
+    }
+    return false;
   }
 
   // とびらから出る: とびらの左どなりの床に出す（とびらに重なったままだと、次のこまでまた入ってしまうため）
@@ -844,6 +1051,16 @@
     world.plats.forEach((p, i) => {
       p.riders = weight[i];
       if (p.seesaw >= 0) return;
+      if (p.sw) {
+        // つるべの床: 同じしるしの板のどれかに人が乗っている間、上へ。だれもいなければ下へ
+        const on = world.switches.some((s) => s.letter === p.sw && s.on);
+        const ty = on ? p.by : p.ay;
+        const d = ty - p.y;
+        const oy = p.y;
+        p.y += Math.sign(d) * Math.min(Math.abs(d), PLAT_SPEED * dt);
+        p.dx = 0; p.dy = p.y - oy;
+        return;
+      }
       if (p.cap) {
         // 沈みきったら、少しの間そのまま（ほかの人の画面は少し遅れて動くので、先に落ちた人で人数がへっても、
         // 遅れている人がいっしょに落ちるまで戻らない。2026-11-19 ルームの2ブラウザ確認で、参加者だけ残った）
@@ -886,6 +1103,14 @@
     // 箱
     world.boxes.forEach((b, i) => {
       const ox = b.x, oy = b.y;
+      // 運べるブロック: 持っている人の頭の上。持っている人がとびらに入ったら、はじめの場所へもどす
+      if (b.holder) {
+        const q = findPlayer(players, b.holder);
+        if (!q || q.entered) { b.holder = 0; b.x = b.x0; b.y = b.y0; b.vy = 0; b.ground = null; }
+        else { b.x = q.x + PW / 2 - b.w / 2; b.y = q.y - b.h - 0.02; b.vy = 0; b.ground = null; }
+        b.dx = b.x - ox; b.dy = b.y - oy;
+        return;
+      }
       // 押している人: 箱の横で、箱へ向かって進もうとしている人。
       // 動きだしたあとは、少し後ろにいる人も数える（ほかのウィンドウの人は、遅れたぶん後ろに見えるため）
       let push = 0, sum = 0;
@@ -919,7 +1144,9 @@
       const top = s.y + 1;
       const pressed = (e) => e.y + e.h > top - 0.3 && e.y + e.h < top + 0.05 && e.x < plate.x + plate.w && e.x + e.w > plate.x;
       // 番号のスイッチは、その番号の人だけ（箱ではおさえられない）
-      s.on = live.some((q) => (!s.seatN || q.seat === s.seatN) && pressed({ x: q.x, y: q.y, w: PW, h: PH })) || (!s.seatN && world.boxes.some(pressed));
+      s.on = live.some((q) => (!s.seatN || q.seat === s.seatN) && pressed({ x: q.x, y: q.y, w: PW, h: PH })) || (!s.seatN && world.boxes.some((b) => !b.holder && pressed(b)));
+      // 切りかえスイッチ: ふんだ（おさえていない → おさえた）ときに、出ている色を入れかえる
+      if (s.toggle) { if (s.on && !s.was) world.tog = world.tog ? 0 : 1; s.was = s.on; }
     }
 
     // しかけブロック: 乗っている人数（人の上に乗っている人も数える）がそろうと開いて、ばねが出る
@@ -946,6 +1173,13 @@
       if (it.holder) {
         const q = findPlayer(players, it.holder);
         if (!q) { it.holder = 0; return; }
+        // ランプを持ったままとびらに入ったら、とびらの左に置いていく（ほかの人が暗いままにならないように）
+        if (it.kind === 'lamp' && q.entered && world.door) {
+          delete holding[it.holder];
+          it.holder = 0;
+          it.x = world.door.x - 1.2; it.y = surfaceY(world, it.x) - ITEM; it.vx = 0; it.vy = 0;
+          return;
+        }
         it.x = q.x + PW / 2 - ITEM / 2;
         it.y = q.y - ITEM - 0.02;
         // カギを持ってとびらにふれると開く
@@ -972,7 +1206,12 @@
         it.vx *= 0.8;
         if (Math.abs(it.vx) < 0.05) it.vx = 0;
       } else if (r.bump) it.vy = Math.abs(it.vy) * 0.3;
-      if (it.y > H + 1) { it.x = it.x0; it.y = it.y0; it.vx = 0; it.vy = 0; it.armed = false; }
+      if (it.y > H + 1) {
+        // ランプは、落ちた所の手前の区間のはじめに（はじめの場所まで戻ると、暗い中を取りに行けない）
+        if (it.kind === 'lamp') { it.x = respawnX(world, it.x); it.y = surfaceY(world, it.x) - ITEM - 0.5; }
+        else { it.x = it.x0; it.y = it.y0; }
+        it.vx = 0; it.vy = 0; it.armed = false;
+      }
       // かご
       // かご: ふちより上から落ちてきたときだけ入る
       if (it.kind === 'ball' && vyBefore > 0) {
@@ -1022,11 +1261,14 @@
 
   function holdingOf(world, seat) {
     for (const it of world.items) if (!it.gone && it.holder === seat) return it.kind;
+    for (const b of world.boxes) if (b.holder === seat) return 'block';
     return null;
   }
 
   // 投げる（ボール）・そっと投げる（カギ）。x, y, face は投げた人の位置
   function throwItem(world, seat, face, x, y) {
+    const b = world.boxes.find((o) => o.holder === seat);
+    if (b) return placeBox(world, b, face, x, y);
     for (const it of world.items) {
       if (it.gone || it.holder !== seat) continue;
       it.holder = 0;
@@ -1098,7 +1340,8 @@
   }
   function snapshot(world) {
     return {
-      b: world.boxes.map((b) => [r2(b.x), r2(b.y)]),
+      // 運べるブロックは、持ち主と、乗っている所（参加者の画面の「ひろう」に使う。参加者は箱の動きを計算しないため）
+      b: world.boxes.map((b) => (b.carry ? [r2(b.x), r2(b.y), b.holder, b.ground || 0] : [r2(b.x), r2(b.y)])),
       p: world.plats.map((p) => [r2(p.x), r2(p.y), p.riders]),
       i: world.items.map((it) => [r2(it.x), r2(it.y), it.holder, it.hooped ? 1 : 0, it.gone ? 1 : 0, it.hidden ? 1 : 0, it.armed ? 1 : 0]),
       k: world.blocks.map((k) => (k.open ? 'o' : String(Math.min(9, k.riders)))).join('') || '-',
@@ -1107,6 +1350,7 @@
       h: world.hoops.map((h) => (h.done ? 1 : 0)).join('') || '-',
       d: world.door && world.door.locked ? 1 : 0,
       c: world.clear ? 1 : 0,
+      t: world.tog ? 1 : 0,
     };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -1125,6 +1369,15 @@
     });
     if (world.door) world.door.locked = w.d === 1;
     world.clear = w.c === 1;
+    world.tog = w.t === 1 ? 1 : 0;
+    world.boxes.forEach((b, k) => {
+      if (!b.carry) return;
+      const v = listOf(bs[k]);
+      const holder = Math.trunc(num(v[2], 0));
+      b.holder = holder >= 1 && holder <= world.n ? holder : 0;
+      // 参加者の画面だけ、ホストの見た「乗っている所」を覚える（ホストの読み込み直しでは、自分で計算しなおす）
+      b.rest = !positions && typeof v[3] === 'string' ? v[3] : null;
+    });
     world.items.forEach((it, k) => {
       const v = listOf(is[k]);
       if (v.length < 5) return;
@@ -1141,6 +1394,7 @@
     });
     if (positions) {
       world.boxes.forEach((b, k) => { const v = listOf(bs[k]); if (v.length >= 2) { b.x = num(v[0], b.x); b.y = num(v[1], b.y); b.vy = 0; b.ground = null; } });
+      for (const s of world.switches) if (s.toggle) s.was = s.on;
       for (const s of world.seesaws) s.off = world.plats[s.left].y - s.rest;
       for (const g of world.gates) { g.anim = g.open ? 1 : 0; if (g.latch) g.latched = g.open; }
     }
@@ -1148,8 +1402,8 @@
 
   const api = {
     H, VIEW, PW, PH, ITEM, ROPE_LEN, JUMP_H, GRAV, JUMP_V, SPEED, SPRING_H,
-    STAGES, buildStage, createWorld, makePlayer, stepPlayer, stepObjects, stepLocal,
-    throwItem, pickItem, pickable, holdingOf, camLeft, mapSeat, solidTile, respawnX, surfaceY, gateRect, rootOf,
+    STAGES, RANDOM_LEN, randomParts, stageParts, buildStage, createWorld, makePlayer, stepPlayer, stepObjects, stepLocal,
+    throwItem, pickItem, pickable, pickKind, holdingOf, camLeft, mapSeat, solidTile, respawnX, surfaceY, gateRect, rootOf,
     encodePlayer, decodePlayer, snapshot, applySnapshot, MIN_PLAYERS: 2, MAX_PLAYERS, ALL_CAP, ropeGroups, ropeLinked, platNeed,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

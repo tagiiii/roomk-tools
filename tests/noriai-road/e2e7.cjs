@@ -16,7 +16,7 @@ const { check, sleep, until, st } = L;
     await L.joinRoom(guest, 'ゲスト', code);
     await L.waitScreen(guest, 'waiting');
     await host.page.waitForFunction(() => document.querySelectorAll('#lobbyPeople li').length === 2);
-    check('ステージは14こから選べる', (await host.page.$$('#lobbySet .nr-seg__btn')).length === 14);
+    check('ステージは19こから選べる', (await host.page.$$('#lobbySet .nr-seg__btn')).length === 19);
     await host.page.click('#lobbySet .nr-seg__btn:nth-child(14)');
     await L.roomWhen(code, (r) => r.set.stage === 13);
     await guest.page.waitForFunction(() => document.querySelector('#lobbySetNote').textContent.includes('14. 細い橋'));

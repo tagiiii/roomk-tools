@@ -14,7 +14,15 @@ const E = window.NoriaiEngine;
 const MIN_SEATS = E.MIN_PLAYERS;
 const MAX_SEATS = E.MAX_PLAYERS;
 const STAGE_COUNT = E.STAGES.length;
-const DEFAULT_SET = { stage: 0, hostPlays: true, timer: false };
+// おまかせの道（さいごのステージ）。はじめるたびに、ホストが決めた種で、みんなが同じ道を作る
+const RANDOM_STAGE = E.STAGES.findIndex((st) => st.random);
+const LAST_FIXED = RANDOM_STAGE - 1;       // 決まった道のさいご（合計タイムの「ぜんぶのステージ」はここまで）
+const LEN_LABELS = ['短い', 'ふつう', '長い'];
+const isRandom = (k) => k === RANDOM_STAGE;
+const newSeed = () => 1 + Math.floor(Math.random() * 2147483646);
+// 次のステージ: おまかせの道のあとは、べつのおまかせの道
+const nextStage = (k) => (isRandom(k) ? k : (k + 1) % STAGE_COUNT);
+const DEFAULT_SET = { stage: 0, hostPlays: true, timer: false, rlen: 1 };
 // ひとこと: 決まった言葉をえらんで、みんなに知らせる（声を出さなくても伝えられる）。自由に打つ欄は置かない。
 // 言葉を足す・変えるときは、オーナーが決める（docs/development/ui.md「マイクを使わない子が参加できる手段」）
 const SAYS = ['待って', '行くよ', '乗って', '押して', 'ありがとう', 'いいね'];
@@ -29,6 +37,7 @@ const DT = 1 / 60;
 const SEAT_COLORS = ['#E4572E', '#2E86DE', '#3B9B55', '#9B59B6', '#E39A1C', '#17A3A3', '#D9578E', '#8D6E4F', '#7F9A1E', '#5C6BC0'];
 const SEAT_DARK = ['#A63A17', '#1D5F9E', '#276B3A', '#6C3A82', '#9A6408', '#0E6E6E', '#9C2F5E', '#5B4430', '#566A10', '#36438F'];
 const LINK_COLORS = { A: '#C9A227', B: '#2B9C96', C: '#D0609A', D: '#6D7F8E', E: '#B5651D', F: '#5A8F29', G: '#C74B4B', H: '#4B6EC7' };
+const TOGGLE_COLORS = { r: { fill: '#C9483B', dark: '#8E2A20' }, u: { fill: '#3C6FC4', dark: '#244B8A' } };
 const LINK_SHAPES = { A: 'circle', B: 'triangle', C: 'square', D: 'diamond', E: 'star', F: 'circle', G: 'triangle', H: 'square' };
 const STAGE_NOTE = [
   '人の頭に乗る・スイッチ・番号のかべ・カギ。はじめてなら、ここから。',
@@ -45,6 +54,11 @@ const STAGE_NOTE = [
   'ほとんど全部のしかけが出てくる、いちばんむずかしい道。',
   'みんなで乗ると開くしかけブロックと、持ち運べるばね。',
   '決まった人数までしか乗れない細い橋。順番にわたる。',
+  '板に乗っている間だけ上がる床。乗る人と、板をおさえる人で手分けする。',
+  'ふむたびに入れかわる赤と青のかべ。切りかえる人と、進む人。',
+  'ブロックを運んで積み、高いかべに上がる階段を作る。',
+  'ランプのまわりだけ見える、夜の道。',
+  'はじめるたびに、しかけの並びがかわる道。長さをえらべる。',
 ];
 // 1台のパソコンで遊ぶときのキー（1〜4番）
 const KEYSETS = [
@@ -117,7 +131,7 @@ const state = {
   last: 0,
   clearShown: null,
   hintOpen: false,
-  local: { stage: 0, n: 2, timer: false, timerRun: false, t0: 0, clearMs: null, best: {}, prevBest: null, runFrom: 0, runMs: 0 },
+  local: { stage: 0, n: 2, rlen: 1, timer: false, timerRun: false, t0: 0, clearMs: null, best: {}, prevBest: null, runFrom: 0, runMs: 0 },
   frozenMs: null,      // タイムアタック: クリアが見えた時点の時間（ホストの書いた時間が届くまで）
   timeText: null,
   clearSent: null,
@@ -189,6 +203,8 @@ function seg(box, options, value, onPick) {
   }));
 }
 const stageLabel = (k) => (k + 1) + '. ' + E.STAGES[k].name;
+// 遊んでいるステージの名前（おまかせの道は、長さもそえる）
+const playLabel = (k, rlen) => stageLabel(k) + (isRandom(k) ? '（' + (LEN_LABELS[rlen] || LEN_LABELS[1]) + '）' : '');
 
 /* ── 設定・ルームの読み取り ── */
 function normSet(raw) {
@@ -197,6 +213,7 @@ function normSet(raw) {
     stage: Number.isInteger(s.stage) && s.stage >= 0 && s.stage < STAGE_COUNT ? s.stage : DEFAULT_SET.stage,
     hostPlays: typeof s.hostPlays === 'boolean' ? s.hostPlays : DEFAULT_SET.hostPlays,
     timer: typeof s.timer === 'boolean' ? s.timer : DEFAULT_SET.timer,
+    rlen: Number.isInteger(s.rlen) && s.rlen >= 0 && s.rlen < LEN_LABELS.length ? s.rlen : DEFAULT_SET.rlen,
   };
 }
 function byJoined(entries) {
@@ -240,10 +257,14 @@ function gameOf(room) {
     // 合計タイム: 「次のステージへ」で続けて遊んでいる間の、はじめのステージと、前のステージまでの合計
     runFrom: Number.isInteger(Number(g.runFrom)) && Number(g.runFrom) >= 0 && Number(g.runFrom) <= stage ? Number(g.runFrom) : stage,
     runMs: Number(g.runFrom) <= stage ? ms(g.runMs) ?? 0 : 0,
+    // おまかせの道の種と長さ（こわれていたら 1・ふつう。みんな同じ値を読むので、同じ道になる）
+    seed: Number.isInteger(Number(g.seed)) && Number(g.seed) > 0 ? Number(g.seed) : 1,
+    rlen: Number.isInteger(Number(g.rlen)) && Number(g.rlen) >= 0 && Number(g.rlen) < LEN_LABELS.length ? Number(g.rlen) : 1,
   };
 }
 // このルームで、ステージごとのいちばん速いタイム（ルームを閉じると消える）
 function bestOf(room, stage) {
+  if (isRandom(stage)) return null;   // おまかせの道は、毎回ちがう道なので比べない
   const v = Number(room?.best?.[stage]);
   return Number.isFinite(v) && v > 0 ? v : null;
 }
@@ -692,11 +713,13 @@ async function saveSet(change) {
 
 // 遊ぶ人たちで新しいステージを作る（人数がそろわなければ null）
 // run: 合計タイムの続き { from, ms }（なければ、このステージから数えなおす）
-function newGameFor(room, seats, stage, run) {
+// seed: おまかせの道で、同じ道をもう一度遊ぶときの種（なければ新しい道）
+function newGameFor(room, seats, stage, run, seed) {
   if (seats.length < MIN_SEATS || seats.length > MAX_SEATS || new Set(seats).size !== seats.length) return null;
   if (!seats.every((name) => seatable(room, name))) return null;
   const id = (Number(room.lastGameId) || 0) + 1;
   const made = { id, seats: seats.slice(), uids: seats.map((name) => room.players[name].uid), stage, n: seats.length };
+  if (isRandom(stage)) Object.assign(made, { seed: seed || newSeed(), rlen: normSet(room.set).rlen });
   if (normSet(room.set).timer) {
     Object.assign(made, { timer: true, startedAt: serverTimestamp(), runFrom: stage, runMs: 0 });
     if (run && run.from <= stage) Object.assign(made, { runFrom: run.from, runMs: Math.max(0, Math.round(run.ms)) });
@@ -734,8 +757,8 @@ async function restartGame(mode) {
   if (mode === 'skip' && !cleared && !window.confirm('次のステージにする？ このステージの進みは消えるよ。')) return;
   if (room.hostUid !== currentUid() || room.status !== STATUS.PLAY) return;
   const seats = seatList(room);
-  const stage = mode === 'again' ? cur.stage : (cur.stage + 1) % STAGE_COUNT;
-  const made = newGameFor(room, seats, stage, nextRun(mode, cur.stage, cur.runFrom, cur.runMs, cleared ? cur.clearMs ?? state.frozenMs : null));
+  const stage = mode === 'again' ? cur.stage : nextStage(cur.stage);
+  const made = newGameFor(room, seats, stage, nextRun(mode, cur.stage, cur.runFrom, cur.runMs, cleared ? cur.clearMs ?? state.frozenMs : null), mode === 'again' ? cur.seed : null);
   if (!made) {
     toast('遊ぶ人が2人そろっていないよ。「待合室へ」でだれかが入るのを待ってね');
     return;
@@ -861,7 +884,9 @@ function renderWaiting(room) {
   $('lobbyTimerNote').hidden = host || !set.timer;
   $('lobbySet').hidden = !host;
   if (host) seg($('lobbySet'), E.STAGES.map((s, k) => [k, stageLabel(k), STAGE_NOTE[k]]), set.stage, (v) => saveSet((s) => ({ ...s, stage: v })));
-  $('lobbySetNote').textContent = host ? 'クリアすると、次のステージへ進める。' : 'ステージ: ' + stageLabel(set.stage) + '（' + STAGE_NOTE[set.stage] + '）';
+  $('lobbyLenBox').hidden = !host || !isRandom(set.stage);
+  if (host && isRandom(set.stage)) seg($('lobbyLen'), LEN_LABELS.map((t, k) => [k, t]), set.rlen, (v) => saveSet((s) => ({ ...s, rlen: v })));
+  $('lobbySetNote').textContent = host ? (isRandom(set.stage) ? 'クリアすると、べつのおまかせの道へ進める。' : 'クリアすると、次のステージへ進める。') : 'ステージ: ' + playLabel(set.stage, set.rlen) + '（' + STAGE_NOTE[set.stage] + '）';
   $('btnStartGame').hidden = !host;
   $('btnStartGame').disabled = !ready;
   $('lobbyWait').hidden = host;
@@ -872,7 +897,7 @@ function renderGameUI(room, game) {
   const host = state.role === 'host';
   const seat = selfSeat(game);
   const st = E.STAGES[game.stage];
-  $('stageName').textContent = stageLabel(game.stage);
+  $('stageName').textContent = playLabel(game.stage, game.rlen);
   $('hintText').textContent = st.hint;
   $('hintText').hidden = !state.hintOpen;
   $('btnHint').hidden = false;
@@ -902,11 +927,17 @@ function renderGameUI(room, game) {
   $('btnLobby').hidden = false;
   const absent = game.seats.some((name) => !room.players?.[name]);
   $('btnRetry').title = absent ? 'いま参加している人で、はじめからやりなおす' : '';
-  $('btnSkip').textContent = game.stage === STAGE_COUNT - 1 ? 'はじめのステージにする' : '次のステージにする';
-  $('btnNext').textContent = game.stage === STAGE_COUNT - 1 ? 'はじめのステージへ' : '次のステージへ';
+  setNextLabels(game.stage);
   $('timeLine').hidden = !game.timer;
   state.timeText = null;
   renderClearTime();
+}
+
+// 「次のステージへ」のボタンの字（おまかせの道は、べつの道へ）
+function setNextLabels(stage) {
+  const r = isRandom(stage);
+  $('btnSkip').textContent = r ? 'べつの道にする' : '次のステージにする';
+  $('btnNext').textContent = r ? 'べつの道へ' : '次のステージへ';
 }
 
 /* ── タイムアタック ── */
@@ -923,7 +954,8 @@ function timeInfo() {
     const L = state.local;
     if (!L.timerRun || !state.world) return { on: false };
     const done = L.clearMs != null;
-    return { on: true, ms: done ? L.clearMs : performance.now() - L.t0, done, best: L.best[state.world.stage] ?? null, prev: L.prevBest, stage: state.world.stage, runFrom: L.runFrom, runMs: L.runMs };
+    const best = isRandom(state.world.stage) ? null : L.best[state.world.stage] ?? null;
+    return { on: true, ms: done ? L.clearMs : performance.now() - L.t0, done, best, prev: L.prevBest, stage: state.world.stage, runFrom: L.runFrom, runMs: L.runMs };
   }
   const game = gameOf(state.room);
   if (!game || !game.timer || game.startedAt == null) return { on: false };
@@ -936,7 +968,8 @@ function timeInfo() {
 // クリアせずに次へ・さいごのステージのあと・時間がわからないときは、数えなおす
 function nextRun(mode, stage, from, sum, clearMs) {
   if (mode === 'again') return { from, ms: sum };
-  if (mode !== 'next' || clearMs == null || stage === STAGE_COUNT - 1) return null;
+  // おまかせの道とその前のさいごのステージのあとは、数えなおす（合計は決まった道だけ）
+  if (mode !== 'next' || clearMs == null || stage >= LAST_FIXED) return null;
   return { from, ms: sum + clearMs };
 }
 // ステージの上の時間（1こまごとに呼ぶ。文字が変わったときだけ書きかえる）
@@ -961,7 +994,7 @@ function renderClearTime() {
   // 2つ以上のステージを続けてクリアしたら、合計のタイム（さいごのステージまで来たら「ぜんぶの」）
   let total = null;
   if (t.runFrom != null && t.stage > t.runFrom) {
-    const all = t.runFrom === 0 && t.stage === STAGE_COUNT - 1;
+    const all = t.runFrom === 0 && t.stage === LAST_FIXED;
     const range = all ? 'ぜんぶのステージ' : 'ステージ' + (t.runFrom + 1) + '〜' + (t.stage + 1);
     total = range + 'の合計タイム ' + fmtTime(t.runMs + t.ms, true);
   }
@@ -976,7 +1009,7 @@ function recordClearTime(game) {
   const best = bestOf(state.room, game.stage);
   state.prevBest = best;
   const up = { 'game/clearMs': ms };
-  if (best == null || ms < best) up['best/' + game.stage] = ms;
+  if (!isRandom(game.stage) && (best == null || ms < best)) up['best/' + game.stage] = ms;
   state.roomRef.update(up).catch((error) => {
     console.warn('[noriai-road] clear time failed', error);
     state.clearSent = null;
@@ -986,7 +1019,7 @@ function recordClearTime(game) {
 /* ── ステージの同期 ── */
 function startWorld(room, game) {
   resetGame();
-  const w = E.createWorld(game.stage, game.n);
+  const w = E.createWorld(game.stage, game.n, { seed: game.seed, len: game.rlen });
   state.world = w;
   SEND_MS = sendMsFor(game.n);
   INTERP_MS = Math.round(SEND_MS * 1.4);
@@ -1152,6 +1185,12 @@ function updateObjects(now) {
     const q = w.players[it.holder - 1];
     if (q) { it.x = q.x + E.PW / 2 - E.ITEM / 2; it.y = q.y - E.ITEM - 0.02; }
   }
+  // 運べるブロック: 持っている人の頭の上
+  for (const b of w.boxes) {
+    if (!b.holder) continue;
+    const q = w.players[b.holder - 1];
+    if (q) { b.x = q.x + E.PW / 2 - b.w / 2; b.y = q.y - b.h - 0.02; }
+  }
   for (const g of w.gates) g.anim = Math.max(0, Math.min(1, g.anim + (g.open ? 1 : -1) * DT * 5));
 }
 
@@ -1252,12 +1291,15 @@ function sendSay(k) {
 function renderLocalSet() {
   seg($('localCountSeg'), [2, 3, 4].map((n) => [n, n + '人']), state.local.n, (v) => { state.local.n = v; renderLocalSet(); });
   seg($('localStageSeg'), E.STAGES.map((s, k) => [k, stageLabel(k), STAGE_NOTE[k]]), state.local.stage, (v) => { state.local.stage = v; renderLocalSet(); });
+  $('localLenBox').hidden = !isRandom(state.local.stage);
+  seg($('localLenSeg'), LEN_LABELS.map((t, k) => [k, t]), state.local.rlen, (v) => { state.local.rlen = v; renderLocalSet(); });
   $('localTimer').checked = state.local.timer;
 }
-function startLocal(stage, run) {
+// seed: おまかせの道で、同じ道をもう一度遊ぶときの種（なければ新しい道）
+function startLocal(stage, run, seed) {
   state.mode = 'local';
   resetGame();
-  state.world = E.createWorld(stage, state.local.n);
+  state.world = E.createWorld(stage, state.local.n, { seed: seed || newSeed(), len: state.local.rlen });
   state.local.stage = stage;
   // タイムアタック（はかるときだけ）。いちばん速いタイムは、この画面を開いている間だけ覚える
   Object.assign(state.local, { timerRun: state.local.timer, t0: performance.now(), clearMs: null, prevBest: null, runFrom: run ? run.from : stage, runMs: run ? run.ms : 0 });
@@ -1270,7 +1312,7 @@ function startLocal(stage, run) {
 }
 function renderLocalUI() {
   const w = state.world;
-  $('stageName').textContent = stageLabel(w.stage);
+  $('stageName').textContent = playLabel(w.stage, w.len);
   $('hintText').textContent = E.STAGES[w.stage].hint;
   $('hintText').hidden = !state.hintOpen;
   $('btnHint').setAttribute('aria-expanded', String(state.hintOpen));
@@ -1287,9 +1329,7 @@ function renderLocalUI() {
   $('btnLobby').hidden = true;
   $('timeLine').hidden = !state.local.timerRun;
   state.timeText = null;
-  const last = w.stage === STAGE_COUNT - 1;
-  $('btnSkip').textContent = last ? 'はじめのステージにする' : '次のステージにする';
-  $('btnNext').textContent = last ? 'はじめのステージへ' : '次のステージへ';
+  setNextLabels(w.stage);
 }
 function stopLocal() {
   if (state.mode !== 'local') return;
@@ -1402,15 +1442,17 @@ function updateActLabel() {
   const seat = state.mode === 'local' ? state.pick : state.seat;
   const me = seat ? w.players[seat - 1] : null;
   const inside = !!(me && me.entered && !me.away);
-  // 持ち運べるばね: 持っていれば「置く」、近くにあれば「ひろう」
+  // 持ち運べるばね・運べるブロック: 持っていれば「置く」、近くにあれば「ひろう」
   const hold = me && !inside ? E.holdingOf(w, me.seat) : null;
-  const mode = inside ? 'in' : hold === 'spring' ? 'put' : !hold && me && E.pickable(w, me) ? 'pick' : '';
+  const mode = inside ? 'in' : hold === 'spring' ? 'put' : hold === 'block' ? 'putb' : !hold && me ? ({ spring: 'pick', block: 'pickb' }[E.pickKind(w, me)] || '') : '';
   if (state.actMode === mode) return;
   state.actMode = mode;
   const LABELS = {
     in: ['出る', 'とびらから出る', 'とびらの中にいるよ。下の矢印キー（S でも）で、とびらから出られる'],
     put: ['置く', 'ばねを目の前に置く', 'ばねを持っているよ。下の矢印キー（S でも）で、目の前に置ける'],
+    putb: ['置く', 'ブロックを目の前に置く', 'ブロックを持っているよ（ジャンプはできない）。下の矢印キー（S でも）で、目の前に置ける'],
     pick: ['ひろう', 'ばねをひろう', '近くにばねがあるよ。下の矢印キー（S でも）で、ひろえる'],
+    pickb: ['ひろう', 'ブロックをひろう', '近くにブロックがあるよ。下の矢印キー（S でも）で、ひろえる'],
     '': ['投げる', '', 'キーボード: 左右で動く・上かスペースでジャンプ・下で投げる'],
   };
   const [text, aria, hint] = LABELS[mode];
@@ -1430,8 +1472,8 @@ function updateClear() {
   if (clear && state.mode === 'local' && state.local.timerRun && state.local.clearMs == null) {
     const L = state.local;
     L.clearMs = Math.round(performance.now() - L.t0);
-    L.prevBest = L.best[w.stage] ?? null;
-    if (L.prevBest == null || L.clearMs < L.prevBest) L.best[w.stage] = L.clearMs;
+    L.prevBest = isRandom(w.stage) ? null : L.best[w.stage] ?? null;
+    if (!isRandom(w.stage) && (L.prevBest == null || L.clearMs < L.prevBest)) L.best[w.stage] = L.clearMs;
   }
   renderClearTime();
   $('clearBox').hidden = !clear;
@@ -1490,8 +1532,47 @@ function draw() {
   drawRopes(w, T);
   drawPlayers(w, T);
   drawItems(w, T);
+  g.restore();
+  if (w.dark) drawNight(w, T, cam, W, Hc);
+  g.save();
+  g.translate(-cam * T, 0);
   drawSays(w, T);
   g.restore();
+}
+
+// あかりの道: 夜空の色でおおい、ランプのまわり（広く）・人のまわり（少し）・ゴールのとびらだけ見えるようにする。
+// こわい感じにしないよう、真っ黒にせず、星をちらす
+const fog = document.createElement('canvas');
+const fg = fog.getContext('2d');
+function drawNight(w, T, cam, W, Hc) {
+  if (fog.width !== W || fog.height !== Hc) { fog.width = W; fog.height = Hc; }
+  fg.globalCompositeOperation = 'source-over';
+  fg.clearRect(0, 0, W, Hc);
+  fg.fillStyle = 'rgba(22, 30, 66, 0.94)';
+  fg.fillRect(0, 0, W, Hc);
+  fg.fillStyle = 'rgba(255, 246, 214, 0.75)';
+  for (let k = 0; k < 40; k++) {
+    const sx = ((k * 137.5 + 40) % (E.VIEW + 4) - cam * 0.2 % (E.VIEW + 4) + E.VIEW + 4) % (E.VIEW + 4) * T;
+    const sy = ((k * 61.3) % 6 + 0.4) * T;
+    fg.fillRect(sx, sy, Math.max(1.5, T * 0.06), Math.max(1.5, T * 0.06));
+  }
+  fg.globalCompositeOperation = 'destination-out';
+  const hole = (x, y, r) => {
+    const cx = (x - cam) * T, cy = y * T;
+    const grd = fg.createRadialGradient(cx, cy, r * T * 0.55, cx, cy, r * T);
+    grd.addColorStop(0, 'rgba(0,0,0,1)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    fg.fillStyle = grd;
+    fg.beginPath(); fg.arc(cx, cy, r * T, 0, Math.PI * 2); fg.fill();
+  };
+  for (const it of w.items) {
+    if (it.kind !== 'lamp' || it.gone) continue;
+    if (it.holder) { const q = w.players[it.holder - 1]; if (!q || !visible(q)) continue; }
+    hole(it.x + E.ITEM / 2, it.y + E.ITEM / 2, 4.6);
+  }
+  for (const p of w.players) if (visible(p)) hole(p.x + E.PW / 2, p.y + E.PH / 2, 1.3);
+  if (w.door) hole(w.door.x + w.door.w / 2, w.door.y + 1, 1.8);
+  g.drawImage(fog, 0, 0);
 }
 
 function rr(x, y, w, h, r) {
@@ -1553,6 +1634,26 @@ function drawTiles(w, x0, x1, T) {
         g.lineWidth = Math.max(2, T * 0.06);
         g.strokeRect(x * T + 1, y * T + 1, T - 2, T - 2);
         label(String(seat), x * T + T / 2, y * T + T / 2, T * 0.42, SEAT_DARK[seat - 1]);
+      } else if (c === 'r' || c === 'u') {
+        // 切りかえブロック: 出ている色は塗りつぶし、消えている色は点線の枠だけ。色と形（赤はまる・青はしかく）の両方で見分ける
+        const on = E.solidTile(w, x, y, 0);
+        const col = TOGGLE_COLORS[c];
+        if (on) {
+          g.fillStyle = col.fill;
+          g.fillRect(x * T, y * T, T + 0.5, T + 0.5);
+          g.strokeStyle = col.dark;
+          g.lineWidth = Math.max(1.5, T * 0.05);
+          g.strokeRect(x * T + 1, y * T + 1, T - 2, T - 2);
+          shape(c === 'r' ? 'circle' : 'square', x * T + T / 2, y * T + T / 2, T * 0.16, '#FFFFFF');
+        } else {
+          g.save();
+          g.setLineDash([T * 0.12, T * 0.1]);
+          g.strokeStyle = col.fill + '99';
+          g.lineWidth = Math.max(1.5, T * 0.05);
+          g.strokeRect(x * T + 2, y * T + 2, T - 4, T - 4);
+          g.restore();
+          shape(c === 'r' ? 'circle' : 'square', x * T + T / 2, y * T + T / 2, T * 0.1, col.fill + '66');
+        }
       }
     }
   }
@@ -1595,7 +1696,22 @@ function drawCheckpoints(w, T) {
 }
 function drawSwitches(w, T) {
   for (const s of w.switches) {
+    if (s.toggle) { drawToggleSwitch(w, s, T); continue; }
     const c = LINK_COLORS[s.letter];
+    if (s.pedal) {
+      // つるべの板: 横に長い板。乗ると少し沈む。床と同じしるし
+      const h = s.on ? 0.1 : 0.22;
+      g.fillStyle = '#6E5A45';
+      g.fillRect((s.x - 0.05) * T, (s.y + 1 - 0.08) * T, T * 1.1, T * 0.08);
+      g.fillStyle = c;
+      rr((s.x + 0.02) * T, (s.y + 1 - 0.08 - h) * T, T * 0.96, h * T, T * 0.05);
+      g.fill();
+      g.strokeStyle = '#6E5A45';
+      g.lineWidth = Math.max(1.5, T * 0.05);
+      g.beginPath(); g.moveTo((s.x + 0.5) * T, (s.y + 1 - 0.08 - h) * T); g.lineTo((s.x + 0.5) * T, (s.y + 0.15) * T); g.stroke();
+      shape(LINK_SHAPES[s.letter], (s.x + 0.5) * T, (s.y + 0.15) * T, T * 0.17, c);
+      continue;
+    }
     const h = s.on ? 0.08 : 0.2;
     g.fillStyle = '#6E5A45';
     g.fillRect((s.x + 0.08) * T, (s.y + 1 - 0.08) * T, T * 0.84, T * 0.08);
@@ -1613,6 +1729,20 @@ function drawSwitches(w, T) {
       label(String(s.seatN), cx, cy, T * 0.24, SEAT_DARK[s.seatN - 1]);
     }
   }
+}
+// 切りかえスイッチ: 赤と青の半分ずつ。いま出ている色のほうを大きく
+function drawToggleSwitch(w, s, T) {
+  const h = s.on ? 0.08 : 0.2;
+  const x = (s.x + 0.15) * T, wd = T * 0.7, y = (s.y + 1 - 0.08 - h) * T;
+  g.fillStyle = '#6E5A45';
+  g.fillRect((s.x + 0.08) * T, (s.y + 1 - 0.08) * T, T * 0.84, T * 0.08);
+  g.fillStyle = TOGGLE_COLORS.r.fill;
+  g.fillRect(x, y, wd / 2, h * T);
+  g.fillStyle = TOGGLE_COLORS.u.fill;
+  g.fillRect(x + wd / 2, y, wd / 2, h * T);
+  const cx = (s.x + 0.5) * T, cy = (s.y + 0.3) * T;
+  shape('circle', cx - T * 0.16, cy, T * (w.tog ? 0.08 : 0.13), TOGGLE_COLORS.r.fill);
+  shape('square', cx + T * 0.16, cy, T * (w.tog ? 0.13 : 0.08), TOGGLE_COLORS.u.fill);
 }
 // ばね: 床の上のばね。乗ると高く跳ぶ
 function drawSprings(w, T) {
@@ -1753,6 +1883,23 @@ function drawPlats(w, T) {
       label(p.cap + '人まで・いま' + p.riders + '人', tx, ty, T * 0.3, over ? '#B3261E' : '#5C5146');
       return;
     }
+    if (p.sw) {
+      // つるべの床: 上の滑車からつり下げたひも。板と同じしるし
+      const c = LINK_COLORS[p.sw];
+      const wy = (Math.min(p.ay, p.by) - 1.6) * T;
+      g.strokeStyle = '#6E5A45';
+      g.lineWidth = Math.max(1.5, T * 0.05);
+      g.beginPath(); g.moveTo(x + pw * 0.15, y); g.lineTo(x + pw / 2, wy); g.lineTo(x + pw * 0.85, y); g.stroke();
+      g.fillStyle = '#8A7058';
+      g.beginPath(); g.arc(x + pw / 2, wy, T * 0.22, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#B9834C';
+      rr(x, y, pw, ph, T * 0.08);
+      g.fill();
+      g.strokeStyle = '#7A5530';
+      g.stroke();
+      shape(LINK_SHAPES[p.sw], x + pw / 2, y + ph + T * 0.3, T * 0.18, c);
+      return;
+    }
     g.fillStyle = p.seesaw >= 0 ? '#C79A62' : '#B9834C';
     rr(x, y, pw, ph, T * 0.08);
     g.fill();
@@ -1774,6 +1921,23 @@ function drawPlats(w, T) {
 function drawBoxes(w, T) {
   for (const b of w.boxes) {
     const x = b.x * T, y = b.y * T, s = T;
+    if (b.carry) {
+      // 運べるブロック: 明るい色で、持ち手のある形（数字は出さない）
+      if (b.holder) { const q = w.players[b.holder - 1]; if (!q || !visible(q)) continue; }
+      g.fillStyle = '#E7C27D';
+      rr(x + 1, y + 1, s - 2, s - 2, T * 0.1);
+      g.fill();
+      g.strokeStyle = '#9B7336';
+      g.lineWidth = Math.max(2, T * 0.07);
+      g.stroke();
+      g.strokeStyle = '#B48B4A';
+      g.lineWidth = Math.max(1, T * 0.04);
+      g.beginPath(); g.moveTo(x + s * 0.15, y + s * 0.5); g.lineTo(x + s * 0.85, y + s * 0.5); g.stroke();
+      g.strokeStyle = '#9B7336';
+      g.lineWidth = Math.max(2, T * 0.07);
+      g.beginPath(); g.arc(x + s / 2, y + s * 0.22, s * 0.16, Math.PI, 0); g.stroke();
+      continue;
+    }
     g.fillStyle = '#C8955A';
     rr(x + 1, y + 1, s - 2, s - 2, T * 0.08);
     g.fill();
@@ -1859,6 +2023,19 @@ function drawItems(w, T) {
       g.fillStyle = '#D9572E';
       rr(x - s * 0.05, base - s * 0.92, s * 1.1, s * 0.2, s * 0.08);
       g.fill();
+    } else if (it.kind === 'lamp') {
+      // ランプ: 黄色い明かり
+      g.fillStyle = '#6E5A45';
+      g.fillRect(x + s * 0.2, y + s * 0.05, s * 0.6, s * 0.12);
+      g.fillRect(x + s * 0.15, y + s * 0.85, s * 0.7, s * 0.15);
+      g.fillStyle = '#FFD45C';
+      rr(x + s * 0.22, y + s * 0.17, s * 0.56, s * 0.68, s * 0.12);
+      g.fill();
+      g.strokeStyle = '#B58A1E';
+      g.lineWidth = Math.max(1.5, T * 0.04);
+      g.stroke();
+      g.fillStyle = '#FFF6D6';
+      g.beginPath(); g.arc(x + s / 2, y + s * 0.5, s * 0.14, 0, Math.PI * 2); g.fill();
     } else if (it.kind === 'ball') {
       g.fillStyle = '#F08A24';
       g.beginPath(); g.arc(x + s / 2, y + s / 2, s / 2, 0, Math.PI * 2); g.fill();
@@ -1908,7 +2085,7 @@ function localGo(mode) {
   if ((mode === 'again' || mode === 'skip') && !w.clear && !window.confirm(mode === 'again' ? 'このステージを、はじめからやりなおす？' : '次のステージにする？')) return;
   const L = state.local;
   const run = L.timerRun ? nextRun(mode, w.stage, L.runFrom, L.runMs, w.clear ? L.clearMs : null) : null;
-  startLocal(mode === 'again' ? w.stage : (w.stage + 1) % STAGE_COUNT, run);
+  startLocal(mode === 'again' ? w.stage : nextStage(w.stage), run, mode === 'again' ? w.seed : null);
 }
 $('btnGoCreate').addEventListener('click', () => { setError('createError', ''); showScreen('create'); $('hostName').focus({ preventScroll: true }); });
 $('btnGoJoin').addEventListener('click', () => { setError('joinError', ''); $('joinLinkHint').hidden = true; showScreen('join'); $('guestName').focus({ preventScroll: true }); });
