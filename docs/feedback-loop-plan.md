@@ -109,7 +109,7 @@ Google のものを使わないことで、必要な外部の仕組みは **Fire
 
 1. 取り込み: `feedback-pull.mjs --json` または非公開 Issue を読み、`requests/{id}` に `{app, appName, kind, text, at, status:'new', note:'', source}` を書く（id は RTDB の id か Issue 番号。二重に入れない）
 2. 修正: `status == 'approved' && !pr` を読み、`note`（追記）を指示として、1件 = 1ブランチ = 1PR。PR ができたら `{pr, reply, updatedAt}` を書き戻す。直せないときは `reply` に理由を書いて `status:'hold'` に戻す
-3. 完了はオーナーが押す（PR をマージしたあと）
+3. 完了: PR がマージされて GitHub Pages の公開が成功したら、Claude Code が `status:'done'`（「完了」）にする。返信が公開前の内容のままなら、あわせて直す。`/feedback-fix` は、はじめに前の回の PR がマージされたかを見て片づける（2026-12-03 オーナー。それまでは「完了はオーナーが押す」だった）
 
 ## 2.5 送られたものを受け取る方法（2026-10-30 改訂: 見に行かずに届く形を主にする）
 
