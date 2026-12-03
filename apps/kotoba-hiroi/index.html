@@ -108,6 +108,11 @@
             <div id="limitOpts" class="khi-seg" role="radiogroup" aria-label="制限時間"></div>
             <p id="limitNote" class="khi-note"></p>
           </fieldset>
+          <fieldset class="khi-field">
+            <legend class="khi-h3">ボードのほかに見つけた言葉</legend>
+            <div id="extraOpts" class="khi-seg" role="radiogroup" aria-label="ボードのほかに見つけた言葉"></div>
+            <p id="extraNote" class="khi-note"></p>
+          </fieldset>
           <button type="button" class="btn btn-primary btn-full khi-btn-main" id="btnStart">はじめる</button>
           <p class="khi-note khi-center" id="startNote"></p>
         </div>
@@ -193,7 +198,7 @@
   </div>
   <div class="khi-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="khi-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
   <script src="data.js?v=20261202"></script>
-  <script type="module" src="app.js?v=20261125"></script>
+  <script type="module" src="app.js?v=20261203"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/focus-keep.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
@@ -207,7 +212,7 @@
         { heading: 'はじめかた', items: [
           'ホストが「ルームをつくる」で名前を入れる。ルームコードは「コードをコピー」、参加用のリンクは「リンクをコピー」でチャットに送れる。スマホやタブレットで入る人には「QRコードを出す」をカメラで読み取ってもらう',
           '参加する人は「ルームに参加する」で名前、ルームコード（6文字）の順に入れ、「参加する」を押す。リンクから開いたときは、ルームコードは入っているので名前だけ入れる',
-          'ホストは、遊び方（協力・個人戦）、むずかしさ、問題の数、制限時間を選んで「はじめる」を押す。ホストも遊ぶかは「自分も遊ぶ」で選ぶ',
+          'ホストは、遊び方（協力・個人戦）、むずかしさ、問題の数、制限時間、ボードのほかに見つけた言葉を見つけた数に入れるかを選んで「はじめる」を押す。ホストも遊ぶかは「自分も遊ぶ」で選ぶ',
           '端末のない人は、ホストが「端末なしの参加者を足す」で名前を足して、代わりに押す',
         ] },
         { heading: 'すすめかた', items: [
@@ -217,7 +222,8 @@
           'ボードには、見つかっていない言葉が「○」のマスで並んでいる。見つけた言葉はマスに入る',
           '協力: みんなでボードをうめる。全部うまったらクリア',
           '個人戦: 早く見つけた人の言葉になる。もう見つかった言葉は、ほかの人は出せない',
-          'ボードにない言葉は「たしかめ中」になる。みんなで言葉かどうか話して、ホストが「OK」を押すと、ボードのほかに見つけた言葉に入る',
+          'ボードにない言葉でも、問題ごとに用意した言葉なら、その場でボードのほかに見つけた言葉に入る',
+          'それ以外の言葉は「たしかめ中」になる。みんなで言葉かどうか話して、ホストが「OK」を押すと、ボードのほかに見つけた言葉に入る',
           'ホストは「ヒントを出す」で、まだのマスの最初の文字を出せる。「のこりのこたえを出す」でその問題をおしまいにする',
         ] },
         { heading: 'おわりかた', text: '最後の問題のあと、見つけた言葉が出る。個人戦は、一人ずつの見つけた数も出る。ホストは「もう一回（待合室へ）」で続けて遊べる。' },

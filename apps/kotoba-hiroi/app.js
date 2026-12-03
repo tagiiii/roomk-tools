@@ -1,8 +1,8 @@
 /* ことばひろい
    5〜7つのひらがなから文字をえらんで、決められた文字数の言葉をつくるルーム型のゲーム。
    協力（みんなでボードをうめる）と個人戦（早く見つけた人の言葉になる）を、ホストが待合室で選ぶ。
-   問題ごとの答えの一覧（data.js）にある言葉はその場で正解。一覧にない言葉は「たしかめ中」になり、
-   みんなで話してホストが「OK」を押すとボードのほかの言葉に入る。
+   問題ごとの答えの一覧（data.js）にある言葉はその場で正解。グレーの言葉はその場でボードのほかの言葉に入る。
+   どちらにもない言葉は「たしかめ中」になり、みんなで話してホストが「OK」を押すとボードのほかの言葉に入る。
    答えの一覧は参加する人の端末にも届く（性善説。画面には見つかるまで出さない）。 */
 
 const PUZZLES = window.KOTOBA_HIROI_PUZZLES;
@@ -29,7 +29,9 @@ const LEVELS = {
 };
 const COUNTS = [3, 5];
 const LIMITS = [0, 60, 120, 180];  // 1問ごとの制限時間（秒）。0 は決めない
-const DEFAULT_SETTINGS = { hostPlays: true, mode: 'coop', level: 'normal', count: 3, limit: 0 };
+// ボードのほかの言葉（グレーと、OK になった言葉）を見つけた数に入れるか（2026-12-03 フィードバックから）
+const EXTRA_COUNTS = [[true, '数に入れる'], [false, '数に入れない']];
+const DEFAULT_SETTINGS = { hostPlays: true, mode: 'coop', level: 'normal', count: 3, limit: 0, countExtra: true };
 
 const $ = (id) => document.getElementById(id);
 const shuffle = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
@@ -641,10 +643,15 @@ async function submitWord() {
   state.sending = true;
   render();
   const answer = p.answers.includes(word);
-  const path = `${answer ? 'found' : 'pending'}/${idx}/${word}`;
+  // グレーの言葉は、たしかめずにボードのほかの言葉に入れる
+  const gray = !answer && p.gray.includes(word);
+  const path = `${answer ? 'found' : (gray ? 'extra' : 'pending')}/${idx}/${word}`;
   try {
     const result = await state.roomRef.child(path).transaction((cur) => (cur ? undefined : { by: who, at: now() }));
-    if (answer) {
+    if (gray) {
+      if (result.committed) setFeedback(`見つけた！「${word}」（ボードのほかの言葉）`, 'hit');
+      else setFeedback(race ? `「${word}」は、ひと足先にだれかが見つけたよ` : `「${word}」は、もう見つかっている言葉だよ`);
+    } else if (answer) {
       if (result.committed) setFeedback(`見つけた！「${word}」`, 'hit');
       else setFeedback(race ? `「${word}」は、ひと足先にだれかが見つけたよ` : `「${word}」は、もう見つかっている言葉だよ`);
     } else {
@@ -689,7 +696,7 @@ function segButtons(box, entries, current, onPick) {
 const limitLabel = (n) => (n ? `${n / 60}分` : '決めない');
 function ruleText(room) {
   const s = settingsOf(room);
-  return `遊び方: ${MODES[s.mode].label}／むずかしさ: ${LEVELS[s.level].label}／${countOf(s)}問／制限時間: ${limitLabel(s.limit)}`;
+  return `遊び方: ${MODES[s.mode].label}／むずかしさ: ${LEVELS[s.level].label}／${countOf(s)}問／制限時間: ${limitLabel(s.limit)}／ほかの言葉: ${s.countExtra ? '数に入れる' : '数に入れない'}`;
 }
 function render() {
   const room = state.room;
@@ -742,15 +749,18 @@ function renderLobby(room) {
   $('countNote').textContent = countOf(s) < s.count ? `${LEVELS[s.level].label}の問題は${countOf(s)}問だよ` : '';
   segButtons($('limitOpts'), LIMITS.map((n) => [n, limitLabel(n)]), s.limit, (v) => setSetting('limit', v));
   $('limitNote').textContent = s.limit ? `${limitLabel(s.limit)}たつと、のこりのこたえが出るよ` : 'ボードが全部うまるか、ホストが「のこりのこたえを出す」を押すまで続くよ';
+  segButtons($('extraOpts'), EXTRA_COUNTS, s.countExtra, (v) => setSetting('countExtra', v));
+  $('extraNote').textContent = s.countExtra ? 'ボードのほかに見つけた言葉も、見つけた数に入るよ' : '見つけた数は、ボードの言葉だけで数えるよ';
   const count = playerNames(room).length;
   $('btnStart').disabled = count < 1;
   $('startNote').textContent = count < 1 ? '遊ぶ人が入るのを待ってね（ホストが遊ぶときは「自分も遊ぶ」）' : `遊ぶ人は${count}人`;
 }
-// 個人戦で、名前ごとの見つけた数（ボードの言葉と、OK になったほかの言葉）
+// 個人戦で、名前ごとの見つけた数（ボードの言葉と、設定で入れるときはボードのほかの言葉）
 function countsOf(room) {
   const counts = {};
+  const withExtra = settingsOf(room).countExtra;
   (room.order || []).forEach((_, i) => {
-    [foundOf(room, i), extraOf(room, i)].forEach((m) => Object.values(m).forEach((v) => { if (v && v.by) counts[v.by] = (counts[v.by] || 0) + 1; }));
+    (withExtra ? [foundOf(room, i), extraOf(room, i)] : [foundOf(room, i)]).forEach((m) => Object.values(m).forEach((v) => { if (v && v.by) counts[v.by] = (counts[v.by] || 0) + 1; }));
   });
   return counts;
 }
@@ -893,6 +903,7 @@ function renderResult(room) {
   state.pkey = null;
   if (state.currentScreen !== 'result') showScreen('result');
   const race = settingsOf(room).mode === 'race';
+  const withExtra = settingsOf(room).countExtra;
   const me = state.nickname;
   const counts = countsOf(room);
   const list = $('resList');
@@ -912,7 +923,7 @@ function renderResult(room) {
       ul.append(el('li', f ? (race && f.by === me ? 'is-mine' : 'is-hit') : 'is-miss', w));
     });
     Object.keys(extra).sort(byKana).forEach((w) => {
-      total += 1;
+      if (withExtra) total += 1;
       ul.append(el('li', race && extra[w].by === me ? 'is-mine' : 'is-hit', w));
     });
     box.append(ul);
