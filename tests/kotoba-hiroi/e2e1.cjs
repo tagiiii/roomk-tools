@@ -137,6 +137,17 @@ async function current(code) {
   check('judge ng: gone everywhere', !(await text(yu, '#pExtra')).includes(nw2));
   room = await roomOf(code);
   check('judge ng: not in extra', !room.extra[idx][nw2]);
+  // グレーの言葉 → たしかめずにほかの言葉へ（あれば）
+  const gw = p.gray.find((w) => !(room.extra[idx] || {})[w]);
+  if (gw) {
+    await make(yu, gw);
+    await waitText(yu, '#pFeedback', `見つけた！「${gw}」`);
+    await waitText(ao, '#pExtra', gw);
+    room = await roomOf(code);
+    check('gray: extra by ゆう', room.extra[idx][gw].by === 'ゆう', room.extra);
+    check('gray: not pending', !(room.pending && room.pending[idx] && room.pending[idx][gw]));
+    check('gray: not in host check', !(await text(host, '#pCheck')).includes(gw));
+  }
   // 外す言葉（あれば）
   if (p.ng.length) {
     await make(yu, p.ng[0]);
@@ -209,6 +220,9 @@ async function current(code) {
   await seg(host, 'modeOpts', '個人戦');
   await seg(host, 'levelOpts', 'やさしい');
   await seg(host, 'limitOpts', '1分');
+  await seg(host, 'extraOpts', '数に入れない');
+  await waitText(yu, '#lobbyRule', '数に入れない');
+  check('extra setting: note', (await text(host, '#extraNote')).includes('ボードの言葉だけ'));
   await waitText(yu, '#lobbyRule', '個人戦');
   check('rule: easy 1min', (await text(yu, '#lobbyRule')).includes('やさしい') && (await text(yu, '#lobbyRule')).includes('1分'));
   await host.page.click('#btnStart');
@@ -237,6 +251,19 @@ async function current(code) {
   await make(yu, p.answers[1]);
   await waitText(yu, '#pFeedback', 'もう見つけた言葉');
   check('race: own duplicate message', true);
+  // ほかの言葉は数に入れない設定: 見つけてもあなた◯こは増えない
+  const meBefore = await text(yu, '#pMe');
+  const rg = p.gray[0] || nonWord(p);
+  await make(yu, rg);
+  if (p.gray[0]) {
+    await waitText(yu, '#pExtra', rg);
+  } else {
+    await waitText(host, '#pCheck', rg);
+    await host.page.locator(`button[aria-label="「${rg}」をOKにする"]`).click();
+    await waitText(yu, '#pExtra', rg);
+  }
+  await sleep(300);
+  check('countExtra off: me count unchanged', (await text(yu, '#pMe')) === meBefore, [meBefore, await text(yu, '#pMe')]);
   await shot(yu, '08-race');
   // モバイル幅
   await yu.page.setViewportSize({ width: 375, height: 812 });
