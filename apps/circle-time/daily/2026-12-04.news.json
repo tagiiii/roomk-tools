@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-04",
+  "items": [
+    {
+      "title": "小惑星ベンヌの砂から、命に大事な「リン」",
+      "text": "NASAの探査機が小惑星ベンヌから持ち帰った砂を、日本を中心とする国際研究グループが調べ、生き物に欠かせないリンをふくむ物質が見つかったと12月2日に発表しました。命のもとが宇宙から来た手がかりになるかもしれません。",
+      "ask": "宇宙から持ち帰ってみたいものはある？",
+      "source": "NHK",
+      "url": "https://news.web.nhk/newsweb/na/nd-20261202de85334",
+      "on": "12月3日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/BennuAsteroid.jpg/960px-BennuAsteroid.jpg", "credit": "NASA/Goddard/University of Arizona", "license": "Public domain" }
+    },
+    {
+      "title": "青森・三沢市で「三沢ほっき丼」が始まる",
+      "text": "青森県三沢市で、冬においしいホッキ貝の漁が今シーズンも始まりました。それに合わせて、市内のおよそ20の飲食店で、名物の「三沢ほっき丼」を出すのが12月3日からスタートしました。",
+      "ask": "冬に食べたくなるものは何？",
+      "source": "NHK",
+      "url": "https://news.web.nhk/newsweb/na/nd-20261203de85661",
+      "on": "12月3日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/Mactromeris_polynyma%2C_surf_clam_sashimi.jpg/960px-Mactromeris_polynyma%2C_surf_clam_sashimi.jpg", "credit": "AMorozov", "license": "CC0" }
+    },
+    {
+      "title": "むかわ町の恐竜博物館、検索で北海道1位",
+      "text": "ことし検索がとくにふえたものを選ぶ「検索大賞」が12月3日に発表されました。都道府県ごとの部門で、北海道では、むかわ町でこの春に新しくなった「穂別恐竜博物館」がトップになりました。",
+      "ask": "博物館で見てみたいものはある？",
+      "source": "NHK",
+      "url": "https://news.web.nhk/newsweb/na/nd-20261203de85706",
+      "on": "12月3日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ce/Mukawa-ryu_at_Hobetsu_Museum.jpg/960px-Mukawa-ryu_at_Hobetsu_Museum.jpg", "credit": "ぽん吉", "license": "CC BY-SA 4.0" }
+    }
+  ]
+}
