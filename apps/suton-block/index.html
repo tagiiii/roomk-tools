@@ -9,13 +9,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
   <!-- index.html と app.js・engine.js・style.css はセットで変わるので、変えたら ?v= をそろえて上げる -->
-  <link rel="stylesheet" href="style.css?v=20261130a">
+  <link rel="stylesheet" href="style.css?v=20261204a">
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
   <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
-  <script src="engine.js?v=20261130a"></script>
+  <script src="engine.js?v=20261204a"></script>
 </head>
 <body data-genre="puzzle">
 
@@ -44,6 +44,14 @@
       <button type="button" class="sb-quiet sb-back" id="btnSoloBack">トップへ戻る</button>
       <h2 class="sb-panel__title sb-panel__title--sub">ひとりであそぶ</h2>
       <fieldset class="sb-fieldset">
+        <legend class="sb-legend">あそびかた</legend>
+        <div class="sb-seg sb-seg--2">
+          <label class="sb-seg__opt"><input type="radio" name="soloMode" value="free" checked><span>いつもの</span></label>
+          <label class="sb-seg__opt"><input type="radio" name="soloMode" value="sprint"><span>40段タイム</span></label>
+        </div>
+        <p class="sb-note sb-note--tight" id="soloSprintNote" hidden>40段消すまでの時間をはかる。</p>
+      </fieldset>
+      <fieldset class="sb-fieldset mt-md">
         <legend class="sb-legend">落ちる速さ</legend>
         <div class="sb-seg sb-seg--3">
           <label class="sb-seg__opt"><input type="radio" name="soloSpeed" value="slow" checked><span>ゆっくり</span></label>
@@ -51,7 +59,7 @@
           <label class="sb-seg__opt"><input type="radio" name="soloSpeed" value="fast"><span>はやい</span></label>
         </div>
       </fieldset>
-      <fieldset class="sb-fieldset mt-md">
+      <fieldset class="sb-fieldset mt-md" id="soloTimeSet">
         <legend class="sb-legend">時間</legend>
         <div class="sb-seg sb-seg--4">
           <label class="sb-seg__opt"><input type="radio" name="soloTime" value="0" checked><span>なし</span></label>
@@ -358,7 +366,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=20261130a"></script>
+  <script type="module" src="app.js?v=20261204a"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
   <script src="../shared/js/howto.js"></script>
@@ -382,6 +390,7 @@
           'キーボードなら ← → ↓（A D S でも）で動かす、スペースですとん、↑（W でも）か X で右に回す、Z で左に回す、C か Shift でとっておく。キーは、ひとりであそぶの画面か待合室の「キーボードのキーを変える」で変えられる（その端末だけ）',
           'マウスなら、盤の上で左右に動かすとブロックがついてくる。クリックですとん、右クリックで右に回す、ホイールで回す',
           'ひとりであそぶときは、上の「とめる」（キーボードなら P）でとめられる。「つづける」で、とめたところから続く',
+          'ひとりであそぶの「40段タイム」は、40段消すまでの時間をはかる',
         ] },
         { heading: 'ブロックの出かた', items: [
           '7種類のブロックが1回ずつ、混ざって出る。7つ出たら、また7種類を混ぜなおす（切れ目では、同じ形が2つ続くこともある）',
