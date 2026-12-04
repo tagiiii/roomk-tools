@@ -77,7 +77,7 @@ const state = {
   busy: false,
   watchTimer: null,
   // 端末の中だけで持つ状態
-  solo: { speed: 'slow', time: 0, onFull: 'clear' },
+  solo: { mode: 'free', speed: 'slow', time: 0, onFull: 'clear' },
   game: null,          // いまの盤（engine）
   run: null,           // あそんでいる回（時計・着地の待ち・来るじゃま）
   playRound: null,     // ルームで、いまあそんでいる回の id
@@ -420,6 +420,14 @@ function msIcon(name) {
   const node = makeElement('span', 'material-symbols-rounded', name);
   node.setAttribute('aria-hidden', 'true');
   return node;
+}
+
+// 40段タイム（ひとりだけ）: 消す段の数と、はかった時間の出し方（0:12.3）
+const SPRINT_LINES = 40;
+function sprintText(ms) {
+  const t = Math.floor(Math.max(0, ms) / 100);
+  const sec = Math.floor(t / 10);
+  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + '.' + (t % 10);
 }
 
 function clockText(ms) {
@@ -1537,9 +1545,21 @@ function showRanking(rows, mode = 'lines', full = 'out') {
   $('resultBody').replaceChildren(ol);
 }
 
-function showSoloResult(g) {
+// 40段タイムの時間（とめていた間は入れない。tick がはじめた時刻をずらす）
+function sprintElapsed(R) {
+  if (!R || !R.sprint) return 0;
+  return R.sprintMs || Math.max(0, nowOf() - R.sprintFrom);
+}
+
+function showSoloResult(g, sprintMs = null) {
   const p = makeElement('p', 'sb-solo-result');
-  p.append('消した段 ', makeElement('strong', null, g.lines), document.createElement('br'), '置いたブロック ' + g.pieces + 'こ');
+  if (sprintMs !== null && g.lines >= SPRINT_LINES) {
+    p.append('40段 ', makeElement('strong', null, sprintText(sprintMs)), document.createElement('br'), '置いたブロック ' + g.pieces + 'こ');
+  } else if (sprintMs !== null) {
+    p.append('消した段 ', makeElement('strong', null, g.lines), document.createElement('br'), '時間 ' + sprintText(sprintMs), document.createElement('br'), '置いたブロック ' + g.pieces + 'こ');
+  } else {
+    p.append('消した段 ', makeElement('strong', null, g.lines), document.createElement('br'), '置いたブロック ' + g.pieces + 'こ');
+  }
   if (g.onFull === 'clear') p.append(document.createElement('br'), 'からにした ' + g.resets + '回');
   p.append(document.createElement('br'), '全部消した ' + g.allClears + '回');
   $('resultBody').replaceChildren(p);
@@ -1569,16 +1589,19 @@ function startRun(o) {
     battle: !!o.battle,                    // 対戦（送るじゃまは表で決める）
     sent: Math.max(0, Number(o.sent) || 0), // 送ったじゃまの数
     outAt: Number(o.outAt) || null,         // 対戦の「ここまで」になった時刻
+    sprint: !!o.sprint,                     // 40段タイム（ひとりだけ）
+    sprintFrom: now, sprintMs: 0,           // はかりはじめた時刻・40段消したときの時間
   };
   const room = state.role !== 'solo';
-  $('playTimer').hidden = !state.run.showTimer;
-  $('playLinesLabel').textContent = state.run.battle ? '送ったじゃま' : '消した段';
-  $('playTimer').textContent = '';
+  $('playTimer').hidden = !state.run.showTimer && !state.run.sprint;
+  $('playLinesLabel').textContent = state.run.battle ? '送ったじゃま' : state.run.sprint ? 'のこりの段' : '消した段';
+  $('playTimer').textContent = state.run.sprint ? sprintText(0) : '';
+  $('playTimer').classList.remove('sb-timer--low');
   $('btnPlayEnd').textContent = state.role === 'host' ? '早めにおわる' : room ? '退出する' : 'おわる';
   $('btnPause').hidden = room;
   $('screen-play').dataset.speedUp = '0';
   $('pauseCover').hidden = true;
-  $('playLines').textContent = String(state.run.battle ? state.run.sent : state.game.lines);
+  $('playLines').textContent = String(state.run.battle ? state.run.sent : linesShown(state.game.lines));
   $('playNote').hidden = true;
   $('jamaBox').hidden = !state.run.jama;
   renderJama();
@@ -1679,7 +1702,7 @@ function afterLock(res, placed = null) {
   lockSfx(res);
   if (res.lines && Array.isArray(res.rows)) fxClear(res.rows, placed, res);
   else if (placed && !res.cleared && !g.over) fxLock(placed, res.dist > 0);
-  if (res.lines && !R.battle) bump(g.lines);
+  if (res.lines && !R.battle) bump(linesShown(g.lines));
   // 4段いっしょに消したら一言（対戦は attackNote・ひとりは techParts の中で出す）
   if (state.role === 'solo') {
     const parts = techParts(res);
@@ -1733,6 +1756,8 @@ function afterLock(res, placed = null) {
   if (res.cleared) { fx.fall = null; fx.locks = []; note('盤がいっぱいになったので、からにしたよ。つづけよう', 1800); }
   sendBoard(false, outgoing);
   if (g.over) { finishRun(); return; }
+  // 40段タイム: 40段消したら、そこで時間を止めて結果へ
+  if (R.sprint && g.lines >= SPRINT_LINES) { R.sprintMs = Math.max(1, nowOf() - R.sprintFrom); finishRun(); return; }
   draw();
 }
 
@@ -2055,6 +2080,7 @@ function tick() {
       R.lastFall += d;
       if (R.lockAt !== null) R.lockAt += d;
       if (R.endAt) R.endAt += d;
+      R.sprintFrom += d;
     }
   }
   const cd = $('countdown');
@@ -2075,6 +2101,7 @@ function tick() {
   cd.hidden = true;
   // カウントダウンを見たあとだけ、はじまりの音（読み込み直して途中から続けるときは鳴らさない）
   if (R.counted) { R.counted = 0; playSfx('go'); }
+  if (R.sprint && !R.done) $('playTimer').textContent = sprintText(now - R.sprintFrom);
   if (R.endAt) {
     if (R.showTimer) {
       const t = $('playTimer');
@@ -2115,9 +2142,10 @@ function finishRun() {
   if (!state.game.over) playSfx('finish');
   if (state.role === 'solo') {
     const g = state.game;
+    const sprintMs = R.sprint ? sprintElapsed(R) : null;
     stopRun();
     window.RoomkStats?.count('solo-finish');
-    showSoloResult(g);
+    showSoloResult(g, sprintMs);
     return;
   }
   sendBoard(true);
@@ -3006,9 +3034,25 @@ function startSolo() {
   s.speed = document.querySelector('input[name="soloSpeed"]:checked').value;
   s.time = Number(document.querySelector('input[name="soloTime"]:checked').value);
   s.onFull = document.querySelector('input[name="soloFull"]:checked').value;
+  s.mode = document.querySelector('input[name="soloMode"]:checked').value === 'sprint' ? 'sprint' : 'free';
+  const sprint = s.mode === 'sprint';
   window.RoomkStats?.count('solo-start');
-  startRun({ seed: Math.floor(Math.random() * 2 ** 31), speed: s.speed, onFull: s.onFull, endAt: s.time ? Date.now() + s.time * 1000 : 0 });
+  // 40段タイムは時間を選ばない（40段消すまで）
+  startRun({ seed: Math.floor(Math.random() * 2 ** 31), speed: s.speed, onFull: s.onFull, endAt: !sprint && s.time ? Date.now() + s.time * 1000 : 0, sprint });
 }
+
+// 消した段の欄に出す数（40段タイムは、のこりの段）
+function linesShown(lines) {
+  return state.run && state.run.sprint ? Math.max(0, SPRINT_LINES - lines) : lines;
+}
+
+// 40段タイムを選んだら、時間の欄をかくして説明を出す
+function syncSoloMode() {
+  const sprint = document.querySelector('input[name="soloMode"]:checked').value === 'sprint';
+  $('soloTimeSet').hidden = sprint;
+  $('soloSprintNote').hidden = !sprint;
+}
+document.querySelectorAll('input[name="soloMode"]').forEach((el) => el.addEventListener('change', syncSoloMode));
 
 function quitSolo() {
   stopRun();
@@ -3119,9 +3163,10 @@ $('btnPlayEnd').addEventListener('click', () => {
   else if (state.role === 'guest') leaveRoom();
   else if (state.role === 'solo' && state.run && !state.run.done) {
     const g = state.game;
+    const sprintMs = state.run.sprint ? sprintElapsed(state.run) : null;
     stopRun();
     window.RoomkStats?.count('solo-finish');
-    showSoloResult(g);
+    showSoloResult(g, sprintMs);
   }
 });
 $('btnPause').addEventListener('click', () => setPaused(true));
