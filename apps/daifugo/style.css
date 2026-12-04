@@ -447,6 +447,10 @@ button.df-card { position: relative; }
 .df-result__place { font-weight: 700; color: var(--color-primary); min-width: 2.5em; }
 .df-result__name { font-weight: 500; }
 .df-result__actions { display: grid; gap: 10px; }
+.df-totals { margin: 0 0 16px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+.df-totals__title { font-size: 16px; margin-bottom: 4px; }
+.df-totals__note { margin: 0 0 10px; font-size: 13px; color: var(--color-muted); }
+.df-totals__pts { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .df-sfx[hidden], .df-sfxrow[hidden] { display: none; }
 .df-sfx .df-seg { max-width: 240px; }

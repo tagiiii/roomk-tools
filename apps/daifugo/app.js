@@ -274,8 +274,58 @@ function makeView(room) {
     log: G ? G.log : [],
     deadline: G ? G.deadline : null,
     round: Number(room.round) || 0,
+    totals: parseTotals(room.totals),
     G,
   };
+}
+
+// ── これまでの順位（2026-12-04 フィードバック）──
+// totals: { games: 終わった回の数, rows: { 席の id: { name, pts, games } } } の JSON 文字列。読めなければ空から
+function parseTotals(raw) {
+  const t = parseJson(raw);
+  const out = { games: 0, rows: {} };
+  if (!t || typeof t !== 'object' || !t.rows || typeof t.rows !== 'object') return out;
+  out.games = Math.max(0, Number(t.games) || 0);
+  Object.entries(t.rows).forEach(([id, r]) => {
+    if (!r || typeof r !== 'object') return;
+    out.rows[id] = { name: String(r.name || ''), pts: Number(r.pts) || 0, games: Math.max(0, Number(r.games) || 0) };
+  });
+  return out;
+}
+
+function addTotals(t, G) {
+  const n = G.s.places.length;
+  G.s.places.forEach((i, k) => {
+    const seat = G.seats[i];
+    const r = t.rows[seat.id] || { name: seat.name, pts: 0, games: 0 };
+    r.name = seat.name;
+    r.pts += E.titlePoints(n, k);
+    r.games += 1;
+    t.rows[seat.id] = r;
+  });
+  t.games += 1;
+  return t;
+}
+
+const pointsText = (p) => (p > 0 ? '+' + p : p < 0 ? '−' + -p : '0') + '点';
+
+// 2回目から、結果の下に「これまでの順位」を出す（点の多い順。同じ点は同じ順位）
+function renderTotals(R, myIdx) {
+  const t = R.totals;
+  const box = $('totalsBox');
+  box.hidden = !t || t.games < 2;
+  if (box.hidden) return;
+  $('totalsTitle').textContent = 'これまでの順位（' + t.games + '回）';
+  const me = myIdx >= 0 ? R.seats[myIdx] : null;
+  const rows = Object.entries(t.rows).sort((a, b) => b[1].pts - a[1].pts);
+  let rank = 0;
+  $('totalsList').replaceChildren(...rows.map(([id, r], k) => {
+    if (k === 0 || rows[k - 1][1].pts !== r.pts) rank = k + 1;
+    const li = el('li', 'df-result__item' + (id === me ? ' is-me' : ''));
+    const sub = r.games < t.games ? '（' + r.games + '回）' : '';
+    li.append(el('span', 'df-result__place', rank + '位'), el('span', 'df-result__name', r.name + (id === me ? '（あなた）' : '') + sub), el('span', 'df-totals__pts', pointsText(r.pts)));
+    return li;
+  }));
 }
 
 const myId = () => (state.nickname ? 'p:' + state.nickname : null);
@@ -467,6 +517,8 @@ async function gameTx(mutate, failMessage, round) {
       if (!wasOver && G.s.over) {
         // 次の回の呼び名・カード交換に使う
         next.lastOrder = JSON.stringify(G.s.places.map((k) => G.seats[k].id));
+        // これまでの順位（呼び名ごとの点を足す。「待合室にもどる」で数え直す）
+        next.totals = JSON.stringify(addTotals(parseTotals(room.totals), G));
         finished = true;
       }
       return next;
@@ -1243,7 +1295,8 @@ async function startGame(again = false) {
     pushLog(G, startText(G, Array.isArray(last) && !okPrev));
     resetClock(G, settings);
     count = seats.length;
-    return { ...room, status: STATUS.PLAYING, round: (Number(room.round) || 0) + 1, game: JSON.stringify(G) };
+    // 待合室から配るときは、これまでの順位を数え直す（もう一回のときは続ける）
+    return { ...room, status: STATUS.PLAYING, round: (Number(room.round) || 0) + 1, game: JSON.stringify(G), totals: again ? room.totals || null : null };
   }, 'はじめられませんでした。もう一度ためしてね');
   if (ok) {
     window.RoomkStats?.count(again ? 'again' : 'start');
@@ -1252,7 +1305,7 @@ async function startGame(again = false) {
 }
 
 function backToLobby() {
-  return hostTransaction((room) => (room.status === STATUS.PLAYING ? { ...room, status: STATUS.WAITING, game: null } : undefined),
+  return hostTransaction((room) => (room.status === STATUS.PLAYING ? { ...room, status: STATUS.WAITING, game: null, totals: null } : undefined),
     '待合室にもどれませんでした。もう一度ためしてね');
 }
 
@@ -1668,6 +1721,7 @@ function renderGame(R) {
       if (g.fallen === i) li.append(el('span', 'df-tag df-tag--warn', '都落ち'));
       return li;
     }));
+    renderTotals(R, myIdx);
     $('resultHost').hidden = !isHost;
     $('resultWait').hidden = isHost || watch;
   }
