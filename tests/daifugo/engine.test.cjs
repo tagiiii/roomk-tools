@@ -171,6 +171,9 @@ const fieldOf = (cards, by, rules) => ({ play: E.analyze(cards, E.normRules(rule
   ok(['大富豪', '平民', '大貧民'].join() === [0, 1, 2].map((k) => E.titleOf(3, k)).join(), '3人の呼び名');
   ok(['大富豪', '富豪', '貧民', '大貧民'].join() === [0, 1, 2, 3].map((k) => E.titleOf(4, k)).join(), '4人の呼び名');
   ok(['大富豪', '富豪', '平民', '平民', '貧民', '大貧民'].join() === [0, 1, 2, 3, 4, 5].map((k) => E.titleOf(6, k)).join(), '6人の呼び名');
+  ok([2, 0, -2].join() === [0, 1, 2].map((k) => E.titlePoints(3, k)).join(), '3人の点（大富豪+2・平民0・大貧民-2）');
+  ok([2, 1, -1, -2].join() === [0, 1, 2, 3].map((k) => E.titlePoints(4, k)).join(), '4人の点');
+  ok([2, 1, 0, 0, -1, -2].join() === [0, 1, 2, 3, 4, 5].map((k) => E.titlePoints(6, k)).join(), '6人の点（合計0）');
 
   let x = 3;
   const rnd = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };

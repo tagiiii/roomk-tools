@@ -78,6 +78,9 @@
     if (n >= 4 && k === n - 2) return '貧民';
     return '平民';
   }
+  // 呼び名ごとの点（これまでの順位に使う。2026-12-04 オーナー決定: マイナスもあり）
+  const TITLE_POINTS = { 大富豪: 2, 富豪: 1, 平民: 0, 貧民: -1, 大貧民: -2 };
+  const titlePoints = (n, k) => TITLE_POINTS[titleOf(n, k)];
   // 交換する組: [上の順番, 下の順番, 枚数]。4人以上は富豪と貧民も1枚
   const exchangePairs = (n) => (n >= 4 ? [[0, n - 1, 2], [1, n - 2, 1]] : [[0, n - 1, 2]]);
   // 強い順（いつもの強さ。ジョーカーがいちばん）に k 枚
@@ -566,7 +569,7 @@
   const api = {
     SUITS, SUIT_MARK, SUIT_NAME, JOKER, PLAYERS_MIN, PLAYERS_MAX, DEFAULT_RULES,
     normRules, isJoker, rankOf, suitOf, rankLabel, cardLabel, sortHand, makeDeck, dirOf, power,
-    analyze, check, newGame, play, discard, give7, pass, give, legalPlays, cpuMove, apply, titleOf, exchangePairs, asOptions, numLockNext,
+    analyze, check, newGame, play, discard, give7, pass, give, legalPlays, cpuMove, apply, titleOf, titlePoints, exchangePairs, asOptions, numLockNext,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DaifugoEngine = api;
