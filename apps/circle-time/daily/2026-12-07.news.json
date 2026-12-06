@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-07",
+  "items": [
+    {
+      "title": "和歌山で世界一小さいペンギンの赤ちゃん誕生",
+      "text": "和歌山県白浜町のアドベンチャーワールドで12月6日、世界でいちばん小さい種類のコガタペンギンの赤ちゃんが生まれました。体重は37.5gです。卵のからを自分で割って出てくるようすは動画で配信され、約2万7千人が同時に見守りました。",
+      "ask": "生まれるところを見てみたい生きものは？",
+      "source": "アドベンチャーワールド",
+      "url": "https://www.aws-s.com/topics/detail?id=top4811",
+      "on": "12月6日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/Eudyptula_minor_Bruny_1.jpg/960px-Eudyptula_minor_Bruny_1.jpg", "credit": "JJ Harrison (https://www.jjharrison.c ほか", "license": "CC BY-SA 3.0" }
+    },
+    {
+      "title": "高松で「全国ご当地うどんサミット」",
+      "text": "香川県高松市のサンメッセ香川で、12月5日と6日に「全国ご当地うどんサミット」が開かれました。16の道府県から20の店が集まり、三重の伊勢うどんや秋田の稲庭うどん、山梨のほうとうなどを食べくらべできました。",
+      "ask": "好きなめん料理は何？",
+      "source": "NHK",
+      "url": "https://news.web.nhk/newsweb/na/nd-20261205de86733",
+      "on": "12月5日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Kake_udon_by_Joe_Jones_in_Tokyo.jpg/960px-Kake_udon_by_Joe_Jones_in_Tokyo.jpg", "credit": "Joe Jones from Tokyo", "license": "CC BY 2.0" }
+    },
+    {
+      "title": "金沢の武家屋敷跡で「こも掛け」始まる",
+      "text": "石川県金沢市の長町武家屋敷跡で12月5日、土のへいを雪から守る「こも掛け」が始まりました。わらを編んだ「こも」を、職人たち36人が約1.1kmにわたって取りつけました。こもは来年の3月中旬まで掛けられます。",
+      "ask": "冬じたくで思いうかぶものはある？",
+      "source": "HAB北陸朝日放送",
+      "url": "https://news.yahoo.co.jp/articles/0f54d5b693558184354bc03c4313eabcac7ec31b",
+      "on": "12月5日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Ishikawa_Nagamachi_Bukeyashiki.jpg/960px-Ishikawa_Nagamachi_Bukeyashiki.jpg", "credit": "Yusuke.ogawa", "license": "Public domain" }
+    }
+  ]
+}
