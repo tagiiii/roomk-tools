@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-08",
+  "items": [
+    {
+      "title": "大阪の海遊館に9年ぶりにラッコ",
+      "text": "大阪市の海遊館で12月7日から、ラッコ4頭の展示が始まりました。アメリカのアラスカで赤ちゃんのときに保護されたラッコたちで、名前はウーナ、ニピ、チャリィ、イマックです。海遊館でラッコが見られるのは約9年ぶりです。",
+      "ask": "水族館でいちばん見たい生きものは？",
+      "source": "海遊館",
+      "url": "https://www.kaiyukan.com/about/news/20784.html",
+      "on": "12月7日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/Wild_Sea_Otter_%2817348235490%29.jpg/960px-Wild_Sea_Otter_%2817348235490%29.jpg", "credit": "Rennett Stowe from USA", "license": "CC BY 2.0" }
+    },
+    {
+      "title": "多摩動物公園のオオカミの子、いつでも見られるように",
+      "text": "東京都日野市の多摩動物公園で4月に生まれたオオカミの姉妹「バウム」と「エアデ」が、12月7日から親といっしょにふだんの展示で見られるようになりました。名前はドイツ語で「木」と「大地」という意味です。",
+      "ask": "動物に名前をつけるなら、どんな名前？",
+      "source": "多摩動物公園",
+      "url": "https://www.tokyo-zoo.net/tama/news/11320/index.html",
+      "on": "12月6日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Canis_lupus_Europe.jpg/960px-Canis_lupus_Europe.jpg", "credit": "Mikkel Houmøller", "license": "CC BY-SA 4.0" }
+    },
+    {
+      "title": "南知多ビーチランドにアシカの子がやってきた",
+      "text": "愛知県美浜町の南知多ビーチランドに、香川県の四国水族館で生まれた1歳のメスのカリフォルニアアシカがやってきました。人が大好きな性格で、もうアシカプールで見られます。名前はこれから決まります。",
+      "ask": "アシカの子にどんな名前が合いそう？",
+      "source": "南知多ビーチランド",
+      "url": "https://beachland.jp/news/10814",
+      "on": "12月6日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Pup_of_Zalophus_californianus.jpg/960px-Pup_of_Zalophus_californianus.jpg", "credit": "Mike Baird from Morro Bay, USA", "license": "CC BY 2.0" }
+    }
+  ]
+}
