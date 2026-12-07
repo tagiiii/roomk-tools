@@ -50,7 +50,7 @@ apps/hit-blow/
 ├── app.js       # 進行・描画（ES module）
 ├── engine.js    # ルール（window.HitBlowEngine。node では module.exports）
 ├── style.css    # 固有スタイル
-└── slides.html  # 画面共有用説明スライド（17枚）
+└── slides.html  # 画面共有用説明スライド（18枚）
 ```
 
 - 分割型（リバーシと同じ作り）。index.html・app.js・engine.js・style.css を変えたら `?v=` をそろえて上げる
@@ -65,7 +65,7 @@ apps/hit-blow/
 
 - `scripts/lint.sh` の `RTDB_HTML_FILES` に追加
 - `scripts/content-audit.mjs` の `NO_CONTENT_APPS` に追加（8色の玉だけ。答えはその場でくじで作る）
-- `apps/index.html` にカード（`data-genre="atekko"`・`data-scenes="bodoge hiroba sakusen"`・`data-speech="pick silent"`・`data-self="outside"`）。イラスト（`assets/illustrations/hit-blow.webp`。少しあいた箱と、しるしつきの色の玉と虫めがね）とサムネイル（`assets/thumbnails/hit-blow.png`）は 2026-11-14 に足した（はじめの画面にも同じ絵）。説明スライド `slides.html`（17枚。リバーシと同じエンジン・チャンネル `hitblow_deck`・保存キー `hbs_`）は「？」とポータルから開ける（2026-11-14。2026-12-02 に「置く場所を選べる・入れかえられる」「同じ色あり」の2枚を足した）
+- `apps/index.html` にカード（`data-genre="atekko"`・`data-scenes="bodoge hiroba sakusen"`・`data-speech="pick silent"`・`data-self="outside"`）。イラスト（`assets/illustrations/hit-blow.webp`。少しあいた箱と、しるしつきの色の玉と虫めがね）とサムネイル（`assets/thumbnails/hit-blow.png`）は 2026-11-14 に足した（はじめの画面にも同じ絵）。説明スライド `slides.html`（17枚。リバーシと同じエンジン・チャンネル `hitblow_deck`・保存キー `hbs_`）は「？」とポータルから開ける（2026-11-14。2026-12-02 に「置く場所を選べる・入れかえられる」「同じ色あり」の2枚を、2026-12-07 に「ならべている色は、みんなの画面にも出る」の1枚を足した。いまは18枚）
 - `apps/updates.json` 先頭に `type: "new"`
 - `apps/guide/index.html` の「すごろく・ボードゲーム系」に1行（節の説明に「色のならびを当て合う推理ゲーム」を足した）
 - `database.rules.json` に `hitblow_rooms` を足す（変更禁止パス。オーナーの承認と本番ルールへの反映が要る）
