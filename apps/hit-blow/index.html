@@ -9,13 +9,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
   <!-- index.html と app.js・engine.js・style.css はセットで変わるので、変えたら ?v= をそろえて上げる -->
-  <link rel="stylesheet" href="style.css?v=20261202">
+  <link rel="stylesheet" href="style.css?v=20261207">
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
   <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
-  <script src="engine.js?v=20261202"></script>
+  <script src="engine.js?v=20261207"></script>
 </head>
 <body data-genre="atekko">
 
@@ -210,6 +210,11 @@
             </div>
           </div>
           <p class="hbw-wait" id="waitText" hidden></p>
+          <!-- 番の人がならべている途中の色（ほかの人の画面に出す） -->
+          <div class="hbw-live" id="liveBox" hidden>
+            <p class="hbw-live__label" id="liveLabel"></p>
+            <div class="hbw-row hbw-row--pegs" id="liveRow" role="img"></div>
+          </div>
 
           <div id="resultBox" class="hbw-result" hidden>
             <div class="hbw-result__answers" id="resultAnswers"></div>
@@ -253,7 +258,7 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261202"></script>
+  <script type="module" src="app.js?v=20261207"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/focus-keep.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
@@ -275,6 +280,7 @@
           '答えは、同じ色を使わずにならべた色（やさしいは6色から3つ、ふつうは6色から4つ、むずかしいは8色から4つ）。「同じ色」を「あり」にすると、答えに同じ色が入ることがあり、予想にも同じ色をならべられる',
           '自分の番に、色を押してならべ、「これで聞く」を押す。色は、点線の濃い場所に入る（はじめは左から）。空いた場所を押すと、そこから置ける',
           'ならべた色を押すと、その色をけせる。ならべた色をドラッグしてほかの場所に重ねると、入れかわる',
+          '番の人がならべている途中の色は、ほかの人の画面にもそのまま出る（2人で対戦の、はじめに決める答えは出ない）',
           'ヒット: 色も場所もあっている数。ブロー: 色はあるけれど場所がちがう数。ぜんぶヒットになったら当たり',
           '「同じ色あり」のとき、同じ色のヒントは、答えに入っている数までしか数えない（答えに赤が1つで、予想に赤を2つならべたら、赤のヒントは1つまで）',
         ] },
