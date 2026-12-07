@@ -109,6 +109,11 @@
   .setting{ display:flex; align-items:center; justify-content:center; gap:18px; margin-top:22px; font-size:23px; font-weight:900; color:var(--ink); }
   .setting__opt{ padding:10px 26px; border-radius:12px; border:1.5px solid var(--line); background:var(--white); color:var(--ink-soft); }
   .setting__opt.on{ border:3px solid var(--acc); background:var(--acc-tint); color:var(--ink); }
+  /* ほかの人の画面に出る「○○がならべている色」の見本 */
+  .scr{ display:flex; flex-direction:column; align-items:center; gap:14px; flex:1; justify-content:center; }
+  .scr__tag{ font-size:19px; font-weight:900; color:var(--ink-soft); }
+  .live{ display:flex; flex-direction:column; align-items:center; gap:10px; padding:16px 24px; background:var(--white); border:2px solid #E6DCC8; border-radius:16px; }
+  .live__lab{ font-size:20px; font-weight:900; color:var(--ink-soft); }
   .legend{ display:flex; gap:34px; justify-content:center; font-size:23px; font-weight:900; color:var(--ink); margin-top:22px; }
   .legend span{ display:inline-flex; align-items:center; gap:10px; }
   /* Q&A */
@@ -316,7 +321,7 @@ const SLIDES = [
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">backspace</span></div><div><div class="row__t">ならべた色を押すと、その色をけせる</div><div class="row__d">「ぜんぶけす」で、はじめからならべなおせる</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">send</span></div><div><div class="row__t">そろったら「これで聞く」</div><div class="row__d">ヒントが出て、次の人の番になるよ</div></div></div>
     </div>`,
-    note:'自分の番になったら、色を押してならべよう。押した色は、左の空いている場所から入るよ。同じ色なしのときは、もう使った色は押せない。\nならべた色を押すと、その色をけせる。「ぜんぶけす」で、はじめからならべなおせるよ。\nならべている途中の色は、ほかの人の画面にもそのまま出るよ。\nそろったら「これで聞く」。ヒントが出て、次の人の番になるよ。' },
+    note:'自分の番になったら、色を押してならべよう。押した色は、左の空いている場所から入るよ。同じ色なしのときは、もう使った色は押せない。\nならべた色を押すと、その色をけせる。「ぜんぶけす」で、はじめからならべなおせるよ。\nそろったら「これで聞く」。ヒントが出て、次の人の番になるよ。' },
 
   /* 8 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'置く<span class="hl">場所を選べる</span>・<span class="hl">入れかえられる</span>',
@@ -344,7 +349,27 @@ const SLIDES = [
     </div>`,
     note:'色を置く場所は、選べるよ。\n空いた場所を押すと、次の色はそこに入る。たとえば、3つめを押してから赤を押すと、赤は3つめに入るよ。場所がわかった色から、先に置けるね。\nならべた色は、ドラッグしてほかの場所に重ねると、入れかわる。空いた場所に重ねると、そこへ移るよ。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'6',
+  /* 9 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'6',
+    headline:'ならべている色は、<span class="hl">みんなの画面</span>にも出る',
+    body:`<div class="cols">
+      <div class="panel">
+        <div class="role-row"><span class="material-symbols-rounded">touch_app</span><div><b>番の人の画面</b></div></div>
+        <div class="scr">
+          <div class="pgrow">${pg('red', 64)}${pg('nx', 64)}${pg('blue', 64)}</div>
+          <div class="scr__tag">色を置いたり、けしたりすると…</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="role-row"><span class="material-symbols-rounded">visibility</span><div><b>ほかの人の画面</b></div></div>
+        <div class="scr">
+          <div class="live"><div class="live__lab">そらがならべている色</div><div class="pgrow">${pg('red', 52)}${pg('e', 52)}${pg('blue', 52)}</div></div>
+          <div class="scr__tag">同じ場所に、そのまま出る</div>
+        </div>
+      </div>
+    </div>`,
+    note:'自分の番にならべている色は、ほかの人の画面にもそのまま出るよ。\n置いたり、けしたり、入れかえたりすると、みんなの画面でも同じように変わる。「○○がならべている色」のところを見てね。\nほかの人の番のときは、どんな色をならべているか見ながら、いっしょに考えよう。\n2人で対戦のはじめに決める答えは、相手には出ないから安心してね。' },
+
+  /* 10 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'7',
     headline:'ホストが選べる「<span class="hl">同じ色あり</span>」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">tune</span></div><div><div class="row__t">「あり」にすると、答えに同じ色が入ることがある</div><div class="row__d">入らないこともあるよ。予想にも、同じ色をならべられる。はじめは「なし」</div></div></div>
@@ -356,7 +381,7 @@ const SLIDES = [
     </div>`,
     note:'「同じ色」は、ホストが待合室で選べるよ（1台の画面では、はじめる前の画面で選ぶ）。はじめは「なし」。\n「あり」にすると、答えに同じ色が入ることがある。入らないこともあるよ。予想にも、同じ色をならべられる。\nヒントの数え方に気をつけてね。答えに赤が1つなら、赤を2つならべても、赤のヒントは1つまで。この例だと、1つめの赤がヒットで、2つめの赤は数えないので、ヒット1・ブロー0になるよ。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'two players', num:'A',
+  /* 11 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'two players', num:'A',
     headline:'<span class="hl">2人で対戦</span><br>おたがいの答えを当て合う',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">lock</span></div><div><div class="row__t">はじめに、相手に当ててもらう答えを決める</div><div class="row__d">色をならべて「これにする」。「おまかせ」でも決められる</div></div></div>
@@ -365,7 +390,7 @@ const SLIDES = [
     </div>`,
     note:'2人で対戦は、おたがいの答えを当て合うあそびかた。\nはじめに、相手に当ててもらう答えを決めるよ。色をならべて「これにする」。「おまかせ」でも決められる。\nそれから、相手の答えを交互に当てていく。先にそろえた人の勝ち！\n先の番の人が当てたら、後の人にもう1回だけ番があるよ。後の人も当てたら、引き分け。' },
 
-  /* 11 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'everyone', num:'B',
+  /* 12 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'everyone', num:'B',
     headline:'<span class="hl">みんなで対戦</span><br>コンピューターの答えを順番に',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">smart_toy</span></div><div><div class="row__t">答えはコンピューターがかくす</div><div class="row__d">2〜6人で遊べるよ</div></div></div>
@@ -374,7 +399,7 @@ const SLIDES = [
     </div>`,
     note:'みんなで対戦は、コンピューターがかくした答えを、順番に当てるあそびかた。2人から6人で遊べるよ。\nみんなの予想とヒントは全員に見えるから、ほかの人のヒントも手がかりになる。\n最初にそろえた人の勝ち！' },
 
-  /* 12 */ { type:'content', accent:'teal', section:'はじめかた', sectionEn:'how to join',
+  /* 13 */ { type:'content', accent:'teal', section:'はじめかた', sectionEn:'how to join',
     headline:'名前 → ルームコード →<br>「参加する」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">名前、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -383,28 +408,28 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、名前、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクから開いたときは、ルームコードは入っているので名前だけ入れてね。スマホやタブレットの人は、QR コードを読み取ってもOK。\nだれが遊んで、だれが見るかは、ホストが決めるよ。端末がない人は、ホストが名前を足して、代わりに押すよ。\n1台の画面でみんなで遊ぶときは、ならべたい色を声かチャットで教えてね。' },
 
-  /* 13 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 14 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>どの色がヒットかはわかる？</div><div class="qa__a"><span class="qa__badge a">A</span>わからないよ。数だけがヒント。予想を変えながら考えよう。</div></div>
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>同じ色を2回ならべられる？</div><div class="qa__a"><span class="qa__badge a">A</span>ふつうは、ならべられないよ。答えにも、同じ色は使われていない。ホストが「同じ色」を「あり」にしたときだけ、ならべられる。</div></div>
-      <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ほかの人の番のときは？</div><div class="qa__a"><span class="qa__badge a">A</span>色は押せないよ。出てくるヒントを見て、次の予想を考えておこう。</div></div>
+      <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ほかの人の番のときは？</div><div class="qa__a"><span class="qa__badge a">A</span>色は押せないよ。番の人がならべている色と、出てくるヒントを見て、次の予想を考えておこう。</div></div>
     </div>`,
-    note:'よくある質問だよ\nQ. どの色がヒットかはわかる？→ A. わからないよ。数だけがヒント。\nQ. 同じ色を2回ならべられる？→ A. ふつうは、ならべられないよ。答えにも、同じ色は使われていない。ホストが「同じ色」を「あり」にしたときだけ、ならべられる。\nQ. ほかの人の番のときは？→ A. 色は押せないよ。出てくるヒントを見て、次の予想を考えておこう。' },
+    note:'よくある質問だよ\nQ. どの色がヒットかはわかる？→ A. わからないよ。数だけがヒント。\nQ. 同じ色を2回ならべられる？→ A. ふつうは、ならべられないよ。答えにも、同じ色は使われていない。ホストが「同じ色」を「あり」にしたときだけ、ならべられる。\nQ. ほかの人の番のときは？→ A. 色は押せないよ。番の人がならべている色と、出てくるヒントを見て、次の予想を考えておこう。' },
 
-  /* 14 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 15 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 15 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 16 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'遊んでみたい人〜？\n「①遊びたい」「②見ていたい」「③その他」を、チャットで教えてね！' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 17 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'色をならべて、当てよう！',
     note:'それでは、ヒット&ブロースタート！\nルームに入る人は、まずはルームに参加してね。わからなくなったら、いつでも聞いてね' },
 
-  /* 17 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 18 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nおつかれさま。最後にひとことずつ、ふりかえってみよう。' },
 ];
