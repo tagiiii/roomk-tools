@@ -53,6 +53,9 @@ const state = {
   logKey: null,        // 新しく増えた予想の行に動きを付ける
   statusKey: null,
   mineShownFor: null,  // ホストが「見る」で自分の答えを出しているゲーム（ゲームが変わると折りたたむ）
+  draftTimer: null,    // ならべている途中の色をルームに送るまでの待ち
+  presenceBusy: false, // 在室を書き戻している途中（その間は、ならべている途中の色を送らない）
+  liveSeen: null,      // ほかの人の画面に出した、番の人のならべかけ（増えた色に動きを付ける）
 };
 const $ = (id) => document.getElementById(id);
 
@@ -352,6 +355,9 @@ function resetBoxes() {
   state.fresh = null;
   state.endFx = null;
   state.phaseSeen = null;
+  state.liveSeen = null;
+  clearTimeout(state.draftTimer);
+  state.draftTimer = null;
   cancelDrag();
   $('boards').replaceChildren();
   $('seats').replaceChildren();
@@ -472,6 +478,7 @@ async function ensurePresence(force = false) {
   const nickname = state.nickname;
   const joinedAt = state.joinedAt;
   const uid = currentUid();
+  state.presenceBusy = true;
   try {
     if (role === 'host') {
       await ref.onDisconnect().update({
@@ -524,6 +531,8 @@ async function ensurePresence(force = false) {
     console.warn('[hit-blow] presence recovery failed', error);
     // 定期的な確認の失敗は通知しない（接続し直したときだけ知らせる）
     if (force) toast('再接続に失敗しました。ページを読み直してね');
+  } finally {
+    state.presenceBusy = false;
   }
 }
 
@@ -1122,7 +1131,8 @@ async function sendRoom(kind, idx, code) {
       }
       if (S === g.S) return;
       finished = S.phase === 'end' && !g.ended;
-      return { ...cur, game: storeGame(g, S) };
+      // 予想を出したら、ならべている途中の色はけす
+      return kind === 'secret' ? { ...cur, game: storeGame(g, S) } : { ...cur, game: storeGame(g, S), draft: null };
     });
     if (result.committed && finished) window.RoomkStats?.count('finish');
     if (!result.committed) toast('ゲームが進んでいたので、送れなかったよ。もう一度ためしてね', false);
@@ -1136,6 +1146,53 @@ async function sendRoom(kind, idx, code) {
     // 送っている間は入力を押せなくしていたので、描きなおして戻す（ルームの変化は送っている間に届くことがある）
     rerender();
   }
+}
+
+/* ── ならべている途中の色を、ほかの人の画面にも出す ──
+   番の人（代わりに押すホストもふくむ）が予想をならべるたびに、ルームの draft に置く。答えを決めるとき（2人で対戦）の色は送らない。
+   draft は { g: ゲームの番号, r: rev, t: 番の人の番号, p: 'red,,blue,'（場所ごと。空いた場所は空） }。番が進むと r が合わなくなり、読まれなくなる */
+const DRAFT_SEND_MS = 120;
+
+const draftText = (p) => p.map((x) => x || '').join(',');
+const emptySlots = (S) => Array(E.levelOf(S.level).slots).fill(null);
+
+// いまの番の、ならべている途中の色（なければ null）
+function liveDraft(room, game) {
+  const d = room?.draft;
+  const S = game?.S;
+  if (!S || S.phase !== 'play' || !d || typeof d !== 'object' || typeof d.p !== 'string') return null;
+  if (Number(d.g) !== game.id || Number(d.r) !== game.rev || Number(d.t) !== S.turn) return null;
+  const ids = E.palette(S.level).map((c) => c.id);
+  const p = d.p.split(',').map((x) => (ids.includes(x) ? x : null));
+  return p.length === E.levelOf(S.level).slots ? p : null;
+}
+
+// 自分がならべている色と、ルームにあるものがちがえば、少し待ってから送る
+function queueDraft() {
+  if (state.draftTimer || (state.role !== 'host' && state.role !== 'guest')) return;
+  state.draftTimer = setTimeout(flushDraft, DRAFT_SEND_MS);
+}
+
+function flushDraft() {
+  state.draftTimer = null;
+  const ref = state.roomRef;
+  const room = state.room;
+  if (!ref || !room || state.leaving || (state.role !== 'host' && state.role !== 'guest')) return;
+  const game = gameOf(room);
+  if (room.status !== STATUS.PLAY || !game || game.S.phase !== 'play') return;
+  const turn = game.S.turn;
+  if (!mayAct(room, game, turn, currentUid(), state.nickname, state.role)) return;
+  const text = draftText(slotsOf('pick', game.S));
+  const shown = liveDraft(room, game);
+  if (text === draftText(shown || emptySlots(game.S))) return;
+  // ルーム全体の transaction の途中に配下へ set すると、その transaction が止まるので、おわるまで待つ
+  if (state.sending || state.busy || state.presenceBusy) {
+    queueDraft();
+    return;
+  }
+  ref.child('draft').set({ g: game.id, r: game.rev, t: turn, p: text }).catch((error) => {
+    console.warn('[hit-blow] draft failed', error);
+  });
 }
 
 /* ── 1台の画面 ── */
@@ -1405,7 +1462,8 @@ function renderGame() {
       state.secretPick = [];
       state.cursor.secretPick = null;
     }
-    state.pick = [];
+    // 読み込み直したときは、ルームにある自分のならべかけから続ける（番が変わったときは、ルームにないので空になる）
+    state.pick = (!local && V.can(S.turn) && liveDraft(state.room, V.game)) || [];
     state.cursor.pick = null;
     state.pickKey = pickKey;
   }
@@ -1475,6 +1533,7 @@ function renderGame() {
     else if (V.me === S.turn) title = 'あなたの予想をならべよう';
     $('guessTitle').textContent = title;
     buildInput($('guessSlots'), $('guessPalette'), $('btnGuessOk'), 'pick', S, !state.sending);
+    if (!local && draftText(slotsOf('pick', S)) !== draftText(liveDraft(state.room, V.game) || emptySlots(S))) queueDraft();
   }
 
   // 待つ表示
@@ -1483,6 +1542,25 @@ function renderGame() {
   else if (S.phase === 'play' && !canGuess) wait = V.names[S.turn] + (V.away(S.turn) ? 'の通信が戻るのを待っています' : 'が考えています');
   $('waitText').hidden = !wait;
   $('waitText').textContent = wait;
+
+  // 番の人がならべている途中の色（ほかの人の画面・みんなにみせる画面）
+  let live = null;
+  if (!local && S.phase === 'play' && !canGuess) live = liveDraft(state.room, V.game) || (V.away(S.turn) ? null : emptySlots(S));
+  $('liveBox').hidden = !live;
+  if (live) {
+    const seen = state.liveSeen && state.liveSeen.key === pickKey ? state.liveSeen.p : null;
+    $('liveLabel').textContent = V.names[S.turn] + 'がならべている色';
+    $('liveRow').setAttribute('aria-label', live.map((id) => (id ? colorOf(id).name : 'まだ')).join('・'));
+    $('liveRow').replaceChildren(...live.map((id, i) => {
+      const node = peg(id);
+      if (id && seen && seen[i] !== id) node.classList.add('is-new');
+      return node;
+    }));
+    state.liveSeen = { key: pickKey, p: live };
+  } else {
+    $('liveRow').replaceChildren();
+    state.liveSeen = null;
+  }
 
   // 結果
   const over = S.phase === 'end';

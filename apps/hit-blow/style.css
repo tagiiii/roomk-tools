@@ -130,6 +130,11 @@ body { background: var(--color-bg); }
 .hbw-mine { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin: 0 auto; padding: 10px 16px; width: fit-content; max-width: 100%; background: var(--color-primary-soft); border-radius: var(--radius-card); }
 .hbw-mine__label { margin: 0; font-weight: 700; font-size: 14px; color: var(--color-primary); }
 .hbw-mine .hbw-peg { --hbw-peg: 34px; }
+/* 番の人がならべている途中の色（ほかの人の画面） */
+.hbw-live { display: grid; justify-items: center; gap: 8px; margin: 0 auto; padding: 12px 18px; width: fit-content; max-width: 100%; background: var(--color-surface); border: 2px solid var(--color-border); border-radius: var(--radius-card); box-sizing: border-box; }
+.hbw-live__label { margin: 0; font-weight: 700; font-size: 14px; color: var(--color-muted); overflow-wrap: anywhere; text-align: center; }
+.hbw-live .hbw-peg { --hbw-peg: 44px; }
+.hbw-live .hbw-peg--empty { outline: 3px dashed var(--color-border); outline-offset: -3px; }
 
 .hbw-boards { display: grid; gap: 16px; }
 .hbw-boards.is-duel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
