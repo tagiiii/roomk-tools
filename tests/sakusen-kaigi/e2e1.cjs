@@ -25,7 +25,40 @@ const { check, sleep } = L;
   check('A2 ルームができている（status・進行役の在室）', room && room.status === 'live' && room.hostConnected === true && !!room.players[room.host].connections, room && room.status);
   check('A3 お知らせは、きょうから先の単発実施プログラムだけ（2件）', Array.isArray(room.notices) && room.notices.length === 2 && room.notices[0].name === 'テストの特別プログラム', room.notices);
   check('A4 チェックインのお題が入っている（トークテーマカードから）', typeof room.topic === 'string' && room.topic.length > 3, room.topic);
+  // ルームを作ると、みんなにみせる画面もいっしょに開く
+  const wp = H.watchPopup;
+  if (wp) await wp.waitForFunction((c) => location.search === '?watch=' + c && (document.getElementById('watch-wrap') || {}).innerText.includes(c), code, { timeout: 15000 }).catch(() => {});
+  check('A4a 「ルームを作る」で、みんなにみせる画面のタブも開く（?watch=コード・表紙が出る）', !!wp && wp.url().endsWith('?watch=' + code) && (await wp.evaluate(() => document.getElementById('watch-wrap').innerText)).includes(code), wp && wp.url());
+  // 「みんなにみせる画面を開く」を押しなおしても、同じ窓を使う（タブを増やさない）
+  await H.page.click('#h-watch'); await sleep(1500);
+  check('A4b 「みんなにみせる画面を開く」を押しなおしても、タブは増えない', H.context.pages().length === 2, H.context.pages().length);
+  if (wp) await wp.waitForFunction((c) => (document.getElementById('watch-wrap') || {}).innerText.includes(c), code, { timeout: 15000 }).catch(() => {});
+  check('A4c 押しなおしたあとも、その窓に表紙が出ている', !!wp && (await wp.evaluate(() => document.getElementById('watch-wrap').innerText)).includes(code));
+  if (wp) await wp.close();
   await L.openWatch(W, code);
+  // みんなの画面に QR を出す・しまう・画面を進めると消える
+  await H.page.click('#h-qr');
+  await W.page.waitForSelector('#watch-wrap .sl-qr svg path', { timeout: 15000 });
+  const qrOk = await W.page.evaluate((c) => {
+    const q = window.qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?room=' + c, 'Byte'); q.make();
+    const n = q.getModuleCount(); let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+    const box = document.querySelector('#watch-wrap .sl-qr__code svg').getBoundingClientRect();
+    return { same: document.querySelector('#watch-wrap .sl-qr svg path').getAttribute('d') === d, w: Math.round(box.width), text: document.querySelector('#watch-wrap .sl-qr').innerText };
+  }, code);
+  check('A4d 「QRをみんなに映す」で、みんなの画面に参加用のリンク（?room=コード）の QR とルームコードが出る', qrOk.same && qrOk.w >= 400 && qrOk.text.includes(code) && (await L.roomOf(code)).qr === true, qrOk.w);
+  check('A4e 進行役のプレビューにも出て、ボタンは「しまう」になる', (await H.page.$('#h-preview .sl-qr svg path')) !== null && (await H.page.textContent('#h-qr')).includes('しまう'));
+  await L.shot(W, 'qr-watch'); await L.shot(H, 'qr-host');
+  await H.page.click('#h-qr');
+  await W.page.waitForSelector('#watch-wrap .sl-qr', { state: 'detached' });
+  check('A4f もう一度押すと、しまう', !(await L.roomOf(code)).qr && (await H.page.textContent('#h-qr')).includes('映す'));
+  await H.page.click('#h-qr');
+  await W.page.waitForSelector('#watch-wrap .sl-qr svg path');
+  await H.page.click('#h-next');
+  await W.page.waitForSelector('#watch-wrap .sl-qr', { state: 'detached' });
+  check('A4g 画面を進めると、QR は消える', !(await L.roomOf(code)).qr && (await watch()).includes('チェックイン'));
+  await H.page.click('#h-prev');
+  await L.waitText(W, '#watch-wrap', '作戦会議');
   check('A5 みんなにみせる画面に表紙（作戦会議・ルームコード）', (await watch()).includes('作戦会議') && (await watch()).includes(code));
   check('A6 みんなにみせる画面では「？」を出さない', await W.page.evaluate(() => { const f = document.querySelector('.howto-fab'); return !f || getComputedStyle(f).display === 'none'; }));
   await L.joinByLink(A, code, 'そうた');
@@ -245,6 +278,18 @@ const { check, sleep } = L;
   await sleep(2500);
   check('I3 「ルームを閉じる」でルームが消える（内容を残さない）', (await L.roomOf(code)) === null);
   check('I4 子どもの画面が横にはみ出していない（幅375px）', await B.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+
+  // ── ブラウザがポップアップを止めたとき ──
+  const N = await L.newClient('nopopup');
+  // 知らせは3秒で消えるので、出た文をためておく
+  await N.page.addInitScript(() => {
+    window.open = () => null; window.__toasts = [];
+    new MutationObserver(() => { const t = document.getElementById('roomk-toast'); if (t && !window.__toasts.includes(t.textContent)) window.__toasts.push(t.textContent); }).observe(document, { childList: true, subtree: true });
+  });
+  const code2 = await L.createRoom(N);
+  check('J1 みんなにみせる画面を開けなくても、ルームはできて進行役の画面になる（開けなかったことを知らせる）', /^[A-HJ-NP-Z2-9]{6}$/.test(code2) && (await N.page.evaluate(() => window.__toasts.join('／'))).includes('みんなにみせる画面を開けませんでした'));
+  await N.page.click('#h-close');
+  await L.active(N, 'top');
 
   await L.finish(server);
 })().catch((e) => { console.error(e); console.error('errors', L.T.errors, 'violations', L.T.violations); process.exit(1); });

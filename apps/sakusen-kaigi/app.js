@@ -561,16 +561,17 @@
   function go(dir) {
     return tx((r) => {
       const st = stepOf(r.cur);
-      if (dir > 0 && st.sec && r.view === 'cover') { r.view = 'body'; return true; }
-      if (dir < 0 && st.sec && r.view === 'body' && r.covers !== false) { r.view = 'cover'; return true; }
+      if (dir > 0 && st.sec && r.view === 'cover') { r.view = 'body'; r.qr = false; return true; }
+      if (dir < 0 && st.sec && r.view === 'body' && r.covers !== false) { r.view = 'cover'; r.qr = false; return true; }
       const list = active(r); const i = list.findIndex((s) => s.id === r.cur) + dir;
       if (i < 0 || i >= list.length) return false;
+      r.qr = false;
       r.cur = list[i].id;
       r.view = dir > 0 && list[i].sec && r.covers !== false ? 'cover' : 'body';
       return true;
     });
   }
-  function jump(id) { return tx((r) => { r.cur = id; r.view = stepOf(id).sec && r.covers !== false ? 'cover' : 'body'; }); }
+  function jump(id) { return tx((r) => { r.qr = false; r.cur = id; r.view = stepOf(id).sec && r.covers !== false ? 'cover' : 'body'; }); }
   // おまかせ: 作戦会議向けのツール（ツール一覧の利用シーンに「作戦会議」があるもの）から3つ
   function drawOmakase(r) {
     const all = D.all.filter((t) => t.s).map(appTool);
@@ -697,11 +698,43 @@
     return `${hills()}${kicker(stepOf('news'))}<h1 class="q small zm"><span class="lead">room-K ポータルから</span><span class="big">この日だけのプログラム</span></h1>
       ${list.length ? `<ul class="pg">${items}</ul>` : '<p class="none">いまのところ、この日だけのプログラムはないよ</p>'}${next}`;
   }
+  // ── みんなの画面に出す QR（進行役が出す・しまう。画面を進めるとしまう）──
+  // 共通の room-qr.js は押した人の画面に重ねて出すだけなので、舞台の中に描く分はここで作る（QR を作る部品は同じもの）
+  const QR_LIB = '../shared/js/vendor/qrcode-generator-2.0.4.js';
+  const qrMemo = {}; let qrLoad = null; let qrFailed = false;
+  function qrSvg(code) {
+    if (!CODE_RE.test(code || '')) return '';
+    if (qrMemo[code]) return qrMemo[code];
+    if (qrFailed) return '<p class="sl-qr__err">QRコードを出せませんでした。ルームコードを入れて参加してね</p>';
+    if (typeof window.qrcode !== 'function') {
+      if (!qrLoad) {
+        qrLoad = new Promise((resolve, reject) => {
+          const el = document.createElement('script');
+          el.src = QR_LIB; el.onload = resolve; el.onerror = reject;
+          document.head.appendChild(el);
+        }).then(() => { if (typeof window.qrcode !== 'function') throw new Error('qrcode'); }).catch(() => { qrFailed = true; }).then(() => { qrLoad = null; render(); });
+      }
+      return '';
+    }
+    const qr = window.qrcode(0, 'M');
+    qr.addData(RoomkRTDB.roomLink(code), 'Byte'); qr.make();
+    const n = qr.getModuleCount(); const m = 4; let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x + m} ${y + m}h1v1h-1z`;
+    // 読みとりやすいよう、白地に黒（まわりの白い余白も含める）
+    qrMemo[code] = `<svg viewBox="0 0 ${n + m * 2} ${n + m * 2}" shape-rendering="crispEdges" role="img" aria-label="参加用のリンクのQRコード"><rect width="${n + m * 2}" height="${n + m * 2}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+    return qrMemo[code];
+  }
+  function slQr(r) {
+    return `<div class="sl-qr zm"><div class="sl-qr__code">${qrSvg(r.code)}</div>
+      <div class="sl-qr__text"><p class="sl-qr__t">スマホ・タブレットで<br>参加する</p><p class="sl-qr__d">カメラで読みとると、参加の画面がひらくよ</p>
+      <p class="sl-qr__room">ルームコード<b>${esc(r.code)}</b></p></div></div>`;
+  }
   function slide(r, edit) {
     const st = stepOf(r.cur);
-    if (onCover(r)) return `<div class="sl sl--seccover">${slCover(st)}</div>`;
+    const qr = r.qr ? slQr(r) : '';
+    if (onCover(r)) return `<div class="sl sl--seccover">${slCover(st)}${qr}</div>`;
     const html = ({ cover: slOpening, checkin: slCheckin, agenda: slAgenda, heart: slHeart, menu: slMenu, plan: slPlan, news: slNews })[st.id](r, edit);
-    return `<div class="sl sl--${st.id}">${html}</div>`;
+    return `<div class="sl sl--${st.id}">${html}${qr}</div>`;
   }
   // 横に送る列・格子の送り位置を、描きなおしでも保つ。sig が同じ（同じ画面・同じ並び）ときだけ戻す
   const scrollMemo = {};
@@ -868,6 +901,8 @@
     const r = S.room; const list = active(r); const st = stepOf(r.cur);
     const i = list.findIndex((s) => s.id === r.cur);
     $('h-code').textContent = S.code;
+    $('h-qr').textContent = r.qr ? 'QRをしまう' : 'QRをみんなに映す';
+    $('h-qr').setAttribute('aria-pressed', r.qr ? 'true' : 'false');
     updateConn(); startClock(); tickClock();
     setHTML($('h-preview'), slide(r, true));
     const nextName = onCover(r) ? st.name : (list[i + 1] ? list[i + 1].name + (list[i + 1].sec && r.covers !== false ? '（表紙）' : '') : 'おわり');
@@ -1198,7 +1233,8 @@
     $('btnCopyLink').addEventListener('click', () => RoomkRTDB.copyRoomLink(S.code, $('btnCopyLink')));
     $('btnShowQr').addEventListener('click', () => { if (CODE_RE.test(S.code || '')) RoomkQR.show(S.code); else toast('ルームコードがありません'); });
     $('h-chat').addEventListener('click', () => RoomkRTDB.copyText(chatText(S.room), $('h-chat'), 'この画面の文をコピーしました。チャットに貼ってね', 'コピーできませんでした'));
-    $('h-watch').addEventListener('click', () => window.open(location.pathname + '?watch=' + S.code, '_blank'));
+    $('h-qr').addEventListener('click', () => tx((r) => { r.qr = !r.qr; }));
+    $('h-watch').addEventListener('click', () => { if (!showWatchWin(openWatchWin(), S.code)) toast(WATCH_BLOCKED); });
     $('h-close').addEventListener('click', finishRoom);
     $('g-leave').addEventListener('click', () => { if (confirm('退出しますか？')) leaveRoom(); });
     $('picker-chips').addEventListener('click', (e) => {
@@ -1226,8 +1262,13 @@
     // はじめの画面・参加の画面
     $('go-create').addEventListener('click', async () => {
       const btn = $('go-create'); btn.disabled = true; $('top-error').hidden = true;
-      try { await createRoom(); }
-      catch (err) { $('top-error').textContent = err.message || 'ルームを作れませんでした'; $('top-error').hidden = false; }
+      // みんなにみせる画面の窓は、押した流れの中で先に開けておく（ルームができてから開くと、ブラウザがポップアップとして止める）
+      const win = openWatchWin();
+      try {
+        const code = await createRoom();
+        if (!showWatchWin(win, code)) toast(WATCH_BLOCKED);
+      }
+      catch (err) { try { if (win) win.close(); } catch (e) { /* 閉じられなくても続ける */ } $('top-error').textContent = err.message || 'ルームを作れませんでした'; $('top-error').hidden = false; }
       finally { btn.disabled = false; }
     });
     $('go-join').addEventListener('click', () => { $('joinLinkHint').hidden = true; $('join-error').hidden = true; showScreen('join'); $('join-name').focus(); });
@@ -1245,6 +1286,17 @@
       try { await openWatch(validateCode($('watch-code').value)); }
       catch (err) { $('watch-error').textContent = err.message || 'ひらけませんでした'; $('watch-error').hidden = false; }
     });
+  }
+
+  // ── みんなにみせる画面の窓（進行役が開く。名前をつけて、押しなおしても窓を増やさない）──
+  const WATCH_WIN = 'roomk-sakusen-watch';
+  const WATCH_BLOCKED = 'みんなにみせる画面を開けませんでした。ブラウザがポップアップを止めていないか確かめて、上の「みんなにみせる画面を開く」を押してね。';
+  function openWatchWin() {
+    try { return window.open('', WATCH_WIN); } catch (e) { return null; }
+  }
+  function showWatchWin(win, code) {
+    if (!win || win.closed || !CODE_RE.test(code || '')) return false;
+    try { win.location.replace(new URL(location.pathname + '?watch=' + code, location.href).href); win.focus(); return true; } catch (e) { return false; }
   }
 
   // ── はじめる ───────────────────────────────────

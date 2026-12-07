@@ -86,8 +86,11 @@ async function newClient(label, opts = {}) {
 const active = (c, id) => c.page.waitForSelector(`#screen-${id}.active`, { timeout: 15000 });
 async function createRoom(H) {
   await H.page.goto(BASE);
+  // 「ルームを作る」で、みんなにみせる画面のタブもいっしょに開く（H.watchPopup に入れておく）
+  const popupP = H.context.waitForEvent('page', { timeout: 5000 }).catch(() => null);
   await H.page.click('#go-create');
   await active(H, 'host');
+  H.watchPopup = await popupP;
   await H.page.waitForFunction(() => /^[A-HJ-NP-Z2-9]{6}$/.test(document.getElementById('h-code').textContent));
   return H.page.textContent('#h-code');
 }
