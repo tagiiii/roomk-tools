@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-09",
+  "items": [
+    {
+      "title": "NASAの新しい宇宙望遠鏡、初めての写真",
+      "text": "NASAは12月7日、8月に打ち上げたローマン宇宙望遠鏡が初めてとった写真7点を公開しました。オリオン星雲や、約3億個の星がうつった天の川の中心などです。ハッブル望遠鏡の100倍以上の広さを一度に見られます。",
+      "ask": "宇宙でいちばん見てみたいものは？",
+      "source": "アストロピクス",
+      "url": "https://astropics.bookbright.co.jp/nasa-releases-first-images-from-nancy-grace-roman-space-telescope",
+      "on": "12月8日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Nancy_Grace_Roman_Space_Telescope_%282020-35-4665%29.png/960px-Nancy_Grace_Roman_Space_Telescope_%282020-35-4665%29.png", "credit": "IMAGE: NASA, NASA-GSFC", "license": "Public domain" }
+    },
+    {
+      "title": "白浜で世界最小のペンギンの赤ちゃん誕生",
+      "text": "和歌山県白浜町のアドベンチャーワールドで12月6日、世界でいちばん小さい種類のコガタペンギンの赤ちゃんが生まれました。体重は37.5gです。生まれる瞬間は動画で配信され、約2万7000人が同時に見守りました。",
+      "ask": "たまごから生まれる瞬間、見たことある？",
+      "source": "アドベンチャーワールド",
+      "url": "https://www.aws-s.com/topics/detail?id=top4811",
+      "on": "12月6日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/Eudyptula_minor_Bruny_1.jpg/960px-Eudyptula_minor_Bruny_1.jpg", "credit": "JJ Harrison (https://www.jjharrison.c ほか", "license": "CC BY-SA 3.0" }
+    },
+    {
+      "title": "山陽新幹線「こだま」に海の色の新デザイン",
+      "text": "JR西日本は12月2日、山陽新幹線「こだま」に使うN700系の新しいデザインの車両を、福岡県那珂川市で公開しました。瀬戸内海をイメージした青色「山陽ブルー」で、波のもようが入っています。12月4日以降に走り始める予定です。",
+      "ask": "乗りものをぬるなら何色にする？",
+      "source": "乗りものニュース",
+      "url": "https://trafficnews.jp/post/733573",
+      "on": "12月3日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/JRC_N700_series_Z28.jpg/960px-JRC_N700_series_Z28.jpg", "credit": "Mitsuki-2368", "license": "CC BY-SA 3.0" }
+    }
+  ]
+}
