@@ -104,6 +104,18 @@
     return Object.assign({}, room, { seats: Object.fromEntries(order.map((name, i) => [name, i])) });
   }
 
+  // 遊ぶ人を1つ前（delta = -1）か1つうしろ（+1）へ動かす（待合室だけ）。いまの並びをそのまま seats に書く
+  function moveSeat(room, name, delta) {
+    if (!room || room.status === STATUS.PLAYING || (delta !== -1 && delta !== 1)) return null;
+    const order = playingNames(room);
+    const i = order.indexOf(name);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= order.length) return null;
+    order[i] = order[j];
+    order[j] = name;
+    return Object.assign({}, room, { seats: Object.fromEntries(order.map((n, k) => [n, k])) });
+  }
+
   function gameOf(room) {
     const game = room && room.game;
     return game && typeof game === 'object' ? game : null;
@@ -311,7 +323,7 @@
   const api = {
     MAX_PLAYERS, MIN_PLAYERS, MAX_PROXIES, NAME_MAX, STATUS,
     validNickname, randomSeed, seededRandom, asList, makeDeck,
-    memberNames, proxyNames, playingNames, shuffleSeats, gameOf, orderOf, isProxy, present, ownsName,
+    memberNames, proxyNames, playingNames, shuffleSeats, moveSeat, gameOf, orderOf, isProxy, present, ownsName,
     deckOf, gotOf, pairsOf, turnOf, actorOf, openOf, revealOf, flipNoOf, canAct, nextTurn, resultOf,
     startGame, flip, skipAbsent, passTurn, backToWaiting,
   };

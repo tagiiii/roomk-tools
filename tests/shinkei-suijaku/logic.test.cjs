@@ -230,4 +230,29 @@ t('順番のシャッフル: 遊ぶ人だけを並べかえ・ちがう並び・
   for (let seed = 0; seed < 10; seed++) assert.deepStrictEqual(L.playingNames(L.shuffleSeats(two, seed)), ['あお', 'ホスト']);
 });
 
+t('順番を1人ずつ動かす: 前へ・うしろへ・端は動かない・遊んでいる間は動かない・はじめる順に使う', () => {
+  const r = room();
+  const before = L.playingNames(r);
+  assert.strictEqual(before.length >= 3, true);
+  const m1 = L.moveSeat(r, before[1], -1);
+  assert.deepStrictEqual(L.playingNames(m1), [before[1], before[0]].concat(before.slice(2)));
+  const m2 = L.moveSeat(m1, before[1], 1);
+  assert.deepStrictEqual(L.playingNames(m2), before);
+  assert.strictEqual(L.moveSeat(r, before[0], -1), null);
+  assert.strictEqual(L.moveSeat(r, before[before.length - 1], 1), null);
+  assert.strictEqual(L.moveSeat(r, 'いない人', 1), null);
+  assert.strictEqual(L.moveSeat(r, before[0], 2), null);
+  assert.strictEqual(L.moveSeat(Object.assign({}, r, { status: L.STATUS.PLAYING }), before[1], -1), null);
+  assert.deepStrictEqual(started(m1).game.order, L.playingNames(m1));
+  // シャッフルのあとも、その並びから動かす
+  const s1 = L.shuffleSeats(r, 5);
+  const so = L.playingNames(s1);
+  assert.deepStrictEqual(L.playingNames(L.moveSeat(s1, so[2], -1)), [so[0], so[2], so[1]].concat(so.slice(3)));
+  // 進行だけのホストは並びに入らない
+  const noHost = Object.assign({}, r, { hostPlays: false });
+  const nh = L.playingNames(noHost);
+  assert.strictEqual(L.moveSeat(noHost, 'ホスト', 1), null);
+  assert.deepStrictEqual(L.playingNames(L.moveSeat(noHost, nh[1], -1)).slice(0, 2), [nh[1], nh[0]]);
+});
+
 console.log(pass + ' passed');

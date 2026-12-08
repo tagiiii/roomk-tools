@@ -85,10 +85,31 @@ const { check, sleep } = H;
     const byDb = Object.keys(seats).sort((a, b) => seats[a] - seats[b]);
     const shown = await H.text(guest, '#waitingOrder');
     check('シャッフル: ゲストの画面も DB の順', shown === 'めくる順番：' + byDb.join(' → ') && byDb.length === 3, [shown, seats]);
-    check('シャッフル: ホストの画面も同じ', (await H.text(host, '#waitingOrder')) === shown);
+    const hostNames = () => host.page.$$eval('#hostOrder .ss-order__name', (els) => els.map((e) => e.textContent).join(' → '));
+    check('シャッフル: ホストの「めくる順番」も同じ', 'めくる順番：' + (await hostNames()) === shown, await hostNames());
+    check('ホストには文の要約を出さない', !(await H.visible(host, '#waitingOrder')));
     await H.rest('PATCH', H.ROOMS + '/' + code, { seats: null });
     await H.waitText(guest, '#waitingOrder', ORDER0);
     check('seats を消すと参加した順にもどる', true);
+
+    /* ── 順番を1人ずつ動かす ── */
+    console.log('# 順番を1人ずつ動かす');
+    check('ゲストに順番を動かすボタンは出ない', !(await H.visible(guest, '#hostOrder')));
+    check('いちばん上の「前へ」は押せない', await host.page.$eval('#hostOrder li:first-child button[data-dir="up"]', (b) => b.disabled));
+    check('いちばん下の「うしろへ」は押せない', await host.page.$eval('#hostOrder li:last-child button[data-dir="down"]', (b) => b.disabled));
+    await host.page.click('#hostOrder button[data-name="きいろ"][data-dir="up"]');
+    await H.waitText(guest, '#waitingOrder', 'めくる順番：ホスト → きいろ → あお');
+    check('きいろを前へ: ゲストの画面に出る', true);
+    check('きいろを前へ: ホストの並びも同じ', (await hostNames()) === 'ホスト → きいろ → あお', await hostNames());
+    await host.page.click('#hostOrder button[data-name="ホスト"][data-dir="down"]');
+    await H.waitText(guest, '#waitingOrder', 'めくる順番：きいろ → ホスト → あお');
+    check('ホストをうしろへ: ゲストの画面に出る', true);
+    await host.page.click('#hostOrder button[data-name="あお"][data-dir="up"]');
+    await H.waitText(guest, '#waitingOrder', 'めくる順番：きいろ → あお → ホスト');
+    const seats2 = (await H.roomOf(code)).seats || {};
+    check('DB の seats も同じ並び', Object.keys(seats2).sort((a, b) => seats2[a] - seats2[b]).join(',') === 'きいろ,あお,ホスト', seats2);
+    await H.rest('PATCH', H.ROOMS + '/' + code, { seats: null });
+    await H.waitText(guest, '#waitingOrder', ORDER0);
 
     /* ── はじめる ── */
     console.log('# はじめる');
