@@ -1102,7 +1102,9 @@
     L.proxyNames(room).forEach((name) => {
       addRow(name, host ? ['端末なし'] : [], host ? () => removeProxy(name) : null);
     });
-    $('waitingOrder').textContent = playing.length >= 2 ? 'めくる順番：' + playing.join(' → ') : '';
+    // ホストは下の「めくる順番」で並べかえるので、文の要約は参加する人の画面にだけ出す
+    $('waitingOrder').textContent = !host && playing.length >= 2 ? 'めくる順番：' + playing.join(' → ') : '';
+    $('waitingOrder').hidden = host;
     $('waitingSettings').textContent = 'むずかしさ ' + level.label + '（' + level.note + '）';
 
     $('hostWaitingTools').hidden = !host;
@@ -1114,6 +1116,7 @@
       box.disabled = room.hostPlays === false && full;
       buildSeg($('roomLevel'), D.levels, () => level.id, setLevel);
       $('roomLevelNote').textContent = level.note;
+      renderHostOrder(playing);
       $('btnShuffleOrder').disabled = playing.length < 2;
       $('btnAddProxy').disabled = full || L.proxyNames(room).length >= L.MAX_PROXIES;
       $('btnStartGame').disabled = playing.length < L.MIN_PLAYERS;
@@ -1121,6 +1124,34 @@
         ? '遊ぶ人が' + L.MIN_PLAYERS + '人そろうと、はじめられます'
         : full ? '遊べるのは' + L.MAX_PLAYERS + '人までです' : '';
     }
+  }
+
+  // ホストの待合室の「めくる順番」。1人ずつ上・下のボタンで動かせる
+  function renderHostOrder(playing) {
+    const list = $('hostOrder');
+    list.replaceChildren();
+    const moveBtn = (name, dir, i) => {
+      const up = dir < 0;
+      const btn = el('button', 'ss-order__move');
+      btn.type = 'button';
+      btn.dataset.name = name;
+      btn.dataset.dir = up ? 'up' : 'down';
+      btn.setAttribute('aria-label', name + (up ? 'を1つ前へ' : 'を1つうしろへ'));
+      btn.disabled = up ? i === 0 : i === playing.length - 1;
+      btn.appendChild(el('span', 'material-symbols-rounded', up ? 'keyboard_arrow_up' : 'keyboard_arrow_down')).setAttribute('aria-hidden', 'true');
+      btn.addEventListener('click', () => moveOrder(name, dir));
+      return btn;
+    };
+    playing.forEach((name, i) => {
+      const li = el('li', 'ss-order__item');
+      li.appendChild(el('span', 'ss-order__no', String(i + 1)));
+      li.appendChild(el('span', 'ss-order__name', name));
+      if (playing.length >= 2) {
+        li.appendChild(moveBtn(name, -1, i));
+        li.appendChild(moveBtn(name, 1, i));
+      }
+      list.appendChild(li);
+    });
   }
 
   function isMe(name) {
@@ -1337,6 +1368,10 @@
   async function shuffleOrder() {
     const seed = L.randomSeed();
     await hostTransaction((room) => L.shuffleSeats(room, seed) || undefined, '順番を変えられませんでした。もう一度ためしてね');
+  }
+
+  async function moveOrder(name, dir) {
+    await hostTransaction((room) => L.moveSeat(room, name, dir) || undefined, '順番を変えられませんでした。もう一度ためしてね');
   }
 
   async function addProxy() {
