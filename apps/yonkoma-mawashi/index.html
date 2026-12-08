@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+  <title>4コマまわし | あそびのたな</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
+  <link rel="stylesheet" href="style.css?v=20261209">
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/room-qr.js?v=20261022"></script>
+</head>
+<body data-genre="kotoba">
+  <div class="ym-wrap">
+    <header class="ym-header">
+      <h1 class="ym-header__title app-title">4コマまわし</h1>
+    </header>
+    <main>
+      <!-- はじめの画面 -->
+      <section class="ym-screen active" id="screen-top">
+        <div class="app-entry">
+          <div class="app-hero"><img class="app-illust" src="../assets/illustrations/yonkoma-mawashi.webp" alt="" width="156" height="156" decoding="async" onerror="this.parentNode.remove()" /></div>
+          <h1 class="app-title">4コマまわし</h1>
+          <p class="app-catch">1コマ書いたら、となりへ。みんなで4コマのお話を作ろう</p>
+          <p class="app-entry__lead">お話を1コマ書いたら、話がとなりの人へ回るよ。4人の手をわたって、だれも予想しなかった4コマができあがる。1回10〜20分くらい。</p>
+          <ul class="app-entry__notes">
+            <li>コマには絵を1つ付けられるよ</li>
+            <li>思いつかないときは「候補から選ぶ」があるよ</li>
+          </ul>
+          <div class="app-entry__actions">
+            <button type="button" class="btn btn-primary btn-full" id="btnGoCreate">ルームをつくる</button>
+            <button type="button" class="btn btn-secondary btn-full" id="btnGoJoin">ルームに参加する</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="ym-screen" id="screen-create">
+        <div class="ym-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack">トップへ戻る</button><h2 class="ym-subhead__title">ルームをつくる</h2></div>
+        <div class="ym-form">
+          <label class="ym-form__label" for="hostName">ホストの名前（8文字まで）</label>
+          <input class="ym-form__input" id="hostName" maxlength="8" autocomplete="nickname">
+          <p class="ym-form__error" id="createError" role="alert" hidden></p>
+          <button type="button" class="btn btn-primary btn-full" id="btnCreateRoom">ルームをつくる</button>
+        </div>
+      </section>
+
+      <section class="ym-screen" id="screen-join">
+        <div class="ym-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack">トップへ戻る</button><h2 class="ym-subhead__title">ルームに参加する</h2></div>
+        <div class="ym-form">
+          <p class="ym-form__hint" id="joinLinkHint" hidden>リンクからひらいたので、ルームコードは入っているよ。名前を入れて「参加する」を押してね。</p>
+          <label class="ym-form__label" for="guestName">名前（8文字まで）</label>
+          <input class="ym-form__input" id="guestName" maxlength="8" autocomplete="nickname">
+          <label class="ym-form__label" for="joinCode">ルームコード（6文字）</label>
+          <input class="ym-form__input ym-form__input--code" id="joinCode" maxlength="6" autocorrect="off" autocapitalize="characters" autocomplete="off" spellcheck="false">
+          <p class="ym-form__error" id="joinError" role="alert" hidden></p>
+          <button type="button" class="btn btn-primary btn-full" id="btnJoinRoom">参加する</button>
+        </div>
+      </section>
+
+      <div class="ym-roombar" id="roomBar" hidden>
+        <span>ルーム <strong id="roomCodeLabel"></strong></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCopyCode">コードをコピー</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+      </div>
+
+      <!-- 待合室 -->
+      <section class="ym-screen" id="screen-lobby">
+        <div class="card">
+          <h2 class="ym-h2">参加する人 <small id="lobbyCount" class="ym-count"></small></h2>
+          <ul class="ym-players" id="lobbyPlayers"></ul>
+          <label class="ym-check" id="hostPlaysField" hidden><input type="checkbox" id="setHostPlays"><span>自分も書く</span></label>
+          <p class="ym-wait" id="lobbyWait" hidden>ホストがはじめるのを待っているよ</p>
+        </div>
+        <div class="card">
+          <h2 class="ym-h2">あそびの流れ</h2>
+          <ol class="ym-flow">
+            <li><span class="material-symbols-rounded" aria-hidden="true">edit</span><b>1コマ書く</b><span>絵も選べる</span></li>
+            <li><span class="material-symbols-rounded" aria-hidden="true">forward</span><b>となりへ</b><span>4回くり返す</span></li>
+            <li><span class="material-symbols-rounded" aria-hidden="true">auto_stories</span><b>めくる</b><span>1コマずつ読む</span></li>
+          </ol>
+        </div>
+        <div class="card" id="lobbyHost" hidden>
+          <h2 class="ym-h2">ルール</h2>
+          <fieldset class="ym-field">
+            <legend class="ym-h3">書くときに見えるコマ</legend>
+            <div id="seeOpts" class="ym-seg" role="radiogroup" aria-label="書くときに見えるコマ"></div>
+            <p id="seeNote" class="ym-note"></p>
+          </fieldset>
+          <button type="button" class="btn btn-primary btn-full ym-btn-main" id="btnStart">はじめる</button>
+          <p class="ym-note ym-center" id="startNote"></p>
+        </div>
+        <div class="card" id="lobbyInfo">
+          <h2 class="ym-h2">いまのルール</h2>
+          <p id="lobbyRule" class="ym-rule"></p>
+        </div>
+      </section>
+
+      <!-- 書く -->
+      <section class="ym-screen" id="screen-write">
+        <p id="wRound" class="ym-round"></p>
+        <div id="wSteps" class="ym-steps" role="img"></div>
+        <div id="wStory" class="card">
+          <h2 id="wAsk" class="ym-ask"></h2>
+          <p id="wFrom" class="ym-note ym-note--top" hidden>となりから回ってきたお話だよ。続きを書こう</p>
+          <div id="wPrev" class="ym-strip"></div>
+          <div id="wMineBox" class="ym-strip"><div id="wMine"></div></div>
+        </div>
+        <div id="wFormBox" class="card ym-formbox">
+          <div>
+            <p class="ym-h3">書き出しを使う（押すと入るよ）</p>
+            <div id="wStarters" class="ym-chips"></div>
+          </div>
+          <div>
+            <label class="ym-h3" for="wText">文（40文字まで）</label>
+            <textarea id="wText" class="ym-form__input ym-text" rows="2" maxlength="40" autocomplete="off" enterkeyhint="send"></textarea>
+            <p id="wCount" class="ym-countline"></p>
+          </div>
+          <div class="ym-row">
+            <button id="wCandOpen" type="button" class="btn btn-secondary ym-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">list</span><span>候補から選ぶ</span></button>
+            <button id="wMore" type="button" class="btn btn-secondary ym-btn-sub" hidden><span class="material-symbols-rounded" aria-hidden="true">refresh</span><span>ほかの候補</span></button>
+          </div>
+          <div id="wCands" class="ym-cands" hidden></div>
+          <div>
+            <p class="ym-h3">絵を1つ付ける（付けなくてもいいよ）</p>
+            <div id="wIcons" class="ym-icons"></div>
+          </div>
+          <button id="wSend" type="button" class="btn btn-primary btn-full ym-btn-main" disabled>送る</button>
+        </div>
+        <div id="wSent" class="card ym-sent" hidden>
+          <p class="ym-sent__lead"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span>送ったよ</p>
+          <div id="wSentKoma" class="ym-strip"></div>
+          <p id="wSentRest" class="ym-wait"></p>
+          <button id="wRedo" type="button" class="ym-btn-text">書きなおす</button>
+        </div>
+        <p id="wWatch" class="ym-wait" hidden>みんなが書いているよ。つぎの回から参加できるよ</p>
+        <div id="wHost" class="ym-hostbox" hidden>
+          <p id="wProgress" class="ym-note"></p>
+          <div class="ym-hostbox__btns">
+            <button id="btnAdvance" type="button" class="btn btn-secondary ym-btn-sub">待たずに進む</button>
+          </div>
+          <p class="ym-note">まだのコマは、候補からおまかせで入るよ</p>
+        </div>
+      </section>
+
+      <!-- 読む -->
+      <section class="ym-screen" id="screen-show">
+        <p id="sRound" class="ym-round"></p>
+        <div class="ym-stage">
+          <div id="sKomas" class="ym-strip ym-strip--big" aria-live="polite"></div>
+          <p id="sHidden" class="ym-stage__hidden" hidden>この4コマは、とばしたよ</p>
+        </div>
+        <div id="sHost" class="ym-hostbox" hidden>
+          <div class="ym-hostbox__btns">
+            <button id="btnKoma" type="button" class="btn btn-primary ym-btn-main">つぎのコマをめくる</button>
+            <button id="btnNextStory" type="button" class="btn btn-primary ym-btn-main" hidden>つぎの4コマへ</button>
+            <button id="btnRound" type="button" class="btn btn-primary ym-btn-main" hidden>もう1回書く</button>
+            <button id="btnHide" type="button" class="btn btn-secondary ym-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">visibility_off</span><span>この4コマをとばす</span></button>
+            <button id="btnEnd" type="button" class="btn btn-secondary ym-btn-sub">おしまい</button>
+          </div>
+        </div>
+        <p id="sWait" class="ym-wait" hidden></p>
+      </section>
+
+      <!-- おしまい -->
+      <section class="ym-screen" id="screen-result">
+        <div class="card">
+          <h2 class="ym-h2">きょうできた4コマ</h2>
+          <ol id="endBook" class="ym-book"></ol>
+          <p id="endNone" class="ym-wait" hidden>4コマはなかったよ</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-full ym-btn-main" id="btnAgain" hidden>もう一回（待合室へ）</button>
+        <p id="endWait" class="ym-wait" hidden>ホストが次の回をはじめるのを待っているよ</p>
+      </section>
+
+      <!-- 待っているあいだ（自分の画面だけ） -->
+      <div id="toyCard" class="card ym-toy" hidden>
+        <h2 class="ym-h2">待っているあいだに：おまかせ4コマ</h2>
+        <p class="ym-note ym-note--top">この画面だけのおまけだよ。めくって読んでみよう</p>
+        <div id="toyKomas" class="ym-strip"></div>
+        <div class="ym-row">
+          <button id="toyNext" type="button" class="btn btn-secondary ym-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">expand_more</span><span>つぎのコマ</span></button>
+          <button id="toyNew" type="button" class="btn btn-secondary ym-btn-sub" hidden><span class="material-symbols-rounded" aria-hidden="true">refresh</span><span>べつの4コマを見る</span></button>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div class="ym-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="ym-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
+  <script src="data.js?v=20261209"></script>
+  <script type="module" src="app.js?v=20261209"></script>
+  <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
+  <script src="../shared/js/stats.js?v=1" defer></script>
+  <script src="../shared/js/howto.js"></script>
+  <script>
+    RoomkHowto.init({
+      title: 'あそびかた',
+      lead: '1コマ書いたら、話がとなりの人へ回る。4コマそろったら、めくって読む遊び。',
+      sections: [
+        { heading: 'はじめかた', items: [
+          'ホストが「ルームをつくる」で名前を入れる。ルームコードは「コードをコピー」、参加用のリンクは「リンクをコピー」でチャットに送れる。スマホやタブレットで入る人には「QRコードを出す」をカメラで読み取ってもらう',
+          '参加する人は「ルームに参加する」で名前、ルームコード（6文字）の順に入れ、「参加する」を押す。リンクからひらいたときは、ルームコードは入っているので名前だけ入れる',
+          'ホストは「書くときに見えるコマ」を選んで「はじめる」を押す。ホストも書くかは「自分も書く」で選ぶ',
+          'それぞれの端末の画面で遊ぶよ。15人まで入れる',
+        ] },
+        { heading: 'すすめかた', items: [
+          'みんなが同時に、お話の1コマ目を書く。「絵を1つ付ける」で、コマに絵も付けられる',
+          '思いつかないときは、書き出しのボタンや「候補から選ぶ」を使おう。選んだ候補は、そのまま送っても、書きかえてもいい',
+          '書けたら「送る」。みんなが送ると、話がとなりの人へ回って、つぎのコマを書く。これを4コマ目までくり返す',
+          '回ってきた話は、直前の1コマだけが見える（ホストが「それまでのぜんぶ」にもできる）',
+          '送ったあとは「書きなおす」で直せる。待っているあいだは「おまかせ4コマ」をめくって読める',
+          '4コマそろったら、ホストが「つぎのコマをめくる」で1コマずつ読む。「つぎの4コマへ」で次の話に進む。合わない話は「この4コマをとばす」でとばせる',
+          'ホストは「待たずに進む」で、みんなを待たずに進められる。途中から入った人は、つぎの回から書ける',
+        ] },
+        { heading: 'おわりかた', text: 'ぜんぶ読んだら、ホストは「もう1回書く」で次の回に進む。「おしまい」を押すと、その日にできた4コマの一覧に進む（読んでいる途中でも押せる）。「もう一回（待合室へ）」で続けて遊べる。' },
+      ],
+    });
+  </script>
+</body>
+</html>

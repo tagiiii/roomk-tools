@@ -1,0 +1,169 @@
+/* 4コマまわし 固有スタイル（接頭辞: ym- / BEM）
+   色は共通の変数（こげ茶・茶オレンジ）と、ことば系の種類の色（--g・--g-pale・--g-ink）だけを使う。
+   大きくするのは遊ぶ画面（コマ・読む画面）だけ。はじめの画面・名前の入力・待合室はほかのツールと同じ大きさ（ui.md「画面の幅と文字の大きさ」）。
+   ボタンの高さは 56（主）・48（ふつう・補助）・36（ルームのバー）の3段 */
+
+.ym-wrap { max-width: 760px; margin: 0 auto; padding: 32px 16px 80px; box-sizing: border-box; }
+.ym-screen { display: none; }
+.ym-screen.active { display: block; }
+.ym-screen > * + * { margin-top: 16px; }
+
+/* ヘッダー（はじめの画面のあいだは隠す。入口の型の中に同じ名前を出す） */
+.ym-header { text-align: center; margin-bottom: 20px; }
+.ym-header__title { color: var(--color-primary); font-size: 1.6rem; font-weight: 700; margin: 0; }
+.ym-wrap.is-top .ym-header { display: none; }
+
+/* 作成・参加 */
+.ym-subhead { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.ym-subhead__title { color: var(--color-primary); font-size: 1.2rem; font-weight: 700; margin: 0; }
+.ym-form { max-width: 520px; margin: 0 auto; background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); padding: 22px; }
+.ym-form__label { display: block; color: var(--color-primary); font-size: 0.9rem; font-weight: 700; margin: 0 0 8px; }
+.ym-form__input + .ym-form__label { margin-top: 18px; }
+.ym-form__input { width: 100%; box-sizing: border-box; min-height: 48px; border: 1.5px solid var(--color-border); border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 1rem; background: var(--color-surface); color: var(--color-text); }
+.ym-form__input:focus { outline: none; border-color: var(--color-accent); }
+.ym-form__input--code { text-transform: uppercase; letter-spacing: 0.18em; font-size: 1.3rem; }
+.ym-form__hint { color: var(--color-muted); font-size: 14px; line-height: 1.6; margin: 0 0 16px; }
+.ym-form__error { color: var(--color-error); background: #fef2f2; border-left: 3px solid var(--color-error); border-radius: 6px; padding: 10px 12px; margin: 12px 0 0; }
+.ym-form > .btn { margin-top: 18px; }
+
+/* ルームのバー */
+.ym-roombar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: var(--color-primary); background: var(--color-surface); border-radius: 12px; box-shadow: var(--shadow-soft); border-top: 4px solid var(--g); padding: 8px 12px; margin-bottom: 18px; }
+.ym-roombar strong { font-size: 1.25rem; letter-spacing: 0.13em; }
+.ym-roombar #btnLeave { margin-left: auto; }
+
+/* 待合室 */
+.ym-h2 { font-size: 1.2rem; color: var(--color-primary); margin: 0 0 14px; }
+.ym-h3 { display: block; font-size: 0.95rem; font-weight: 700; color: var(--color-primary); padding: 0; margin: 0 0 8px; }
+.ym-count { font-size: .9rem; font-weight: 500; color: var(--color-muted); margin-left: 6px; }
+.ym-field { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+.ym-note { font-size: 14px; line-height: 1.6; color: var(--color-muted); margin: 6px 0 0; }
+.ym-note:empty { display: none; }
+.ym-note--top { margin: 0 0 10px; }
+.ym-center { text-align: center; }
+.ym-wait { font-size: 1rem; color: var(--color-muted); text-align: center; margin: 12px 0 0; }
+.ym-wait:empty { display: none; }
+.ym-rule { margin: 0; font-size: 1rem; line-height: 1.7; }
+.ym-players { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.ym-players li { background: var(--g-pale); border-radius: 999px; padding: 6px 14px; font-size: 1rem; }
+.ym-players small { color: var(--g-ink); font-weight: 700; margin-left: 6px; font-size: 12px; }
+.ym-check { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 700; cursor: pointer; }
+.ym-check input { width: 22px; height: 22px; accent-color: var(--color-accent); }
+
+/* あそびの流れ（絵つきの3段） */
+.ym-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ym-flow li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; background: var(--g-pale); border-radius: 14px; padding: 12px 6px; font-size: 13px; color: var(--color-muted); }
+.ym-flow li .material-symbols-rounded { font-size: 34px; color: var(--g-ink); }
+.ym-flow li b { font-size: .95rem; color: var(--color-text); }
+.ym-flow li + li::before { content: ''; position: absolute; left: -8px; top: 50%; border: 6px solid transparent; border-left-color: var(--g); transform: translate(2px, -50%); }
+
+/* 1つ選ぶボタン */
+.ym-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.ym-seg button { min-height: 48px; min-width: 80px; padding: 8px 16px; border-radius: 12px; border: 2px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
+.ym-seg button[aria-checked="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
+
+/* ボタンの大きさの差 */
+.ym-btn-main { min-height: 56px; padding: 0 32px; font-size: 1.2rem; font-weight: 700; letter-spacing: .04em; }
+.ym-btn-sub { min-height: 48px; padding: 6px 16px; font-size: .95rem; display: inline-flex; align-items: center; gap: 4px; }
+.ym-btn-sub .material-symbols-rounded { font-size: 1.15rem; }
+.ym-btn-text { min-height: 48px; padding: 4px 8px; margin-top: 6px; border: 0; background: transparent; color: var(--color-muted); font: inherit; font-size: 1rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ym-btn-text:hover { color: var(--color-text); }
+
+.ym-round { margin: 0; font-weight: 700; color: var(--g-ink); }
+.ym-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ホスト */
+.ym-hostbox { background: var(--color-surface); border: 1px dashed var(--color-border); border-radius: 12px; padding: 12px 16px; }
+.ym-hostbox > .ym-note:first-child { margin: 0 0 8px; }
+.ym-hostbox__btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ym-hostbox .ym-btn-main { flex: 1 1 100%; }
+
+/* 起承転結の帯 */
+.ym-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ym-step { display: flex; flex-direction: column; align-items: center; padding: 8px 2px; border-radius: 12px; background: var(--color-surface); border: 2px solid var(--color-border); color: var(--color-muted); font-size: 13px; }
+.ym-step b { font-family: 'Zen Maru Gothic', var(--font-base); font-size: 1.4rem; line-height: 1.2; }
+.ym-step.is-past { background: var(--g-pale); border-color: var(--g-pale); }
+.ym-step.is-now { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+
+/* コマ（左に絵、右に文） */
+.ym-strip > * + * { margin-top: 8px; }
+.ym-strip:empty { display: none; }
+.ym-strip + .ym-strip { margin-top: 8px; }
+.ym-koma { display: flex; align-items: stretch; background: var(--color-surface); border: 3px solid var(--color-text); border-radius: 8px; overflow: hidden; min-height: 76px; }
+.ym-koma__pic { flex: 0 0 76px; display: grid; place-items: center; background: var(--g-pale); border-right: 3px solid var(--color-text); color: var(--g-ink); }
+.ym-koma__pic .material-symbols-rounded { font-size: 44px; }
+.ym-koma__kanji { font-family: 'Zen Maru Gothic', var(--font-base); font-size: 34px; font-weight: 700; opacity: .55; }
+.ym-koma__body { flex: 1; min-width: 0; padding: 8px 14px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.ym-koma__mark { font-size: 12px; font-weight: 700; color: var(--g-ink); }
+.ym-koma__text { margin: 0; font-family: 'Zen Maru Gothic', var(--font-base); font-size: 1.25rem; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.ym-koma--secret, .ym-koma--blank { border-style: dashed; border-color: var(--color-border); background: repeating-linear-gradient(45deg, var(--color-primary-soft), var(--color-primary-soft) 10px, var(--color-surface) 10px, var(--color-surface) 20px); }
+.ym-koma--secret .ym-koma__pic, .ym-koma--blank .ym-koma__pic { background: transparent; border-right: 3px dashed var(--color-border); color: var(--color-muted); }
+.ym-koma--secret .ym-koma__text { font-size: 1rem; font-weight: 500; color: var(--color-muted); }
+.ym-koma--mine { border-color: var(--color-accent); border-style: dashed; }
+.ym-koma--mine .ym-koma__pic { border-right: 3px dashed var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
+.ym-koma--mine .ym-koma__mark { color: var(--color-accent); }
+.ym-koma.is-new { animation: ym-pop .4s ease-out both; }
+@keyframes ym-pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* 書く */
+.ym-ask { margin: 0 0 10px; font-family: 'Zen Maru Gothic', var(--font-base); font-size: 1.4rem; color: var(--color-primary); }
+.ym-formbox > * + * { margin-top: 16px; }
+.ym-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ym-chip { min-height: 48px; padding: 6px 16px; border-radius: 999px; border: 2px solid var(--g); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
+.ym-chip:hover { background: var(--g-pale); }
+.ym-text { min-height: 84px; font-size: 1.3rem; line-height: 1.5; resize: vertical; }
+.ym-countline { margin: 4px 0 0; text-align: right; font-size: 13px; color: var(--color-muted); }
+.ym-cands { display: grid; gap: 8px; }
+.ym-cand { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border-radius: 14px; border: 3px solid var(--g); background: var(--color-surface); color: var(--color-text); font-family: 'Zen Maru Gothic', var(--font-base); font-size: 1.1rem; font-weight: 700; text-align: left; line-height: 1.4; cursor: pointer; }
+.ym-cand:hover { background: var(--g-pale); }
+.ym-cand__pic { flex: none; font-size: 30px; color: var(--g-ink); }
+.ym-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+.ym-icon { height: 48px; display: grid; place-items: center; border-radius: 12px; border: 2px solid var(--color-border); background: var(--color-surface); color: var(--color-text); cursor: pointer; padding: 0; }
+.ym-icon .material-symbols-rounded { font-size: 28px; }
+.ym-icon:hover { background: var(--g-pale); }
+.ym-icon[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent); color: #fff; }
+.ym-sent { text-align: center; }
+.ym-sent .ym-koma { text-align: left; }
+.ym-sent__lead { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 10px; font-size: 1.3rem; font-weight: 700; color: var(--color-accent); }
+.ym-toy { margin-top: 16px; }
+.ym-toy .ym-row { margin-top: 12px; }
+
+/* 読む（ここだけ大きく） */
+.ym-stage { background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); padding: 16px; }
+.ym-strip--big .ym-koma { min-height: 108px; }
+.ym-strip--big .ym-koma__pic { flex-basis: 112px; }
+.ym-strip--big .ym-koma__pic .material-symbols-rounded { font-size: 68px; }
+.ym-strip--big .ym-koma__kanji { font-size: 52px; }
+.ym-strip--big .ym-koma__text { font-size: 1.7rem; }
+.ym-stage__hidden { margin: 24px 0; text-align: center; color: var(--color-muted); font-size: 1.2rem; }
+
+/* おしまい */
+.ym-book { margin: 0; padding: 0; list-style: none; }
+.ym-book__item + .ym-book__item { margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--color-border); }
+.ym-book__item > * + * { margin-top: 6px; }
+.ym-book__no { margin: 0; font-weight: 700; color: var(--color-accent); }
+.ym-book .ym-koma { min-height: 60px; border-width: 2px; }
+.ym-book .ym-koma__pic { flex-basis: 60px; border-right-width: 2px; }
+.ym-book .ym-koma__pic .material-symbols-rounded { font-size: 34px; }
+.ym-book .ym-koma__kanji { font-size: 26px; }
+.ym-book .ym-koma__text { font-size: 1.05rem; }
+
+/* ホストの戻りを待つ */
+.ym-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(40, 30, 20, .45); }
+.ym-overlay__panel { max-width: 420px; width: 100%; background: var(--color-surface); border-radius: var(--radius-card); padding: 24px; text-align: center; box-shadow: var(--shadow-soft); }
+.ym-overlay__panel h2 { margin: 0 0 8px; font-size: 1.3rem; color: var(--color-primary); }
+
+@media (max-width: 600px) {
+  .ym-wrap { padding: 16px 12px 60px; }
+  .ym-roombar #btnLeave { margin-left: 0; }
+  .ym-koma__text { font-size: 1.1rem; }
+  .ym-strip--big .ym-koma { min-height: 88px; }
+  .ym-strip--big .ym-koma__pic { flex-basis: 76px; }
+  .ym-strip--big .ym-koma__pic .material-symbols-rounded { font-size: 48px; }
+  .ym-strip--big .ym-koma__kanji { font-size: 38px; }
+  .ym-strip--big .ym-koma__text { font-size: 1.3rem; }
+  .ym-btn-main { padding: 0 20px; }
+  .ym-flow li { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ym-koma.is-new { animation: none; }
+}
