@@ -824,15 +824,16 @@ function stepType(step) {
   if (step === 0) return 'prompt';
   return step % 2 === 1 ? 'draw' : 'guess';
 }
-// 全部で何回まわすか。奇数人数は人数と同じ回数。偶数人数は1回足して、絵を見て書く回で終われるようにする
-// （足した1回は、お題を書いた本人が1枚目の絵も描く）
-function roundsFor(n) { return n % 2 === 0 ? n + 1 : n; }
-// 始めたときに固定した回数（rounds を持たせる前に始めたゲームは、人数と同じ回数）
+// 全部で何回まわすか。奇数人数は人数と同じ回数。偶数人数は1回減らして、絵を見て書く回で終われるようにする
+// （自分のお題を自分で描く回をつくらないため。2026-12-09 から。それまでは1回足していた）
+function roundsFor(n) { return n % 2 === 0 ? n - 1 : n; }
+// 始めたときに固定した回数（rounds を持たせる前に始めたゲームは人数と同じ回数。1回足していたころのゲームは N + 1）
 function roundsOf(m) {
   const n = orderOf(m).length;
-  return Number(m && m.rounds) === n + 1 ? n + 1 : n;
+  const r = Number(m && m.rounds);
+  return (r === n + 1 || (r === n - 1 && n % 2 === 0)) ? r : n;
 }
-// 1回足したゲームでは、0回目（お題）と1回目（絵）を同じ人が担当し、2回目から次の人へ回す
+// 1回足したゲーム（2026-12-09 より前に始めたもの）では、0回目（お題）と1回目（絵）を同じ人が担当し、2回目から次の人へ回す
 function passCount(m, step) {
   return (step >= 1 && roundsOf(m) > orderOf(m).length) ? step - 1 : step;
 }
@@ -1390,9 +1391,7 @@ function renderLobby(ctl) {
       hint.textContent = '描く人は' + MAX_MEMBERS + '人までだよ（いま' + members + '人）';
     } else {
       btn.disabled = state.actionBusy;
-      hint.textContent = members % 2 === 0
-        ? members + '人で' + roundsFor(members) + '回まわすよ（偶数のときは、最初の絵は自分のお題を自分で描くよ）'
-        : members + '人で' + members + '回まわすよ';
+      hint.textContent = members + '人で' + roundsFor(members) + '回まわすよ';
     }
   }
 }
@@ -3347,7 +3346,7 @@ if (roomParam !== null) {
         '最初に、描いてほしいお題を文で書く。思いつかないときは「おまかせ」を押してね',
         '次は、回ってきた文を絵にする。その次は、回ってきた絵を見て何の絵かを文で書く',
         '書けたら「完了」。みんなが完了するか、時間になったら次の人に回るよ',
-        '描く人が偶数のときは、最初の絵だけ、自分のお題を自分で描くよ（どの列も、絵を見て書く回で終われるように）',
+        '描く人が偶数のときは、人数より1回少なくまわすよ（どの列も、絵を見て書く回で終われるように）',
       ] },
       { heading: 'おわりかた', text: '全員に回ったら見せあい。ホストが「つぎへ」で1つずつめくっていくよ。点数や勝ち負けはないので、どう変わったかをみんなで楽しんでね。' },
     ],
