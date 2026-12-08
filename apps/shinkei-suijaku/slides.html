@@ -335,7 +335,16 @@ const SLIDES = [
     ),
     note:'それぞれの端末で遊ぶときは、ホストが「ルームを作る」を押して、ルームコードかリンクをチャットで送るよ。\nほかの人は「ルームに参加する」を押して、名前とルームコードを入れてね。リンクから開いた人は、名前だけでOK。\n自分の番になったら、自分の端末でカードをめくるよ。めくったカードは、みんなの画面に出るよ。' },
 
-  /* 8 */ { type:'content', accent:'teal', section:'1台の画面で遊ぶ', sectionEn:'one screen', num:'5',
+  /* 8 */ { type:'content', accent:'coral', section:'めくる順番', sectionEn:'turn order', num:'5',
+    headline:'めくる順番は、<span class="hl">ホスト</span>が決める',
+    body: rows(
+      ['format_list_numbered', 'はじめは、ルームに入った順', '待合室に、めくる順番が出ているよ'],
+      ['swap_vert', 'ホストは、上・下のボタンで1人ずつ動かせる', '待合室の「めくる順番」で、好きな並びにできる'],
+      ['shuffle', '「順番をシャッフル」で、くじで並べかえることもできる', '並べかえたあとも、上・下のボタンで動かせるよ'],
+    ),
+    note:'めくる順番は、はじめはルームに入った順だよ。待合室に出ているから見てみてね。\nホストは、待合室の「めくる順番」で、上・下のボタンを押して1人ずつ動かせる。好きな並びにしてからはじめよう。\n「順番をシャッフル」を押すと、くじで並べかえることもできるよ。' },
+
+  /* 9 */ { type:'content', accent:'teal', section:'1台の画面で遊ぶ', sectionEn:'one screen', num:'6',
     headline:'<span class="hl">CPU</span>と対戦もできる',
     body:`<div class="cols">
       <div class="panel">
@@ -351,7 +360,7 @@ const SLIDES = [
     </div>`,
     note:'1台の画面で遊ぶこともできるよ。\nCPU と対戦するときは、CPU の強さを「よわい・ふつう・つよい」から選んでね。CPU も、めくられたカードを覚えているよ。\n人どうしなら、2〜4人が1台の画面で、順番にめくって遊べるよ。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'おわり', sectionEn:'finish',
+  /* 10 */ { type:'content', accent:'coral', section:'おわり', sectionEn:'finish',
     headline:'カードが<span class="hl">ぜんぶなくなったら</span>、おしまい',
     body: rows(
       ['emoji_events', 'いちばん多くペアを取った人が出る', '同じ数なら、引き分け'],
@@ -360,7 +369,7 @@ const SLIDES = [
     ),
     note:'カードがぜんぶなくなったら、おしまい。いちばん多くペアを取った人が出るよ。同じ数なら引き分け。\n「もう一回」を押すと、同じ設定のままもう一度遊べる。はじめにめくる人は、順番に交代するよ。\nむずかしさを変えたいときは、ルームならホストが「待合室にもどる」、1台の画面なら「設定にもどる」だよ。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 11 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       ${qa('とちゅうから入れる？', 'カードがぜんぶなくなったら、入れるよ。次の「もう一回」から遊べる。')}
@@ -369,23 +378,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. とちゅうから入れる？→ A. カードがぜんぶなくなったら入れるよ。次の「もう一回」から遊べる。\nQ. つながらなくなったら？→ A. 同じ端末・同じ名前で、もう一度入れば戻れるよ。しばらく戻らないと、その人の番はとばされるよ。\nQ. 端末がなくても遊べる？→ A. ホストが「端末のない人を足す」で足すと、その人の番はホストが代わりにめくるよ。' },
 
-  /* 11 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 12 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 12 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 13 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 13 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 14 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずは、ルームに入ろう',
     note:'それでは、神経衰弱 スタート！\n「ルームに参加する」を押して、名前とルームコードを入れてね。\nチャットのリンクから開いた人は、名前だけ入れればOKだよ。' },
 
-  /* 14 */ { type:'divider', accent:'blue', icon:'visibility', jp:'よく見て覚えよう', en:'watch closely',
+  /* 15 */ { type:'divider', accent:'blue', icon:'visibility', jp:'よく見て覚えよう', en:'watch closely',
     sub:'ほかの人がめくったカードも',
     note:'ゲームがはじまったよ。\nほかの人がめくったカードも、よく見て覚えておこう。\n自分の番が来たら、カードを2枚めくってね。' },
 
-  /* 15 */ { type:'divider', accent:'teal', solid:true, icon:'flag', jp:'おしまい！', en:'finish',
+  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'flag', jp:'おしまい！', en:'finish',
     sub:'おつかれさま！',
     note:'おつかれさま！ カードがぜんぶそろったね。\nもう一回やる？ むずかしさを変えてみる？ それとも、今日はここまでにする？\nさいごに、ひとことずつ感想を教えてね。' },
 ];
