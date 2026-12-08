@@ -55,7 +55,7 @@ const ROOM_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
 const STATUS = { WAITING: 'waiting', PLAY: 'play', RESULT: 'result' };
 const DEFAULT_TITLE = document.title;
 // mode: 'lines' = 消した段の数をくらべる / 'battle' = 対戦。full（対戦だけ）: 'out' = その人はここまで / 'clear' = からにしてつづける
-const DEFAULT_SETTINGS = { mode: 'lines', full: 'out', time: 180, speed: 'slow', jama: false };
+const DEFAULT_SETTINGS = { mode: 'lines', full: 'out', time: 180, speed: 'slow', jama: false, speedUp: true };
 
 const state = {
   role: null,          // 'host' | 'guest' | 'spectator'（みんなにみせる画面）| 'solo'（ひとり）
@@ -451,12 +451,13 @@ function settingsOf(room) {
     time: timeOf(s.time, mode, full),
     speed: SPEED[s.speed] ? s.speed : DEFAULT_SETTINGS.speed,
     jama: s.jama === true,
+    speedUp: s.speedUp !== false, // のこりがへったら速くするか（持たないルームは速くする）
   };
 }
 
 function settingsText(s) {
   const time = s.time ? Math.round(s.time / 60) + '分' : '時間なし';
-  if (s.mode === 'battle') return '対戦・' + (s.full === 'out' ? 'いっぱいでここまで' : 'からにしてつづける') + '・' + time + '・' + SPEED_LABEL[s.speed];
+  if (s.mode === 'battle') return '対戦・' + (s.full === 'out' ? 'いっぱいでここまで' : 'からにしてつづける') + '・' + time + '・' + SPEED_LABEL[s.speed] + (s.full === 'out' && !s.speedUp ? '・速さはそのまま' : '');
   return '段の数をくらべる・' + time + '・' + SPEED_LABEL[s.speed] + '・じゃま' + (s.jama ? 'あり' : 'なし');
 }
 
@@ -502,6 +503,7 @@ function roundOf(room) {
     time: timeOf(r.time, mode, full),
     speed: SPEED[r.speed] ? r.speed : DEFAULT_SETTINGS.speed,
     jama: r.jama === true || mode === 'battle',
+    speedUp: r.speedUp !== false,
     players,
     endedAt: Number(r.endedAt) || null,
   };
@@ -540,7 +542,7 @@ function battleOverAt(room, R) {
 // 対戦の「ここまで」で、のこった人の数から落ちる速さの段階を決める（3人いじょうではじめた回だけ）。
 // のこりが2人なら2、はじめた人数の半分（はんぱは切り上げ）いかなら1、それ以外は0。盤の out から数えるので、どの端末も同じになる
 function speedUpStage(room, R) {
-  if (!isOutMode(R) || R.players.length < 3) return 0;
+  if (!isOutMode(R) || !R.speedUp || R.players.length < 3) return 0;
   const alive = R.players.filter((name) => !isOut(room, R, name)).length;
   if (alive === 2) return 2;
   if (alive > 2 && alive <= Math.ceil(R.players.length / 2)) return 1;
@@ -1213,6 +1215,7 @@ function readRoomSettings() {
     time: timeOf(document.querySelector('input[name="roomTime"]:checked').value, mode, full),
     speed: document.querySelector('input[name="roomSpeed"]:checked').value,
     jama: document.querySelector('input[name="roomJama"]:checked').value === 'on',
+    speedUp: document.querySelector('input[name="roomSpeedUp"]:checked').value !== 'off',
   };
 }
 
@@ -1222,6 +1225,7 @@ function applyLobbyFields(s) {
   const noTime = battle && s.full === 'out';
   $('fsFull').hidden = !battle;
   $('fsJama').hidden = battle;
+  $('fsSpeedUp').hidden = !noTime; // 「ここまで」の対戦だけ
   $('modeNote').textContent = battle
     ? '2段いじょう消す・T を回し入れて消す・つづけて消すと、相手の盤の下にじゃまが入る。送る相手は、じゃまを送ってきた人（まだならつぎの人）。来るじゃまは、送るぶんで先にへらせる。'
     : '時間内に消した段の数をくらべる。';
@@ -1232,7 +1236,7 @@ function applyLobbyFields(s) {
   // たたんだ「くわしい設定」の見出しの横に、いまの値を出す（開け閉めはそのまま）
   const time = s.time ? Math.round(s.time / 60) + '分' : '時間なし';
   $('moreSub').textContent = [battle ? (s.full === 'out' ? 'いっぱいでここまで' : 'からにしてつづける') : null,
-    time, SPEED_LABEL[s.speed], battle ? null : 'じゃま' + (s.jama ? 'あり' : 'なし')].filter(Boolean).join('・');
+    time, SPEED_LABEL[s.speed], noTime && !s.speedUp ? '速さはそのまま' : null, battle ? null : 'じゃま' + (s.jama ? 'あり' : 'なし')].filter(Boolean).join('・');
 }
 
 // 設定は続けて変えても取りこぼさないよう、二度押しよけのロックを使わない（中で今の値から作りなおす）
@@ -1281,6 +1285,7 @@ async function startGame() {
         time: s.time,
         speed: s.speed,
         jama: s.mode === 'battle' || s.jama,
+        speedUp: s.speedUp,
         players,
       },
       roundUids: uids,
@@ -1483,6 +1488,7 @@ function renderWaiting(room, playing) {
     applyLobbyFields(s);
     document.querySelector('input[name="roomSpeed"][value="' + s.speed + '"]').checked = true;
     document.querySelector('input[name="roomJama"][value="' + (s.jama ? 'on' : 'off') + '"]').checked = true;
+    document.querySelector('input[name="roomSpeedUp"][value="' + (s.speedUp ? 'on' : 'off') + '"]').checked = true;
     $('hostPlays').checked = room.hostPlays !== false;
   }
 }
