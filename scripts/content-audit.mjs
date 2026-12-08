@@ -187,6 +187,8 @@ const COVERED_APPS = [
   // 2026-11-09 追加（流す言葉の一覧）
   'kotoba-dash',
   'tsunagete-story',
+  // 2026-12-09 追加（コマの候補の文・型・部品の言葉）
+  'yonkoma-mawashi',
   // 2026-11-11 追加（ジャンルと、その中の選択肢・見せあいの質問）
   'suki-mono-map',
   // 2026-11-12 追加（よさと、そのよさが出る場面・ながめるときの質問）
@@ -752,6 +754,43 @@ function collectEntries() {
   if (storyThemeIds.size === 0) storyProblems.push('themes が空');
   if (storyProblems.length > 0) {
     throw new Error(`tsunagete-story data.js の構造エラー:\n  ${storyProblems.join('\n  ')}`);
+  }
+
+  // yonkoma-mawashi: data.js の window.YONKOMA_MAWASHI_DATA = { icons, who, where, thing, food, act, steps: [ { fixed, templates } ] }。
+  //   決まった文・型・部品の言葉。空と、同じ欄の中の重複、icons にない絵の名前はここで fail-fast にする
+  const komaContext = { window: {} };
+  vm.createContext(komaContext);
+  vm.runInContext(read('apps/yonkoma-mawashi/data.js'), komaContext, { filename: 'apps/yonkoma-mawashi/data.js' });
+  const komaData = komaContext.window.YONKOMA_MAWASHI_DATA || {};
+  const komaProblems = [];
+  const komaIcons = new Set((komaData.icons || []).map((i) => i.k));
+  if (komaIcons.size === 0 || komaIcons.size !== (komaData.icons || []).length) komaProblems.push('icons が空か、名前が重複');
+  const komaList = (label, list, category, textOf, picOf) => {
+    if (!Array.isArray(list) || list.length === 0) { komaProblems.push(`${label} が空`); return; }
+    const seen = new Set();
+    list.forEach((item, index) => {
+      const text = textOf(item);
+      if (typeof text !== 'string' || !text.trim()) komaProblems.push(`${label}[${index}] が空`);
+      if (seen.has(text)) komaProblems.push(`${label}[${index}]「${text}」が重複`);
+      seen.add(text);
+      const pic = picOf ? picOf(item) : null;
+      if (pic && !komaIcons.has(pic)) komaProblems.push(`${label}[${index}] の絵「${pic}」が icons にない`);
+      rows.push(entry('yonkoma-mawashi', category, text, { id: `yonkoma-mawashi:${label}:${index}` }));
+    });
+  };
+  ['who', 'where', 'thing', 'food'].forEach((key) => komaList(key, komaData[key], `part-${key}`, (x) => x && x.w, (x) => x && x.p));
+  komaList('act', komaData.act, 'part-act', (x) => x);
+  if (!Array.isArray(komaData.steps) || komaData.steps.length !== 4) komaProblems.push('steps が4つでない');
+  (Array.isArray(komaData.steps) ? komaData.steps : []).forEach((step, s) => {
+    komaList(`steps.${s}.fixed`, step && step.fixed, `koma-${s}`, (x) => x && x.t, (x) => x && x.p);
+    komaList(`steps.${s}.templates`, step && step.templates, `template-${s}`, (x) => x && x.t);
+    ((step && step.templates) || []).forEach((tpl, index) => {
+      if (!['who', 'where', 'thing', 'food'].includes(tpl.p)) komaProblems.push(`steps.${s}.templates[${index}] の p が部品の名前でない`);
+      if (!tpl.t.includes(`{${tpl.p}}`)) komaProblems.push(`steps.${s}.templates[${index}] の文に {${tpl.p}} がない`);
+    });
+  });
+  if (komaProblems.length > 0) {
+    throw new Error(`yonkoma-mawashi data.js の構造エラー:\n  ${komaProblems.join('\n  ')}`);
   }
 
   // suki-mono-map: data.js の window.SUKI_MONO_MAP_DATA = { genres: [ { id, label, ask, items: [...] } ], asks: [...] }。

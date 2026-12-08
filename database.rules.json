@@ -312,6 +312,12 @@
         ".write": "auth != null"
       }
     },
+    "yonkomamawashi_rooms": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
     "yosamap_rooms": {
       "$roomId": {
         ".read": "auth != null",
