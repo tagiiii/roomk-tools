@@ -518,7 +518,8 @@ async function advance(step) {
       order.forEach((name, i) => {
         const got = subOf(room, name);
         const t = got ? clean(got.t, TEXT_MAX) : '';
-        if (t) { stories[storyIdx(i, step, n)][step] = { t, p: validPic(got.p) }; used.push(t); }
+        // a: 書いた人（読んだあとの「書いた人を見る」で出す）。おまかせで入ったコマには付けない
+        if (t) { stories[storyIdx(i, step, n)][step] = { t, p: validPic(got.p), a: name }; used.push(t); }
       });
       stories.forEach((s) => {
         if (!s[step]) { s[step] = genCand(step, used); used.push(s[step].t); }
@@ -535,7 +536,15 @@ function nextKoma() {
 }
 function nextStory() {
   hostTx((room) => (room.status === STATUS.SHOW && room.show.idx < arr(room.show.order).length - 1
-    ? { ...room, show: { ...room.show, idx: room.show.idx + 1, shown: 1 } } : undefined));
+    ? { ...room, show: { ...room.show, idx: room.show.idx + 1, shown: 1, names: null } } : undefined));
+}
+// 4コマぜんぶめくったあとに、その4コマの書いた人をみんなの画面に出す
+function showNames() {
+  hostTx((room) => {
+    if (room.status !== STATUS.SHOW || room.show.shown < KOMA || room.show.names) return undefined;
+    if (hiddenOf(room).includes(arr(room.show.order)[room.show.idx])) return undefined;
+    return { ...room, show: { ...room.show, names: true } };
+  });
 }
 function hideStory() {
   hostTx((room) => {
@@ -576,7 +585,8 @@ async function backToLobby() {
 // コマ（絵と文）
 // ══════════════════════════════════════════════
 // kind: '' ふつう / 'secret' ひみつ / 'blank' まだめくっていない / 'mine' いま書いているコマ
-function komaNode(step, panel, kind) {
+// by: true のとき、書いた人（おまかせで入ったコマは「おまかせ」）を文の下に出す
+function komaNode(step, panel, kind, by) {
   const k = el('div', 'ym-koma' + (kind ? ' ym-koma--' + kind : ''));
   const pic = el('div', 'ym-koma__pic');
   const p = panel && !['secret', 'blank'].includes(kind) ? validPic(panel.p) : '';
@@ -587,6 +597,12 @@ function komaNode(step, panel, kind) {
   body.appendChild(el('span', 'ym-koma__mark', `${step + 1}コマ目・${STEPS[step].mark}`));
   const text = kind === 'secret' ? 'ひみつ（あとのお楽しみ）' : kind === 'blank' ? '' : (panel?.t || '');
   body.appendChild(el('p', 'ym-koma__text', text));
+  if (by && !kind) {
+    const a = typeof panel?.a === 'string' ? clean(panel.a, 20) : '';
+    const line = el('p', 'ym-koma__by');
+    line.append(icon(a ? 'edit' : 'auto_awesome'), el('span', null, a ? `${a} が書いた` : 'おまかせ'));
+    body.appendChild(line);
+  }
   k.append(pic, body);
   return k;
 }
@@ -851,8 +867,9 @@ function renderShow(room) {
   const hidden = hiddenOf(room).includes(cur);
   const last = idx >= order.length - 1;
   const done = hidden || shown >= KOMA;
+  const names = !hidden && shown >= KOMA && room.show?.names === true;
   $('sRound').textContent = `${idx + 1}本目（${order.length}本のうち）`;
-  const sig = `${room.game}-${room.round}-${idx}-${shown}-${hidden}`;
+  const sig = `${room.game}-${room.round}-${idx}-${shown}-${hidden}-${names}`;
   if (sig !== state.drawnShow) {
     const fresh = state.drawnShow.split('-').slice(0, 3).join('-') === `${room.game}-${room.round}-${idx}`;
     state.drawnShow = sig;
@@ -861,8 +878,8 @@ function renderShow(room) {
     box.hidden = hidden;
     $('sHidden').hidden = !hidden;
     for (let k = 0; k < KOMA; k += 1) {
-      const node = komaNode(k, story[k], k < shown ? '' : 'blank');
-      if (k === shown - 1 && (fresh || shown === 1)) node.classList.add('is-new');
+      const node = komaNode(k, story[k], k < shown ? '' : 'blank', names);
+      if (k === shown - 1 && !names && (fresh || shown === 1)) node.classList.add('is-new');
       box.appendChild(node);
     }
   }
@@ -871,6 +888,7 @@ function renderShow(room) {
   $('btnNextStory').hidden = !done || last;
   $('btnRound').hidden = !done || !last;
   // 「おしまい」はいつでも押せる（人数が多いとき、ぜんぶ読みきらなくても終われるように）
+  $('btnNames').hidden = hidden || shown < KOMA || names;
   $('btnHide').disabled = hidden;
   $('sWait').hidden = host;
   $('sWait').textContent = !done ? 'ホストが1コマずつめくるよ' : (last ? 'ホストが次にすすめるのを待っているよ' : 'ホストがつぎの4コマを出すのを待っているよ');
@@ -919,6 +937,7 @@ $('btnAdvance').addEventListener('click', () => { if (state.room) advance(stepOf
 $('btnKoma').addEventListener('click', nextKoma);
 $('btnNextStory').addEventListener('click', nextStory);
 $('btnHide').addEventListener('click', hideStory);
+$('btnNames').addEventListener('click', showNames);
 $('btnRound').addEventListener('click', nextRound);
 $('btnEnd').addEventListener('click', endGame);
 $('btnAgain').addEventListener('click', backToLobby);

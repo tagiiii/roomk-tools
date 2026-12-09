@@ -169,6 +169,7 @@ async function writeKoma(c, text, pic) {
   check('show: 1 open 3 blank', (await count(yu, '#sKomas .ym-koma--blank')) === 3);
   check('show: guest has no host box', !(await L.visible(yu, '#sHost')) && (await L.text(yu, '#sWait')).includes('めくる'));
   check('show: round label', (await L.text(yu, '#sRound')) === '1本目（3本のうち）');
+  check('names: no button while turning', !(await L.visible(host, '#btnNames')));
   await host.page.click('#btnKoma');
   await yu.page.waitForFunction(() => document.querySelectorAll('#sKomas .ym-koma--blank').length === 2);
   await host.page.click('#btnKoma');
@@ -181,12 +182,37 @@ async function writeKoma(c, text, pic) {
   await L.shot(mio, '08-show-375');
   check('show 375: no overflow', (await L.overflow(mio)) <= 0);
 
+  // 書いた人を見る: 4コマぜんぶめくったあとにホストが押すと、コマごとに名前が出る
+  check('names: button after 4 komas, nothing shown yet', (await L.visible(host, '#btnNames')) && (await count(yu, '#sKomas .ym-koma__by')) === 0 && !(await L.visible(yu, '#btnNames')));
+  await host.page.click('#btnNames');
+  await yu.page.waitForFunction(() => document.querySelectorAll('#sKomas .ym-koma__by').length === 4);
+  await late.page.waitForFunction(() => document.querySelectorAll('#sKomas .ym-koma__by').length === 4);
+  const by0 = arr(room.stories)[arr(room.show.order)[0]].map((k) => (k.a ? `${k.a} が書いた` : 'おまかせ'));
+  const byShown = await yu.page.$$eval('#sKomas .ym-koma__by span:last-child', (ns) => ns.map((n) => n.textContent));
+  check('names: each koma shows its writer', byShown.join('|') === by0.join('|'), byShown.join('|') + ' / ' + by0.join('|'));
+  const allA = arr(room.stories).flatMap((st) => arr(st).map((k) => k.a || ''));
+  check('names: 11 written + 1 omakase (mio skipped koma 3)', allA.filter(Boolean).length === 11 && allA.filter((a) => a === 'みお').length === 3, allA.join(','));
+  check('names: text unchanged', (await yu.page.$$eval('#sKomas .ym-koma__text', (ns) => ns.map((n) => n.textContent))).join('|') === s0.join('|'));
+  await host.page.waitForFunction(() => document.getElementById('btnNames').hidden);
+  check('names: next story button stays', await L.visible(host, '#btnNextStory'));
+  await L.shot(host, '08b-names-host');
+  await L.shot(mio, '08c-names-375');
+  check('names 375: no overflow', (await L.overflow(mio)) <= 0);
+  await yu.page.reload();
+  await L.waitVisible(yu, '#screen-show');
+  await yu.page.waitForFunction(() => document.querySelectorAll('#sKomas .ym-koma__by').length === 4);
+  check('names: still shown after reload', true);
+
   // 2本目をとばす
   await host.page.click('#btnNextStory');
   await L.waitText(yu, '#sRound', '2本目');
+  check('names: cleared on next story', (await count(yu, '#sKomas .ym-koma__by')) === 0 && !(await roomOf(code)).show.names);
+  for (let i = 0; i < 3; i += 1) await host.page.click('#btnKoma');
+  await L.waitVisible(host, '#btnNames');
   await host.page.click('#btnHide');
   await L.waitVisible(yu, '#sHidden');
   check('hide: komas hidden', !(await L.visible(yu, '#sKomas')));
+  check('names: no button on hidden story', !(await L.visible(host, '#btnNames')));
   await host.page.click('#btnNextStory');
   await L.waitText(yu, '#sRound', '3本目');
   check('show last: round only after reading', (await L.visible(host, '#btnEnd')) && !(await L.visible(host, '#btnRound')));
@@ -198,6 +224,7 @@ async function writeKoma(c, text, pic) {
   await L.waitVisible(late, '#wFormBox');
   check('stats: round', await L.waitStats(host, 'round', 1));
   room = await roomOf(code);
+  check('book: no writer names kept', arr(room.book).every((st) => arr(st).every((k) => !('a' in k))));
   check('round 2: 4 writers, book has 2', room.round === 1 && arr(room.order).length === 4 && arr(room.book).length === 2, [room.order, arr(room.book).length]);
   await writeKoma(late, 'おその起', '星');
   for (let k = 0; k < 4; k += 1) {
@@ -210,6 +237,7 @@ async function writeKoma(c, text, pic) {
   check('auto fill: every koma has text and valid pic', arr(room.stories).every((s) => arr(s).every((k) => k.t && k.t.length <= 40 && typeof k.p === 'string')));
   await host.page.click('#btnEnd');
   await L.waitVisible(yu, '#screen-result');
+  check('result: no writer names', (await count(yu, '#endBook .ym-koma__by')) === 0);
   check('result: 6 stories (hidden one excluded)', (await count(yu, '#endBook .ym-book__item')) === 6 && (await count(yu, '#endBook .ym-koma')) === 24);
   check('result: guest waits', (await L.visible(yu, '#endWait')) && !(await L.visible(yu, '#btnAgain')));
   await L.shot(yu, '09-result');
