@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-10",
+  "items": [
+    {
+      "title": "井の頭自然文化園にペンギン2羽が仲間入り",
+      "text": "東京都武蔵野市の井の頭自然文化園で12月8日、神奈川県の新江ノ島水族館からやって来たフンボルトペンギン2羽の公開が始まりました。オスとメスが1羽ずつで、園のフンボルトペンギンは全部で6羽になりました。",
+      "ask": "ペンギンの好きなところはどこ？",
+      "source": "井の頭自然文化園",
+      "url": "https://www.tokyo-zoo.net/inokashira/news/14399/index.html",
+      "on": "12月8日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Osnabr%C3%BCck_-_Zoo_-_Humboldt-Pinguine_01.jpg/960px-Osnabr%C3%BCck_-_Zoo_-_Humboldt-Pinguine_01.jpg", "credit": "Basotxerri", "license": "CC BY-SA 4.0" }
+    },
+    {
+      "title": "那須どうぶつ王国のフェネックがお引っ越し",
+      "text": "栃木県那須町の那須どうぶつ王国で、10月から展示されているフェネック2頭が、12月10日から「保全の森」に移ります。同じ砂漠に住むスナネコといっしょに見られるようにするためです。フェネックは大きな耳が特ちょうのキツネです。",
+      "ask": "耳が大きかったら何を聞いてみたい？",
+      "source": "那須どうぶつ王国",
+      "url": "https://nasu-oukoku.com/?p=14437",
+      "on": "12月9日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Fennec_Fox_Vulpes_zerda.jpg/960px-Fennec_Fox_Vulpes_zerda.jpg", "credit": "Drew Avery", "license": "CC BY 2.0" }
+    },
+    {
+      "title": "お台場に高さ40mの光のツリー、きょうから",
+      "text": "東京のお台場・有明にあるシンボルプロムナード公園で、12月10日から31日まで「TokyoBay Light Wish」が初めて開かれます。高さ約40mの光のツリーが立ち、15分に1回、音楽に合わせて光が変わります。入場は無料です。",
+      "ask": "冬に見てみたい景色はある？",
+      "source": "ジョルダン",
+      "url": "https://sp.jorudan.co.jp/illumi/news/jrd_261118_8.html",
+      "on": "11月18日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Rainbow_Bridge_illumination.jpg/960px-Rainbow_Bridge_illumination.jpg", "credit": "ajari from Japan", "license": "CC BY 2.0" }
+    }
+  ]
+}
