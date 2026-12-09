@@ -14,7 +14,7 @@ const { check, sleep } = L;
   const H = await L.newClient('host');
   const W = await L.newClient('watch', { viewport: { width: 1280, height: 720 } });
   const A = await L.newClient('sota', { viewport: { width: 375, height: 812 } });
-  const B = await L.newClient('mio', { viewport: { width: 375, height: 812 } });
+  let B = await L.newClient('mio', { viewport: { width: 375, height: 812 } });
   const hostOps = () => L.stageText(H, '#h-ops');
   const watch = () => L.stageText(W, '#watch-wrap');
 
@@ -263,6 +263,23 @@ const { check, sleep } = L;
   // 古い接続の切断の予約が遅れて動いても、進行役が在室を入れなおして「接続中」に戻る
   await sleep(4000);
   check('H4 戻ると「待っています」が消え、そのまま接続中でいる', (await L.roomOf(code)).hostConnected === true && await A.page.evaluate(() => document.getElementById('overlay').hidden), (await L.roomOf(code)).hostConnected);
+
+  // ── タブを閉じた子が、別のブラウザから同じ名前で入りなおす ──
+  const heartMio = (await L.roomOf(code)).heart[ids['みお']];
+  await B.context.close();
+  for (let i = 0; i < 90 && (await L.roomOf(code)).players[ids['みお']].connections; i++) await sleep(1000);
+  B = await L.newClient('mio2', { viewport: { width: 375, height: 812 } });
+  await L.joinByLink(B, code, 'はると');
+  await L.waitText(B, '#join-error', '使われている');
+  check('H5 端末のない子の名前では入れない', (await L.roomOf(code)).order.length === 3);
+  await B.page.fill('#join-name', 'みお');
+  await B.page.click('#join-form button[type=submit]');
+  await L.active(B, 'guest');
+  const r5 = await L.roomOf(code);
+  const sid = await B.page.evaluate(() => { for (let i = 0; i < sessionStorage.length; i++) { try { const v = JSON.parse(sessionStorage.getItem(sessionStorage.key(i))); if (v && v.role === 'guest') return v.id; } catch (e) { /* ほかの記録 */ } } return null; });
+  check('H6 接続が切れた子は、同じ名前で入りなおすと、その子として戻る（人はふえず、入れた内容もそのまま）',
+    sid === ids['みお'] && r5.order.length === 3 && r5.heart[ids['みお']] === heartMio && !!r5.players[ids['みお']].connections, { sid, order: r5.order, heart: r5.heart[ids['みお']], heartMio });
+  await H.page.waitForFunction(() => document.getElementById('h-people').innerText.includes('みお'));
 
   // ── 外す・退出・閉じる ──
   await H.page.click(`#h-people [data-act=remove][data-pid="${ids['そうた']}"]`);

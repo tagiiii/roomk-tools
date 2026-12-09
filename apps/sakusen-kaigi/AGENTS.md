@@ -99,6 +99,7 @@
 
 - つなぎの型はサークルタイムと同じ: `status`（`live` → `finished`）、`host`・`hostUid`・`hostConnected`・`hostDisconnectedAt`、
   在室は `players/{id}/connections/{pushId}`（進行役と、端末のある子）
+- 接続が切れた子（タブを閉じた・別の端末に替えた）が同じ名前で入りなおすと、その子として戻す（`players/{id}.uid` を新しい uid に替え、入れた内容はそのまま）。端末なしの子・いまつながっている子の名前は断る。サークルタイムと同じ形（2026-12-09 メンターから「切れて同じ名前で入ると入れない」）
 - 中身: `cur`・`view`（`cover`／`body`）・`covers`・`skip`、`topic`、`persons/{id}`（`name`・`proxy`・`school`）と `order`、
   `heart/{id}`、`wants/{id}`・`twant/{id}`（子どもの希望）、`decided`・`tool`（`name`・`href`・`join`・`code`）・`page`・`wide`・`omakase`、`qr`（みんなの画面に QR を出しているか）、
   `sched/{id}/{日-行}`（ふせんの配列）、`sel`（予定の表を出している子）、`next`（次回の日と時刻）、`notices`

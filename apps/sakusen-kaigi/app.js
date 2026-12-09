@@ -296,18 +296,31 @@
   async function joinRoom(codeIn, nameIn) {
     await authenticated();
     const name = validateName(nameIn); const code = validateCode(codeIn);
-    const token = firebase.auth().currentUser.uid; const id = crypto.randomUUID();
+    const token = firebase.auth().currentUser.uid; const newId = crypto.randomUUID();
     const ref = db.ref(`${PREFIX}/${code}`); const warm = await warmRoomCache(ref);
-    let reason = '';
+    let reason = ''; let id = newId;
     try {
       if (expired(warm.snap.val())) { await cleanup(ref); throw fail('このルームは終了しました。'); }
       const result = await transactRetry(ref, (room) => {
-        reason = '';
+        reason = ''; id = newId;
         if (!room || expired(room)) { reason = 'ルームが見つかりません。終了したようです。'; return; }
         if (room.players && room.players[id] && room.players[id].uid === token) return room;
         if (room.status === 'finished') { reason = 'このルームは、おしまいになったよ。'; return; }
         norm(room);
-        if (nameTaken(room, name)) { reason = 'そのニックネームは使われているよ。別の名前にしてね。'; return; }
+        const same = Object.keys(room.persons).find((pid) => room.persons[pid].name === name);
+        if (same) {
+          // 接続が切れた子（タブを閉じた・別の端末に替えた）が同じ名前で入りなおすときは、その子として戻す（入れた内容もそのまま）。
+          // 端末なしの子・いまつながっている子の名前は使えない（サークルタイムと同じ）
+          const pl = room.players[same];
+          const fixed = same === room.host || room.persons[same].proxy || !pl || pl.isHost;
+          if (fixed || (pl.uid !== token && Object.keys(pl.connections || {}).length)) {
+            reason = `そのニックネームは使われているよ。別の名前にしてね。${fixed ? '' : '接続が切れたばかりなら、少し待ってからもう一度ためしてね。'}`;
+            return;
+          }
+          id = same;
+          room.players[same] = Object.assign({}, pl, { uid: token });
+          return clean(room);
+        }
         if (room.order.length >= MAX_PEOPLE) { reason = `このルームは${MAX_PEOPLE}人まで参加できるよ。`; return; }
         room.players[id] = { name, uid: token, isHost: false };
         addPerson(room, id, name, false);
