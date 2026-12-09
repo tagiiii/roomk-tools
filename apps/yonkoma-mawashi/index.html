@@ -8,7 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
-  <link rel="stylesheet" href="style.css?v=20261209">
+  <link rel="stylesheet" href="style.css?v=20261209b">
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
@@ -161,6 +161,7 @@
             <button id="btnKoma" type="button" class="btn btn-primary ym-btn-main">つぎのコマをめくる</button>
             <button id="btnNextStory" type="button" class="btn btn-primary ym-btn-main" hidden>つぎの4コマへ</button>
             <button id="btnRound" type="button" class="btn btn-primary ym-btn-main" hidden>もう1回書く</button>
+            <button id="btnNames" type="button" class="btn btn-ghost ym-btn-sub" hidden><span class="material-symbols-rounded" aria-hidden="true">badge</span><span>書いた人を見る</span></button>
             <button id="btnHide" type="button" class="btn btn-secondary ym-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">visibility_off</span><span>この4コマをとばす</span></button>
             <button id="btnEnd" type="button" class="btn btn-secondary ym-btn-sub">おしまい</button>
           </div>
@@ -193,7 +194,7 @@
   </div>
   <div class="ym-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="ym-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
   <script src="data.js?v=20261209"></script>
-  <script type="module" src="app.js?v=20261209"></script>
+  <script type="module" src="app.js?v=20261209b"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
   <script src="../shared/js/howto.js"></script>
@@ -215,7 +216,7 @@
           '書けたら「送る」。みんなが送ると、話がとなりの人へ回って、つぎのコマを書く。これを4コマ目までくり返す',
           '回ってきた話は、直前の1コマだけが見える（ホストが「それまでのぜんぶ」にもできる）',
           '送ったあとは「書きなおす」で直せる。待っているあいだは「おまかせ4コマ」をめくって読める',
-          '4コマそろったら、ホストが「つぎのコマをめくる」で1コマずつ読む。「つぎの4コマへ」で次の話に進む。合わない話は「この4コマをとばす」でとばせる',
+          '4コマそろったら、ホストが「つぎのコマをめくる」で1コマずつ読む。4コマぜんぶめくったあとに「書いた人を見る」を押すと、コマごとに書いた人の名前が出る。「つぎの4コマへ」で次の話に進む。合わない話は「この4コマをとばす」でとばせる',
           'ホストは「待たずに進む」で、みんなを待たずに進められる。途中から入った人は、つぎの回から書ける',
         ] },
         { heading: 'おわりかた', text: 'ぜんぶ読んだら、ホストは「もう1回書く」で次の回に進む。「おしまい」を押すと、その日にできた4コマの一覧に進む（読んでいる途中でも押せる）。「もう一回（待合室へ）」で続けて遊べる。' },

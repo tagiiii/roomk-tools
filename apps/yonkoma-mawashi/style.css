@@ -95,6 +95,9 @@
 .ym-koma__body { flex: 1; min-width: 0; padding: 8px 14px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
 .ym-koma__mark { font-size: 12px; font-weight: 700; color: var(--g-ink); }
 .ym-koma__text { margin: 0; font-family: 'Zen Maru Gothic', var(--font-base); font-size: 1.25rem; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.ym-koma__by { margin: 4px 0 0; display: flex; align-items: center; gap: 4px; font-size: .95rem; font-weight: 700; color: var(--g-ink); overflow-wrap: anywhere; }
+.ym-koma__by .material-symbols-rounded { font-size: 18px; flex: none; }
+.ym-strip--big .ym-koma__by { font-size: 1.1rem; }
 .ym-koma--secret, .ym-koma--blank { border-style: dashed; border-color: var(--color-border); background: repeating-linear-gradient(45deg, var(--color-primary-soft), var(--color-primary-soft) 10px, var(--color-surface) 10px, var(--color-surface) 20px); }
 .ym-koma--secret .ym-koma__pic, .ym-koma--blank .ym-koma__pic { background: transparent; border-right: 3px dashed var(--color-border); color: var(--color-muted); }
 .ym-koma--secret .ym-koma__text { font-size: 1rem; font-weight: 500; color: var(--color-muted); }
