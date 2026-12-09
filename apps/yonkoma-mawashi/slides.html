@@ -114,6 +114,7 @@
   .title-slide{ align-items:center; justify-content:center; text-align:center; padding-bottom:76px; }
   .title-ic{ width:118px; height:118px; border-radius:32px; background:var(--teal); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 16px 34px rgba(0,167,127,.32); }
   .title-ic .material-symbols-rounded{ font-size:72px; }
+  .title-illust{ width:170px; height:170px; border-radius:36px; object-fit:cover; display:block; box-shadow:0 16px 34px rgba(0,0,0,.16); }
   .title-jp{ font-size:74px; font-weight:900; color:var(--ink); margin-top:24px; letter-spacing:.02em; }
   .title-en{ font-size:22px; font-weight:700; color:var(--teal); letter-spacing:.34em; margin-top:6px; text-transform:lowercase; }
   .title-tag{ font-size:26px; font-weight:700; color:var(--ink-soft); margin-top:22px; }
@@ -167,6 +168,11 @@
   .ks__pic{ height:92px; border-radius:10px; background:var(--acc-tint); color:var(--acc); display:flex; align-items:center; justify-content:center; }
   .ks__pic .material-symbols-rounded{ font-size:58px; }
   .ks__pic b{ font-size:48px; font-weight:900; }
+  .ks__pic--img{ height:168px; background:none; overflow:hidden; }
+  .ks__pic--img img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .ks--art .ks__k{ padding:12px 12px 16px; }
+  .ks--art .ks__mark,.ks--art .ks__text{ padding:0 4px; }
+  .ks--art .ks__text{ font-size:20px; }
   .ks__mark{ font-size:16px; font-weight:900; color:var(--acc); letter-spacing:.04em; }
   .ks__text{ font-size:21px; font-weight:700; color:var(--ink); line-height:1.5; }
   .ks__k--secret{ border-style:dashed; border-color:var(--muted); background:#F3F3F3; }
@@ -258,13 +264,15 @@
 /* ===== 4コマの例を作る（panels: { icon, text, kind } を4つ。kind は 'secret'（ひみつ）・'now'（いま書くコマ）・'blank'（まだ）） ===== */
 const MARKS = ['起','承','転','結'];
 function strip(panels){
-  return `<div class="ks">${panels.map((p,i)=>{
+  const art = panels.some(p=>p.img);
+  return `<div class="ks${art?' ks--art':''}">${panels.map((p,i)=>{
     const kind = p.kind||'';
     const pic = (kind==='secret') ? '<span class="material-symbols-rounded">lock</span>'
+      : p.img ? `<img src="slides-art/${p.img}.webp" alt="" width="400" height="400" decoding="async" />`
       : (p.icon ? `<span class="material-symbols-rounded">${p.icon}</span>` : `<b>${MARKS[i]}</b>`);
     const text = kind==='secret' ? 'ひみつ（あとのお楽しみ）' : kind==='now' ? 'ここを書く' : (p.text||'');
     return `<div class="ks__k ${kind?'ks__k--'+kind:''}">
-      <div class="ks__pic">${pic}</div>
+      <div class="ks__pic${p.img&&kind!=='secret'?' ks__pic--img':''}">${pic}</div>
       <div class="ks__mark">${i+1}コマ目・${MARKS[i]}</div>
       <div class="ks__text">${text}</div></div>`;
   }).join('')}</div>`;
@@ -280,12 +288,12 @@ const SLIDES = [
   /* 3 */ { type:'content', accent:'teal', section:'あそびについて', sectionEn:'summary',
     headline:'1コマ書いたら、<span class="hl">となりへ回す</span>。<br>4コマそろったら、めくって読もう',
     body:`${strip([
-        {icon:'park', text:'ある日、ペンギンが公園でおにぎりを食べていた。'},
-        {icon:'air', text:'すると、大きな風船が飛んできた。'},
-        {icon:'smart_toy', text:'なんと、風船の中から小さなロボットが出てきた。'},
-        {icon:'restaurant', text:'こうして、みんなでおにぎりを分けて食べた。'},
+        {img:'koma1', text:'ある日、ペンギンが公園でおにぎりを食べていた。'},
+        {img:'koma2', text:'すると、大きな風船が飛んできた。'},
+        {img:'koma3', text:'なんと、風船を持ったロボットがやってきた。'},
+        {img:'koma4', text:'こうして、ふたりでおにぎりを分けて食べた。'},
       ])}
-      <div class="ks-note">1コマずつ、ちがう人が書いた4コマだよ</div>`,
+      <div class="ks-note" style="margin-top:14px">1コマずつ、ちがう人が書いた4コマだよ</div>`,
     note:'4コマまわしは、4コマのお話を、みんなで1コマずつ書くあそび。\n1コマ書いたら、お話がとなりの人へ回ります。これを4回くり返すと、4人の手をわたった4コマができるよ。\nさいごに、できた4コマを1コマずつめくって読みます。点数や勝ち負けはないよ。' },
 
   /* 4 */ { type:'content', accent:'coral', section:'4つのコマ', sectionEn:'four panels', num:'1',
@@ -330,7 +338,7 @@ const SLIDES = [
     headline:'見えるのは、<span class="hl">直前の1コマだけ</span>',
     body:`${strip([
         {kind:'secret'},
-        {icon:'air', text:'すると、大きな風船が飛んできた。'},
+        {img:'koma2', text:'すると、大きな風船が飛んできた。'},
         {kind:'now'},
         {kind:'blank'},
       ])}
@@ -396,7 +404,7 @@ function slideHTML(s){
   const acc = s.accent ? `accent-${s.accent}` : 'accent-teal';
   if(s.type==='title'){
     return `<section class="slide title-slide accent-teal">
-      <div class="title-ic"><span class="material-symbols-rounded">view_agenda</span></div>
+      <img class="title-illust" src="../assets/illustrations/yonkoma-mawashi.webp" alt="" width="170" height="170" decoding="async" />
       <div class="title-jp">4コマまわし</div>
       <div class="title-en">yonkoma mawashi</div>
       <div class="title-tag">〜 1コマずつ回して、みんなで4コマのお話をつくろう 〜</div>
