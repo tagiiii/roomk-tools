@@ -1,0 +1,12 @@
+{ "date": "2026-12-11",
+  "items": [
+    { "title": "竹島水族館でオタリアの赤ちゃん公開", "text": "愛知県蒲郡市の竹島水族館で、7月に生まれたアシカの仲間・オタリアの赤ちゃんの公開が9日に始まりました。体重は生まれたときの約3倍の33kgになりました。名前はまだ決まっていません。",
+      "ask": "名前をつけるなら、どんな名前にする？", "source": "メ〜テレ", "url": "https://news.yahoo.co.jp/articles/92b8eaeca8678226b52926f9b2c0e9aa68956beb", "on": "12月9日",
+      "img": {"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Lobo_marino_sudamericano_%28Otaria_flavescens%29%2C_Tierpark_Hellabrunn%2C_M%C3%BAnich%2C_Alemania%2C_2012-06-17%2C_DD_02.JPG/960px-Lobo_marino_sudamericano_%28Otaria_flavescens%29%2C_Tierpark_Hellabrunn%2C_M%C3%BAnich%2C_Alemania%2C_2012-06-17%2C_DD_02.JPG","credit":"Diego Delso","license":"CC BY-SA 3.0"} },
+    { "title": "福岡市動物園のカバのタロー、30歳に", "text": "福岡市動物園のカバのタローが、12月3日に30歳の誕生日をむかえました。お祝いに、いつものごはんにリンゴを足してケーキのように飾ると、最初のひと口はリンゴでした。",
+      "ask": "誕生日に食べたいものは何？", "source": "福岡市動物園", "url": "https://fukuokazoo.blogspot.com/2026/12/30.html", "on": "12月9日",
+      "img": {"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Hippopotamus_%40_Barcelona_zoo.jpg/960px-Hippopotamus_%40_Barcelona_zoo.jpg","credit":"Pedroserafin","license":"Public domain"} },
+    { "title": "とべ動物園にスイギュウの「さち」", "text": "愛媛県砥部町のとべ動物園で、東京の多摩動物公園から来たアジアスイギュウのさちの公開が9日に始まりました。見られるのは午前10時から午後2時までです。",
+      "ask": "近くで見てみたい大きな動物は？", "source": "とべ動物園", "url": "https://www.tobezoo.com/tobetopics/2026/12/0910081.html", "on": "12月9日",
+      "img": {"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Water_buffalo_%28Bubalus_bubalis%29.jpg/960px-Water_buffalo_%28Bubalus_bubalis%29.jpg","credit":"Charles J. Sharp","license":"CC BY-SA 4.0"} }
+  ] }
