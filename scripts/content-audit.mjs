@@ -319,6 +319,9 @@ const REPEAT_EXPECTED_VARIANTS = new Set([
 //   - yosa-map はよさ（variant＝よさの id）ごとの場面で、同じ場面が別のよさに出るのは設計どおり
 //     （「絵をかくとき」が想像力・手先が器用に入る。同じよさの中の重複は collectEntries で fail-fast）
 const CROSS_VARIANT_EXPECTED_TOOLS = new Set([
+  // 別のお題・別の欄から独立に引く言葉は再利用できる。同じ欄の一致は残す。
+  'tsunagete-story',
+  'yonkoma-mawashi',
   'suki-bingo',
   'suki-mono-map',
   'yosa-map',
@@ -738,7 +741,7 @@ function collectEntries() {
       if (typeof text !== 'string' || !text.trim()) storyProblems.push(`${label}[${index}] が空`);
       if (seen.has(text)) storyProblems.push(`${label}[${index}]「${text}」が重複`);
       seen.add(text);
-      rows.push(entry('tsunagete-story', category, text, { id: `${idBase}:${index}` }));
+      rows.push(entry('tsunagete-story', category, text, { id: `${idBase}:${index}`, variant: label }));
     });
   };
   ['when', 'where', 'who', 'what', 'why', 'how'].forEach((key) => storyList(key, storyWords[key], `word-${key}`, `tsunagete-story:${key}`));
@@ -749,7 +752,7 @@ function collectEntries() {
     if (storyThemeIds.has(theme.id)) storyProblems.push(`themes[${t}] の id「${theme.id}」が重複`);
     storyThemeIds.add(theme.id);
     rows.push(entry('tsunagete-story', 'theme', theme.title, { id: `tsunagete-story:theme:${theme.id}` }));
-    ['when', 'where', 'who', 'what'].forEach((key) => storyList(`themes.${theme.id}.${key}`, theme[key], `theme-${key}`, `tsunagete-story:theme:${theme.id}:${key}`));
+    ['when', 'where', 'who', 'what'].forEach((key) => storyList(`themes.${theme.id}.${key}`, theme[key], `theme-${theme.id}-${key}`, `tsunagete-story:theme:${theme.id}:${key}`));
   });
   if (storyThemeIds.size === 0) storyProblems.push('themes が空');
   if (storyProblems.length > 0) {
@@ -775,7 +778,7 @@ function collectEntries() {
       seen.add(text);
       const pic = picOf ? picOf(item) : null;
       if (pic && !komaIcons.has(pic)) komaProblems.push(`${label}[${index}] の絵「${pic}」が icons にない`);
-      rows.push(entry('yonkoma-mawashi', category, text, { id: `yonkoma-mawashi:${label}:${index}` }));
+      rows.push(entry('yonkoma-mawashi', category, text, { id: `yonkoma-mawashi:${label}:${index}`, variant: label }));
     });
   };
   ['who', 'where', 'thing', 'food'].forEach((key) => komaList(key, komaData[key], `part-${key}`, (x) => x && x.w, (x) => x && x.p));
