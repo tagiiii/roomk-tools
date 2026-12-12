@@ -77,8 +77,13 @@
 }
 .df-roommore[hidden] { display: none; }
 .df-roommore:hover { background: rgba(138, 74, 16, 0.08); }
-.df-roommore::after { content: 'expand_more'; font-family: 'Material Symbols Rounded'; font-size: 20px; transition: transform 0.15s; }
-.df-roombar.is-open .df-roommore::after { transform: rotate(180deg); }
+/* アイコンフォントの読み込み中も矢印の幅を変えない */
+.df-roommore::after {
+  content: ''; width: 8px; height: 8px; margin: 0 4px 4px 6px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); transition: transform 0.15s;
+}
+.df-roombar.is-open .df-roommore::after { transform: translateY(4px) rotate(225deg); }
 .df-roombar.is-fold:not(.is-open) .df-roomitem { display: none; }
 /* あそんでいる間は、上の見出し（ツール名・ひとこと）を隠して盤面と手札を上に寄せる（みんなにみせる画面の印は残す） */
 .wrapper:has(#screen-game.active) > .df-header > :is(.df-header__title, .df-header__sub) { display: none; }
@@ -528,13 +533,12 @@ button.df-card { position: relative; }
   .df-center { grid-row: 3; grid-column: 1 / 13 !important; }
   .df-news__head { font-size: 19px; }
   .df-news__sub { font-size: 14px; }
-  /* あそんでいる間は、ルームバーを1行に（退出は小さく） */
-  .wrapper:has(#screen-game.active) .df-roombar { flex-wrap: nowrap; gap: 4px 8px; }
+  /* あそんでいる間は、ルームバーは1行を基本に、入りきらないときだけ折り返す */
+  .wrapper:has(#screen-game.active) .df-roombar { gap: 4px 8px; }
   .wrapper:has(#screen-game.active) .df-roombar #btnLeave { margin-left: auto; min-height: 36px; padding: 4px 10px; white-space: nowrap; }
   .wrapper:has(#screen-game.active) .df-roombar strong { font-size: 1.05rem; letter-spacing: 0.08em; }
   .wrapper:has(#screen-game.active) .df-roombar > span { white-space: nowrap; }
   .df-mode__note { display: none; }
-  .wrapper:has(#screen-game.active) .df-roombar.is-open { flex-wrap: wrap; }
   /* 席を詰める（左右の席も幅が半分あるので、名前と枚数は1行に） */
   .df-player { min-height: 0; padding: 6px 8px; gap: 3px; }
   .df-player__top { flex-wrap: nowrap; }
