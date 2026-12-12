@@ -866,7 +866,8 @@ function updateGuestControls() {
   const me = state.lastRoom?.players?.[state.nickname];
   document.getElementById('btn-confirm').disabled = blocked || !!state.confirmAction || !!me?.confirmed;
   document.getElementById('btn-stroke-ok').disabled = blocked || !!state.strokeSubmitting;
-  document.querySelectorAll('#vt-btns .mgr-vote-btn').forEach(btn => { btn.disabled = blocked || !!state.voteAction || !!me?.vote; });
+  const selecting = !!document.querySelector('#vt-btns .selected');
+  document.querySelectorAll('#vt-btns .mgr-vote-btn').forEach(btn => { btn.disabled = blocked || selecting || !!state.voteAction || !!me?.vote; });
   const guess = document.getElementById('btn-guess');
   if (guess) guess.disabled = blocked || !!state.guessAction;
   document.querySelectorAll('.mgr-choice-btn').forEach(btn => { btn.disabled = blocked || !!state.guessAction; });
@@ -2307,9 +2308,17 @@ function handleVoting(room, players) {
         btn.onclick = () => {
           if (state.myVote || state.voteAction || !guestCanAct()) return;
           const action = captureAction();
-          document.querySelectorAll('.mgr-vote-btn').forEach(b => b.classList.remove('selected'));
+          if (wrap.querySelector('.selected')) return;
           btn.classList.add('selected');
-          setTimeout(() => submitVote(nick, action), 300);
+          updateGuestControls();
+          setTimeout(async () => {
+            try {
+              if (btn.isConnected) await submitVote(nick, action);
+            } finally {
+              btn.classList.remove('selected');
+              updateGuestControls();
+            }
+          }, 300);
         };
         wrap.appendChild(btn);
       });
