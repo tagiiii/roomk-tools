@@ -1432,37 +1432,48 @@
     return 0;
   }
 
-  async function hostReveal() {
-    const snap = await state.roomRef.get();
-    const room = snap.val();
-    if (!room || room.status !== ST.GUESSING || !room.round) return;
-
-    // 得点は各回答者の個人成績。出題者はこのラウンドは加点なし（出題は順番に回るため公平）
-    const target = Number(room.round.target);
-    const results = {};
-    const points = {};
-    const scoreUpdates = {};
-    for (const [name, p] of Object.entries(room.players || {})) {
-      if (!playsInGame(room, p) || name === room.round.speaker) continue;
-      if (!p.decided || p.guess === null || p.guess === undefined) continue;
-      const guess = Number(p.guess);
-      results[name] = guess;
-      const pts = calcPoints(Math.abs(guess - target));
-      points[name] = pts;
-      scoreUpdates[`scores/${name}`] = ((room.scores || {})[name] || 0) + pts;
+  // 連打や通信の遅れで、古い画面から別の回を進めない。
+  // 出題者交代は同じ回なので、出題者とものさしも照合する。
+  async function advanceRound(status, build) {
+    const ref = state.roomRef;
+    const expected = state.room?.round;
+    if (!ref || !expected || state.room.status !== status) return null;
+    try {
+      const { committed, snapshot } = await ref.transaction(room => {
+        const round = room?.round;
+        if (!round || room.status !== status || round.number !== expected.number ||
+            round.speaker !== expected.speaker || round.axisIndex !== expected.axisIndex) return;
+        return build(room);
+      }, undefined, false);
+      return committed ? snapshot.val() : null;
+    } catch (error) {
+      if (ref === state.roomRef) alert('うまく進めませんでした。もう一度試してね');
+      return null;
     }
-    if (Object.keys(results).length === 0) return;
+  }
 
-    // 利用回数は回答の画面から進めたときだけ数える（transaction ではないので、二度押しの2回目は、もう結果発表に移っている）
-    const fromGuessing = state.currentScreen === 'guessing';
-    await state.roomRef.update({
-      ...scoreUpdates,
-      status: ST.REVEAL,
-      'round/results': results,
-      'round/points': points,
-      roundsDone: (room.roundsDone || 0) + 1,
+  async function hostReveal() {
+    const result = await advanceRound(ST.GUESSING, room => {
+      const target = Number(room.round.target);
+      const results = {};
+      const points = {};
+      const scores = { ...room.scores };
+      for (const [name, p] of Object.entries(room.players || {})) {
+        if (!playsInGame(room, p) || name === room.round.speaker) continue;
+        if (!p.decided || p.guess == null) continue;
+        const guess = Number(p.guess);
+        results[name] = guess;
+        points[name] = calcPoints(Math.abs(guess - target));
+        scores[name] = (scores[name] || 0) + points[name];
+      }
+      if (!Object.keys(results).length) return;
+      return {
+        ...room, status: ST.REVEAL, scores,
+        round: { ...room.round, results, points },
+        roundsDone: (room.roundsDone || 0) + 1,
+      };
     });
-    if (fromGuessing) window.RoomkStats?.count('finish');
+    if (result) window.RoomkStats?.count('finish');
   }
 
   // ════════════════════════════════════
@@ -1483,63 +1494,41 @@
     return null;
   }
 
-  async function startNewRound(room, { keepNumber = false } = {}) {
-    // 出題者のほかに答える人がいないと、回答の画面から先へ進めなくなるので始めない（2026-11-07）
-    if (!canPlayRound(room)) {
-      alert('遊ぶ人が足りないので、次のラウンドを始められません');
-      return false;
-    }
-    const next = findNextSpeaker(room, ((room.turnIndex || 0) + 1) % (room.turnOrder || [1]).length);
-    if (!next) {
-      alert('出題できるゲストがいません');
-      return;
-    }
+  function startNewRound(room, keepNumber) {
+    if (!canPlayRound(room)) return;
+    if (keepNumber && room.players?.[room.round.speaker]) return;
+    const next = findNextSpeaker(room, (room.turnIndex || 0) + 1);
+    if (!next) return;
     const axisIndex = pickAxisIndex(room.usedAxes);
-    const usedBase = (room.usedAxes || []);
-    const usedAxes = usedBase.includes(axisIndex) ? [axisIndex] : [...usedBase, axisIndex];
-
-    const updates = {
-      status:    ST.HINTING,
+    const usedBase = room.usedAxes || [];
+    const players = { ...room.players };
+    for (const [name, p] of Object.entries(players)) {
+      if (playsInGame(room, p)) players[name] = { ...p, guess: null, decided: false };
+    }
+    return {
+      ...room, players,
+      status: ST.HINTING,
       turnIndex: next.index,
-      usedAxes,
+      usedAxes: usedBase.includes(axisIndex) ? [axisIndex] : [...usedBase, axisIndex],
       round: {
-        number:    keepNumber ? (room.round?.number || 1) : (room.round?.number || 0) + 1,
+        number: keepNumber ? room.round.number : room.round.number + 1,
         axisIndex,
-        target:    randomTarget(),
-        speaker:   next.name,
-        hint:      null,
-        results:   null,
-        points:    null,
+        target: randomTarget(),
+        speaker: next.name,
       },
     };
-    for (const [name, p] of Object.entries(room.players || {})) {
-      if (!playsInGame(room, p)) continue;
-      updates[`players/${name}/guess`]   = null;
-      updates[`players/${name}/decided`] = false;
-    }
-    await state.roomRef.update(updates);
-    return true;
   }
 
   async function hostNextRound() {
-    const snap = await state.roomRef.get();
-    const room = snap.val();
-    if (!room || room.status !== ST.REVEAL) return;
-    // 利用回数は結果発表の画面から進めたときだけ数える（transaction ではないので、二度押しの2回目は、もう次のラウンドに移っている）
-    const fromReveal = state.currentScreen === 'reveal';
-    const started = await startNewRound(room);
-    if (fromReveal && started) {
+    const started = await advanceRound(ST.REVEAL, room => startNewRound(room, false));
+    if (started) {
       window.RoomkStats?.count('again');
-      countRoundStart(Object.values(room.players || {}).filter(p => playsInGame(room, p)).length);
+      countRoundStart(playingNames(started).length);
     }
   }
 
-  // 出題者が切断したとき（hinting 中のみ）: 新しいものさしで交代
   async function hostChangeSpeaker() {
-    const snap = await state.roomRef.get();
-    const room = snap.val();
-    if (!room || room.status !== ST.HINTING) return;
-    await startNewRound(room, { keepNumber: true });
+    await advanceRound(ST.HINTING, room => startNewRound(room, true));
   }
 
   // 終了後の自動削除は「終了時点の ref と deleteAt」を固定して予約する。

@@ -124,9 +124,14 @@ async function reloadedScreen(c) {
   check('B8 回答の画面の進み具合は残った人だけ', (await L.text(H, '#guessing-progress')).includes('0人 / 1人'), await L.text(H, '#guessing-progress'));
   check('回答: 答える人に「退出する」', await L.visible(G[answerer1], '#btn-guessing-leave'));
   check('回答: ホストには「退出する」を出さない', !(await L.visible(H, '#btn-guessing-leave')));
+  await G[answerer1].page.fill('#guess-slider', String(room.round.target));
   await G[answerer1].page.click('button[onclick="guestDecide()"]');
   await H.page.waitForFunction(() => !document.getElementById('btn-reveal').disabled);
-  await H.page.click('#btn-reveal');
+  // 同じ画面から二度続けて実行しても、進行・集計は一度だけ
+  await H.page.evaluate(() => Promise.all([hostReveal(), hostReveal()]));
+  const revealed = await L.roomOf(code);
+  check('結果の連打: 満点の加算は1回', revealed.scores[answerer1] === 3);
+  check('結果の連打: 確定は1回', revealed.roundsDone === 1 && await L.stats(H, 'finish') === 1);
   for (const c of [H, S1, G[answerer1]]) await waitScreen(c, 'reveal');
   check('結果: ゲストに「退出する」', await L.visible(G[answerer1], '#btn-reveal-leave'));
   check('結果: ホストには「退出する」を出さない', !(await L.visible(H, '#btn-reveal-leave')));
@@ -137,7 +142,8 @@ async function reloadedScreen(c) {
   }
 
   // 次のラウンド
-  await H.page.click('#btn-next-round');
+  await H.page.evaluate(() => Promise.all([hostNextRound(), hostNextRound()]));
+  check('次の回の連打: 開始は1回', (await L.roomOf(code)).round.number === 2 && await L.stats(H, 'again') === 1);
   for (const c of [H, S1, G[answerer1]]) await waitScreen(c, 'hinting');
   room = await L.roomOf(code);
   const speaker2 = room.round.speaker;
