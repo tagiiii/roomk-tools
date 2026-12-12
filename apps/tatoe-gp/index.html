@@ -443,7 +443,7 @@
       text-align: center;
     }
     .tg-winner-label { color: var(--color-muted); font-size: 13px; }
-    .tg-winner-name { color: var(--color-primary); font-size: 30px; font-weight: 700; }
+    .tg-winner-name { overflow-wrap: anywhere; color: var(--color-primary); font-size: 30px; font-weight: 700; }
     .tg-winner-score { margin-top: 4px; color: var(--color-muted); font-size: 18px; }
 
     .tg-overlay {
@@ -1244,23 +1244,22 @@
   }
 
   function renderScoreList(containerId, players) {
-    const element = document.getElementById(containerId);
-    if (!element) return;
-    element.innerHTML = '';
-
-    Object.entries(players || {})
+    const sorted = Object.entries(players || {})
       .map(([name, player]) => ({ name, score: player.score || 0 }))
-      .sort((left, right) => right.score - left.score || left.name.localeCompare(right.name, 'ja'))
-      .forEach(({ name, score }, index) => {
-        const isMe = name === state.nickname;
-        element.innerHTML += `
-          <div class="tg-score-item ${isMe ? 'is-me' : ''}">
-            <div class="tg-score-rank">${index + 1}位</div>
-            <div class="tg-score-name">${escapeHtml(name)}${isMe ? '（あなた）' : ''}</div>
-            <div class="tg-score-pts">${escapeHtml(score)}pt</div>
-          </div>
-        `;
-      });
+      .sort((left, right) => right.score - left.score || left.name.localeCompare(right.name, 'ja'));
+    // 同点は同じ順位。例として、首位が2人なら次は3位。
+    let rank = 0;
+    document.getElementById(containerId).innerHTML = sorted.map(({ name, score }, index) => {
+      if (index === 0 || score !== sorted[index - 1].score) rank = index + 1;
+      const isMe = name === state.nickname;
+      return `
+        <div class="tg-score-item ${isMe ? 'is-me' : ''}">
+          <div class="tg-score-rank">${rank}位</div>
+          <div class="tg-score-name">${escapeHtml(name)}${isMe ? '（あなた）' : ''}</div>
+          <div class="tg-score-pts">${escapeHtml(score)}pt</div>
+        </div>`;
+    }).join('');
+    return sorted;
   }
 
   function goHostSetup() {
@@ -2038,12 +2037,14 @@
 
     const resultList = document.getElementById('result-list');
     resultList.innerHTML = '';
+    let rank = 0;
     results.forEach(({ name, answer, votes, delta }, index) => {
+      if (index === 0 || votes !== results[index - 1].votes) rank = index + 1;
       const isMe = name === state.nickname;
       const isWinner = grandPrix === name;
       resultList.innerHTML += `
         <div class="tg-result-item${isMe ? ' is-me' : ''}${isWinner ? ' is-winner' : ''}">
-          <div class="tg-result-rank">${index + 1}位</div>
+          <div class="tg-result-rank">${rank}位</div>
           <div class="tg-result-main">
             <div class="tg-result-answer">${escapeHtml(answer)}</div>
             <div class="tg-result-meta">${escapeHtml(name)}${isMe ? '（あなた）' : ''}${isWinner ? ' ・ グランプリ' : ''}</div>
@@ -2065,9 +2066,7 @@
   function handleFinished(players) {
     if (state.currentScreen !== 'final') showScreen('final');
 
-    const sorted = Object.entries(players || {})
-      .map(([name, player]) => ({ name, score: player.score || 0 }))
-      .sort((left, right) => right.score - left.score || left.name.localeCompare(right.name, 'ja'));
+    const sorted = renderScoreList('final-ranking', players);
 
     // 遊ぶ人が全員抜けたあとに終了したときは、優勝の欄を出さない
     document.getElementById('final-winner-block').style.display = sorted.length ? 'block' : 'none';
@@ -2076,22 +2075,9 @@
       return;
     }
 
-    const winner = sorted[0];
-    document.getElementById('final-winner-name').textContent = winner.name;
-    document.getElementById('final-winner-score').textContent = `${winner.score}pt`;
-
-    const ranking = document.getElementById('final-ranking');
-    ranking.innerHTML = '';
-    sorted.forEach(({ name, score }, index) => {
-      const isMe = name === state.nickname;
-      ranking.innerHTML += `
-        <div class="tg-score-item ${isMe ? 'is-me' : ''}">
-          <div class="tg-score-rank">${index + 1}位</div>
-          <div class="tg-score-name">${escapeHtml(name)}${isMe ? '（あなた）' : ''}</div>
-          <div class="tg-score-pts">${escapeHtml(score)}pt</div>
-        </div>
-      `;
-    });
+    const winners = sorted.filter(player => player.score === sorted[0].score);
+    document.getElementById('final-winner-name').textContent = winners.map(player => player.name).join('、');
+    document.getElementById('final-winner-score').textContent = `${sorted[0].score}pt`;
   }
 
   function goToTop() {
