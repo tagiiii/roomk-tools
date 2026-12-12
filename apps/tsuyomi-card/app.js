@@ -93,8 +93,13 @@ function renderCard() {
   cardText.focus();
 }
 
+// 同じ位置に次のカードの選択肢が出るため、ダブルタップの2回目を受け付けない。
+let lastChoiceAt = -Infinity;
 function decide(key) {
   if (!ANSWER_KEYS.includes(key)) return;
+  const now = performance.now();
+  if (now - lastChoiceAt < 300) return;
+  lastChoiceAt = now;
   state.decisions[state.index] = key;
   if (state.index + 1 >= CARDS.length) {
     state.index = CARDS.length; // 全部見た
@@ -165,6 +170,7 @@ async function copyResult(button) {
 
 // ── リセット ──
 function resetAll() {
+  lastChoiceAt = -Infinity;
   state.index = 0;
   state.decisions = CARDS.map(() => null);
   state.counted = false;
@@ -185,6 +191,7 @@ answerButtons.forEach(btn => {
 
 btnBack.addEventListener('click', () => {
   if (state.index === 0) return;
+  lastChoiceAt = -Infinity;
   state.index -= 1;
   renderCard();
 });
@@ -195,6 +202,7 @@ btnCopy.addEventListener('click', () => copyResult(btnCopy));
 
 btnResume.addEventListener('click', () => {
   if (state.index >= CARDS.length) return; // 全部答えたあとは戻る先がない
+  lastChoiceAt = -Infinity;
   showScreen('card');
   renderCard();
 });
