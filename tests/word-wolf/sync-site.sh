@@ -7,7 +7,7 @@ mkdir -p "$SP"
 rm -rf "$SP/site"; mkdir -p "$SP/site"
 cp -R "$REPO/apps/shared" "$SP/site/shared"
 if [ -d "$REPO/apps/assets" ]; then cp -R "$REPO/apps/assets" "$SP/site/assets"; fi
-for game in word-wolf magire-eshi jinro; do
+for game in word-wolf magire-eshi jinro do-mannaka tatoe-gp; do
   cp -R "$REPO/apps/$game" "$SP/site/$game"
 done
 # 「？」の中の「このツールの更新」が読む（2026-11-11 から。無いと、「？」を開く検査で 404 がコンソールに出る）
