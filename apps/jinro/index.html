@@ -2157,7 +2157,7 @@ function handleVote(room, players) {
   const round = room.voteRound || 1;
   const runoff = Array.isArray(room.runoffCandidates) ? room.runoffCandidates : null;
   // 初回入場時、または決選投票でラウンドが変わったときに投票ボタンを作り直す
-  const iPlay = isPlaying(room, state.nickname);
+  const iPlay = isPlaying(room, state.nickname) && !!players[state.nickname]?.isAlive;
   if (state.currentScreen !== 'vote' || state.renderedVoteRound !== round) {
     state.myVote = null;
     state.renderedVoteRound = round;
@@ -2173,17 +2173,29 @@ function handleVote(room, players) {
       btn.innerHTML = `<span>${esc(nick)}</span>
         <span class="material-symbols-rounded" style="color:var(--color-muted)">arrow_forward_ios</span>`;
       btn.onclick = () => {
-        if (state.myVote) return;
-        document.querySelectorAll('.vote-btn').forEach(b => b.classList.remove('selected'));
+        if (state.myVote || wrap.querySelector('.selected')) return;
+        const ref = state.roomRef;
         btn.classList.add('selected');
-        setTimeout(() => castVote(nick, round), 400);
+        for (const choice of wrap.children) choice.disabled = true;
+        setTimeout(async () => {
+          try {
+            if (btn.isConnected && state.roomRef === ref && state.currentScreen === 'vote') {
+              await castVote(nick, round, room.day);
+            }
+          } finally {
+            if (btn.isConnected) {
+              btn.classList.remove('selected');
+              for (const choice of wrap.children) choice.disabled = false;
+            }
+          }
+        }, 400);
       };
       wrap.appendChild(btn);
     });
-    document.getElementById('vote-title').textContent = runoff ? '決選投票' : '誰を追放しますか？';
+    document.getElementById('vote-title').textContent = runoff ? '決選投票' : iPlay ? '誰を追放しますか？' : '投票';
+    const waiting = runoff ? '同じ票だった人の中から、みんながもう一度選んでいます。' : 'みんなが投票しています。';
     document.getElementById('vote-sub').textContent = !iPlay
-      ? (runoff ? '同じ票だった人の中から、みんながもう一度選んでいます。進行役は投票しません'
-                : 'みんなが投票しています。進行役は投票しません')
+      ? waiting + (isPlaying(room, state.nickname) ? '結果を待ってね' : '進行役は投票しません')
       : runoff
         ? '同じ票だった人の中から、もう一度選びます'
         : '人狼だと思う人に投票してください';
@@ -2267,20 +2279,35 @@ async function forceVoteProceed() {
   await computeExecution(room, players, { eligibleVoters, allowManualWhenEmpty: true });
 }
 
-async function castVote(target, voteRound) {
-  // 投票確定直前にラウンドが変わっていたら（決選投票が始まった等）何もしない。
-  // 旧ラウンドの遅延 setTimeout が候補外票を書き込むのを防ぐ
-  const snap = await state.roomRef.get();
-  const room = snap.val();
-  if (!room) return;
-  if (voteRound != null && (room.voteRound || 1) !== voteRound) return;
-  if (!isPlaying(room, state.nickname) || !isPlaying(room, target)) return;
-  const runoff = Array.isArray(room.runoffCandidates) ? room.runoffCandidates : null;
-  if (runoff && !runoff.includes(target)) return;
-  state.myVote = target;
-  document.getElementById('vote-btns').style.display = 'none';
-  document.getElementById('voted-msg').style.display = 'block';
-  await state.roomRef.child(`players/${state.nickname}/vote`).set(target);
+async function castVote(target, voteRound, day) {
+  const { roomRef: ref, nickname } = state;
+  if (!ref || nickname === target) return;
+  const current = () => state.roomRef === ref && state.currentScreen === 'vote'
+    && state.renderedVoteRound === voteRound && state.nickname === nickname;
+  try {
+    const { snapshot } = await ref.transaction(room => {
+      if (!current() || room?.status !== 'vote' || room.day !== day
+        || (room.voteRound || 1) !== voteRound) return;
+      const me = room.players?.[nickname];
+      if (!me?.isAlive || !room.players[target]?.isAlive
+        || !isPlaying(room, nickname) || !isPlaying(room, target)) return;
+      const runoff = Array.isArray(room.runoffCandidates) ? room.runoffCandidates : null;
+      if (runoff && !runoff.includes(target)) return;
+      // 決選の候補外の古い票だけは選び直せる。
+      if (me.vote && (!runoff || runoff.includes(me.vote))) return;
+      return { ...room, players: { ...room.players, [nickname]: { ...me, vote: target } } };
+    }, undefined, false);
+    if (!current()) return;
+    const room = snapshot.val();
+    const vote = room?.players?.[nickname]?.vote;
+    if (room?.status !== 'vote' || room.day !== day || (room.voteRound || 1) !== voteRound
+      || !vote || (Array.isArray(room.runoffCandidates) && !room.runoffCandidates.includes(vote))) return;
+    state.myVote = vote;
+    document.getElementById('vote-btns').style.display = 'none';
+    document.getElementById('voted-msg').style.display = 'block';
+  } catch (error) {
+    if (current()) showMsg('投票できませんでした。もう一度選んでね');
+  }
 }
 
 async function computeExecution(room, players, options = {}) {

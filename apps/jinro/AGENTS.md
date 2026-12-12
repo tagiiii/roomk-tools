@@ -196,7 +196,7 @@ waiting → night（1日目夜・襲撃なし）→ morning → day → vote →
 - **初日（1日目）夜は襲撃なし** → 人狼は `startNight()` で `actionDone: true` 自動セット、UIは襲撃せず仲間確認のみ。`resolveNight()` は `day > 1` でのみ襲撃処理
 - **同票** → GMが決選投票（`runoffCandidates` で再投票）かスキップ（追放なし）を選択。GM直接指名は廃止
 - **霊媒師の夜完了** → 1日目は自動完了。2日目以降は「確認した」ボタン（`markMediumDone()`）で `actionDone` をセット。`nightAction:true` のままなので、押さないと夜が進まない点に注意（過去にここがデッドロックしていた）
-- **決選投票の票集計** → `computeExecution()` は投票者集合と候補集合を分離。決選中は `runoffCandidates`（生存者に限定）のみを候補とし、候補外への票は無視。`handleVote()` の投票済み判定・自動進行も候補への票だけを数える（`hasValidVote`）。`castVote(target, voteRound)` は確定直前に `voteRound` 不一致／候補外なら破棄（決選開始直前の遅延書き込み対策）
+- **決選投票の票集計** → `computeExecution()` は投票者集合と候補集合を分離。決選中は `runoffCandidates`（生存者に限定）のみを候補とし、候補外への票は無視。`handleVote()` の投票済み判定・自動進行も候補への票だけを数える（`hasValidVote`）。`castVote(target, voteRound, day)` はルームの transaction 内で投票中・同じ日と回・双方とも生存中の参加者・決選候補・既存の有効票なしを確認する。退場した人には投票先を出さず進み具合を示す。選択の演出中は最初に押した候補で固定する
 - **再接続時の再投票防止** → `handleVote()` は同ラウンドで既に有効票がある場合は投票UIを隠す
 - **護衛メモリ** → `handleWaiting()` で待機画面に入るたびに全クライアントが `clearGuardMemory()`（`playAgain` はGM端末のみ実行のため、2ゲーム目以降の連続護衛誤判定を防ぐ）
 - **結果画面ではルームを自動削除しない**（振り返り・再戦を妨げないため。以前は30秒で自動削除していたが、再戦導線と噛み合わず廃止）。クリーンアップは①「退出する」(`leaveGame()`) の即時 `remove()`、②ホスト切断時の `onDisconnect`→`hostConnected:false`＋ゲスト側2分TTL（`ORPHAN_TTL_MS`）、③次回アクセス時の `isRoomExpired()` 判定、に一本化
