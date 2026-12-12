@@ -64,7 +64,7 @@ function harness(room, opts = {}) {
         child: (q) => db.ref(p + '/' + q),
         on(ev, cb) { if (!p.startsWith('.info')) Promise.resolve().then(() => cb(snap(getAt(p)))); },
         off() {},
-        get: async () => snap(getAt(p)),
+        get: async () => opts.stallRead ? new Promise(() => {}) : snap(getAt(p)),
         set: async (v) => setAt(p, v),
         remove: async () => setAt(p, null),
         onDisconnect: () => ({
@@ -105,12 +105,22 @@ function harness(room, opts = {}) {
     CS_ENGINE: E, CS_ROOM: RM, CS_DATA: D, location: { search: '' }, firebase,
     crypto: { getRandomValues(a) { for (let i = 0; i < a.length; i++) a[i] = n++; return a; } },
   };
-  const setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  const setTimeout = (fn, ms) => {
+    const timer = { fn, ms };
+    timers.push(timer);
+    return timer;
+  };
+  const clearTimeout = (timer) => {
+    const i = timers.indexOf(timer);
+    if (i >= 0) timers.splice(i, 1);
+  };
   const quiet = { log() {}, warn() {}, error() {}, info() {} };
-  const context = vm.createContext({ window, URLSearchParams, console: opts.quiet ? quiet : console, setTimeout });
+  const context = vm.createContext({ window, URLSearchParams, console: opts.quiet ? quiet : console, setTimeout, clearTimeout });
   vm.runInContext(sharedSource, context); // window.RoomkRTDB（初期化・サーバー時刻・ルームコード・onDisconnect の取り消し）
   vm.runInContext(source, context);
   window.CS_NET.init();
+  // 共通の初期化で予約する認証遅延のお知らせは、入室後の再試行の列に含めない。
+  timers.length = 0;
   // 予約されたやり直しを1つずつ実行する
   const runTimer = async () => { const t = timers.shift(); if (t) { t.fn(); for (let i = 0; i < 20; i++) await Promise.resolve(); await new Promise((r) => setImmediate(r)); } return t; };
   return {
@@ -707,6 +717,20 @@ test('片付け: ルームを離れたら切断時の予約を取り消す（あ
   assert.deepEqual(g.disc(), []);
   // 退出のあとに再登録の予約が走っても何も書かない
   assert.equal(g.timers.length, 0);
+});
+
+test('再読み込み: 読み終えたら制限時間の予約を取り消す', async () => {
+  const h = harness(lobby(1));
+  assert.deepEqual(await h.net.readRoom(CODE), h.room());
+  assert.equal(h.timers.length, 0);
+});
+
+test('再読み込み: 応答がなければ8秒で待つのをやめる', async () => {
+  const h = harness(lobby(1), { stallRead: true });
+  const timedOut = assert.rejects(h.net.readRoom(CODE), /timeout/);
+  assert.equal((await h.runTimer()).ms, 8000);
+  await timedOut;
+  assert.equal(h.timers.length, 0);
 });
 
 test('認証: 最初の匿名認証が失敗しても、次の操作で試し直す', async () => {
