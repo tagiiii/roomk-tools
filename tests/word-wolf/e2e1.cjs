@@ -38,9 +38,27 @@ const matches = (room, idx) => {
     await L.waitVisible(H, '#screen-revealing');
     return L.roomOf(code);
   }
-  async function backToWaiting() {
-    // 討論・投票は今回の確かめに関係しないので、結果の画面まで REST で進める
-    await L.rest('PATCH', L.ROOMS + '/' + code, { status: 'result', citizenWin: true });
+  async function backToWaiting(playThrough = false) {
+    if (playThrough) {
+      for (const c of [H, A, B]) {
+        await c.page.click('#flip-card');
+        await c.page.click('#btn-ready');
+      }
+      await H.page.click('#host-discuss-btn button');
+      await L.waitVisible(A, '#screen-discussing');
+      check('討論 375px: 横にはみ出さない', (await L.overflow(A)) <= 0);
+      await H.page.click('#host-vote-btn button');
+      for (const c of [H, A, B]) {
+        await L.waitVisible(c, '#vote-btns button');
+        check('投票先は自分以外の2人', await c.page.locator('#vote-btns button').count() === 2);
+        await c.page.locator('#vote-btns button').first().click();
+      }
+      for (const c of [A, B]) await L.waitVisible(c, '#screen-result');
+      check('全員の投票で結果へ', (await L.roomOf(code)).status === 'result');
+    } else {
+      // お題の抽選だけを調べる回は結果へ進める
+      await L.rest('PATCH', L.ROOMS + '/' + code, { status: 'result', citizenWin: true });
+    }
     await L.waitVisible(H, '#screen-result');
     await H.page.click('button[onclick="playAgain()"]');
     await L.waitVisible(H, '#screen-waiting');
@@ -65,7 +83,7 @@ const matches = (room, idx) => {
     }));
     check(`D1-${round} 参加者のお題はこの回の組のどちらか`, words.every((w) => w === room.citizenWord || w === room.wolfWord), words);
     if (round === 1) await L.shot(A, 'd-guest-word-375');
-    await backToWaiting();
+    await backToWaiting(round === 1);
     const after = usedOf(await L.roomOf(code));
     check(`B1-${round} もう一度のあとも usedPairs は残る`, after.length === round, after);
   }
