@@ -1514,10 +1514,21 @@ function handleVoting(room, players) {
       btn.onclick = () => {
         if (state.myVote || !guestCanAct()) return;
         const ref = state.roomRef;
-        document.querySelectorAll('.vote-btn').forEach(b => b.classList.remove('selected'));
+        // 選択の演出中に別の候補を押しても、表示と送る票を一致させる。
+        if (wrap.querySelector('.selected')) return;
         btn.classList.add('selected');
-        setTimeout(() => {
-          if (state.roomRef === ref && state.currentScreen === 'voting') submitVote(nick);
+        for (const choice of wrap.children) choice.disabled = true;
+        setTimeout(async () => {
+          try {
+            if (btn.isConnected && state.roomRef === ref && state.currentScreen === 'voting') {
+              await submitVote(nick);
+            }
+          } finally {
+            if (btn.isConnected) {
+              btn.classList.remove('selected');
+              for (const choice of wrap.children) choice.disabled = false;
+            }
+          }
         }, 400);
       };
       wrap.appendChild(btn);
