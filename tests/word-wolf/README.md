@@ -6,8 +6,9 @@
 | ファイル | 内容 |
 |---|---|
 | `e2e1.cjs` | 同じルームで使った組をくり返さない（2026-11-08）: 開始のたびに `usedPairs` が1件ずつ増えて重ならない・配られたお題はその位置の組・「もう一度」のあとも残る・残り1組はその組を選ぶ・全部使ったら空から数えなおす・おかしな値は捨てる・参加者の画面のお題・375px |
+| `voting.cjs` | ワードウルフ・まぎれ絵師・人狼。配役後に投票へ進め、連打・再読込、人狼の退場・決選・投票の締切を確認 |
 | `lib.cjs` | 共通の部品（配信用サーバー・本番あて通信の検出・画面の操作）。とおまわしクイズの lib を型にした |
-| `sync-site.sh` | `apps/shared`・`apps/assets`・`apps/word-wolf` を作業フォルダに写し、エミュレーター向けに差し替える |
+| `sync-site.sh` | `apps/shared`・`apps/assets`・ワードウルフ・まぎれ絵師・人狼を作業フォルダに写し、エミュレーター向けに差し替える |
 | `firebase.json` | エミュレーターのポート（auth 9751・database 9752・hub 4751・logging 4851。配信は 6751） |
 
 ## 実行
@@ -21,4 +22,5 @@ cp tests/word-wolf/firebase.json database.rules.json "$WW_WORK"/
 (cd "$WW_WORK" && npx --yes firebase-tools@15.29.0 emulators:start --only auth,database --project demo-roomk-ww)
 
 node tests/word-wolf/e2e1.cjs
+node tests/word-wolf/voting.cjs
 ```
