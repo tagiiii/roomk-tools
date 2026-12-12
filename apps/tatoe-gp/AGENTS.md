@@ -78,6 +78,7 @@ tatoegp_rooms/{roomCode}/
 - ルーム作成と参加はルームルートへの `transaction()` を使う
 - ホスト切断時は `hostConnected=false` と `hostDisconnectedAt` を保存する
 - ゲストは `players/{nickname}` に `onDisconnect().remove()` を設定する
+- 同じタブで復帰する際、保存した回答・票はラウンド番号が一致するときだけ復元する。合計得点は回をまたいでも引き継ぐ。
 - `.info/serverTimeOffset` を使って期限切れルームを判定する
 - ユーザー入力の描画は必ず `escapeHtml()` を通す
 
