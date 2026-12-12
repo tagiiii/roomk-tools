@@ -193,7 +193,7 @@
     /* ── 最終結果 ── */
     .winner-block { text-align: center; margin-bottom: 32px; }
     .winner-label { font-size: 13px; color: var(--color-muted); }
-    .winner-name  { font-size: 30px; font-weight: 700; color: var(--color-primary); }
+    .winner-name  { overflow-wrap: anywhere; font-size: 30px; font-weight: 700; color: var(--color-primary); }
     .winner-score { font-size: 18px; color: var(--color-muted); margin-top: 4px; }
 
     /* ── オーバーレイ ── */
@@ -1746,25 +1746,31 @@
     });
 
     // スコア一覧（降順）
-    const scoreList = document.getElementById('score-list');
-    scoreList.innerHTML = '';
-    Object.entries(players || {})
-      .map(([name, p]) => ({ name, score: p.score || 0 }))
-      .sort((a, b) => b.score - a.score)
-      .forEach(({ name, score }, i) => {
-        const isMe = name === state.nickname;
-        scoreList.innerHTML += `
-          <div class="score-item ${isMe ? 'is-me' : ''}">
-            <div class="score-rank">${i + 1}位</div>
-            <div class="score-name">${escapeHtml(name)}${isMe ? '（あなた）' : ''}</div>
-            <div class="score-pts">${escapeHtml(score)}pt</div>
-          </div>`;
-      });
+    renderScoreList('score-list', players);
 
     document.getElementById('result-host-actions').style.display  =
       state.role === 'host' ? 'block' : 'none';
     document.getElementById('result-guest-waiting').style.display =
       state.role === 'guest' ? 'block' : 'none';
+  }
+
+  function renderScoreList(containerId, players) {
+    const sorted = Object.entries(players || {})
+      .map(([name, p]) => ({ name, score: p.score || 0 }))
+      .sort((a, b) => b.score - a.score);
+    // 同点は同じ順位。例として、首位が2人なら次は3位。
+    let rank = 0;
+    document.getElementById(containerId).innerHTML = sorted.map(({ name, score }, index) => {
+      if (index === 0 || score !== sorted[index - 1].score) rank = index + 1;
+      const isMe = name === state.nickname;
+      return `
+        <div class="score-item ${isMe ? 'is-me' : ''}">
+          <div class="score-rank">${rank}位</div>
+          <div class="score-name">${escapeHtml(name)}${isMe ? '（あなた）' : ''}</div>
+          <div class="score-pts">${escapeHtml(score)}pt</div>
+        </div>`;
+    }).join('');
+    return sorted;
   }
 
   // ── finished ──
@@ -1775,9 +1781,7 @@
       scheduleFinishedCleanup(state.roomRef, room.deleteAt, false);
     }
 
-    const sorted = Object.entries(players || {})
-      .map(([name, p]) => ({ name, score: p.score || 0 }))
-      .sort((a, b) => b.score - a.score);
+    const sorted = renderScoreList('final-ranking', players);
 
     // 答える人が全員抜けたあとに終了したときは、優勝の欄を出さない
     document.getElementById('final-winner-block').style.display = sorted.length ? 'block' : 'none';
@@ -1786,21 +1790,9 @@
       return;
     }
 
-    const winner = sorted[0];
-    document.getElementById('final-winner-name').textContent  = winner.name;
-    document.getElementById('final-winner-score').textContent = `${winner.score}pt`;
-
-    const rankEl = document.getElementById('final-ranking');
-    rankEl.innerHTML = '';
-    sorted.forEach(({ name, score }, i) => {
-      const isMe = name === state.nickname;
-      rankEl.innerHTML += `
-        <div class="score-item ${isMe ? 'is-me' : ''}">
-          <div class="score-rank">${i + 1}位</div>
-          <div class="score-name">${escapeHtml(name)}${isMe ? '（あなた）' : ''}</div>
-          <div class="score-pts">${escapeHtml(score)}pt</div>
-        </div>`;
-    });
+    const winners = sorted.filter(player => player.score === sorted[0].score);
+    document.getElementById('final-winner-name').textContent = winners.map(player => player.name).join('、');
+    document.getElementById('final-winner-score').textContent = `${sorted[0].score}pt`;
   }
 
   // ════════════════════════════════════
