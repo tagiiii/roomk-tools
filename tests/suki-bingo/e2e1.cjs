@@ -111,6 +111,10 @@ const sorted = (xs) => xs.slice().sort((a, b) => a - b);
   await g2.page.click('#btnSubmitCard');
 
   // ── ホスト: 代わりのカード（入れないものつき）と自分のカード ──
+  await host.page.click('#btnAvoid');
+  await clickCand(host, 0);
+  await host.page.click('#btnAvoid');
+  check('host marked own first item', (await cands(host))[0].avoid);
   await host.page.click('#pickingMenu summary');
   await host.page.click('#btnAddProxy');
   await host.page.fill('#proxyName', 'たろう');
@@ -125,8 +129,11 @@ const sorted = (xs) => xs.slice().sort((a, b) => a - b);
   await host.page.click('#btnSubmitCard');
   room = await roomWhen(code, (r) => cardsOf(r)['たろう']);
   check('proxy card in room', cardsOf(room)['たろう']?.proxy === true);
-  await waitFor(async () => (await cands(host)).length === 24 && (await visible(host, '#btnAutoPick')));
-  check('host own picker has no avoid from proxy', (await cands(host)).every((x) => !x.avoid));
+  // 保存後も代理用の候補とおまかせボタンは一瞬見える。本人の画面に戻ってから調べる。
+  await host.page.waitForSelector('#proxyNameWrap[hidden]', { state: 'attached' });
+  await host.page.waitForSelector('#btnAutoPick:enabled');
+  list = await cands(host);
+  check('host retained only own avoid mark', list.length === 24 && list.every((x, i) => x.avoid === (i === 0)));
   await host.page.click('#btnAutoPick');
   await host.page.click('#btnSubmitCard');
   room = await roomWhen(code, (r) => Object.keys(cardsOf(r)).length === 4);
