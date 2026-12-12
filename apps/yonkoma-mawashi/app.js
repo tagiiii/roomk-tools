@@ -29,7 +29,19 @@ const clean = (s, max) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u00
 const shuffle = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const icon = (name, cls) => { const s = el('span', 'material-symbols-rounded' + (cls ? ' ' + cls : ''), name); s.setAttribute('aria-hidden', 'true'); return s; };
+// フォント未取得時も、絵の選択肢とコマを同じ名前で読めるようにする。
+const iconLabels = new Map(DATA.icons.map(({ k, l }) => [k, l]));
+if (document.fonts) {
+  document.fonts.load('400 24px "Material Symbols Rounded"').then((faces) => {
+    if (faces.length) document.querySelector('.ym-wrap').classList.add('ym-symbols-ready');
+  }).catch(() => { /* 絵の名前をそのまま使う */ });
+}
+const icon = (name, cls) => {
+  const s = el('span', 'material-symbols-rounded' + (cls ? ' ' + cls : ''), name);
+  s.setAttribute('aria-hidden', 'true');
+  if (iconLabels.has(name)) s.dataset.label = iconLabels.get(name);
+  return s;
+};
 const now = () => RoomkRTDB.now();
 const arr = (v) => (Array.isArray(v) ? v : (v ? Object.values(v) : []));
 const validPic = (k) => (ICON_KEYS.has(k) ? k : '');

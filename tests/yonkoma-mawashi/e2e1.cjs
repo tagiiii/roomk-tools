@@ -26,6 +26,13 @@ async function writeKoma(c, text, pic) {
   const host = await L.newClient('host');
   const yu = await L.newClient('yu');
   const mio = await L.newClient('mio', { viewport: { width: 375, height: 812 } });
+  // 375px の参加者だけアイコンフォントを取得できない状態にする。
+  await mio.page.route('https://fonts.googleapis.com/**', (route) => {
+    if (route.request().url().includes('Material+Symbols')) {
+      return route.fulfill({ contentType: 'text/css', body: '' });
+    }
+    return route.fallback();
+  });
   const late = await L.newClient('late');
 
   // はじめの画面（入口の型・絵）
@@ -111,6 +118,14 @@ async function writeKoma(c, text, pic) {
   await mio.page.click('#wCands .ym-cand');
   const mioText = await mio.page.inputValue('#wText');
   check('cand: fills text within 40', mioText.length > 5 && mioText.length <= 40, mioText);
+  check('write 375: フォントなしでも全ての絵の名前が見える', await mio.page.evaluate(() => {
+    const buttons = [...document.querySelectorAll('#wIcons .ym-icon')];
+    return buttons.length > 0 && buttons.every((button) => {
+      const label = button.querySelector('[data-label]');
+      return label && label.offsetWidth > 0 &&
+        getComputedStyle(label, '::before').content === JSON.stringify(button.getAttribute('aria-label'));
+    });
+  }));
   check('write 375: no overflow', (await L.overflow(mio)) <= 0);
   await L.shot(mio, '05-write-cands-375');
   await mio.page.click('#wSend');
