@@ -4405,6 +4405,7 @@
         const sizeSet = sizeSelects.some((select) => Boolean(select.value));
         let visibleCount = 0;
         let textMatchCount = 0;
+        let withoutSearchCount = 0;
         let withoutSizeCount = 0;
         let withoutGenreCount = 0;
         let withoutSceneCount = 0;
@@ -4415,6 +4416,7 @@
           const sizeOk = sizeMatch(i);
           card.hidden = !(textMatch && sceneMatch && genreMatch && sizeOk);
           if (textMatch) textMatchCount += 1;
+          if (sceneMatch && genreMatch && sizeOk) withoutSearchCount += 1;
           if (textMatch && sceneMatch && genreMatch) withoutSizeCount += 1;
           if (textMatch && sceneMatch && sizeOk) withoutGenreCount += 1;
           if (textMatch && genreMatch && sizeOk) withoutSceneCount += 1;
@@ -4430,7 +4432,7 @@
         lastMoreCount = moreCount;
 
         if (visibleCount === 0) {
-          if (terms.length > 0 && textMatchCount === 0) {
+          if (terms.length > 0 && textMatchCount === 0 && withoutSearchCount > 0) {
             emptyTitle.textContent = `「${query}」に合うツールは見つかりませんでした`;
             emptyDesc.textContent = 'ことばを短くするか、漢字にかえて探してみてください。';
             emptyButton.textContent = '検索をクリア';
@@ -4446,21 +4448,18 @@
             emptyDesc.textContent = `${popular ? 'タブ' : '種類'}を「すべて」にすると ${withoutGenreCount}件 見つかります。`;
             emptyButton.textContent = popular ? 'すべてのツールで探す' : 'すべての種類で探す';
             emptyAction = 'all-genres';
-          } else if (terms.length === 0) {
-            emptyTitle.textContent = 'このシーンのツールはまだありません';
-            emptyDesc.textContent = '「すべて」に戻すと、ほかのツールを見られます。';
-            emptyButton.textContent = 'すべてのツールを見る';
-            emptyAction = 'all-scenes';
           } else if (currentScene !== 'all' && withoutSceneCount > 0) {
-            emptyTitle.textContent = `このシーンには「${query}」に合うツールがありません`;
+            emptyTitle.textContent = query
+              ? `このシーンには「${query}」に合うツールがありません`
+              : 'このシーンには、条件に合うツールがありません';
             emptyDesc.textContent = `シーンを「すべて」にすると ${withoutSceneCount}件 見つかります。`;
             emptyButton.textContent = 'すべてのシーンで探す';
             emptyAction = 'all-scenes';
           } else {
-            emptyTitle.textContent = `「${query}」に合うツールは見つかりませんでした`;
-            emptyDesc.textContent = 'ことばを短くするか、漢字にかえて探してみてください。';
-            emptyButton.textContent = '検索をクリア';
-            emptyAction = 'clear-search';
+            emptyTitle.textContent = 'この条件に合うツールがありません';
+            emptyDesc.textContent = '条件をすべてはずして、もう一度探してみてください。';
+            emptyButton.textContent = 'すべての条件をクリア';
+            emptyAction = 'clear-all';
           }
         }
         emptyState.hidden = visibleCount !== 0;
@@ -4726,7 +4725,9 @@
       sizeSelects.forEach((select) => select.addEventListener('change', applyFilters));
 
       emptyButton.addEventListener('click', () => {
-        if (emptyAction === 'clear-size') {
+        if (emptyAction === 'clear-all') {
+          clearFilters();
+        } else if (emptyAction === 'clear-size') {
           sizeSelects.forEach((select) => { select.value = ''; });
           applyFilters();
           peopleSelect.focus();
@@ -4747,7 +4748,7 @@
         }
       });
 
-      resultClear.addEventListener('click', () => {
+      function clearFilters() {
         searchInput.value = '';
         sizeSelects.forEach((select) => { select.value = ''; });
         setScene('all');
@@ -4756,7 +4757,8 @@
         applyFilters();
         // ボタンは消えるので、結果の行へフォーカスを移す（スマホでキーボードを開かない）
         resultText.focus();
-      });
+      }
+      resultClear.addEventListener('click', clearFilters);
 
       // 並び順: 種類順（初期値）は種類ごとに小見出しを付け、種類の中は新しい順。
       // 新しい順はカードの data-added（公開日）、よく開かれた順は ranking.json の order
