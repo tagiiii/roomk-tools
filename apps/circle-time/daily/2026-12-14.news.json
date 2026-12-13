@@ -1,0 +1,12 @@
+{ "date": "2026-12-14",
+  "items": [
+    { "title": "今夜はふたご座流星群が見ごろ", "text": "ふたご座流星群が、14日の夜から15日の明け方にかけていちばん多く見られそうです。今年は月が早く沈むので、暗い場所なら深夜に1時間で60個ほど流れるかもしれません。望遠鏡は使わず、空を広く見わたすのがコツです。",
+      "ask": "流れ星を見たことはある？", "source": "ウェザーニュース", "url": "https://weathernews.jp/news/202612/060151/", "on": "12月7日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Geminid_121407_1.jpg/960px-Geminid_121407_1.jpg", "credit": "Brocken Inaglory", "license": "CC BY-SA 3.0" } },
+    { "title": "池田動物園のサル「トア」が5歳に", "text": "岡山市の池田動物園で、アビシニアコロブスというサルの「トア」が13日に5歳になり、誕生日会が開かれました。飼育員さんが、好物のカシの葉などをたっぷり飾ったケーキ風のごはんを用意しました。",
+      "ask": "誕生日にもらうなら、どんなごはんがいい？", "source": "KSB瀬戸内海放送", "url": "https://news.yahoo.co.jp/articles/cb245bda01fafddee9c1fbb929354d9558d466c3", "on": "12月13日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/Abyssinian_black-and-white_colobus_%28Colobus_guereza_guereza%29_juvenile_female.jpg/960px-Abyssinian_black-and-white_colobus_%28Colobus_guereza_guereza%29_juvenile_female.jpg", "credit": "Charles J. Sharp", "license": "CC BY-SA 4.0" } },
+    { "title": "サンシャイン水族館でペンギンの赤ちゃんの名前えらび", "text": "東京・池袋のサンシャイン水族館で11月に生まれたケープペンギンの赤ちゃんは、81gから1か月たたずに1kgをこえるほど大きくなりました。名前は4つの候補から来た人が投票して決め、投票は12月18日から始まります。",
+      "ask": "ペンギンにつけるなら、どんな名前？", "source": "サンシャイン水族館", "url": "https://prtimes.jp/main/html/rd/p/000001198.000020364.html", "on": "12月11日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/African_penguin%2C_Cape_Town_%28P1050585%29.jpg/960px-African_penguin%2C_Cape_Town_%28P1050585%29.jpg", "credit": "Matti Blume", "license": "CC BY-SA 4.0" } }
+  ] }
