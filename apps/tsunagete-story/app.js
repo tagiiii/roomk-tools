@@ -31,7 +31,10 @@ const ALL_SLOTS = [
   { key: 'what', label: '何をした', ask: '何をした？', tail: '。', strip: /[。．.!！?？\s]+$/ },
 ];
 const OPT_KEYS = ALL_SLOTS.filter((x) => x.opt).map((x) => x.key);
-const THEME_MODES = { on: 'あり', none: 'なし' };
+// on: ホストが選ぶ / vote: みんなで投票して、票がいちばん多いお題（同じ数ならおまかせ。2026-12-14 フィードバックボード）/ none: なし
+const THEME_MODES = { on: 'ホストが選ぶ', vote: 'みんなで投票', none: 'なし' };
+const hasTheme = (room) => ['on', 'vote'].includes(settingsOf(room).themeMode);
+const isVote = (room) => settingsOf(room).themeMode === 'vote';
 const DEFAULT_SETTINGS = { hostPlays: true, themeMode: 'on', extra: ['how'] };
 
 const $ = (id) => document.getElementById(id);
@@ -511,11 +514,11 @@ function threeThemes(room, avoid) {
 // 回のはじめ（room を書きかえて返す）。お題ありなら、まずお題を決める画面へ。なしなら、すぐ書く
 function prepRound(room, round) {
   const base = { ...room, round, tasks: null, sub: null, sents: null, read: null, slots: null, nSent: null };
-  if (settingsOf(room).themeMode === 'on') {
+  if (hasTheme(room)) {
     const { choices, used } = threeThemes(room, []);
-    return { ...base, status: STATUS.THEME, theme: null, themeChoices: choices, usedThemes: used };
+    return { ...base, status: STATUS.THEME, theme: null, themeChoices: choices, usedThemes: used, votes: null };
   }
-  return assignRound({ ...base, theme: null, themeChoices: null });
+  return assignRound({ ...base, theme: null, themeChoices: null, votes: null });
 }
 // 書く人に「何文めの、どの片」を割り当てる。項目の数までは1つの文を分けて持つ（少ないときは2つ以上持つ人がいる）。
 // 項目の数より多いときは文を増やす。回ごとに、うけもつ項目をずらす
@@ -536,7 +539,7 @@ function assignRound(room) {
     nSent = Math.ceil(n / k);
     writers.forEach((w, i) => { tasks[w] = [[Math.floor(i / k), (i + (room.round || 0)) % k]]; });
   }
-  return { ...room, status: STATUS.WRITE, slots: keys, tasks, nSent, sub: null, sents: null, read: null };
+  return { ...room, status: STATUS.WRITE, slots: keys, tasks, nSent, sub: null, sents: null, read: null, votes: null };
 }
 
 async function startGame() {
@@ -553,17 +556,59 @@ function rerollTheme() {
   hostTx((room) => {
     if (room.status !== STATUS.THEME) return undefined;
     const { choices, used } = threeThemes(room, arr(room.themeChoices));
-    return { ...room, themeChoices: choices, usedThemes: used, theme: null };
+    return { ...room, themeChoices: choices, usedThemes: used, theme: null, votes: null };
   });
 }
 function setTheme(id) {
-  hostTx((room) => (room.status === STATUS.THEME && arr(room.themeChoices).includes(id) ? { ...room, theme: id } : undefined));
+  hostTx((room) => (room.status === STATUS.THEME && !isVote(room) && arr(room.themeChoices).includes(id) ? { ...room, theme: id } : undefined));
+}
+// みんなで投票: 票（votes/{名前} = { t: お題の id, uid }）。書く人のうち、いまルームにいる人の票だけ数える。
+// 退出した人と同じ名前で別の人が入ったときに前の票を数えないよう、入れた人の uid がいまの在室と同じものだけ
+const votesOf = (room) => {
+  const v = room.votes || {};
+  const choices = arr(room.themeChoices);
+  const out = {};
+  playerNames(room).forEach((n) => {
+    const x = v[n];
+    if (x && choices.includes(x.t) && x.uid && x.uid === room.players?.[n]?.uid) out[n] = x.t;
+  });
+  return out;
+};
+// 票がいちばん多いお題。同じ数のお題がいくつかあれば、その中からおまかせ。だれも投票していなければ null
+function voteWinner(room) {
+  const count = {};
+  Object.values(votesOf(room)).forEach((id) => { count[id] = (count[id] || 0) + 1; });
+  const ids = Object.keys(count);
+  if (!ids.length) return null;
+  const top = Math.max(...ids.map((id) => count[id]));
+  const tied = arr(room.themeChoices).filter((id) => count[id] === top);
+  return tied[Math.floor(Math.random() * tied.length)];
+}
+// 自分の票を入れる（もう一度ほかのカードを押すと、入れかえる）
+async function voteTheme(id) {
+  const room = state.room;
+  const uid = firebase.auth().currentUser?.uid;
+  if (!uid || !room || room.status !== STATUS.THEME || !isVote(room) || !playerNames(room).includes(state.nickname)) return;
+  const game = room.game, round = room.round;
+  try {
+    const result = await state.roomRef.transaction((cur) => {
+      if (!cur || cur.status !== STATUS.THEME || cur.game !== game || cur.round !== round || !isVote(cur)) return undefined;
+      if (!arr(cur.themeChoices).includes(id) || !playerNames(cur).includes(state.nickname) || cur.players?.[state.nickname]?.uid !== uid) return undefined;
+      return { ...cur, votes: { ...(cur.votes || {}), [state.nickname]: { t: id, uid } } };
+    });
+    if (!result.committed) toast('投票できませんでした。もうお題が決まったかもしれないよ');
+  } catch (error) {
+    console.warn('[tsunagete-story] vote failed', error);
+    toast('投票できませんでした。もう一度ためしてね');
+  }
 }
 async function beginWrite() {
   const result = await hostTx((room) => {
-    if (room.status !== STATUS.THEME || !room.theme) return undefined;
+    if (room.status !== STATUS.THEME) return undefined;
+    const theme = isVote(room) ? voteWinner(room) : room.theme;
+    if (!theme) return undefined;
     const used = arr(room.usedThemes);
-    return assignRound({ ...room, usedThemes: used.includes(room.theme) ? used : used.concat(room.theme) });
+    return assignRound({ ...room, theme, usedThemes: used.includes(theme) ? used : used.concat(theme) });
   }, '書きはじめられませんでした。もう一度ためしてね');
   if (result?.committed) window.RoomkStats?.count(`theme-${result.snapshot.val().theme}`);
 }
@@ -633,7 +678,7 @@ function endGame() {
 }
 async function backToLobby() {
   const result = await hostTx((room) => (room.status === STATUS.RESULT
-    ? { ...room, status: STATUS.WAITING, tasks: null, sub: null, sents: null, read: null, theme: null, themeChoices: null, slots: null }
+    ? { ...room, status: STATUS.WAITING, tasks: null, sub: null, sents: null, read: null, theme: null, themeChoices: null, slots: null, votes: null }
     : undefined), '待合室にもどれませんでした。もう一度ためしてね');
   if (result?.committed) window.RoomkStats?.count('again');
 }
@@ -851,7 +896,7 @@ function segButtons(box, entries, current, onPick) {
 const roundLabel = (room) => `${(room.round || 0) + 1}回め`;
 function ruleText(room) {
   const keys = slotKeysOf(extraOf(room));
-  return `文の項目: ${keys.map((k) => slotOf(k).label).join('・')}／お題: ${THEME_MODES[settingsOf(room).themeMode] || 'あり'}`;
+  return `文の項目: ${keys.map((k) => slotOf(k).label).join('・')}／お題: ${THEME_MODES[settingsOf(room).themeMode] || THEME_MODES.on}`;
 }
 function drawTheme(box, room) {
   const t = themeOf(room);
@@ -913,7 +958,9 @@ function renderLobby(room) {
   segButtons($('themeOpts'), Object.entries(THEME_MODES), s.themeMode, (v) => setSetting('themeMode', v));
   $('themeNote').textContent = s.themeMode === 'on'
     ? '回のはじめに、お題を3つ出すよ。ホストが1つ選んでから書く（候補もお題の言葉になる）'
-    : 'お題を出さないよ。候補はいろいろな言葉から出る';
+    : s.themeMode === 'vote'
+      ? '回のはじめに、お題を3つ出すよ。書く人がみんなで1つずつ投票して、票がいちばん多いお題で書く（同じ数のときはおまかせ）'
+      : 'お題を出さないよ。候補はいろいろな言葉から出る';
   const count = playerNames(room).length;
   const enough = names.length >= 2 && count >= 1;
   $('btnStart').disabled = !enough;
@@ -922,7 +969,11 @@ function renderLobby(room) {
 
 function renderTheme(room) {
   if (state.currentScreen !== 'theme') showScreen('theme');
+  if (isVote(room)) return renderVote(room);
   const host = state.role === 'host';
+  $('tVotes').hidden = true;
+  $('btnBegin').textContent = 'このお題で書きはじめる';
+  $('tWait').textContent = '決まったら書きはじめるよ';
   $('tRound').textContent = roundLabel(room);
   // 3つのお題。ホストは押して選ぶ。参加する人は見るだけ（ホストが選んだカードに色がつく）
   const box = $('tChoices');
@@ -944,6 +995,42 @@ function renderTheme(room) {
   $('tHost').hidden = !host;
   $('btnBegin').disabled = !room.theme;
   $('tWait').hidden = host;
+}
+
+// みんなで投票: 書く人はカードを押して投票（入れかえられる）。出すのは「投票した人の数」だけ（どのお題に何票か・だれが何に入れたかは出さない）
+function renderVote(room) {
+  const host = state.role === 'host';
+  const voters = playerNames(room);
+  const canVote = voters.includes(state.nickname);
+  const votes = votesOf(room);
+  const mine = votes[state.nickname] || null;
+  const n = Object.keys(votes).length;
+  $('tRound').textContent = roundLabel(room);
+  const box = $('tChoices');
+  box.textContent = '';
+  arr(room.themeChoices).forEach((id) => {
+    const t = themeById(id);
+    if (!t) return;
+    const c = el(canVote ? 'button' : 'div', 'ts-choice');
+    if (canVote) {
+      c.type = 'button';
+      c.setAttribute('aria-pressed', String(mine === id));
+      c.addEventListener('click', () => { if (mine !== id) voteTheme(id); });
+    }
+    if (mine === id) c.classList.add('is-on');
+    c.append(el('span', 'ts-choice__title', t.title), el('span', 'ts-choice__ex', `例: ${t.who.slice(0, 3).join('・')}`));
+    if (mine === id) c.append(el('span', 'ts-choice__mine', '投票した'));
+    box.appendChild(c);
+  });
+  $('tLead').textContent = !canVote ? 'みんながお題に投票しているよ'
+    : mine ? 'ほかのお題にかえたいときは、そのカードを押してね' : '書きたいお題を1つ選んで投票してね';
+  $('tVotes').hidden = false;
+  $('tVotes').textContent = `投票した人 ${n} / ${voters.length}人` + (voters.length && n >= voters.length ? '（みんな投票したよ）' : '');
+  $('tHost').hidden = !host;
+  $('btnBegin').textContent = '投票をしめきって書きはじめる';
+  $('btnBegin').disabled = n === 0;
+  $('tWait').hidden = host;
+  $('tWait').textContent = 'ホストがしめきったら、票がいちばん多いお題で書きはじめるよ（同じ数のときはおまかせ）';
 }
 
 function renderWrite(room) {
