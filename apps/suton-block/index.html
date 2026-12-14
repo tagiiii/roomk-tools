@@ -9,13 +9,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
   <!-- index.html と app.js・engine.js・style.css はセットで変わるので、変えたら ?v= をそろえて上げる -->
-  <link rel="stylesheet" href="style.css?v=20261204a">
+  <link rel="stylesheet" href="style.css?v=20261214a">
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
   <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
-  <script src="engine.js?v=20261204a"></script>
+  <script src="engine.js?v=20261214a"></script>
 </head>
 <body data-genre="puzzle">
 
@@ -45,11 +45,21 @@
       <h2 class="sb-panel__title sb-panel__title--sub">ひとりであそぶ</h2>
       <fieldset class="sb-fieldset">
         <legend class="sb-legend">あそびかた</legend>
-        <div class="sb-seg sb-seg--2">
+        <div class="sb-seg sb-seg--3">
           <label class="sb-seg__opt"><input type="radio" name="soloMode" value="free" checked><span>いつもの</span></label>
           <label class="sb-seg__opt"><input type="radio" name="soloMode" value="sprint"><span>40段タイム</span></label>
+          <label class="sb-seg__opt"><input type="radio" name="soloMode" value="cpu"><span>CPUと対戦</span></label>
         </div>
         <p class="sb-note sb-note--tight" id="soloSprintNote" hidden>40段消すまでの時間をはかる。</p>
+        <p class="sb-note sb-note--tight" id="soloCpuNote" hidden>CPUと1対1の対戦。段を消すとじゃまを送りあい、盤がいっぱいになったほうがここまで。</p>
+      </fieldset>
+      <fieldset class="sb-fieldset mt-md" id="soloCpuSet" hidden>
+        <legend class="sb-legend">CPUの強さ</legend>
+        <div class="sb-seg sb-seg--3">
+          <label class="sb-seg__opt"><input type="radio" name="soloCpu" value="weak" checked><span>よわい</span></label>
+          <label class="sb-seg__opt"><input type="radio" name="soloCpu" value="normal"><span>ふつう</span></label>
+          <label class="sb-seg__opt"><input type="radio" name="soloCpu" value="strong"><span>つよい</span></label>
+        </div>
       </fieldset>
       <fieldset class="sb-fieldset mt-md">
         <legend class="sb-legend">落ちる速さ</legend>
@@ -68,7 +78,7 @@
           <label class="sb-seg__opt"><input type="radio" name="soloTime" value="300"><span>5分</span></label>
         </div>
       </fieldset>
-      <fieldset class="sb-fieldset mt-md">
+      <fieldset class="sb-fieldset mt-md" id="soloFullSet">
         <legend class="sb-legend">盤がいっぱいになったら</legend>
         <div class="sb-seg sb-seg--2">
           <label class="sb-seg__opt"><input type="radio" name="soloFull" value="clear" checked><span>からにしてつづける</span></label>
@@ -374,7 +384,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=20261204a"></script>
+  <script type="module" src="app.js?v=20261214a"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
   <script src="../shared/js/howto.js"></script>
@@ -399,6 +409,7 @@
           'マウスなら、盤の上で左右に動かすとブロックがついてくる。クリックですとん、右クリックで右に回す、ホイールで回す',
           'ひとりであそぶときは、上の「とめる」（キーボードなら P）でとめられる。「つづける」で、とめたところから続く',
           'ひとりであそぶの「40段タイム」は、40段消すまでの時間をはかる',
+          'ひとりであそぶの「CPUと対戦」は、CPUと1対1で対戦する（強さは、よわい・ふつう・つよい）。じゃまの送り方はルームの「対戦」と同じで、盤がいっぱいになったほうがここまで',
         ] },
         { heading: 'ブロックの出かた', items: [
           '7種類のブロックが1回ずつ、混ざって出る。7つ出たら、また7種類を混ぜなおす（切れ目では、同じ形が2つ続くこともある）',

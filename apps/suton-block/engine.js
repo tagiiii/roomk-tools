@@ -420,10 +420,105 @@
     return g;
   }
 
+  /* ── CPU（ひとりであそぶの「CPUと対戦」。2026-12-14 フィードバックボード）──
+     いまのブロック（とっておくを使うなら、とっておいた／つぎのブロックも）を、出る所から回して横へずらし、
+     すとんと落とせる置き方をすべて試して、盤のよさで点をつける。点のつけ方はよく知られた評価の重み
+     （置いた高さ・消した段・横と縦のすき間の境目・穴・井戸）。強さは、まちがえる割合と、とっておくを使うかで変える */
+  const CPU_WEIGHT = { height: -4.5, lines: 3.42, rowT: -3.22, colT: -9.35, holes: -7.9, wells: -3.39 };
+
+  // kind のブロックを、回した数ごと・横の位置ごとに、置ける所をならべる（同じ置き方は1つに）。
+  // from（いま落ちているブロック）を渡せば、そのいまの位置から。渡さなければ（とっておくで出すもの）出る所から
+  function placementsOf(g, kind, from) {
+    const out = [];
+    const seen = new Set();
+    const turns = [[], [1], [1, 1], [-1]]; // 回さない・右に1回・右に2回・左に1回
+    turns.forEach((dirs, rot) => {
+      const p = from ? Object.assign({}, from, { cells: from.cells.map((c) => c.slice()) }) : newPiece({ kind });
+      const t = { board: g.board, hidden: g.hidden, piece: p, over: false };
+      if (!from) {
+        p.y = SPAWN_Y;
+        if (!fitsG(t, p, p.cells, p.x, p.y)) return;
+        dropIn(t);
+      }
+      for (const d of dirs) if (!rotate(t, d)) return;
+      const x0 = p.x, y0 = p.y;
+      const xs = [x0];
+      for (let x = x0 - 1; fitsG(t, p, p.cells, x, y0); x--) xs.push(x);
+      for (let x = x0 + 1; fitsG(t, p, p.cells, x, y0); x++) xs.push(x);
+      xs.forEach((x) => {
+        p.x = x; p.y = y0;
+        const y = dropY(t);
+        const cells = p.cells.map(([cx, cy]) => [x + cx, y + cy]);
+        const key = cells.map((c) => c.join(',')).sort().join(';');
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ kind, rot, x, cells });
+      });
+    });
+    return out;
+  }
+
+  // 置いたあとの盤のよさ（大きいほどよい）
+  function scorePlacement(g, cells) {
+    const f = fieldOf(g).map((r) => r.slice());
+    let allAbove = true;
+    cells.forEach(([x, y]) => { if (y >= 0) allAbove = false; if (y >= -HB) f[HB + y][x] = 'x'; });
+    const rows = f.filter((r) => r.every(Boolean)).length;
+    if (allAbove && !rows) return -1e9; // いっぱい
+    const left = f.filter((r) => !r.every(Boolean));
+    while (left.length < HB + H) left.unshift(new Array(W).fill(null));
+    const ys = cells.map((c) => c[1]);
+    const height = H - (Math.min(...ys) + Math.max(...ys)) / 2 + rows / 2;
+    let rowT = 0, colT = 0, holes = 0, wells = 0;
+    const filled = (x, y) => x < 0 || x >= W || y >= HB + H || !!left[y][x];
+    for (let y = 0; y < HB + H; y++) {
+      if (!left[y].some(Boolean)) continue;
+      for (let x = 0; x <= W; x++) if (filled(x - 1, y) !== filled(x, y)) rowT++;
+    }
+    for (let x = 0; x < W; x++) {
+      let roof = false, prev = false, well = 0; // 盤の上は空き・底はうまっているとみる
+      for (let y = 0; y < HB + H; y++) {
+        const c = filled(x, y);
+        if (c !== prev) colT++;
+        prev = c;
+        if (c) roof = true;
+        else if (roof) holes++;
+        if (!c && filled(x - 1, y) && filled(x + 1, y)) { well++; wells += well; } else well = 0;
+      }
+      if (!prev) colT++;
+    }
+    // 見えない段にはみ出す置き方は、ほかにないときだけ
+    const over = cells.some(([, y]) => y < 0) ? 1000 : 0;
+    const w = CPU_WEIGHT;
+    return w.height * height + w.lines * rows + w.rowT * rowT + w.colT * colT + w.holes * holes + w.wells * wells - over;
+  }
+
+  // CPU が置く場所を決める。opts: hold（とっておくを使うか）・miss（いちばんよい所をやめる割合）・spread（まちがえるとき、上から何番目までにするか）・rand。
+  // { hold: とっておくを使うか, rot: 回した数（0〜2 は右に、3 は左に1回）, x: ずらしたあとの x } を返す。置けなければ null
+  function cpuPlan(g, opts) {
+    const o = Object.assign({ hold: false, miss: 0, spread: 1, rand: Math.random }, opts);
+    if (!g.piece || g.over) return null;
+    let list = placementsOf(g, g.piece.kind, g.piece).map((c) => Object.assign(c, { hold: false }));
+    if (o.hold && !g.holdUsed) {
+      fillQueue(g);
+      const other = g.hold ? g.hold.kind : g.queue[0].kind;
+      if (other !== g.piece.kind) list = list.concat(placementsOf(g, other).map((c) => Object.assign(c, { hold: true })));
+    }
+    if (!list.length) return null;
+    list.forEach((c) => { c.score = scorePlacement(g, c.cells); });
+    list.sort((a, b) => b.score - a.score);
+    let pick = list[0];
+    if (list.length > 1 && o.miss > 0 && o.rand() < o.miss) {
+      const n = Math.min(list.length, Math.max(2, o.spread));
+      pick = list[1 + Math.floor(o.rand() * (n - 1))];
+    }
+    return { hold: pick.hold, rot: pick.rot, x: pick.x, score: pick.score };
+  }
+
   return {
     W, H, HB, SHAPES, KINDS, kicksFor,
     rng, makeBag, newPiece, emptyBoard, emptyHidden, fits,
     createGame, spawn, move, rotate, dropY, lock, hardDrop, addGarbage, hold, spinOf, attackOf,
-    packBoard, unpackBoard, packHidden, unpackHidden, cellsOf, restoreGame,
+    packBoard, unpackBoard, packHidden, unpackHidden, cellsOf, restoreGame, cpuPlan,
   };
 });
