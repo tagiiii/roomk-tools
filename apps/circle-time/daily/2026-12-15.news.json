@@ -1,0 +1,11 @@
+{ "date": "2026-12-15",
+  "items": [
+    { "title": "水星探査機「みお」、切りはなし成功", "text": "日本の水星探査機「みお」が10日、ヨーロッパの探査機から切りはなされ、JAXAは14日に、電波を受け取って正常に動いていると発表しました。8年かけて水星に着いた2機は、来年4月ごろから水星のまわりを回って調べます。",
+      "ask": "行ってみたい星はある？", "source": "東京新聞", "url": "https://www.tokyo-np.co.jp/article/534838", "on": "12月14日" },
+    { "title": "鳥羽水族館で水槽の年末大掃除", "text": "三重県の鳥羽水族館で、アシカやアザラシがくらす「海獣の王国」の水槽の大掃除がありました。1時間ほどかけて約600トンの水をぬき、飼育員6人が高圧洗浄機などでガラスや底のよごれを落としました。",
+      "ask": "大掃除で、どこをきれいにしたい？", "source": "メ〜テレ", "url": "https://news.yahoo.co.jp/articles/4618caea84d802059b470cd82246290bc7f52301", "on": "12月14日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/California_sea_lion_Tierpark_Hellabrunn.JPG/960px-California_sea_lion_Tierpark_Hellabrunn.JPG", "credit": "Lesekreis", "license": "CC0" } },
+    { "title": "高崎に新しい駅「豊岡だるま駅」", "text": "群馬県高崎市のJR信越本線に、新しい駅「豊岡だるま駅」が2027年3月13日にできます。北高崎駅と群馬八幡駅のあいだで、普通列車はすべて止まります。120台の駐車場がある無人駅になります。",
+      "ask": "駅に名前をつけるなら、どんな名前？", "source": "乗りものニュース", "url": "https://news.yahoo.co.jp/articles/58d67bff3cfe08eaecce39379db73f1dcf9ab870", "on": "12月14日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/26/Small_collection_of_Daruma_dolls_-_Takasaki_-_August_2014.jpg/960px-Small_collection_of_Daruma_dolls_-_Takasaki_-_August_2014.jpg", "credit": "nesnad", "license": "CC BY 3.0" } }
+  ] }
