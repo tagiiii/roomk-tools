@@ -39,6 +39,7 @@ RTDB_HTML_FILES=(
   "apps/kotoba-meter/index.html"
   "apps/blackjack/index.html"
   "apps/daifugo/index.html"
+  "apps/babanuki/index.html"
   "apps/mahjong/index.html"
   "apps/career-sugoroku/index.html"
   "apps/do-mannaka/index.html"

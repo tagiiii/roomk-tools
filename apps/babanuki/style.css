@@ -1,0 +1,517 @@
+/* ババ抜き 固有スタイル（接頭辞: bb- / BEM）
+   共通スタイルは design-system.css に定義済み。
+   部品の形（パネル・ルームバー・フォーム・オーバーレイ）はしるしでヒントにそろえている。 */
+
+:root {
+  --bb-felt: #2F6E5A;       /* 場 */
+  --bb-felt-dark: #1F5444;
+  --bb-red: #C8323C;
+  --bb-ink: #1E2228;
+  --bb-card-w: 52px;
+  --bb-card-h: 74px;
+}
+
+.wrapper {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 40px 20px 80px;
+}
+
+/* hidden 属性を、display を指定した部品でも効かせる */
+.wrapper [hidden] { display: none !important; }
+
+/* ── ヘッダー ── */
+.bb-header { text-align: center; margin-bottom: 28px; }
+.bb-header__title { color: var(--color-primary); font-size: 1.7rem; font-weight: 700; margin: 0 0 8px; }
+.bb-header__sub { color: var(--color-muted); font-size: 0.95rem; margin: 0; }
+
+/* みんなにみせる画面の目印（共有するタブを見分けるため） */
+.bb-watchbadge {
+  display: inline-block; color: var(--color-accent); background: var(--color-accent-soft); border-radius: var(--radius-full);
+  font-size: 13px; font-weight: 700; padding: 4px 12px; margin: 10px 0 0;
+}
+
+/* ── 画面切り替え ── */
+.bb-screen { display: none; }
+.bb-screen.active { display: block; }
+
+.bb-panel { background: var(--color-surface); border-radius: 14px; padding: 24px 22px; }
+.bb-panel > .btn:first-of-type { margin-top: 22px; }
+.bb-panel > .btn + .btn { margin-top: 10px; }
+.bb-lead { color: var(--color-text); line-height: 1.8; margin: 0 0 10px; }
+.bb-note { color: var(--color-muted); font-size: 14px; line-height: 1.6; margin: 10px 0 0; }
+.bb-panel .bb-note { margin: 0; }
+.bb-note:empty { display: none; }
+
+.bb-subhead { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.bb-subhead__title { color: var(--color-primary); font-size: 1.2rem; font-weight: 700; margin: 0; }
+
+.bb-form { background: var(--color-surface); border-radius: 14px; padding: 20px; }
+.bb-form__label { display: block; color: var(--color-primary); font-size: 0.9rem; font-weight: 700; margin: 0 0 8px; }
+.bb-form__input + .bb-form__label { margin-top: 18px; }
+.bb-form__input {
+  width: 100%; box-sizing: border-box; border: 1.5px solid var(--color-border); border-radius: 8px;
+  padding: 10px 12px; font-family: inherit; font-size: 1rem; background: var(--color-surface); color: var(--color-text);
+}
+.bb-form__input:focus { outline: none; border-color: var(--color-accent); }
+.bb-form__input--code { text-transform: uppercase; letter-spacing: 0.18em; font-size: 1.3rem; }
+.bb-form__hint { color: var(--color-muted); font-size: 14px; line-height: 1.6; margin: 0 0 16px; }
+.bb-form__error {
+  color: var(--color-error); background: #FEF2F2; border-left: 3px solid var(--color-error);
+  border-radius: 6px; padding: 10px 12px; margin: 12px 0;
+}
+.bb-form > .btn { margin-top: 18px; }
+
+/* ── ルームバー ── */
+.bb-roombar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+  color: var(--color-primary); background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: 10px; padding: 8px 12px; margin-bottom: 22px;
+}
+.bb-roombar strong { font-size: 1.25rem; letter-spacing: 0.13em; }
+.bb-roombar #btnLeave { margin-left: auto; }
+/* ルームバーの「そのほか」: あそんでいる間だけ出し、コピー・QR・みんなにみせる画面をたたむ（待合室ではいつもどおり並べる） */
+.bb-roommore {
+  display: inline-flex; align-items: center; gap: 2px; min-height: 36px; padding: 4px 10px; border: none; border-radius: var(--radius-sm);
+  background: none; color: var(--color-accent); font-family: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.bb-roommore[hidden] { display: none; }
+.bb-roommore:hover { background: rgba(138, 74, 16, 0.08); }
+/* アイコンフォントの読み込み中も矢印の幅を変えない */
+.bb-roommore::after {
+  content: ''; width: 8px; height: 8px; margin: 0 4px 4px 6px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); transition: transform 0.15s;
+}
+.bb-roombar.is-open .bb-roommore::after { transform: translateY(4px) rotate(225deg); }
+.bb-roombar.is-fold:not(.is-open) .bb-roomitem { display: none; }
+/* あそんでいる間は、上の見出し（ツール名・ひとこと）を隠して盤面と手札を上に寄せる（みんなにみせる画面の印は残す） */
+.wrapper:has(#screen-game.active) > .bb-header > :is(.bb-header__title, .bb-header__sub) { display: none; }
+.wrapper:has(#screen-game.active) > .bb-header { margin-bottom: 12px; }
+.wrapper:has(#screen-game.active) { padding-top: 16px; }
+.wrapper:has(#screen-game.active) .bb-roombar { margin-bottom: 12px; padding: 6px 12px; }
+.bb-phase-list:has(> .bb-table) { gap: 12px; }
+
+.bb-phase { text-align: center; margin-bottom: 20px; }
+.bb-phase__title { color: var(--color-primary); font-size: 1.5rem; margin: 0 0 6px; }
+.bb-phase__sub { color: var(--color-muted); line-height: 1.7; margin: 0; }
+.bb-phase-list { display: grid; gap: 16px; }
+
+.bb-h2 { font-size: 18px; color: var(--color-primary); margin: 0 0 12px; }
+.bb-wait { margin: 0; color: var(--color-muted); text-align: center; }
+
+/* 弱いボタン（テキストリンク風） */
+.bb-quiet {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 44px; padding: 8px 10px; border: none; background: none;
+  color: var(--color-accent); font-family: inherit; font-size: 15px; font-weight: 500; cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.bb-quiet:hover { background: rgba(138, 74, 16, 0.08); }
+.bb-quiet .material-symbols-rounded { font-size: 20px; }
+
+/* ── 待合室 ── */
+.bb-joininfo { background: var(--color-surface); border: 2px solid var(--color-accent); border-radius: var(--radius-box); padding: 20px; text-align: center; }
+.bb-joininfo__label { margin: 0 0 6px; font-size: 13px; font-weight: 500; color: var(--color-accent); letter-spacing: 0.08em; }
+.bb-joininfo__text { margin: 0; }
+.bb-joininfo__code { margin: 6px 0 0; font-size: 40px; font-weight: 700; letter-spacing: 0.15em; color: var(--color-primary); }
+
+.bb-people { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.bb-person { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--color-bg); min-height: 44px; }
+.bb-person .material-symbols-rounded { color: var(--color-muted); font-size: 20px; }
+.bb-person.is-away { color: var(--color-muted); }
+.bb-person__name { font-weight: 500; }
+.bb-person__del { margin-left: auto; min-height: 36px; }
+.bb-hostseat { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+.bb-hostseat .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+.bb-tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--color-accent); color: #fff; white-space: nowrap; font-weight: 500; }
+.bb-tag--muted { background: var(--color-border); color: var(--color-text); }
+.bb-tag--play { background: var(--color-accent-soft); color: var(--color-primary); }
+.bb-tag--watch { background: transparent; color: var(--color-muted); border: 1px solid var(--color-border); }
+.bb-tag--cpu { background: #EDE7F6; color: #4A3B78; }
+.bb-tag--warn { background: #FFF1DD; color: #8A4B00; }
+.bb-tag--turn { background: var(--color-accent); font-size: 13px; font-weight: 700; }
+.bb-tag--win { background: #E6F4EA; color: #1E6B3A; }
+
+/* 設定 */
+.bb-fieldset { border: none; margin: 0 0 18px; padding: 0; min-width: 0; }
+.bb-fieldset:last-child { margin-bottom: 0; }
+.bb-fieldset.is-off { opacity: 0.5; }
+.bb-legend { font-weight: 700; color: var(--color-primary); margin-bottom: 8px; padding: 0; }
+.bb-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.bb-check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 6px 0; cursor: pointer; }
+.bb-check input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--color-accent); }
+.bb-check__text { display: grid; gap: 2px; }
+.bb-check__label { font-weight: 500; }
+.bb-check__sub { font-size: 13px; color: var(--color-muted); line-height: 1.5; }
+.bb-seg { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 6px; }
+.bb-seg__opt { position: relative; }
+.bb-seg__opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.bb-seg__opt span {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 44px; padding: 6px 4px; border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border); background: var(--color-surface);
+  font-size: 14px; font-weight: 500; color: var(--color-text);
+}
+.bb-seg__opt input:checked + span { background: var(--color-accent-soft); border: 2px solid var(--color-accent); color: var(--color-primary); font-weight: 700; }
+.bb-seg__opt input:focus-visible + span { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+.bb-rulesview { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bb-rulesview__item { display: grid; grid-template-columns: 6.5em 1fr; gap: 8px; line-height: 1.6; }
+.bb-rulesview__key { color: var(--color-muted); font-size: 14px; }
+.bb-rulesview__val { font-weight: 500; }
+
+/* あそんでいる間 */
+/* 卓（2026-11-09 フィードバック「盤面がわかりづらい」から）: 緑の卓のまわりに席を置く。自分は下、そこから時計回りに 左→上→右。
+   12列×3行のグリッド。#players は display: contents にして、席（DOM は席の順のまま）の置き場所を app.js が gridRow/gridColumn で決める */
+.bb-players { display: contents; }
+.bb-player {
+  display: grid; gap: 4px; align-content: start; position: relative;
+  padding: 10px 12px; border-radius: 12px; background: var(--color-surface); border: 2px solid var(--color-border);
+  min-height: 64px;
+}
+/* 番の人: 太い枠と大きめの札で、ひと目でわかるように（面の色は「あなた」の淡い色と紛れるので変えない） */
+.bb-player.is-turn { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent); }
+.bb-player.is-turn .bb-player__icon { color: var(--color-accent); }
+.bb-player.is-me { background: var(--color-accent-soft); }
+.bb-player.is-done { opacity: 0.7; }
+.bb-player__top { display: flex; align-items: flex-start; gap: 4px; min-width: 0; padding-right: 2px; }
+.bb-player__icon { font-size: 22px; color: var(--color-muted); }
+.bb-player__name { font-size: 17px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.bb-player__tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 20px; }
+.bb-player__count { margin-left: auto; padding-left: 6px; font-size: 14px; color: var(--color-muted); white-space: nowrap; line-height: 1.3; }
+.bb-player.is-self { display: none; }
+/* 裏向きのカード（のこりの枚数をひと目で） */
+.bb-backs { display: flex; padding-left: 7px; min-height: 0; }
+.bb-backs:empty { display: none; }
+.bb-back {
+  width: 15px; height: 22px; margin-left: -7px; flex: none; border-radius: 3px; border: 1.5px solid #fff;
+  background: repeating-linear-gradient(45deg, #7A4520 0 3px, #9B5E2E 3px 6px); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+}
+/* いまの番の人の残り時間 */
+.bb-player__time { display: flex; align-items: center; gap: 6px; }
+.bb-player__time[hidden] { display: none; }
+.bb-player__timebar { flex: 1 1 auto; height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--color-accent) var(--left, 100%), var(--color-border) var(--left, 100%)); }
+.bb-player__timenum { font-size: 13px; font-weight: 700; color: var(--color-accent); white-space: nowrap; min-width: 2.6em; text-align: right; }
+.bb-player__time.is-low .bb-player__timebar { background: linear-gradient(90deg, var(--color-warning) var(--left, 100%), var(--color-border) var(--left, 100%)); }
+.bb-player__time.is-low .bb-player__timenum { color: #8A4B00; }
+.bb-player__count strong { font-size: 22px; color: var(--color-text); margin-right: 1px; }
+
+.bb-table[hidden] { display: none; }
+.bb-table {
+  position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center;
+  gap: 16px 10px; padding: 22px 18px 18px; border-radius: 22px;
+  background: var(--bb-felt); border: 3px solid var(--bb-felt-dark);
+}
+.bb-center { grid-row: 2; grid-column: 4 / 10; display: grid; gap: 8px; justify-items: center; min-width: 0; min-height: 240px; align-content: center; }
+.bb-center[hidden] { display: none; }
+.bb-player:is([data-side="bottom"], [data-side="top"]) { justify-self: center; width: min(100%, 280px); }
+/* いま起きたこと（真ん中に。次の手まで出したまま）。白い札に、種類ごとの色の見出し＋短い説明。種類: info / pair / win */
+.bb-news { display: grid; gap: 6px; justify-items: center; width: min(100%, 420px); }
+.bb-news[hidden] { display: none; }
+.bb-news__item {
+  display: grid; justify-items: center; gap: 2px; width: 100%; box-sizing: border-box;
+  padding: 8px 14px; border-radius: 12px; background: #fff; border: 3px solid var(--color-accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); text-align: center;
+}
+.bb-news__head { font-size: 22px; font-weight: 700; line-height: 1.3; color: var(--color-accent); overflow-wrap: anywhere; }
+.bb-news__sub { font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--bb-ink); overflow-wrap: anywhere; }
+.bb-news__item--win { border-color: #1E6B3A; }
+.bb-news__item--win .bb-news__head { color: #1E6B3A; }
+.bb-news__item--pair { border-color: #286F7C; }
+.bb-news__item--pair .bb-news__head { color: #286F7C; }
+.bb-news__item--info { border-width: 2px; border-color: var(--color-border); }
+.bb-news__item--info .bb-news__head { font-size: 18px; color: var(--bb-ink); }
+
+/* 動きのためだけのカードの写し（画面いっぱいの透明な層。押せない。app.js の runFx） */
+/* 重なり: 卓の席・手札の欄（z-index 3）より上、大きな演出（5）より下 */
+.bb-fx { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.bb-fx__card { position: fixed; --bb-card-w: 84px; --bb-card-h: 120px; transform: translate(-50%, -50%); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); }
+.bb-card.bb-card--back { background: repeating-linear-gradient(45deg, #7A4520 0 6px, #9B5E2E 6px 12px); border: 3px solid #fff; }
+/* いま起きたことの札: 新しい手のときだけ、ふわっと出す */
+.bb-news__item.is-fresh { animation: bb-news-in 0.45s cubic-bezier(.2,.9,.3,1.3) both; animation-delay: calc(var(--i, 0) * 0.08s); }
+@keyframes bb-news-in {
+  0% { opacity: 0; transform: translateY(10px) scale(0.85); }
+  100% { opacity: 1; transform: none; }
+}
+/* 番の人の枠: ゆっくり光る（app.js が animation-delay で描きかえても途中から続ける） */
+.bb-player.is-turn { animation: bb-turn 1.6s ease-in-out infinite; }
+@keyframes bb-turn {
+  0%, 100% { box-shadow: 0 0 0 3px var(--color-accent); }
+  50% { box-shadow: 0 0 0 3px var(--color-accent), 0 0 0 9px color-mix(in srgb, var(--color-accent) 30%, transparent); }
+}
+/* 結果: 1番から順に下から出す。1番は光をすべらせる */
+.bb-result__item.is-reveal { animation: bb-rise 0.5s cubic-bezier(.2,.8,.25,1) both; animation-delay: calc(0.15s + var(--i, 0) * 0.14s); }
+.bb-result__item.is-reveal:first-child { position: relative; overflow: hidden; }
+.bb-result__item.is-reveal:first-child::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.75) 50%, transparent 70%);
+  transform: translateX(-100%); animation: bb-shine 0.9s ease-in-out 0.8s both;
+}
+@keyframes bb-rise {
+  0% { opacity: 0; transform: translateY(18px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes bb-shine { to { transform: translateX(100%); } }
+
+.bb-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bb-log__item { font-size: 14px; color: var(--color-muted); line-height: 1.6; }
+.bb-log__item.is-new { color: var(--color-text); font-weight: 500; }
+
+/* 番の表示と手札の欄。あそぶ人の画面では下に固定する（自分の番にスクロールしなくていいように。2026-11-09） */
+.bb-dock { display: grid; gap: 8px; }
+.bb-dock.is-seated {
+  position: sticky; bottom: 0; z-index: 3; margin: 0 -8px; padding: 10px 8px 12px;
+  background: var(--color-bg) url("../assets/paper-grain.png"); border-top: 1px solid var(--color-border);
+  box-shadow: 0 -6px 14px rgba(63, 54, 45, 0.12);
+}
+/* 自分の番: 手札の欄の枠を太く色づける */
+.bb-dock.is-myturn .bb-mine { border: 3px solid var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); background: #FFF6EC; animation: bb-mine-glow 1.6s ease-in-out infinite; }
+@keyframes bb-mine-glow {
+  0%, 100% { box-shadow: 0 0 0 3px var(--color-accent-soft); }
+  50% { box-shadow: 0 0 0 3px var(--color-accent-soft), 0 0 18px 6px color-mix(in srgb, var(--color-accent) 35%, transparent); }
+}
+/* 自分の番: 番の文を、色をぬった大きな札に（2026-11-13 オーナー「自分のターンがわかりづらい」） */
+.bb-dock.is-myturn .bb-status { display: inline-block; padding: 4px 18px; border-radius: 14px; background: var(--color-accent); color: #fff; font-size: 20px; box-shadow: 0 2px 8px rgba(138, 74, 16, 0.35); }
+/* 卓の下のふちに重ねる「あなたの番！」（自分の席は卓の上では隠しているので） */
+.bb-myturn {
+  position: absolute; left: 50%; bottom: -20px; z-index: 4; transform: translateX(-50%); /* 下に固定した手札の欄（3）より上 */
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 18px; border-radius: 999px; white-space: nowrap;
+  background: var(--color-accent); color: #fff; font-size: 20px; font-weight: 700; line-height: 1.3;
+  border: 3px solid #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); pointer-events: none;
+  animation: bb-myturn-in 0.45s cubic-bezier(.2,.9,.3,1.4) both, bb-myturn-bob 1.6s ease-in-out 0.45s infinite;
+}
+.bb-myturn[hidden] { display: none; }
+.bb-myturn .material-symbols-rounded { font-size: 20px; }
+@keyframes bb-myturn-in { from { transform: translateX(-50%) translateY(14px) scale(0.6); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+@keyframes bb-myturn-bob { 0%, 100% { transform: translateX(-50%); } 50% { transform: translateX(-50%) translateY(4px); } }
+.bb-turnbox { display: grid; gap: 6px; }
+.bb-turnbox[hidden] { display: none; }
+.bb-turnbox__row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 12px; }
+.bb-mycount { font-size: 14px; font-weight: 500; color: var(--color-muted); white-space: nowrap; }
+.bb-mycount[hidden] { display: none; }
+/* これまでのできごと（たたむ。いちばん新しいことは場の真ん中に出ている） */
+.bb-logbox { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 4px 14px; }
+.bb-logbox summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 500; color: var(--color-accent); }
+.bb-logbox .bb-log { padding: 0 0 12px; }
+.bb-status { margin: 0; font-size: 18px; font-weight: 700; color: var(--color-primary); text-align: center; }
+.bb-status.is-mine { color: var(--color-accent); }
+.bb-timer { display: flex; align-items: center; gap: 10px; }
+.bb-timer[hidden] { display: none; }
+.bb-timer__track { flex: 1 1 auto; height: 8px; border-radius: 999px; background: var(--color-border); overflow: hidden; }
+.bb-timer__bar { height: 100%; background: var(--color-accent); border-radius: inherit; transition: width 0.25s linear; }
+.bb-timer__num { font-size: 14px; font-weight: 500; color: var(--color-muted); white-space: nowrap; min-width: 6.5em; text-align: right; }
+.bb-timer.is-low .bb-timer__bar { background: var(--color-warning); }
+.bb-timer.is-low .bb-timer__num { color: #8A4B00; }
+
+.bb-mine { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--color-surface); border: 1px solid var(--color-border); }
+.bb-mine[hidden] { display: none; }
+.bb-auto { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #EDE7F6; }
+.bb-auto[hidden] { display: none; }
+.bb-auto__text { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: #4A3B78; }
+.bb-mine__done { margin: 0; text-align: center; font-weight: 700; color: #1E6B3A; }
+.bb-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-top: 12px; }
+.bb-hand[hidden] { display: none; }
+.bb-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
+.bb-actions[hidden] { display: none; }
+.bb-actions .btn { min-width: 120px; }
+
+/* カード */
+.bb-card {
+  width: var(--bb-card-w); height: var(--bb-card-h); flex: none;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  border-radius: 8px; background: #fff; border: 1px solid var(--color-border); color: var(--bb-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  font-family: inherit; line-height: 1; padding: 0; user-select: none;
+}
+.bb-card.is-red { color: var(--bb-red); }
+.bb-card.is-joker { color: #6B3FA0; background: #FBF7FF; }
+.bb-card__rank { font-size: calc(var(--bb-card-w) * 0.42); font-weight: 700; }
+.bb-card__suit { font-size: calc(var(--bb-card-w) * 0.40); margin-top: 2px; }
+.bb-card__suit--joker { font-size: calc(var(--bb-card-w) * 0.2); font-weight: 700; letter-spacing: 0.02em; margin-top: 4px; }
+button.bb-card { cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease; }
+button.bb-card:hover { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); }
+button.bb-card:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+button.bb-card.is-sel { transform: translateY(-12px); border: 2px solid var(--color-accent); box-shadow: 0 6px 12px rgba(138, 74, 16, 0.3); }
+button.bb-card.is-dim { opacity: 0.4; }
+/* 押したカードだけ、上げ下げを動かす（手札は押すたびに描きなおすので transition では動かない） */
+button.bb-card.is-lift { animation: bb-lift 0.18s cubic-bezier(.3,1.5,.5,1) both; }
+button.bb-card.is-drop { animation: bb-drop 0.15s ease-out both; }
+@keyframes bb-lift { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+@keyframes bb-drop { from { transform: translateY(-12px); } to { transform: translateY(0); } }
+@media (hover: hover) {
+  button.bb-card:not(.is-sel):hover { transform: translateY(-4px); }
+}
+
+.bb-result__list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; }
+.bb-result__item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; background: var(--color-bg); }
+.bb-result__item.is-me { background: var(--color-accent-soft); }
+.bb-result__place { font-weight: 700; color: var(--color-primary); min-width: 2.5em; }
+.bb-result__name { font-weight: 500; }
+.bb-result__actions { display: grid; gap: 10px; }
+.bb-rulesbox { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 4px 14px; }
+.bb-rulesbox summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 500; color: var(--color-accent); }
+.bb-rulesbox .bb-rulesview { padding: 0 0 12px; }
+.bb-tools { display: flex; justify-content: center; }
+.bb-tools[hidden] { display: none; }
+
+
+/* ── ホスト切断のオーバーレイ ── */
+.bb-overlay {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px;
+  background: rgba(63, 54, 45, 0.8);
+}
+.bb-overlay[hidden] { display: none; }
+.bb-overlay__panel { background: var(--color-surface); border-radius: 14px; padding: 28px; max-width: 420px; text-align: center; }
+.bb-overlay__panel h2 { color: var(--color-primary); font-size: 1.3rem; }
+.bb-overlay__panel p { line-height: 1.7; }
+
+.is-watch .wrapper { max-width: 1100px; }
+/* あそんでいる間は盤面を大きく（2026-11-09 フィードバック「盤面を大きくして見やすく」） */
+.wrapper:has(#screen-game.active) { max-width: 1100px; }
+
+/* みんなにみせる画面: 場を大きく */
+/* みんなにみせる画面: 手札の欄がないので、卓を画面の高さいっぱいに、名前と枚数も大きく */
+.is-watch .bb-table { min-height: max(560px, calc(100vh - 230px)); align-content: space-between; padding: 22px; }
+.is-watch .bb-center { min-height: 300px; }
+.is-watch .bb-player__name { font-size: 21px; }
+.is-watch .bb-player__count strong { font-size: 28px; }
+.is-watch .bb-player:is([data-side="bottom"], [data-side="top"]) { width: min(100%, 320px); }
+.is-watch .bb-back { width: 18px; height: 26px; margin-left: -8px; }
+.is-watch .bb-player__timenum { font-size: 16px; }
+.is-watch .bb-news__head { font-size: 28px; }
+.is-watch .bb-news__sub { font-size: 17px; }
+
+@media (max-width: 600px) {
+  :root { --bb-card-w: 44px; --bb-card-h: 64px; }
+  .wrapper { padding: 28px 16px 64px; }
+  .bb-roombar #btnLeave { margin-left: 0; }
+  .bb-checks { grid-template-columns: 1fr; }
+  /* せまい画面: 場のカードを少し小さく */
+  .bb-table { padding: 10px 8px; gap: 10px 6px; }
+  .bb-player { padding: 6px 8px; }
+  .bb-player__name { font-size: 14px; }
+  .bb-player { min-width: 0; }
+  .bb-player:is([data-side="left"], [data-side="right"]) { padding: 6px; }
+  .bb-player:is([data-side="left"], [data-side="right"]) .bb-tag { white-space: normal; font-size: 12px; padding: 2px 5px; line-height: 1.4; border-radius: 8px; }
+  .bb-player:is([data-side="left"], [data-side="right"]) .bb-tag--turn { white-space: nowrap; }
+  .bb-player__count strong { font-size: 18px; }
+  .bb-news__item { padding: 6px 10px; }
+  /* せまい画面: 場が左右の席にはさまれると細く、できごとの見出しが1〜2文字ずつ折れる。
+     左右の席は2行目に横に並べ、場は3行目を幅いっぱいに、自分は4行目へ（置き場所は app.js がインラインで決めるので !important） */
+  .bb-player[data-side="left"] { grid-row: 2 !important; grid-column: 1 / 7 !important; }
+  .bb-player[data-side="right"] { grid-row: 2 !important; grid-column: 7 / 13 !important; }
+  .bb-player[data-side="bottom"] { grid-row: 4 !important; }
+  .bb-center { grid-row: 3; grid-column: 1 / 13 !important; }
+  .bb-news__head { font-size: 19px; }
+  .bb-news__sub { font-size: 14px; }
+  /* あそんでいる間は、ルームバーは1行を基本に、入りきらないときだけ折り返す */
+  .wrapper:has(#screen-game.active) .bb-roombar { gap: 4px 8px; }
+  .wrapper:has(#screen-game.active) .bb-roombar #btnLeave { margin-left: auto; min-height: 36px; padding: 4px 10px; white-space: nowrap; }
+  .wrapper:has(#screen-game.active) .bb-roombar strong { font-size: 1.05rem; letter-spacing: 0.08em; }
+  .wrapper:has(#screen-game.active) .bb-roombar > span { white-space: nowrap; }
+  /* 席を詰める（左右の席も幅が半分あるので、名前と枚数は1行に） */
+  .bb-player { min-height: 0; padding: 6px 8px; gap: 3px; }
+  .bb-player__top { flex-wrap: nowrap; }
+  .bb-player__tags { min-height: 0; }
+  .bb-player__tags:empty { display: none; }
+  .bb-table { gap: 8px 6px; padding: 18px 8px 10px; }
+  .bb-center { min-height: 0; gap: 6px; }
+  .bb-hand { gap: 4px; padding-top: 10px; }
+  .bb-dock.is-seated { margin: 0 -10px; padding: 8px 10px 68px; }
+  .bb-mine { padding: 8px; gap: 6px; }
+  .bb-status { font-size: 16px; }
+  .bb-dock.is-myturn .bb-status { font-size: 17px; padding: 3px 14px; }
+  .bb-myturn { font-size: 17px; bottom: -18px; padding: 4px 14px; }
+  .bb-actions .btn-lg { min-height: 48px; padding-top: 8px; padding-bottom: 8px; }
+  .bb-back { width: 12px; height: 18px; margin-left: -7px; }
+  .wrapper:has(#screen-game.active) { padding-top: 10px; }
+  .bb-actions .btn { min-width: 0; flex: 1 1 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-myturn, .bb-dock.is-myturn .bb-mine { animation: none; }
+  button.bb-card, .bb-timer__bar { transition: none; }
+  .bb-player.is-turn, .bb-news__item.is-fresh, .bb-result__item.is-reveal, .bb-result__item.is-reveal::after,
+  .bb-spread .bb-card.is-aim, .bb-hand .bb-card.is-aimed { animation: none; }
+  .bb-spread.is-pickable .bb-card:hover { transform: none; }
+}
+
+/* ── はじめの画面の型（2026-11-06）: ツール名・ひとこと・絵は、はじめの画面の白い面（.app-entry）に入れた。
+   そのあいだだけ、ヘッダーのツール名とひとことを隠す（ほかの画面では今までどおり出る。みんなにみせる画面の印は隠さない） ── */
+.wrapper:has(#screen-top.active) > .bb-header > :is(.bb-header__title, .bb-header__sub) { display: none; }
+.wrapper:has(#screen-top.active) > .bb-header { margin-bottom: 0; }
+/* 型の中では説明の下のあきが消えるので、ひとことの注意を少し離す */
+.app-entry > .bb-note { margin-top: 10px; }
+
+
+/* 待合室: 下に固定した「配ってはじめる」（下は右下の「？」などのボタンより上に来る分をあける） */
+.bb-startbar {
+  position: sticky; bottom: 0; z-index: 2; margin: 0; padding: 12px 0 76px;
+  background: var(--color-bg) url("../assets/paper-grain.png"); border-top: 1px solid var(--color-border); /* 地と同じ紙の粒 */
+}
+@media (min-width: 1080px) {
+  .bb-startbar { padding-bottom: 16px; }
+}
+/* 右下の「？」などのボタン（高さ64pxまで）に「出す」「パス」が隠れないよう、せまい画面では下をあける */
+@media (max-width: 1000px) {
+  .bb-dock.is-seated { padding-bottom: 68px; }
+}
+
+/* ── ババ抜き: 真ん中の、引かれる人の手札（裏向き） ── */
+.bb-center__head { margin: 0; color: #fff; font-size: 16px; font-weight: 700; text-align: center; min-height: 1.4em; }
+.bb-spread { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 14px 4px 4px; min-height: 92px; align-items: flex-end; }
+.bb-spread .bb-card { --bb-card-w: 58px; --bb-card-h: 82px; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.bb-spread.is-pickable .bb-card { cursor: pointer; }
+.bb-spread.is-pickable .bb-card:focus-visible { outline: 3px solid #FFF4D6; outline-offset: 2px; }
+@media (hover: hover) {
+  .bb-spread.is-pickable .bb-card:not(.is-aim):hover { transform: translateY(-6px); }
+}
+/* 選んでいるカード: 持ち上げて、明るい枠（みんなの画面で同じ） */
+.bb-spread .bb-card.is-aim {
+  transform: translateY(-14px); border-color: #FFE08A;
+  box-shadow: 0 0 0 3px #FFE08A, 0 8px 16px rgba(0, 0, 0, 0.35); animation: bb-aim 1.2s ease-in-out infinite;
+}
+@keyframes bb-aim {
+  0%, 100% { box-shadow: 0 0 0 3px #FFE08A, 0 8px 16px rgba(0, 0, 0, 0.35); }
+  50% { box-shadow: 0 0 0 3px #FFE08A, 0 0 18px 6px rgba(255, 224, 138, 0.7); }
+}
+.bb-trash { margin: 0 0 14px; color: rgba(255, 255, 255, 0.85); font-size: 14px; font-weight: 500; }
+
+/* 引かれる人の席 */
+.bb-player.is-target { border-color: #FFE08A; border-style: dashed; }
+.bb-tag--target { background: #FFF4D6; color: #6B4A00; }
+
+/* 自分の手札 */
+.bb-card { position: relative; }
+.bb-card.is-joker .bb-card__face { font-size: calc(var(--bb-card-w) * 0.5); }
+.bb-hand .bb-card { --bb-card-w: 56px; --bb-card-h: 80px; }
+/* 引かれる人: 選ばれている自分のカードを持ち上げて印 */
+.bb-hand .bb-card.is-aimed { transform: translateY(-12px); border: 2px solid var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft), 0 6px 12px rgba(138, 74, 16, 0.3); animation: bb-aimed 1.2s ease-in-out infinite; }
+@keyframes bb-aimed {
+  0%, 100% { transform: translateY(-12px); }
+  50% { transform: translateY(-16px); }
+}
+/* いま引いたカード（右上の点） */
+.bb-hand .bb-card.is-got::after { content: ''; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-warning); }
+.bb-gotnote { margin: 0; padding: 8px 12px; border-radius: 10px; background: #EAF4F2; color: #1F4E48; font-weight: 500; line-height: 1.6; text-align: center; }
+.bb-gotnote[hidden] { display: none; }
+.bb-gotnote.is-joker { background: #F3ECFB; color: #4A2D78; }
+.bb-dock.is-target .bb-mine { border: 3px dashed #C9A23A; background: #FFFBEF; }
+.bb-dock.is-target .bb-status { color: #6B4A00; }
+.bb-actions--quiet { margin-top: -4px; }
+
+/* 結果 */
+.bb-result__last { margin: 0 0 16px; color: var(--color-muted); }
+.bb-result__last:empty { display: none; }
+
+.is-watch .bb-spread .bb-card { --bb-card-w: 72px; --bb-card-h: 102px; }
+.is-watch .bb-center__head { font-size: 20px; }
+
+@media (max-width: 600px) {
+  .bb-spread { gap: 4px; padding-top: 12px; min-height: 70px; }
+  .bb-spread .bb-card { --bb-card-w: 42px; --bb-card-h: 60px; border-width: 2px; }
+  .bb-hand .bb-card { --bb-card-w: 42px; --bb-card-h: 60px; }
+  .bb-center__head { font-size: 14px; }
+}
