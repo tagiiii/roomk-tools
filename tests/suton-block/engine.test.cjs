@@ -584,4 +584,54 @@ t('読み込み直し: ここまでになったわけと、出せなかったブ
   assert.ok(r3.over && r3.overBy === null && r3.piece === null);
 });
 
+// ── CPU（2026-12-14）: 決めた置き方は、回す・ずらす・すとんで、その通りに置ける ──
+function playPlan(g, plan) {
+  if (plan.hold) assert.ok(E.hold(g));
+  (plan.rot === 3 ? [-1] : Array(plan.rot).fill(1)).forEach((d) => assert.ok(E.rotate(g, d)));
+  while (g.piece.x < plan.x && E.move(g, 1, 0));
+  while (g.piece.x > plan.x && E.move(g, -1, 0));
+  assert.strictEqual(g.piece.x, plan.x);
+  return E.hardDrop(g);
+}
+t('CPU: 決めた置き方の通りに置ける（つよいは200個置いても、いっぱいにならない）', () => {
+  const g = E.createGame({ seed: 3, onFull: 'end' });
+  let held = 0;
+  for (let i = 0; i < 200; i++) {
+    const plan = E.cpuPlan(g, { hold: true });
+    assert.ok(plan && [0, 1, 2, 3].includes(plan.rot));
+    if (plan.hold) held++;
+    playPlan(g, plan);
+    assert.ok(!g.over, 'いっぱいになった: ' + i);
+  }
+  assert.ok(g.lines >= 70 && held > 0, JSON.stringify({ lines: g.lines, held }));
+});
+t('CPU: 平らな盤で I を受けると、4段そろう所に置く', () => {
+  const g = E.createGame({ seed: 1, onFull: 'end' });
+  g.board = E.emptyBoard();
+  for (let y = E.H - 4; y < E.H; y++) for (let x = 0; x < E.W - 1; x++) g.board[y][x] = 'jama';
+  g.piece = E.newPiece({ kind: 'I' }); g.piece.y = -2;
+  E.move(g, 0, 1); E.move(g, 0, 1);
+  const res = playPlan(g, E.cpuPlan(g, {}));
+  assert.strictEqual(res.lines, 4);
+});
+t('CPU: じゃまで上へ押し上げられたブロックも、いまの位置から置く所を決めて、その通りに置ける', () => {
+  const g = E.createGame({ seed: 4, onFull: 'end' });
+  // 出る所のまん中をふさぎ、ブロックを見えない段へ押し上げる（左右にはずらせる）
+  E.addGarbage(g, 18, 0);
+  for (let x = 3; x <= 6; x++) { g.hidden[E.HB - 1][x] = 'jama'; g.hidden[E.HB - 2][x] = 'jama'; } // 出る所（見えない段の下2段）
+  g.piece.y = -4;
+  const from = { x: g.piece.x, y: g.piece.y };
+  const plan = E.cpuPlan(g, {});
+  assert.ok(plan, '置く所がない');
+  playPlan(g, plan);
+  assert.ok(g.pieces === 1 && from.y === -4);
+});
+t('CPU: まちがえる割合が1なら、いちばんよい所には置かない', () => {
+  const g = E.createGame({ seed: 9, onFull: 'end' });
+  const best = E.cpuPlan(g, {});
+  const miss = E.cpuPlan(g, { miss: 1, spread: 3, rand: () => 0 });
+  assert.ok(miss.score <= best.score && (miss.x !== best.x || miss.rot !== best.rot));
+  assert.strictEqual(E.cpuPlan(Object.assign(E.createGame({ seed: 1, onFull: 'end' }), { over: true }), {}), null);
+});
+
 console.log('engine: ' + n + ' 項目 OK');

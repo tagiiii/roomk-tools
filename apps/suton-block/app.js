@@ -79,6 +79,7 @@ const state = {
   // 端末の中だけで持つ状態
   solo: { mode: 'free', speed: 'slow', time: 0, onFull: 'clear' },
   game: null,          // いまの盤（engine）
+  cpu: null,           // CPUと対戦のときの CPU（盤・来るじゃま・送った数・つぎに置く所）
   run: null,           // あそんでいる回（時計・着地の待ち・来るじゃま）
   playRound: null,     // ルームで、いまあそんでいる回の id
   playSeed: null,      // その回の種（変わったら作りなおす）
@@ -424,6 +425,15 @@ function msIcon(name) {
 
 // 40段タイム（ひとりだけ）: 消す段の数と、はかった時間の出し方（0:12.3）
 const SPRINT_LINES = 40;
+// ひとりであそぶの「CPUと対戦」（2026-12-14 フィードバックボード）。ms は1つ置くまでの時間。
+// miss（いちばんよい所をやめる割合）・spread（そのとき上から何番目までにするか）・hold（とっておくを使うか）は engine の cpuPlan へ
+const CPU_LEVELS = {
+  weak: { label: 'よわい', ms: 1500, miss: 0.3, spread: 3, hold: false },
+  normal: { label: 'ふつう', ms: 900, miss: 0.12, spread: 3, hold: false },
+  strong: { label: 'つよい', ms: 500, miss: 0, spread: 1, hold: true },
+};
+const CPU_NAME = 'CPU'; // ほかの人の盤の欄で、じゃまが飛んでいく先の名前（data-name）
+const CPU_COUNTDOWN_MS = 3000;
 function sprintText(ms) {
   const t = Math.floor(Math.max(0, ms) / 100);
   const sec = Math.floor(t / 10);
@@ -1559,14 +1569,23 @@ function sprintElapsed(R) {
 
 function showSoloResult(g, sprintMs = null) {
   const p = makeElement('p', 'sb-solo-result');
-  if (sprintMs !== null && g.lines >= SPRINT_LINES) {
+  const c = state.cpu;
+  if (c) {
+    // CPUと対戦: どちらがここまでになったか（「おわる」でやめたときは出さない）・送りあったじゃま
+    const who = 'CPU（' + c.lv.label + '）';
+    if (g.over) p.append(makeElement('strong', null, who + 'の勝ち'), document.createElement('br'));
+    else if (c.over) p.append(makeElement('strong', null, 'あなたの勝ち！'), document.createElement('br'));
+    p.append('送ったじゃま ' + (state.cpuSent || 0) + '段', document.createElement('br'), who + 'が送ったじゃま ' + c.sent + '段',
+      document.createElement('br'), '消した段 ' + g.lines, document.createElement('br'), '置いたブロック ' + g.pieces + 'こ');
+    p.dataset.cpu = g.over ? 'lose' : c.over ? 'win' : 'quit'; // E2E で見る
+  } else if (sprintMs !== null && g.lines >= SPRINT_LINES) {
     p.append('40段 ', makeElement('strong', null, sprintText(sprintMs)), document.createElement('br'), '置いたブロック ' + g.pieces + 'こ');
   } else if (sprintMs !== null) {
     p.append('消した段 ', makeElement('strong', null, g.lines), document.createElement('br'), '時間 ' + sprintText(sprintMs), document.createElement('br'), '置いたブロック ' + g.pieces + 'こ');
   } else {
     p.append('消した段 ', makeElement('strong', null, g.lines), document.createElement('br'), '置いたブロック ' + g.pieces + 'こ');
   }
-  if (g.onFull === 'clear') p.append(document.createElement('br'), 'からにした ' + g.resets + '回');
+  if (!c && g.onFull === 'clear') p.append(document.createElement('br'), 'からにした ' + g.resets + '回');
   p.append(document.createElement('br'), '全部消した ' + g.allClears + '回');
   $('resultBody').replaceChildren(p);
   $('btnAgain').hidden = false;
@@ -1620,6 +1639,7 @@ function startRun(o) {
 
 function stopRun() {
   if (!state.run) return;
+  state.cpuSent = state.run.sent; // CPUと対戦の結果に出す（stopRun のあとに結果を作るため）
   cancelAnimationFrame(state.run.raf);
   clearTimeout(state.run.noteTimer);
   state.run = null;
@@ -1710,7 +1730,7 @@ function afterLock(res, placed = null) {
   else if (placed && !res.cleared && !g.over) fxLock(placed, res.dist > 0);
   if (res.lines && !R.battle) bump(linesShown(g.lines));
   // 4段いっしょに消したら一言（対戦は attackNote・ひとりは techParts の中で出す）
-  if (state.role === 'solo') {
+  if (state.role === 'solo' && !R.battle) {
     const parts = techParts(res);
     if (parts.length) note(parts.join(' '), 1400);
   } else if (res.lines === 4 && !R.battle) note(FOUR_LINES_WORD, 1400);
@@ -1725,11 +1745,14 @@ function afterLock(res, placed = null) {
     atk -= cancel;
     // 送るじゃまは、盤（送った数・来るじゃま）と同じ1回の update で書く（片方だけ届くと、読み込み直したとき数がずれる）
     // 「ねらってきた人みんな」のときは、その全員に同じ段の数を送る（送ったじゃまの数は、送った全部を足す）
-    const tos = atk > 0 ? jamaTargets() : [];
+    const tos = atk > 0 ? (cpuOn() ? [CPU_NAME] : jamaTargets()) : [];
     if (tos.length) {
       R.sent += atk * tos.length;
-      outgoing = {};
-      tos.forEach((to) => { outgoing['jama/' + to + '/' + state.roomRef.child('jama/' + to).push().key] = { round: state.playRound, rows: atk, from: state.nickname }; });
+      if (cpuOn()) state.cpu.pending = Math.min(E.H, state.cpu.pending + atk); // CPU へは、つぎに CPU が段を消さずに置いたときに入る
+      else {
+        outgoing = {};
+        tos.forEach((to) => { outgoing['jama/' + to + '/' + state.roomRef.child('jama/' + to).push().key] = { round: state.playRound, rows: atk, from: state.nickname }; });
+      }
       bump(R.sent);
       sendFx(tos, atk);
     }
@@ -2082,6 +2105,8 @@ function tick() {
     }
     if (R.pausedAt) {
       const d = now - R.pausedAt;
+      if (R.pausedAt < R.startAt) R.startAt += d; // カウントダウンの間にとめたときは、カウントダウンもずらす
+      if (state.cpu) { state.cpu.stepAt += d; state.cpu.dropAt += d; }
       R.pausedAt = 0;
       R.lastFall += d;
       if (R.lockAt !== null) R.lockAt += d;
@@ -2127,6 +2152,7 @@ function tick() {
       if (grounded()) { const placed = placedOf(g.piece, 0); afterLock(E.lock(g), placed); if (!state.run) return; }
       else R.lockAt = null;
     }
+    if (cpuOn() && !R.done) { cpuTick(now); if (!state.run) return; }
     draw();
   } else if (fxBusy()) draw(); // おわったあとも、動きは消えるまで描く
   R.raf = requestAnimationFrame(tick);
@@ -2575,7 +2601,7 @@ function layout() {
   const narrow = cw <= 480;
   const side = narrow ? 92 : 112;
   // ルームで広い画面なら、ほかの人の盤を右にもう1列ならべる
-  const othersCol = !narrow && otherPlayers().length ? 164 + 16 : 0;
+  const othersCol = !narrow && (otherPlayers().length || cpuOn()) ? 164 + 16 : 0;
   const byW = Math.floor((vw - 34 - 16 - side - othersCol) / E.W);
   const byH = Math.floor((window.innerHeight - 56 - 134 - (narrow ? 16 : 66)) / (E.H + TOP_ROWS)); // バー・ボタン2段・キーとマウスの説明
   CELL = Math.max(14, Math.min(30, byW, byH));
@@ -2934,6 +2960,8 @@ function renderOthers() {
   $('counterBtn')?.remove();
   const names = otherPlayers();
   const narrow = (document.documentElement.clientWidth || window.innerWidth) <= 480;
+  wrap.classList.toggle('sb-others--one', cpuOn());
+  if (cpuOn()) { renderCpu(narrow); return; }
   wrap.hidden = narrow || !names.length;
   list.hidden = !narrow || !names.length;
   $('othersCol').hidden = wrap.hidden;
@@ -3054,9 +3082,19 @@ function startSolo() {
   s.speed = document.querySelector('input[name="soloSpeed"]:checked').value;
   s.time = Number(document.querySelector('input[name="soloTime"]:checked').value);
   s.onFull = document.querySelector('input[name="soloFull"]:checked').value;
-  s.mode = document.querySelector('input[name="soloMode"]:checked').value === 'sprint' ? 'sprint' : 'free';
+  const mode = document.querySelector('input[name="soloMode"]:checked').value;
+  s.mode = mode === 'sprint' || mode === 'cpu' ? mode : 'free';
   const sprint = s.mode === 'sprint';
   window.RoomkStats?.count('solo-start');
+  state.cpu = null;
+  if (s.mode === 'cpu') {
+    // CPUと対戦: 同じ種で同じ順番にブロックが出る。ルームの「対戦」と同じく、いっぱいでここまで・時間なし
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    const key = document.querySelector('input[name="soloCpu"]:checked').value;
+    state.cpu = { lv: CPU_LEVELS[key] || CPU_LEVELS.weak, g: E.createGame({ seed, onFull: 'end' }), pending: 0, sent: 0, over: false, plan: null, el: null };
+    startRun({ seed, speed: s.speed, onFull: 'end', battle: true, jama: true, startAt: Date.now() + CPU_COUNTDOWN_MS });
+    return;
+  }
   // 40段タイムは時間を選ばない（40段消すまで）
   startRun({ seed: Math.floor(Math.random() * 2 ** 31), speed: s.speed, onFull: s.onFull, endAt: !sprint && s.time ? Date.now() + s.time * 1000 : 0, sprint });
 }
@@ -3068,9 +3106,12 @@ function linesShown(lines) {
 
 // 40段タイムを選んだら、時間の欄をかくして説明を出す
 function syncSoloMode() {
-  const sprint = document.querySelector('input[name="soloMode"]:checked').value === 'sprint';
-  $('soloTimeSet').hidden = sprint;
-  $('soloSprintNote').hidden = !sprint;
+  const mode = document.querySelector('input[name="soloMode"]:checked').value;
+  $('soloTimeSet').hidden = mode !== 'free';
+  $('soloFullSet').hidden = mode === 'cpu'; // CPUと対戦は、いっぱいでここまで
+  $('soloSprintNote').hidden = mode !== 'sprint';
+  $('soloCpuNote').hidden = mode !== 'cpu';
+  $('soloCpuSet').hidden = mode !== 'cpu';
 }
 document.querySelectorAll('input[name="soloMode"]').forEach((el) => el.addEventListener('change', syncSoloMode));
 
@@ -3078,7 +3119,117 @@ function quitSolo() {
   stopRun();
   state.role = null;
   state.game = null;
+  state.cpu = null;
   showScreen('top');
+}
+
+/* ── CPUと対戦（2026-12-14 フィードバックボード）──
+   CPU の盤は端末の中だけで動かす（通信しない）。置く所は engine の cpuPlan で決め、
+   とっておく・回す・ずらすを少しずつ見せてから、すとんと落とす。送るじゃまはルームの「対戦」と同じ表（engine の attackOf）で、
+   来るじゃまは段を消さずに置いたときに入る */
+const cpuOn = () => state.role === 'solo' && !!state.cpu;
+
+function cpuTick(now) {
+  const c = state.cpu, g = c.g;
+  if (c.over || g.over) return;
+  if (!c.plan) {
+    c.plan = E.cpuPlan(g, { hold: c.lv.hold, miss: c.lv.miss, spread: c.lv.spread }) || { hold: false, rot: 0, x: g.piece.x };
+    c.steps = [];
+    if (c.plan.hold) c.steps.push('hold');
+    if (c.plan.rot === 3) c.steps.push('rotl');
+    else for (let i = 0; i < c.plan.rot; i++) c.steps.push('rotr');
+    c.ready = false;
+    c.stepAt = now + c.lv.ms * 0.3;
+    c.gap = c.lv.ms * 0.08;
+    c.dropAt = now + c.lv.ms;
+  }
+  let changed = false;
+  while (!c.ready && now >= c.stepAt) {
+    c.stepAt += c.gap;
+    changed = true;
+    const step = c.steps.shift();
+    if (step === 'hold') E.hold(g);
+    else if (step === 'rotr') E.rotate(g, 1);
+    else if (step === 'rotl') E.rotate(g, -1);
+    else if (!(g.piece && g.piece.x !== c.plan.x && E.move(g, g.piece.x < c.plan.x ? 1 : -1, 0))) c.ready = true;
+    if (g.over) { cpuOut(); return; }
+  }
+  if (c.ready && now >= c.dropAt) { cpuAfterLock(E.hardDrop(g)); return; }
+  if (changed) drawCpu();
+}
+
+function cpuAfterLock(res) {
+  const c = state.cpu, R = state.run;
+  c.plan = null;
+  let atk = res.attack || 0;
+  const cancel = Math.min(c.pending, atk);
+  c.pending -= cancel;
+  atk -= cancel;
+  if (atk > 0 && R && !R.done) {
+    c.sent += atk;
+    R.pending = Math.min(E.H, R.pending + atk);
+    playSfx('jamain');
+    renderJama();
+    popClass($('playJama'), 'sb-lines--up');
+  }
+  if (!res.lines && c.pending > 0 && !c.g.over) {
+    const rows = c.pending;
+    c.pending = 0;
+    E.addGarbage(c.g, rows, Math.floor(Math.random() * E.W));
+  }
+  if (c.g.over) { cpuOut(); return; }
+  drawCpu();
+}
+
+// CPU の盤がいっぱいになった（あなたの勝ち）
+function cpuOut() {
+  state.cpu.over = true;
+  drawCpu();
+  finishRun();
+}
+
+// ほかの人の盤の欄に、CPU の盤（広い画面）か名前と送った数（スマホ）を出す
+function renderCpu(narrow) {
+  const c = state.cpu;
+  const wrap = $('others'), list = $('othersList');
+  wrap.hidden = narrow;
+  list.hidden = !narrow;
+  $('othersCol').hidden = narrow;
+  $('othersHint').hidden = true;
+  const name = 'CPU（' + c.lv.label + '）';
+  if (narrow) {
+    const li = document.createElement('li');
+    li.dataset.name = CPU_NAME;
+    const lines = makeElement('span', 'sb-otherlist__lines', '');
+    li.append(makeElement('span', 'sb-otherlist__name', 'CPU'), lines); // せまい欄なので強さは出さない
+    list.append(li);
+    c.el = { box: li, lines, cv: null };
+  } else {
+    const box = makeElement('div', 'sb-mini sb-mini--cpu');
+    box.dataset.name = CPU_NAME;
+    const cv = document.createElement('canvas');
+    sizeCanvas(cv, CPU_CELL * E.W, CPU_CELL * E.H);
+    const lines = makeElement('div', 'sb-mini__lines', '');
+    box.append(makeElement('div', 'sb-mini__name', name), lines, cv);
+    wrap.append(box);
+    c.el = { box, lines, cv };
+  }
+  if (sendHits[CPU_NAME]) applyHit(c.el.box, CPU_NAME);
+  drawCpu();
+}
+const CPU_CELL = 14;
+
+function drawCpu() {
+  const c = state.cpu;
+  if (!c || !c.el || !c.el.box.isConnected) return;
+  const g = c.g;
+  c.el.lines.textContent = (c.el.cv ? '送った' : '') + c.sent + '段' + (c.over ? '・ここまで' : '');
+  c.el.box.classList.toggle(c.el.cv ? 'is-off' : 'is-out', c.over);
+  if (!c.el.cv) return;
+  const ctx = c.el.cv.getContext('2d');
+  drawWell(ctx, g.board, CPU_CELL);
+  const p = g.piece;
+  if (p && !g.over) p.cells.forEach(([cx, cy]) => { if (p.y + cy >= 0) cellRect(ctx, (p.x + cx) * CPU_CELL, (p.y + cy) * CPU_CELL, CPU_CELL, COLORS[p.kind]); });
 }
 
 /* ── ボタン ── */
