@@ -431,7 +431,18 @@ const SLIDES = [
     <div class="demo-cap">どちらにするかは、ホストが待合室で選ぶよ。結果には、<b>盤をからにした回数</b>も出る。</div>`,
     note:'対戦で、盤がいっぱいになったときのルールは2つあるよ。ホストが待合室で選ぶ。\n「その人はここまで」… いっぱいになった人は、そこで止まるよ。上の「みんなの盤を見る」を押すと、のこっている人の盤を大きく見て待てる。のこった人が上。のこりが半分になると落ちるのが速くなって、1対1になると、もっと速くなるよ（「くわしい設定」で、速さをそのままにもできる）。のこりが1人になったらおしまい。時間は、なし・2分・3分・5分から選べる。\n「からにしてつづける」… 盤がからになって、そのままつづく。時間のうちに、送ったじゃまの数をくらべるよ。\n結果には、盤をからにした回数も出るよ。' },
 
-  /* 11 */ { type:'content', accent:'teal', section:'待合室の設定', sectionEn:'settings',
+  /* 11 */ { type:'content', accent:'blue', section:'ひとりであそぶ', sectionEn:'vs cpu',
+    headline:'ひとりで「<span class="hl">CPUと対戦</span>」',
+    body:`<div class="grid2">
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">smart_toy</span></div><div><div class="row__t">「ひとりであそぶ」の「CPUと対戦」</div><div class="row__d">CPU と1対1。右に CPU の盤が出るよ（スマホは名前と送った数）</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">swords</span></div><div><div class="row__t">ルールは「対戦」と同じ</div><div class="row__d">段を消すと、じゃまを送りあう。来るじゃまは、段を消さずに置いたときに入る</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">tune</span></div><div><div class="row__t">CPU の強さは3つ</div><div class="row__d">よわい・ふつう・つよい（はじめは よわい）。つよいほど置くのが速い</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">flag</span></div><div><div class="row__t">いっぱいになったほうが、ここまで</div><div class="row__d">結果に「あなたの勝ち！」か「CPU の勝ち」と、送りあったじゃまの数が出る</div></div></div>
+    </div>
+    <div class="demo-cap">はじめに 3・2・1 があるよ。「とめる」（キーボードなら P）を押すと、CPU も止まる。</div>`,
+    note:'ひとりであそぶときは、CPU と対戦もできるよ。\n「ひとりであそぶ」の「あそびかた」で「CPUと対戦」を選んでね。CPU と1対1で、右に CPU の盤が出る。スマホのときは、名前と送った数だけ出るよ。\nルールは「対戦」と同じ。段を消すと、じゃまを送りあう。来るじゃまは、段を消さずに置いたときに入るよ。\nCPU の強さは、よわい・ふつう・つよいの3つ。はじめは「よわい」。つよいほど、置くのが速くなるよ。\n盤がいっぱいになったほうが、ここまで。結果に「あなたの勝ち！」か「CPU の勝ち」と、送りあったじゃまの数が出る。\nはじめに 3・2・1 があって、「とめる」を押すと CPU も止まるよ。' },
+
+  /* 12 */ { type:'content', accent:'teal', section:'待合室の設定', sectionEn:'settings',
     headline:'待合室で<span class="hl">ホストが選ぶ</span>こと',
     body:`<div class="grid2">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">sports_esports</span></div><div><div class="row__t">「ホストもあそぶ」</div><div class="row__d">外すと、ホストの画面は、あそぶ人の盤をならべて見る画面になる</div></div></div>
@@ -443,7 +454,7 @@ const SLIDES = [
     </div>`,
     note:'待合室では、ホストがこんなことを選ぶよ。\n「ホストもあそぶ」… 外すと、ホストの画面は、あそぶ人の盤をならべて見る画面になる。\nあそびかた … 段の数をくらべるか、対戦か。はじめは「段の数をくらべる」。\n時間 … 2分・3分・5分。対戦の「ここまで」のときは、なしも選べる。\n落ちる速さ … ゆっくり・ふつう・はやい。\nじゃまブロック … 段の数をくらべるときだけ。なし・あり。はじめは「なし」だよ。\n盤がいっぱいになったら … 対戦のときだけ。その人はここまで、か、からにしてつづける。' },
 
-  /* 12 */ { type:'content', accent:'coral', section:'はじめかた', sectionEn:'how to join',
+  /* 13 */ { type:'content', accent:'coral', section:'はじめかた', sectionEn:'how to join',
     headline:'名前 → ルームコード →<br>「参加する」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">名前、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -452,7 +463,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、名前、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクから開いたときは、ルームコードは入っているので名前だけ入れてね。スマホやタブレットの人は、QRコードを読み取ってもOK。' },
 
-  /* 13 */ { type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
+  /* 14 */ { type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>盤がいっぱいになったら？</div><div class="qa__a"><span class="qa__badge a">A</span>ふだんは盤がからになって、そのままつづくよ。対戦の「その人はここまで」のときは、そこで止まって、ほかの人の様子を見て待つ。</div></div>
@@ -461,15 +472,15 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 盤がいっぱいになったら？→ A. ふだんは盤がからになって、そのままつづくよ。対戦の「その人はここまで」のときは、そこで止まって、ほかの人の様子を見て待つ。\nQ. ひとりで練習したいときは？→ A. トップの「ひとりであそぶ」。速さ・時間・いっぱいになったらどうするかを選べるよ。40段タイムと、CPUと対戦（よわい・ふつう・つよい）もあるよ。\nQ. みんなの盤を画面で見せたいときは？→ A. ホストのバーの「みんなにみせる画面」。あそぶ人の盤がならぶ、見るだけの画面だよ。' },
 
-  /* 14 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 15 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 15 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'3・2・1 で落ちはじめるよ！',
     note:'それでは、すとんブロックスタート！\nまずはルームに参加してね。「はじめる」のあと、3・2・1 で落ちはじめるよ。わからなくなったら、いつでも聞いてね' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 17 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nおつかれさま。最後にひとことずつ、ふりかえってみよう。' },
 ];
