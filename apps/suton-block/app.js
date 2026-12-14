@@ -2394,22 +2394,34 @@ const REPEATABLE = { left: true, right: true, down: true };
 const SHIFT_DELAY_MS = 130;
 const SHIFT_REPEAT_MS = 30;
 const SIDE = { left: true, right: true };
-// 下を押しっぱなしにしたときは、押したときから同じ速さ（SOFT_DROP_MS ごとに1マス）で落とす。途中で速くならない。
+// 下を押しっぱなしにしたときは、押したときから同じ速さで落とす。押している間に速くならない。
 // キーボードは OS のくり返しを使わない。画面のボタンも同じ（2026-11-11 フィードバックボード）
+// 速さは、ゆっくりのとき SOFT_DROP_MS ごとに1マス。落ちる速さ（ふつう・はやい・対戦で速くなったとき）に合わせて、
+// 同じ割合で速くする（2026-12-14 フィードバックボード）
 const SOFT_DROP_MS = 80;
+const SOFT_DROP_MIN_MS = 15;
+function softDropMs() {
+  const ms = state.run && state.run.speedMs ? state.run.speedMs : SPEED.slow;
+  return Math.max(SOFT_DROP_MIN_MS, Math.round(SOFT_DROP_MS * ms / SPEED.slow));
+}
+// 押しているあいだ、softDropMs() ごとに fn を呼ぶ（落ちる速さが途中で変わっても合わせる）
+function softDropLoop(r, fn) {
+  r.i = setTimeout(function tick() { if (fn() !== false) r.i = setTimeout(tick, softDropMs()); }, softDropMs());
+}
 let downRep = null;  // { key, i }（キーボードの下）
 function stopDownRepeat() {
   if (!downRep) return;
-  clearInterval(downRep.i);
+  clearTimeout(downRep.i);
   downRep = null;
 }
 function startDownRepeat(key) {
   stopDownRepeat();
   const r = { key, i: 0 };
-  r.i = setInterval(() => {
-    if (state.currentScreen !== 'play' || $('screen-play').inert) { stopDownRepeat(); return; }
+  softDropLoop(r, () => {
+    if (downRep !== r) return false;
+    if (state.currentScreen !== 'play' || $('screen-play').inert) { stopDownRepeat(); return false; }
     act('down');
-  }, SOFT_DROP_MS);
+  });
   downRep = r;
 }
 let keyRep = null;   // { key, a, t, i }
@@ -2522,6 +2534,7 @@ function stopRepeat() {
   if (!rep) return;
   clearTimeout(rep.t);
   clearInterval(rep.i);
+  clearTimeout(rep.i); // 下の押しっぱなしは setTimeout でつなぐ
   rep = null;
 }
 document.querySelectorAll('.sb-padbtn').forEach((btn) => {
@@ -2533,8 +2546,9 @@ document.querySelectorAll('.sb-padbtn').forEach((btn) => {
     if (REPEATABLE[a]) {
       const side = SIDE[a];
       const r = { t: 0, i: 0 };
-      // 下は待たずに、押したときから同じ速さ（SOFT_DROP_MS ごと）
-      r.t = setTimeout(() => { if (rep === r) r.i = setInterval(() => act(a), side ? SHIFT_REPEAT_MS : SOFT_DROP_MS); }, side ? SHIFT_DELAY_MS : 0);
+      // 下は待たずに、押したときから同じ速さ（softDropMs() ごと）
+      if (side) r.t = setTimeout(() => { if (rep === r) r.i = setInterval(() => act(a), SHIFT_REPEAT_MS); }, SHIFT_DELAY_MS);
+      else softDropLoop(r, () => { if (rep !== r) return false; act(a); });
       rep = r;
     }
   });

@@ -238,6 +238,40 @@ const { check, sleep, text, visible, waitScreen, waitFor, key, fitsHeight, overf
   check('S34 画面の下のボタンも、待たずに同じ速さ', pShort >= 5 && pShort <= 8 && pLong >= 11 && pLong <= 15, { pShort, pLong });
   check('S35 長く押しても途中で速くならない（2倍の時間でおよそ2倍）', kLong - kShort >= 5 && kLong - kShort <= 8 && pLong - pShort >= 5 && pLong - pShort <= 8, { kShort, kLong, pShort, pLong });
 
+  // ── 下の押しっぱなしの速さも、落ちる速さに合わせる（2026-12-14）: はやい（0.38秒）なら 0.08×0.38＝約0.03秒ごと ──
+  const F = await L.newClient('softfast');
+  await L.open(F);
+  await F.page.click('#btnGoSolo');
+  await waitScreen(F, 'solo');
+  await F.page.check('input[name="soloSpeed"][value="fast"]');
+  await F.page.click('#btnSoloStart');
+  await waitScreen(F, 'play');
+  await sleep(400);
+  const fTop = () => F.page.$eval('#board', (c) => {
+    const ctx = c.getContext('2d'); const rows = 22;
+    const px = (x, r) => ctx.getImageData(Math.floor((x + 0.5) * c.width / 10), Math.floor((r + 0.5) * c.height / rows), 1, 1).data.join(',');
+    for (let r = 0; r < rows; r++) {
+      const empty = px(0, r);
+      for (let x = 1; x < 10; x++) if (px(x, r) !== empty) return r;
+    }
+    return -1;
+  });
+  const fFall = async (press, release, ms) => {
+    const a = await fTop();
+    await press(); await sleep(ms); await release();
+    await sleep(30);
+    const b = await fTop();
+    await F.page.keyboard.press('Space');
+    await sleep(150);
+    return b - a;
+  };
+  const fBox = await (await F.page.$('.sb-padbtn[data-act="down"]')).boundingBox();
+  const kFast = await fFall(() => F.page.keyboard.down('ArrowDown'), () => F.page.keyboard.up('ArrowDown'), 260);
+  const pFast = await fFall(async () => { await F.page.mouse.move(fBox.x + fBox.width / 2, fBox.y + fBox.height / 2); await F.page.mouse.down(); }, () => F.page.mouse.up(), 260);
+  // 0.03秒ごと: 0.26秒で 1＋8＝9マスほど（ゆっくりと同じ0.08秒ごとなら 1＋3＝4マス）
+  check('S35b はやいでは、↓の押しっぱなしも速く落ちる', kFast >= 7 && kFast <= 12, { kFast });
+  check('S35c はやいでは、画面の下のボタンの押しっぱなしも速く落ちる', pFast >= 7 && pFast <= 12, { pFast });
+
   // ── マウス（ルームで、盤をルームの記録と照らし合わせる）──
   const M = await L.newClient('mouse', { viewport: { width: 1000, height: 820 } });
   const code = await L.createRoom(M, 'そら');
