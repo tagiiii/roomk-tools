@@ -27,6 +27,7 @@
     <main>
       <section class="bb-screen active" id="screen-top">
         <div class="bb-panel app-entry">
+          <div class="app-hero"><img class="app-illust" src="../assets/illustrations/babanuki.webp" alt="" width="156" height="156" decoding="async" onerror="this.parentNode.remove()" /></div>
           <h1 class="app-title">ババ抜き</h1>
           <p class="app-catch">となりの人から1枚ずつ引いて、そろったら捨てよう</p>
           <p class="bb-lead app-entry__lead">同じ数のカードが2枚そろったら捨てて、手札を早くなくした人からあがり。最後までジョーカーが残った人の負け。2〜6人で、人数が足りないときはCPUを足せるよ。</p>
@@ -212,6 +213,7 @@
   <script src="../shared/js/howto.js"></script>
   <script>
     RoomkHowto.init({
+      slides: 'slides.html',
       title: 'あそびかた',
       lead: '同じ数のカードが2枚そろったら捨てて、手札を早くなくした人からあがり。最後までジョーカーが残った人の負け。',
       sections: [
