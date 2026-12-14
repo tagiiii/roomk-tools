@@ -66,6 +66,12 @@
         ".write": "auth != null"
       }
     },
+    "babanuki_rooms": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
     "domannaka_rooms": {
       "$roomId": {
         ".read": "auth != null",
