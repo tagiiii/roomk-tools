@@ -714,6 +714,14 @@ else
   echo -e "  ${GREEN}OK${NC}"
 fi
 
+echo ""
+echo -e "${BOLD}[HOWTO-3] 発表者ノートの固定ID・保存先・同期先チェック${NC}"
+if python3 scripts/check-slide-notes.py; then
+  echo -e "  ${GREEN}OK${NC}"
+else
+  ERRORS=$((ERRORS + 1))
+fi
+
 # ─────────────────────────────────────────────────────
 # [DEP-1] CDN バージョン固定チェック
 #   @latest は上流改竄がそのまま利用者に届くため禁止。

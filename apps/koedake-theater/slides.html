@@ -262,14 +262,15 @@ function situList(answerIdx){
   }).join('');
 }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（こえだけシアターの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『こえだけシアター』\n短いセリフを、気持ちをこめて“声だけ”で演技して、どんな気持ちで言ったのかをみんなで当てるゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『こえだけシアター』\n短いセリフを、気持ちをこめて“声だけ”で演技して、どんな気持ちで言ったのかをみんなで当てるゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'<span class="hl">声だけ</span>で気持ちを伝える、<br>当てっこ演技ゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">graphic_eq</span></div><div><div class="row__t">短いセリフを、声だけで演技する</div><div class="row__d">「えー」「まじで」みたいなひとことを、気持ちをこめて言う</div></div></div>
@@ -278,7 +279,7 @@ const SLIDES = [
     </div>`,
     note:'『こえだけシアター』は、短いセリフを“声だけ”で演技するゲーム。\n演じる人は、秘密のシチュエーション通りの気持ちでセリフを言います。\nみんなは「どんな気持ちで言ったのか」を①〜⑥から当てる！\n伝わるほど、当てた人も演じた人もうれしい協力型だよ' },
 
-  /* 4 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'お題は「<span class="hl">セリフ1つ</span> ＋ シチュエーション<span class="hl">①〜⑥</span>」',
     body:`<div class="odai-wrap">
       <div class="serifu-card"><div class="lbl">セリフ</div><div class="txt">えー</div><div class="sub">これを声だけで演技する</div></div>
@@ -286,7 +287,7 @@ const SLIDES = [
     </div>`,
     note:'お題カードには「セリフ1つ」と「シチュエーション①〜⑥」が書いてあります。\nたとえばセリフが「えー」なら、シチュエーションは①びっくり、②うれしい、③ねむい…みたいな6つ。\n同じ「えー」でも、気持ちがちがうと言い方が変わるよね。そこがポイント！' },
 
-  /* 5 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'役割は2つ。<span class="ul">演じる人は、やりたい人がやる</span>',
     body:`<div class="cols">
       <div class="panel panel--coral">
@@ -302,7 +303,7 @@ const SLIDES = [
     </div>`,
     note:'役割は2つ。\n演じる人（1人）… 立候補制！やってみたい人が、声だけでセリフを演技する主役。\n当てる人（みんな）… 声をよーく聞いて、①〜⑥から推理する。\n声を出さなくても、当てる側でしっかり活躍できるよ。' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'正解は、<span class="hl">演じる人にだけ</span>見える',
     body:`<div class="screens">
       <div class="mini mini--actor">
@@ -318,7 +319,7 @@ const SLIDES = [
     </div>`,
     note:'正解のシチュエーションは、演じる人の画面にだけこっそり表示されます。\nたとえば「③ねむくてぼんやりしている」なら、ねむーい感じの「えー」を演技する。\nみんなの画面には①〜⑥が並んでいるだけ。声だけが手がかりだよ' },
 
-  /* 7 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'1ラウンドの<span class="hl">流れ</span>',
     body:`<div class="steps">
       <div class="step"><div class="step__n">1</div><div class="step__t">お題カード</div><div class="step__d">セリフとシチュエーション①〜⑥をみんなで見る</div></div>
@@ -329,7 +330,7 @@ const SLIDES = [
     </div>`,
     note:'1ラウンドの流れはこれだけ！\n①お題カードを見る → ②演じる人を選ぶ → ③演技 → ④投票 → ⑤結果発表\nテンポよく何ラウンドもできるよ。' },
 
-  /* 8 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'得点：<span class="hl">伝わるほど、みんなうれしい</span>',
     body:`<div class="pt-demo">
       <div class="pt-card"><div class="pt-card__ic blue-bg"><span class="material-symbols-rounded">check_circle</span></div><div><div class="pt-card__t">当てた人</div><div class="pt-card__d">正解を選べたら</div></div><div class="pt-badge">＋1pt</div></div>
@@ -338,7 +339,7 @@ const SLIDES = [
     </div>`,
     note:'得点はシンプル！\n当てた人 … ＋1pt\n演じた人 … 当てた人の人数ぶんポイントが入る（3人に伝わったら＋3pt！）\nつまり、伝わるほどみんながうれしい協力型。順位づけはしないよ。' },
 
-  /* 9 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 9 */ { noteId:8, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>セリフは、何回言ってもいい？</div><div class="qa__a"><span class="qa__badge a">A</span>もちろんOK！「もう1回聞きたい」のリクエストもありだよ。</div></div>
@@ -347,31 +348,31 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. セリフは何回言ってもいい？→ A. もちろんOK！「もう1回！」のリクエストもあり。\nQ. 声を出したくない→ A. 当てる側で参加してOK。演じるのはやりたい人だけ。\nQ. 演技がむずかしかったら？→ A. むずかしいお題もあるよ、大丈夫！' },
 
-  /* 10 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 10 */ { noteId:9, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクONかチャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 11 */ { noteId:10, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 12 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'ルームに入ってね！',
     note:'それでは、こえだけシアタースタート！\n「ルームに参加する」から、ニックネームとルームコードを入れてね。参加用のリンクから開いたときは、ルームコードが入っているので、ニックネームだけ入れてね。わからなくなったら、いつでも聞いてね' },
 
-  /* 13 */ { type:'divider', accent:'coral', icon:'volunteer_activism', jp:'演じる人選び', en:'casting',
+  /* 13 */ { noteId:12, type:'divider', accent:'coral', icon:'volunteer_activism', jp:'演じる人選び', en:'casting',
     sub:'やってみたい人、いるかな？',
     note:'お題カードが出たよ！\n演じてみたい人は、声かチャットで教えてね\n（だれもいなければ、ランダムで選ぶこともできるよ）' },
 
-  /* 14 */ { type:'divider', accent:'teal', icon:'mic', jp:'演技タイム', en:'acting',
+  /* 14 */ { noteId:13, type:'divider', accent:'teal', icon:'mic', jp:'演技タイム', en:'acting',
     sub:'何回言ってもOK',
     note:'演じる人さん、準備はいい？セリフをどうぞ！\nみんなは声をよーく聞いてね。「もう1回聞きたい！」もありだよ。' },
 
-  /* 15 */ { type:'divider', accent:'blue', icon:'how_to_vote', jp:'投票', en:'voting',
+  /* 15 */ { noteId:14, type:'divider', accent:'blue', icon:'how_to_vote', jp:'投票', en:'voting',
     sub:'①〜⑥のどれだと思う？',
     note:'どのシチュエーションだったと思う？\n自分の画面で①〜⑥から選んで「きめた」を押してね！' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'結果', en:'result',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'結果', en:'result',
     sub:'何人に伝わったかな？',
     note:'結果発表！\n正解はどれだったかな？ 何人に伝わったか、みんなで見てみよう。\nむずかしいお題だったら、それはお題のせい。気にしないでね' },
 ];
@@ -455,7 +456,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'kdt_note_'+i;
+  let cur=0; const KEY=(i)=>'kdt_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'こえだけシアター（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

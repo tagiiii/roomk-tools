@@ -216,6 +216,11 @@
   <div class="pv-lead" id="pvLead"></div>
   <div class="pv-card">
     <h3><span class="material-symbols-rounded">chat</span>Metalife チャット用メッセージ</h3>
+    <details id="pvLegacy" hidden style="margin-bottom:12px;overflow-wrap:anywhere">
+      <summary style="cursor:pointer">以前のノートを確認する</summary>
+      <p>スライドの順番が変わりました。内容を確認して、このページで使うノートを選んでください。</p>
+      <div id="pvCandidates"></div>
+    </details>
     <textarea id="pvNote" spellcheck="false"></textarea>
     <div class="pv-actions">
       <button class="pv-copy" id="pvCopy"><span class="material-symbols-rounded">content_copy</span>チャットにコピー</button>
@@ -251,14 +256,15 @@ const row = (icon, title, desc) => `<div class="row"><div class="row__ic"><span 
 const rows = (...items) => `<div class="rows">${items.map((x) => row(...x)).join('')}</div>`;
 const qa = (...items) => `<div class="qa">${items.map(([q, a]) => `<div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>${q}</div><div class="qa__a"><span class="qa__badge a">A</span>${a}</div></div>`).join('')}</div>`;
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから。\n今の気分や、最近あったことを、ひとことチャットか声で教えてね。\n（好きなものマップの説明は、このあとすぐ）' },
 
-  /* 2 */ { type:'title', note:'今日は『好きなものマップ』。\n好きなジャンルと、その中の好きなものを選んでいくと、自分だけの「好き」の地図ができるよ。できたら、みんなで見せあおう。' },
+  /* 2 */ { noteId:1, type:'title', note:'今日は『好きなものマップ』。\n好きなジャンルと、その中の好きなものを選んでいくと、自分だけの「好き」の地図ができるよ。できたら、みんなで見せあおう。' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
     headline:'選んでいくと、<br>自分の<span class="hl">「好き」の地図</span>ができる',
     body: rows(
       ['touch_app', '選ぶだけで作れる', '動物・ゲーム・食べものなどから、好きなものを選んでいく'],
@@ -267,7 +273,7 @@ const SLIDES = [
     ),
     note:'好きなものマップは、選ぶだけで作れるよ。\n動物・ゲーム・食べものなどのジャンルから好きなものを選ぶと、名前を真ん中にしたマップが広がっていく。\nできたら1人ずつマップを出して、みんなで見せあうよ。点数や順位はないよ。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'1',
     headline:'ルームに入って、<br><span class="ul">それぞれの画面で作る</span>',
     body: rows(
       ['link', 'ホストがリンクを送る', 'ホストが「ルームをつくる」を押して、参加用のリンクをチャットに送る'],
@@ -276,7 +282,7 @@ const SLIDES = [
     ),
     note:'まずルームに入ろう。\nチャットに送ったリンクをひらいて、名前を入れて「参加する」を押してね。ルームコードはもう入っているよ。\nマップは、それぞれの画面で作るよ。端末のない人は、ホストが代わりに作るから声かチャットで教えてね。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
     headline:'マップの<span class="hl">「＋」</span>を押して、<br>好きなジャンルを足す',
     body: rows(
       ['add_circle', '「＋ 好きなジャンルを足す」を押す', '自分の名前から出ている「＋」を押すと、ジャンルの一覧が出る'],
@@ -285,7 +291,7 @@ const SLIDES = [
     ),
     note:'はじまると、自分の名前だけのマップが出るよ。\n名前から出ている「＋ 好きなジャンルを足す」を押すと、ジャンルの一覧が出る。動物、ゲーム、食べものなど12こあるよ。\n好きなジャンルを1つ選んでみよう。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'3',
     headline:'つづけて、<br>その中の<span class="hl">好きなもの</span>を選ぶ',
     body: rows(
       ['check_circle', 'いくつ選んでもいい', '動物なら 犬・猫・ペンギン…。もう一度押すと外れる'],
@@ -294,7 +300,7 @@ const SLIDES = [
     ),
     note:'ジャンルを選ぶと、つづけてその中の好きなものを選べるよ。\nたとえば動物なら、犬、猫、ペンギン。いくつ選んでもいいし、選ばなくてもいい。\n選択肢になければ「自分で書く」で足せるよ。選べたら「マップにもどる」を押そう。' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'4',
     headline:'あとから<span class="ul">足す・消す</span>も、<br>マップを押すだけ',
     body: rows(
       ['add', 'ジャンルの丸い「＋」で足す', 'ジャンルの横の「＋」を押すと、その中身をまた選べる'],
@@ -303,7 +309,7 @@ const SLIDES = [
     ),
     note:'あとから変えたいときも、マップを押すだけだよ。\nジャンルの横の丸い「＋」を押すと、中身を足せる。「×」のついたものを押すと、その場で消える。\nべつのジャンルを足したいときは、「＋ ジャンルを足す」を押してね。' },
 
-  /* 8 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'5',
+  /* 8 */ { noteId:'fixed-7', legacyNotes:[7], type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'5',
     headline:'ホストと<span class="hl">いっしょに作る</span><br>こともできる',
     body: rows(
       ['group', 'ホストも、みんなのマップに足せる・消せる', '声やチャットで教えてくれたものを、ホストが足すこともあるよ'],
@@ -312,7 +318,7 @@ const SLIDES = [
     ),
     note:'ホストが、みんなのマップをいっしょに作ることもできるよ。\n声やチャットで教えてくれたものを、ホストが足したり消したりできる。どちらが押しても、自分の画面にもホストの画面にもすぐ出るよ。\n「マップを完成する」と「見せあいのときにみんなに出す」は、これまでどおり自分で決めてね。' },
 
-  /* 9 */ { type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'6',
+  /* 9 */ { noteId:'fixed-8', legacyNotes:[7,8], type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'6',
     headline:'できたら<br><span class="hl">「マップを完成する」</span>',
     body: rows(
       ['task_alt', '「マップを完成する」を押して待つ', 'みんなができるまで、自分のマップを見ながら待とう'],
@@ -321,7 +327,7 @@ const SLIDES = [
     ),
     note:'マップができたら、下の「マップを完成する」を押してね。\n押したあとでも「選びなおす」で直せるよ。\nみんなに見せたくないときは、「見せあいのときにみんなに出す」を外しておけば、自分のマップは出ないよ。' },
 
-  /* 10 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'7',
+  /* 10 */ { noteId:'fixed-9', legacyNotes:[8,9], type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'7',
     headline:'1人ずつマップを出して、<br><span class="hl">見せあう</span>',
     body: rows(
       ['slideshow', '1人ずつ、マップが大きく出る', 'ホストが「つぎの人」で順番に出していく'],
@@ -330,7 +336,7 @@ const SLIDES = [
     ),
     note:'みんなができたら、見せあいの時間だよ。\n1人ずつマップが大きく出て、その下に「きいてみよう」の質問が出る。\n声でもチャットでもいいよ。話したいことだけ話してね。' },
 
-  /* 11 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 11 */ { noteId:'fixed-10', legacyNotes:[9,10], type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body: qa(
       ['好きなものが、選択肢にないときは？', '「自分で書く」で足せるよ。1つのジャンルに3つまで書ける。'],
@@ -339,19 +345,19 @@ const SLIDES = [
     ),
     note:'よくある質問だよ。\n好きなものが選択肢にないときは、「自分で書く」で足せるよ。\n少ししか選ばなくてもだいじょうぶ。ジャンル1つだけでも完成できる。\nみんなに見せたくないときは、完成のあとの「見せあいのときにみんなに出す」を外してね。' },
 
-  /* 12 */ { type:'divider', accent:'blue', icon:'help', jp:'質問タイム', en:'questions',
+  /* 12 */ { noteId:'fixed-11', legacyNotes:[10,11], type:'divider', accent:'blue', icon:'help', jp:'質問タイム', en:'questions',
     sub:'わからないことはあるかな？',
     note:'ここまでで、わからないことはあるかな？\nチャットでも声でも、なんでも聞いてね。' },
 
-  /* 13 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ マップを作ろう ／', en:'start',
+  /* 13 */ { noteId:'fixed-12', legacyNotes:[11,12], type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ マップを作ろう ／', en:'start',
     sub:'まずは「＋」を押してみよう',
     note:'それでは、好きなものマップをはじめるよ。\nまずは、自分の名前から出ている「＋ 好きなジャンルを足す」を押してみよう。できたら「マップを完成する」を押してね。' },
 
-  /* 14 */ { type:'divider', accent:'coral', icon:'slideshow', jp:'見せあいタイム', en:'show & talk',
+  /* 14 */ { noteId:'fixed-13', legacyNotes:[12,13], type:'divider', accent:'coral', icon:'slideshow', jp:'見せあいタイム', en:'show & talk',
     sub:'1人ずつ、マップを出していくよ',
     note:'見せあいの時間だよ。\n1人ずつマップを出していくね。「きいてみよう」の質問に、声かチャットで答えてみよう。話したいことだけでいいよ。' },
 
-  /* 15 */ { type:'divider', accent:'teal', solid:true, icon:'favorite', jp:'おしまい', en:'thank you',
+  /* 15 */ { noteId:14, legacyNotes:[13], type:'divider', accent:'teal', solid:true, icon:'favorite', jp:'おしまい', en:'thank you',
     sub:'おつかれさま！',
     note:'これでおしまい。\nみんなの「好き」が見られて楽しかったね。おつかれさま。' },
 ];
@@ -435,7 +441,34 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'smm_note_'+i;
+  let cur=0; const KEY=(i)=>'smm_note_'+SLIDES[i].noteId;
+  // 旧番号は複数のページに対応するため、候補としてだけ読み、元の保存内容には書き込まない。
+  function showLegacy(s){
+    const panel=$('pvLegacy'), list=$('pvCandidates');
+    panel.open=false;
+    list.replaceChildren();
+    for(const index of s.legacyNotes||[]){
+      const text=localStorage.getItem('smm_note_'+index);
+      if(text===null) continue;
+      const preview=document.createElement('p');
+      preview.style.whiteSpace='pre-wrap';
+      preview.textContent=text||'（空欄）';
+      const use=document.createElement('button');
+      use.type='button';
+      use.className='pv-reset';
+      use.textContent='以前の'+(index+1)+'枚目のノートを使う';
+      use.onclick=()=>{
+        if(elNote.value!==s.note && elNote.value!==text && !confirm('今のノートを置き換えますか？')) return;
+        try{ localStorage.setItem(KEY(cur),text); }
+        catch{ alert('保存できませんでした。以前のノートは残っています。'); return; }
+        elNote.value=text;
+        panel.open=false;
+        elNote.focus();
+      };
+      list.append(preview,use);
+    }
+    panel.hidden=!list.childElementCount;
+  }
   function label(s){
     if(s.type==='title') return '好きなものマップ（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';
@@ -455,6 +488,7 @@ if(isPresenter){
     elLead.textContent=label(s);
     const saved=localStorage.getItem(KEY(cur));
     elNote.value=(saved!==null)?saved:s.note;
+    showLegacy(s);
     btnCopy.classList.remove('done');
     btnCopy.innerHTML='<span class="material-symbols-rounded">content_copy</span>チャットにコピー';
     elNext.innerHTML=cur<SLIDES.length-1?`次のスライド → <b>${titleOf(SLIDES[cur+1])}</b>`:'<b>最後のスライドです</b>';
@@ -472,7 +506,7 @@ if(isPresenter){
   btnReset.onclick=()=>{ localStorage.removeItem(KEY(cur)); elNote.value=SLIDES[cur].note; };
   function goto(i){ show(i); send({t:'goto',i:cur}); }
   btnPrev.onclick=()=>goto(cur-1); btnNext.onclick=()=>goto(cur+1);
-  document.addEventListener('keydown',(e)=>{ if(e.target===elNote) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
+  document.addEventListener('keydown',(e)=>{ if(e.target===elNote||$('pvLegacy').contains(e.target)) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
   onMsg((m)=>{ if(m.t==='idx'){ elConn.textContent='スライド画面と接続中 ✓'; show(m.i); } });
   show(0); send({t:'hello'}); setTimeout(()=>send({t:'hello'}),400);
 }

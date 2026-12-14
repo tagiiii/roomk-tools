@@ -205,14 +205,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（みんなでランキングの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『みんなでランキング』\n同じお題で一人ずつランキングを作って、ほかの人の1位を予想するゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『みんなでランキング』\n同じお題で一人ずつランキングを作って、ほかの人の1位を予想するゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'同じお題で<span class="hl">ランキング</span>を作って、<br>ほかの人の1位を予想する',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">format_list_numbered</span></div><div><div class="row__t">同じお題で、一人ずつ自分のランキングを作る</div><div class="row__d">好きな順に並べるだけ。正解はないよ</div></div></div>
@@ -221,7 +222,7 @@ const SLIDES = [
     </div>`,
     note:'『みんなでランキング』は、同じお題で一人ずつ自分のランキングを作るゲーム。\n好きな順に並べるだけで、正解はないよ。\nそのあと、ほかの人の「1位」を予想します。同じお題でも順位は人それぞれなので、ちがいを話すのが楽しいところ。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'カードを<span class="hl">好きな順</span>に並べる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">swap_vert</span></div><div><div class="row__t">カードを引っぱるか、上下のボタンで並べ替える</div><div class="row__d">目安は3分。時間が来ても、自動では進まない</div></div></div>
@@ -230,7 +231,7 @@ const SLIDES = [
     </div>`,
     note:'お題が出たら、カードを好きな順に並べてね。カードを引っぱるか、上下のボタンで動かせるよ。\n同じ順位にしたいときは「上とタイ」、順位に入れたくないものは「ランク外」にできます。\n決まったら「このランキングで提出」を押してね。' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'一人ずつ、<span class="hl">その人の1位</span>を予想する',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">person_search</span></div><div><div class="row__t">提出した人を、一人ずつ順番に取り上げる</div><div class="row__d">その人以外のみんなが、1位を予想する</div></div></div>
@@ -239,7 +240,7 @@ const SLIDES = [
     </div>`,
     note:'次は予想タイム。ランキングを提出した人を、一人ずつ順番に取り上げるよ。\nその人以外のみんなは、「これが1位かな」と思うカードを選んでね。予想しなくてもOK。\nホストが「結果を公開」を押すと、その人のランキングとみんなの予想が出ます。予想が当たると1ポイント。ランキングの中身に点はつかないよ。' },
 
-  /* 6 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 6 */ { noteId:5, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ランキングを出したくないときは？</div><div class="qa__a"><span class="qa__badge a">A</span>出さなくてOK。予想だけ参加することもできるよ。</div></div>
@@ -247,27 +248,27 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. ランキングを出したくないときは？→ A. 出さなくてOK。予想だけ参加することもできるよ。\nQ. 1位が2つあるときは？→ A. 「上とタイ」で同じ順位にできる。予想は、どちらを選んでも当たり。' },
 
-  /* 7 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 7 */ { noteId:6, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 8 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:'let\'s check',
+  /* 8 */ { noteId:7, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:'let\'s check',
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 9 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 9 */ { noteId:8, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'リンクをひらいて、名前を入れよう',
     note:'それでは、みんなでランキングスタート！\nこのあと送るリンクをひらいて、名前を入れて「参加する」を押してね。\nわからなくなったら、いつでも聞いてね' },
 
-  /* 10 */ { type:'divider', accent:'coral', icon:'format_list_numbered', jp:'ランキングタイム', en:'ranking',
+  /* 10 */ { noteId:9, type:'divider', accent:'coral', icon:'format_list_numbered', jp:'ランキングタイム', en:'ranking',
     sub:'好きな順に、並べてみよう',
     note:'ランキングタイム！\nお題のカードを、自分の好きな順に並べてね。\n決まったら「このランキングで提出」を押してね。' },
 
-  /* 11 */ { type:'divider', accent:'blue', icon:'person_search', jp:'予想タイム', en:'guess',
+  /* 11 */ { noteId:10, type:'divider', accent:'blue', icon:'person_search', jp:'予想タイム', en:'guess',
     sub:'あの人の1位は、どれかな？',
     note:'予想タイム！\n画面に出ている人の1位は、どれだと思う？\n「これかな」と思うカードを選んでね。' },
 
-  /* 12 */ { type:'divider', accent:'teal', solid:true, icon:'forum', jp:'ふりかえり', en:'look back',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', solid:true, icon:'forum', jp:'ふりかえり', en:'look back',
     sub:'いちばん意外だった順位は？',
     note:'おつかれさま！\n「えっ、それが1位なんだ」と思ったものはあったかな？\nひとことずつ、チャットか声で教えてね' },
 ];
@@ -351,7 +352,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'mnr_note_'+i;
+  let cur=0; const KEY=(i)=>'mnr_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'みんなでランキング（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

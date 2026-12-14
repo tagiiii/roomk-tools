@@ -221,14 +221,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（ワードウルフの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『ワードウルフ』\nみんなに「お題」が配られるんだけど、ひとりだけ違うお題の人＝ウルフがまざってる。\n話しているうちに、ウルフがだれかを探し出す会話ゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『ワードウルフ』\nみんなに「お題」が配られるんだけど、ひとりだけ違うお題の人＝ウルフがまざってる。\n話しているうちに、ウルフがだれかを探し出す会話ゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'purple', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'purple', section:'ゲームについて', sectionEn:'summary',
     headline:'話しているうちに、<br>「<span class="hl">お題がちがう人</span>」を探すゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">style</span></div><div><div class="row__t">みんなに「お題」が配られる</div><div class="row__d">でも、ひとりだけ違うお題の人＝ウルフがまざってる</div></div></div>
@@ -237,7 +238,7 @@ const SLIDES = [
     </div>`,
     note:'『ワードウルフ』は、話しているうちに「お題がちがう人」を探すゲーム。\nみんなにお題が配られるけど、ひとりだけ違うお題の人＝ウルフがまざってます。\n「あれ？ なんか話がかみあわないぞ…？」が手がかり。知識はいらない、話して聞くだけでOKだよ！' },
 
-  /* 4 */ { type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'お題は<span class="hl">にてるけど、ちょっとちがう</span>。<br>自分がどっちかは分からない！',
     body:`<div class="pair-wrap">
       <div class="pair-cols">
@@ -256,7 +257,7 @@ const SLIDES = [
     </div>`,
     note:'お題は、こんなふうに配られます。\n例えば、みんなが「りんご」で、ひとりだけ「みかん」。にてるけど、ちょっとちがうお題です\nそして大事なポイント：見えるのは自分のお題だけ。自分が市民（多数派）なのかウルフなのかは、だれにも分からないよ！' },
 
-  /* 5 */ { type:'content', accent:'navy', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'navy', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'流れは<span class="hl">4ステップ</span>',
     body:`<div class="flow">
       <div class="flow-step"><span class="flow-num">1</span><div class="flow-ic"><span class="material-symbols-rounded">touch_app</span></div><div class="flow-t">お題確認</div><div class="flow-d">カードをタップして<br>自分だけこっそり見る</div></div>
@@ -269,7 +270,7 @@ const SLIDES = [
     </div>`,
     note:'ゲームの流れは4ステップ！\n①お題確認…カードをタップして、自分だけこっそり見る\n②話し合い…お題について話す（タイマー付き）\n③とうひょう…ウルフだと思う人に1票\n④けっか…ウルフの正体とお題が公開！' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'話し合いのコツ：<br>お題は<span class="ul">そのまま言わない</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">speaker_notes_off</span></div><div><div class="row__t">お題のことばは、そのまま言わない</div><div class="row__d">「あまくておいしいよね」「最近見た？」みたいに、まわりから話す</div></div></div>
@@ -278,7 +279,7 @@ const SLIDES = [
     </div>`,
     note:'話し合いのコツだよ\n・お題のことばは、そのまま言わない！「あまくておいしいよね」みたいに、まわりから話そう\n・人の話をよく聞いて「あれ？」を探す。質問するのも作戦\n・「自分がウルフかも…」と思ったら、あわてず話を合わせてごまかそう' },
 
-  /* 7 */ { type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'とうひょうで<span class="hl">ウルフを当てられたら</span><br>市民の勝ち！',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">how_to_vote</span></div><div><div class="row__t">ウルフだと思う人に1票（自分以外）</div><div class="row__d">ウルフも、市民のふりをして投票するよ</div></div></div>
@@ -287,7 +288,7 @@ const SLIDES = [
     </div>`,
     note:'とうひょうと勝敗のルール！\nウルフだと思う人に1票（自分には入れられないよ。ウルフも市民のふりをして投票します）\nいちばん票を集めた人がウルフだったら → 市民の勝ち！\n同票で決まらなかったり、ウルフじゃない人が最多だったら → ウルフの勝ち！' },
 
-  /* 8 */ { type:'content', accent:'navy', section:'Q&A', sectionEn:'question & answer',
+  /* 8 */ { noteId:7, type:'content', accent:'navy', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある<ruby>質問<rt>しつもん</rt></ruby>',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>話しているうちに「自分がウルフだ」と気づいたら？</div><div class="qa__a"><span class="qa__badge a">A</span>バレないように市民のふりをして話を合わせよう。最後まで気づかれなければウルフの勝ち！</div></div>
@@ -296,35 +297,35 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 自分がウルフだと気づいたら？→ A. バレないように話を合わせよう。最後まで気づかれなければウルフの勝ち！\nQ. お題をそのまま言っていい？→ A. NG！感想や質問でまわりからさぐろう。\nQ. 何を話せばいいか分からない→ A. 「好き？」「最後にふれたのはいつ？」みたいな、かんたんな質問でOK！' },
 
-  /* 9 */ { type:'divider', accent:'navy', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 9 */ { noteId:8, type:'divider', accent:'navy', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 10 */ { type:'divider', accent:'teal', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 10 */ { noteId:9, type:'divider', accent:'teal', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'purple', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 11 */ { noteId:10, type:'divider', accent:'purple', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずはルームに集まろう！',
     note:'それでは、ワードウルフスタート！\nまずはルームに集まるところから。わからなくなったら、いつでも聞いてね' },
 
-  /* 12 */ { type:'divider', accent:'navy', icon:'login', jp:'ルームに参加', en:'join room',
+  /* 12 */ { noteId:11, type:'divider', accent:'navy', icon:'login', jp:'ルームに参加', en:'join room',
     sub:'ニックネームとルームコードを入力',
     note:'今からリンクとルームコードを送るよ。\n「ルームに参加する」から、ニックネーム（8文字以内）とルームコード（6文字）を入力してね！\n参加用のリンクで送ったときは、リンクをひらくとルームコードが入っているので、ニックネームだけ入れてね。' },
 
-  /* 13 */ { type:'divider', accent:'purple', icon:'touch_app', jp:'お題確認', en:'check your word',
+  /* 13 */ { noteId:12, type:'divider', accent:'purple', icon:'touch_app', jp:'お題確認', en:'check your word',
     sub:'カードをタップ → 「確認した！」',
     note:'カードをタップして、自分のお題をこっそり確認しよう。\n見たら「確認した！」ボタンを押してね。全員そろったら話し合いを始めるよ' },
 
-  /* 14 */ { type:'divider', accent:'teal', icon:'forum', jp:'話し合いタイム', en:'discussion',
+  /* 14 */ { noteId:13, type:'divider', accent:'teal', icon:'forum', jp:'話し合いタイム', en:'discussion',
     sub:'お題はそのまま言わないでね',
     note:'話し合いスタート！お題のことばは、そのまま言わないでね。\n感想や質問で話しながら、「あれ？」と思う人を探そう' },
 
-  /* 15 */ { type:'divider', accent:'navy', icon:'how_to_vote', jp:'とうひょう', en:'vote',
+  /* 15 */ { noteId:14, type:'divider', accent:'navy', icon:'how_to_vote', jp:'とうひょう', en:'vote',
     sub:'ウルフだと思う人はだれ？',
     note:'とうひょうタイム！\nウルフだと思う人をひとり選んで、票を入れてね。全員が投票したら、けっか発表だよ。' },
 
-  /* 16 */ { type:'divider', accent:'purple', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 16 */ { noteId:15, type:'divider', accent:'purple', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'ウルフはだれだった？',
     note:'けっか発表！\nウルフはだれだったかな？ お題も公開されるよ。\nもう一回やりたい人は「もう一度」で続けられます。最後にひとことずつ、ふりかえってみよう。' },
 ];
@@ -408,7 +409,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'wwf_note_'+i;
+  let cur=0; const KEY=(i)=>'wwf_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'ワードウルフ（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

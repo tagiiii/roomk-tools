@@ -247,14 +247,15 @@ function board(showColor){
   }).join('')+'</div>';
 }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（ことば探偵の説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『ことば探偵』\nヒント役が出す“ひとつの言葉”をたよりに、チームで相談しながら、自分たちの味方カードを当てていく連想ゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『ことば探偵』\nヒント役が出す“ひとつの言葉”をたよりに、チームで相談しながら、自分たちの味方カードを当てていく連想ゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'ヒントの<span class="hl">ことば</span>から、<br>味方のカードを当てる<ruby>連想<rt>れんそう</rt></ruby>ゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">groups</span></div><div><div class="row__t">赤チーム と 青チームで対戦</div><div class="row__d">2チームに分かれて、どちらが早く味方を見つけられるか競うよ</div></div></div>
@@ -263,7 +264,7 @@ const SLIDES = [
     </div>`,
     note:'『ことば探偵』は、赤チームと青チームに分かれてあそぶ連想ゲーム。\nヒント役の“ひとつの言葉”から、どのカードが味方かをチームで推理します。\n語彙力より、“どう連想したかを言葉にする・相手の考えを聞く”のが楽しいゲームだよ。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'2チームに分かれて、<ruby>役割<rt>やくわり</rt></ruby>は2つ',
     body:`<div class="cols">
       <div class="panel panel--red">
@@ -279,7 +280,7 @@ const SLIDES = [
     </div>`,
     note:'チームは赤と青の2つ。それぞれに役割が2つあります。\nヒント役（各チーム1人）… どのカードが味方かを知っていて、ヒントを出す人。\n探す役（各チーム1人以上）… ヒントをもとに相談して、カードを選ぶ人。' },
 
-  /* 5 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'25枚のことばカード。<br><span class="ul">色が分かるのはヒント役だけ</span>',
     body:`<div class="board-wrap">${board(true)}
       <div class="board-legend">
@@ -292,7 +293,7 @@ const SLIDES = [
     </div>`,
     note:'場には、ことばが書かれたカードが5×5＝25枚ならびます。\nどのカードが「味方／相手／関係ない／トラップ」かは、ヒント役だけが色で分かります。\n探す役には、ただのことばに見えるよ。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'ヒントは「<span class="hl">ことば1つ ＋ 数字</span>」',
     body:`<div class="hint-demo">
       <div class="hint-card"><div class="word">くだもの</div><div class="num">2</div></div>
@@ -301,7 +302,7 @@ const SLIDES = [
     </div>`,
     note:'ヒント役が出せるのは『ことば1つ ＋ 数字』だけ。\n例：「くだもの・2」＝“くだものに関係する味方カードが2枚あるよ”という意味。\n数字は、そのターンに探す役が選べる最大のまい数になります。' },
 
-  /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'探す役は<ruby>相談<rt>そうだん</rt></ruby>して選ぶ。<br>当たれば続く、ちがえば<span class="hl">交代</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">forum</span></div><div><div class="row__t">まずは相談</div><div class="row__d">「このヒントなら、どれが味方かな？」をチームで話し合う</div></div></div>
@@ -310,7 +311,7 @@ const SLIDES = [
     </div>`,
     note:'探す役は、ヒントから「どれが味方かな？」をチームで相談して選びます。\n味方カードなら、続けてもう1枚えらべる（数字のぶんまで）。\n関係ないカードや相手のカードを選ぶと、そこで相手チームの番に交代。自信がなければパスもOK！' },
 
-  /* 8 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'カードは4種類。<br><span class="hl">トラップを選ぶと即まけ！</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic teal-bg" style="color:#fff;background:#3C78D8"><span class="material-symbols-rounded">verified</span></div><div><div class="row__t">味方カード → 先に全部見つけたチームの勝ち！</div><div class="row__d">これが目標。チームの色のカードを集めよう</div></div></div>
@@ -319,7 +320,7 @@ const SLIDES = [
     </div>`,
     note:'カードは4種類。\n味方カード…全部先に見つけたチームが勝ち！\n関係ないカード／相手カード…選ぶと番が交代。\nトラップカード…これを選んだら、そのチームは即まけ。1枚だけまぎれてるよ、気をつけて！' },
 
-  /* 9 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 9 */ { noteId:8, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある<ruby>質問<rt>しつもん</rt></ruby>',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ヒントは、長く説明してもいい？</div><div class="qa__a"><span class="qa__badge a">A</span>ことば1つだけだよ。文や長い説明はNG！</div></div>
@@ -328,31 +329,31 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. ヒントは長くてもいい？→ A. ことば1つだけ。文章はNG！\nQ. カードの言葉そのものを言っていい？→ A. それはNG。ちがう言葉で連想してね。\nQ. 自信がないとき→ A. むりせずパスもOK。相手チームの番になります。' },
 
-  /* 10 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 10 */ { noteId:9, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 11 */ { noteId:10, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 12 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずはチーム分けから！',
     note:'それでは、ことば探偵スタート！\nまずはチーム分けと役割決めから。わからなくなったら、いつでも聞いてね' },
 
-  /* 13 */ { type:'divider', accent:'teal', icon:'groups', jp:'チーム発表', en:'teams',
+  /* 13 */ { noteId:12, type:'divider', accent:'teal', icon:'groups', jp:'チーム発表', en:'teams',
     sub:'自分の色と役割をチェック',
     note:'チームと役割を発表するよ。\n自分の色（赤／青）と、役割（ヒント役／探す役）をたしかめてね！' },
 
-  /* 14 */ { type:'divider', accent:'coral', icon:'record_voice_over', jp:'ヒントタイム', en:'hint',
+  /* 14 */ { noteId:13, type:'divider', accent:'coral', icon:'record_voice_over', jp:'ヒントタイム', en:'hint',
     sub:'ことば1つ＋数字',
     note:'ヒント役さん、味方カードを見て『ことば1つ＋数字』のヒントを考えよう。\n決まったら、ヒントと枚数を入れて「ヒント送信」を押してね！' },
 
-  /* 15 */ { type:'divider', accent:'blue', icon:'forum', jp:'相談タイム', en:'discussion',
+  /* 15 */ { noteId:14, type:'divider', accent:'blue', icon:'forum', jp:'相談タイム', en:'discussion',
     sub:'どれが味方かな？',
     note:'探す役さんは、ヒントからどれが味方かをチームで相談！\n意見を出し合って、選ぶカードを決めよう。' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nどっちのチームが先に味方を全部見つけられたかな？ 最後にひとことずつ、ふりかえってみよう。' },
 ];
@@ -436,7 +437,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'ktt_note_'+i;
+  let cur=0; const KEY=(i)=>'ktt_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'ことば探偵（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

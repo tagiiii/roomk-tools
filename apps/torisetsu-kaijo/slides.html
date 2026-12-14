@@ -276,14 +276,15 @@ const piece = (art, name, cue, wide) => `<div class="item${wide ? ' item--wide' 
 const CORD = { colors: ['y', 'k', 'r', 'b', 'w'], dest: [2, 0, 4, 1, 3] };
 const glyphBox = (g) => `<span class="glyph">${A.glyph(g)}</span>`;
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（とりせつ解除班の説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日は『とりせつ解除班』。\n1人だけが爆弾を見て、ほかの人は説明書を読む、協力のゲームだよ。\n声で伝え合って、時間のうちに爆弾を止めよう。' },
+  /* 2 */ { noteId:1, type:'title', note:'今日は『とりせつ解除班』。\n1人だけが爆弾を見て、ほかの人は説明書を読む、協力のゲームだよ。\n声で伝え合って、時間のうちに爆弾を止めよう。' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
     headline:'<span class="hl">見る人</span>と<span class="hl">読む人</span>に分かれて、<br>爆弾を止めよう',
     body: rows(
       ['visibility', '爆弾を見られるのは、1人だけ', 'その人が「解除する人」。爆弾には、しかけがいくつも付いている'],
@@ -292,7 +293,7 @@ const SLIDES = [
     ),
     note:'『とりせつ解除班』は、みんなで協力して爆弾を止めるゲームだよ。\n爆弾を見られるのは、1人だけ。その人が「解除する人」。\nほかの人は、説明書を読む人。しかけの止め方は、説明書にだけ書いてあるよ。\nだから、解除する人は見えているものを声で伝えて、読む人は止め方を声で伝える。\n時間が0になるか、3回まちがえると爆発するよ。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'役わり', sectionEn:'roles',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'役わり', sectionEn:'roles',
     headline:'<span class="hl">解除する人</span>は1人。1回ごとに交代する',
     body:`<div class="cols">
       <div class="panel panel--red">
@@ -310,7 +311,7 @@ const SLIDES = [
     </div>`,
     note:'役わりは2つ。\n「解除する人」は1人だけ。自分の画面にだけ爆弾が出るよ。しかけの様子を声で伝えて、聞いたとおりに操作する。\nほかの人は「説明書を読む人」。自分の画面に説明書が出るよ。しかけの様子を聞いて、合う行をさがして、止め方を伝える。\n解除する人は、1回ごとに交代するよ。画面の上に、自分の役わりが出ているから見てね。' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'1',
+  /* 5 */ { noteId:4, type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'1',
     headline:'解除する人: 爆弾を<span class="hl">回して</span>、よく見よう',
     body: rows(
       ['3d_rotation', 'ドラッグか、やじるしのボタンで回す', '表と裏に、しかけが付いている'],
@@ -319,7 +320,7 @@ const SLIDES = [
     ),
     note:'解除する人は、まず爆弾を回してみよう。\nドラッグか、やじるしのボタンで回せるよ。表と裏に、しかけが付いている。\nしかけを押すと、近くで見られる。操作は、近くで見ているときにするよ。「もどる」で全体にもどる。\nそれから、本体に手がかりが4つあるよ。左の側面のシールの色、右の側面の番号、上のねじの数、底のふたの中の印。\n読む人に聞かれたら、回して探してね。' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
+  /* 6 */ { noteId:5, type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
     headline:'しかけは<span class="hl">4種類</span>。爆弾は毎回変わる',
     body:`<div class="demo-row">
       ${piece(A.cord(CORD, [], E.NUMS, E.LETTERS), 'コード', '1本だけ切る', true)}
@@ -329,7 +330,7 @@ const SLIDES = [
     </div><p class="demo-cap">どれも、止め方は説明書にだけ書いてある</p>`,
     note:'しかけは4種類あるよ。\n「コード」は、5本のうち1本だけ切る。\n「記号スイッチ」は、4つのスイッチを上か下にする。\n「ダイヤル」は、決まった数字に合わせる。\n「やじるし」は、やじるしのボタンを4回、決まった順に押す。\nどれが付いているか、どこに付いているかは、毎回変わるよ。止め方は、説明書にだけ書いてある。' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'3',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'3',
     headline:'見えたものを、<span class="hl">言葉</span>で伝えよう',
     body:`<div class="demo"><div class="glyphs glyphs--big">${[0, 3, 5].map(glyphBox).join('')}</div><div class="demo__side">${rows(
       ['help', '記号には、名前がない', '「うずまきに点」「山が2つ」のように、形を言葉にする'],
@@ -338,7 +339,7 @@ const SLIDES = [
     )}</div></div>`,
     note:'このゲームでいちばん大事なのは、見えたものを言葉で伝えること。\nたとえば、記号には名前がないよ。「うずまきに点がある」「山が2つ」みたいに、形を言葉にしてみよう。\n色や数、ならび方も伝えてね。「左から赤、青、青のランプ」とか。\nわからなかったら、聞き返してだいじょうぶ。読む人から「シールは何色？」と聞いてもいいよ。' },
 
-  /* 8 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'4',
+  /* 8 */ { noteId:7, type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'4',
     headline:'読む人: 説明書から、<span class="hl">合う行</span>をさがす',
     body: rows(
       ['tab', '上の札で、ページを切りかえる', '「コード」「ダイヤル」など、しかけごとにページがある'],
@@ -347,7 +348,7 @@ const SLIDES = [
     ),
     note:'読む人は、説明書から合う行をさがすよ。\n上の札でページを切りかえる。「コード」「ダイヤル」みたいに、しかけごとにページがあるよ。\n解除する人から聞いた様子に合う行を見つけて、止め方を伝えてね。\n読む人が2人以上のときは、ページを分けて持っているよ。自分が持っていないページもある。「そのページ、だれが持ってる？」と声をかけ合おう。' },
 
-  /* 9 */ { type:'content', accent:'teal', section:'気をつけること', sectionEn:'watch out',
+  /* 9 */ { noteId:8, type:'content', accent:'teal', section:'気をつけること', sectionEn:'watch out',
     headline:'まちがい<span class="hl">3回</span>か、時間が<span class="hl">0</span>で爆発',
     body: rows(
       ['timer', '時間は、はじめる前にホストが決める', 'ふつうは4分か5分。2分〜10分にもできる'],
@@ -356,7 +357,7 @@ const SLIDES = [
     ) + '<p class="demo-cap">爆発しても、すぐにもう一回できる。あわてたときほど、ゆっくり伝えよう</p>',
     note:'気をつけることだよ。\n時間は、はじめる前にホストが決めるよ。ふつうは4分か5分。2分から10分にもできる。のこり時間は、画面の上に出ているよ。\nまちがえると、ランプが1つ点く。そのたびに、時間のへりかたが速くなるよ。\n3回まちがえるか、時間が0になると、爆発する。\nそれから、ときどき導火線に火がつくよ。20秒のうちに、正しいつまみを押してね。止め方は、説明書の「導火線」のページにあるよ。\n爆発しても、すぐにもう一回できる。あわてたときほど、ゆっくり伝えよう。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'声を出さないとき', sectionEn:'without voice',
+  /* 10 */ { noteId:9, type:'content', accent:'blue', section:'声を出さないとき', sectionEn:'without voice',
     headline:'<span class="hl">ボタン</span>でも伝えられる',
     body:`<div class="says">${['もう一回言って', 'ちょっと待って', 'わかった', '見つけた', 'シールは何色？'].map((t) => `<span class="say">${t}</span>`).join('')}</div>${rows(
       ['chat_bubble', '「ひとこと」のボタンを押すと、みんなの画面に出る', 'ひとり5秒に1回まで。読む人には、解除する人に聞くボタンもある'],
@@ -365,7 +366,7 @@ const SLIDES = [
     )}`,
     note:'声を出さないときは、ボタンでも伝えられるよ。\n画面の下の「ひとこと」に、「もう一回言って」「ちょっと待って」「わかった」「そのページ持ってるよ」などのボタンがある。押すと、みんなの画面に出るよ。\n説明書を読む人は、行の右のボタンを押すと、その行をみんなの画面に出せる。読み上げなくても、止め方を伝えられるよ。「シールは何色？」みたいに、解除する人に聞くボタンもある。\n解除する人は、しかけを近くで見ているときに「みんなに見せる」を押すと、その絵がみんなの画面に20秒出るよ。言葉にしにくいときに使ってね。' },
 
-  /* 11 */ { type:'content', accent:'coral', section:'おわり', sectionEn:'finish',
+  /* 11 */ { noteId:10, type:'content', accent:'coral', section:'おわり', sectionEn:'finish',
     headline:'しかけを全部止めたら、<span class="hl">解除成功</span>',
     body: rows(
       ['verified', '全部のしかけを解除できたら、成功', 'のこり時間と、まちがいの数が出る'],
@@ -374,7 +375,7 @@ const SLIDES = [
     ),
     note:'しかけを全部止めたら、解除成功！ のこり時間と、まちがいの数が出るよ。\nホストが「もう一回」を押すと、次の爆弾になる。解除する人は、次の人に交代するよ。\n解除する人になりたくないときは、待合室で「解除する人にならない（説明書を読むだけ）」に印を付けてね。' },
 
-  /* 12 */ { type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
+  /* 12 */ { noteId:11, type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       ${qa('説明書を、解除する人に見せてもいい？', '見せないで、言葉で伝えよう。爆弾の画面も、ほかの人には見せないよ。')}
@@ -383,23 +384,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 説明書を、解除する人に見せてもいい？→ A. 見せないで、言葉で伝えよう。爆弾の画面も、ほかの人には見せないよ。\nQ. とちゅうから入ったら？→ A. その回は見る番。ホストが「もう一回」を押すと、役わりがもらえるよ。\nQ. 自分の端末がない人は？→ A. みんなの画面の、のこり時間を見ながら、声でいっしょに考えてね。' },
 
-  /* 13 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 13 */ { noteId:12, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 14 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 14 */ { noteId:13, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 15 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 15 */ { noteId:14, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずは、ルームに入ろう',
     note:'それでは、とりせつ解除班 スタート！\n「ルームに参加する」を押して、名前とルームコードを入れてね。\nチャットのリンクから開いた人は、名前だけ入れればOKだよ。' },
 
-  /* 16 */ { type:'divider', accent:'coral', icon:'record_voice_over', jp:'伝えて、止めよう', en:'talk and defuse',
+  /* 16 */ { noteId:15, type:'divider', accent:'coral', icon:'record_voice_over', jp:'伝えて、止めよう', en:'talk and defuse',
     sub:'画面の上の、自分の役わりを見てね',
     note:'はじまったよ。\nまずは、画面の上を見てね。「解除する人」か「説明書を読む人」か、出ているよ。\n解除する人は、爆弾を回して、見えたものを伝えてね。読む人は、説明書をひらいて待とう。' },
 
-  /* 17 */ { type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'おしまい', en:'finish',
+  /* 17 */ { noteId:16, type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'おしまい', en:'finish',
     sub:'おつかれさま！',
     note:'おしまい！ おつかれさま。\nどのしかけが、伝えるのがむずかしかった？ うまく伝わった言い方はあった？\nさいごに、ひとことずつ感想を教えてね。' },
 ];
@@ -483,7 +484,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'tkj_note_'+i;
+  let cur=0; const KEY=(i)=>'tkj_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'とりせつ解除班（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

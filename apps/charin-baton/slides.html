@@ -243,14 +243,15 @@ function legend(){
 }
 const SAMPLE = [[100,38,30,-12],[50,92,24,18],[10,64,62,-6],[10,116,60,24]];
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（ちゃりんバトンの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは「ちゃりんバトン」\nならんだ小銭がぜんぶでいくらかを答えて、正解したら次の人にバトンを渡す対決だよ。2人から6人まで遊べるよ！ ひとりでも遊べるよ。' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは「ちゃりんバトン」\nならんだ小銭がぜんぶでいくらかを答えて、正解したら次の人にバトンを渡す対決だよ。2人から6人まで遊べるよ！ ひとりでも遊べるよ。' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'小銭を数えて、<br><span class="hl">正解したらバトンを渡そう</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">toll</span></div><div><div class="row__t">ならんだ小銭が、ぜんぶでいくらかを答える</div><div class="row__d">自分の番に、金額を入れて「こたえる」</div></div></div>
@@ -259,7 +260,7 @@ const SLIDES = [
     </div>`,
     note:'ちゃりんバトンは、ならんだ小銭がぜんぶでいくらかを答えるゲーム。\n正解すると次の人の番になって、番がバトンみたいに順番にまわっていくよ。\n自分の番の間だけ自分の時計が減っていって、0になった人から「ここまで」。最後まで残った人の勝ち！' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'小銭は<span class="hl">6種類</span>。ぜんぶでいくら？',
     body:`<div class="side">
       <div class="trayfig">${tray(SAMPLE, 470)}<div class="band">正解！ 170円<small>100円玉 1枚・50円玉 1枚・10円玉 2枚</small></div></div>
@@ -267,7 +268,7 @@ const SLIDES = [
     </div>`,
     note:'小銭は、1円・5円・10円・50円・100円・500円の6種類。小銭には金額の数字が書いてあるよ。\nたとえば、100円玉1枚、50円玉1枚、10円玉2枚なら、ぜんぶで170円。\n正解すると、こんなふうに金額と、何円玉が何枚だったかが出るよ。' },
 
-  /* 5 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'金額を入れて「<span class="hl">こたえる</span>」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">dialpad</span></div><div><div class="row__t">数字を入れて「こたえる」</div><div class="row__d">パソコンはキーボードの数字キーと Enter、スマホは画面の数字のボタン</div></div></div>
@@ -276,7 +277,7 @@ const SLIDES = [
     </div>`,
     note:'自分の番になったら、金額を数字で入れて「こたえる」を押すよ。パソコンならキーボードの数字キーと Enter、スマホなら画面の数字のボタンで入れられる。\nまちがえても、何回でも答えなおせるよ。\nわからないときは「パス」。3秒待つと次の小銭が出るよ。ただし、その間も自分の時計は減るよ。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'小銭は<span class="ul">2枚から</span>、<br>だんだん増えていく',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">counter_3</span></div><div><div class="row__t">3・2・1 のあとに、はじまる</div><div class="row__d">はじまるまでは、小銭はかくれているよ</div></div></div>
@@ -285,7 +286,7 @@ const SLIDES = [
     </div>`,
     note:'はじまるときは、3・2・1 のカウントダウンがあるよ。それまでは小銭はかくれているよ。\n小銭ははじめ2枚。正解するごとに、だんだん増えていくよ。\n正解の金額が出ている間は、みんなの時計が止まるので、どんな小銭だったか、ゆっくり見てね。' },
 
-  /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'時計が<span class="hl">0</span>になったらおしまい',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">hourglass_empty</span></div><div><div class="row__t">自分の時計が0になったら「ここまで」</div><div class="row__d">残りが10秒を切ると、名前の札が赤くなるよ。ここまでの人も、最後まで見ていてね</div></div></div>
@@ -294,7 +295,7 @@ const SLIDES = [
     </div>`,
     note:'自分の時計が0になったら「ここまで」。残りが10秒を切ると、名前の札が赤くなるよ。ここまでの人も、最後まで見ていてね。\n最後まで残った人の勝ち。2人のときは、時計が0になった人の負けだよ。\nひとりのときは、時計が0になったらおしまい。正解した数が、その回の点数になるよ。\nこの対決で出た小銭は、あとから押すと大きく出て、何円玉が何枚だったかを見られるよ。' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'いろいろな遊びかた', sectionEn:'ways to play',
+  /* 8 */ { noteId:7, type:'content', accent:'blue', section:'いろいろな遊びかた', sectionEn:'ways to play',
     headline:'1台の画面でも、<br>時間なしでも遊べるよ',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">tv</span></div><div><div class="row__t">「1台の画面であそぶ」</div><div class="row__d">金額を声かチャットで伝えると、画面を動かす人が入れてくれる</div></div></div>
@@ -303,7 +304,7 @@ const SLIDES = [
     </div>`,
     note:'1台の画面でみんなで遊ぶときは、金額を声かチャットで教えてね。画面を動かす人が入れてくれるよ。\n時間を気にせず数えたいときは「いっしょに数える（時間なし）」。時計も勝ち負けもないよ。\n持ち時間と小銭の種類は、みんな同じ。ホストが待合室で決めるよ。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'はじめかた', sectionEn:'how to join',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'はじめかた', sectionEn:'how to join',
     headline:'名前 → ルームコード →<br>「参加する」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">名前、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -312,7 +313,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、名前、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクから開いたときは、ルームコードは入っているので名前だけ入れてね。スマホやタブレットの人は、QR コードを読み取ってもOK。\n参加した人みんなで対戦するよ（1人から6人。1人なら、ひとりで数えるよ）。参加した順に答えるよ。見るだけの人は「みんなにみせる画面」で見られるよ。' },
 
-  /* 10 */ { type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
+  /* 10 */ { noteId:9, type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ほかの人の番のときは？</div><div class="qa__a"><span class="qa__badge a">A</span>金額は入れられないよ。同じ小銭が見えるので、いっしょに数えてみてね。</div></div>
@@ -321,19 +322,19 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. ほかの人の番のときは？→ A. 金額は入れられないよ。同じ小銭が見えるので、いっしょに数えてみてね。\nQ. まちがえたら、時計は止まる？→ A. 止まらないよ。何回でも答えなおせるよ。\nQ. 時間がたりないときは？→ A. ホストに伝えてね。持ち時間を長くしたり、小銭の種類を少なくしたりできるよ。' },
 
-  /* 11 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 11 */ { noteId:10, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 12 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 12 */ { noteId:11, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'対戦してみたい人〜？\n「①対戦したい」「②見ていたい」「③その他」を、チャットで教えてね！' },
 
-  /* 13 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 13 */ { noteId:12, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'3・2・1 ではじまるよ！',
     note:'それでは、ちゃりんバトンスタート！\nルームに入る人は、まずはルームに参加してね。3・2・1 のあと、はじまるよ。わからなくなったら、いつでも聞いてね' },
 
-  /* 14 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 14 */ { noteId:13, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nおつかれさま。最後にひとことずつ、ふりかえってみよう。' },
 ];
@@ -417,7 +418,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'cbs_note_'+i;
+  let cur=0; const KEY=(i)=>'cbs_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'ちゃりんバトン（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

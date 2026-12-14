@@ -199,6 +199,11 @@
   <div class="pv-lead" id="pvLead"></div>
   <div class="pv-card">
     <h3><span class="material-symbols-rounded">chat</span>Metalife チャット用メッセージ</h3>
+    <details id="pvLegacy" hidden style="margin-bottom:12px;overflow-wrap:anywhere">
+      <summary style="cursor:pointer">以前のノートを確認する</summary>
+      <p>スライドの順番が変わりました。内容を確認して、このページで使うノートを選んでください。</p>
+      <div id="pvCandidates"></div>
+    </details>
     <textarea id="pvNote" spellcheck="false"></textarea>
     <div class="pv-actions">
       <button class="pv-copy" id="pvCopy"><span class="material-symbols-rounded">content_copy</span>チャットにコピー</button>
@@ -214,10 +219,11 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'title', note:'これから「なにするルーレット」で、この時間の過ごし方を決めるよ。\nやることは3つ。プログラムを見て、どう過ごしたいかを聞いて、みんなで遊ぶゲームをルーレットで決めます。\n自分の端末で選ぶこともできるよ。' },
+  /* 1 */ { noteId:0, type:'title', note:'これから「なにするルーレット」で、この時間の過ごし方を決めるよ。\nやることは3つ。プログラムを見て、どう過ごしたいかを聞いて、みんなで遊ぶゲームをルーレットで決めます。\n自分の端末で選ぶこともできるよ。' },
 
-  /* 2 */ { type:'content', accent:'teal', section:'やること', sectionEn:'3 steps',
+  /* 2 */ { noteId:1, type:'content', accent:'teal', section:'やること', sectionEn:'3 steps',
     headline:'3つのステップで、<span class="hl">この時間の過ごし方</span>を決める',
     body:`<div class="steps3">
       <div class="step"><div class="step__n">1</div><div class="step__t">このコマの<br>プログラム</div><div class="step__d">この時間に、どんなプログラムがあるかを見る</div></div>
@@ -226,7 +232,7 @@ const SLIDES = [
     </div>`,
     note:'やることは3つ。\n1. このコマのプログラムを見る\n2. どう過ごしたいかをおしえてもらう\n3. みんなで遊ぶゲームを、ルーレットで決める' },
 
-  /* 3 */ { type:'content', accent:'coral', section:'ルーム', sectionEn:'join the room',
+  /* 3 */ { noteId:'fixed-2', legacyNotes:[2], type:'content', accent:'coral', section:'ルーム', sectionEn:'join the room',
     headline:'<span class="hl">自分の端末</span>でも選べるよ',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">link</span></div><div><div class="row__t">リンクかQRコードからひらいて、名前を入れる</div><div class="row__d">「参加する」を押せば入れるよ。スマホでも、パソコンでもOK</div></div></div>
@@ -235,7 +241,7 @@ const SLIDES = [
     </div>`,
     note:'自分の端末で選ぶこともできるよ。\nチャットに送ったリンクか、画面のQRコードからひらいてね。名前を入れて「参加する」を押せば入れます。\nどう過ごしたいかと、遊びたいゲームを決めるときに、自分の端末で1つ押してね。もう一度押すと取り消せるよ。共有画面には、えらんだ数だけが出ます。\n端末がなくても大丈夫。声やチャットで番号をおしえてくれたら、かわりに押すよ。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'ステップ', sectionEn:'program', num:'1',
+  /* 4 */ { noteId:'fixed-3', legacyNotes:[2,3], type:'content', accent:'blue', section:'ステップ', sectionEn:'program', num:'1',
     headline:'この時間の<span class="hl">プログラム</span>を見る',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">event</span></div><div><div class="row__t">いまの時間のプログラムが並ぶ</div><div class="row__d">名前と、どの部屋でやっているかが出るよ</div></div></div>
@@ -243,13 +249,13 @@ const SLIDES = [
     </div>`,
     note:'まずは、この時間にあるプログラムを見てみよう。\n名前と、どの部屋でやっているかが出るよ。\n参加してもいいし、ここでみんなと過ごしてもOKです。' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'ステップ', sectionEn:'how to spend', num:'2',
+  /* 5 */ { noteId:'fixed-4', legacyNotes:[3,4], type:'content', accent:'coral', section:'ステップ', sectionEn:'how to spend', num:'2',
     headline:'どう過ごしたい？ <span class="hl">決まっていたら番号</span>をおしえてね',
     body:`<div class="opts"><div class="opt"><span class="opt__n">①</span><span class="opt__ic" style="background:#7FB3CC"><span class="material-symbols-rounded">edit_note</span></span><span class="opt__t">自分のことをする</span></div><div class="opt"><span class="opt__n">②</span><span class="opt__ic" style="background:#E9A54B"><span class="material-symbols-rounded">sports_esports</span></span><span class="opt__t">みんなと遊ぶ</span></div><div class="opt"><span class="opt__n">③</span><span class="opt__ic" style="background:#D9714F"><span class="material-symbols-rounded">forum</span></span><span class="opt__t">テーマトーク</span></div><div class="opt"><span class="opt__n">④</span><span class="opt__ic" style="background:#A98BC4"><span class="material-symbols-rounded">radio</span></span><span class="opt__t">ラジオ参加</span></div><div class="opt"><span class="opt__n">⑤</span><span class="opt__ic" style="background:#6FB592"><span class="material-symbols-rounded">thumb_up</span></span><span class="opt__t">おまかせ</span></div><div class="opt"><span class="opt__n">⑥</span><span class="opt__ic" style="background:#C9A86A"><span class="material-symbols-rounded">hourglass_empty</span></span><span class="opt__t">考え中</span></div></div>
       <div class="note-line"><span class="material-symbols-rounded">chat_bubble</span>ひとことのお題にも答えてね。自分の端末で押してもOK（もう一度押すと取り消し）</div>`,
     note:'どう過ごしたいかを聞くよ。\n①自分のことをする ②みんなと遊ぶ ③テーマトーク ④ラジオ参加 ⑤おまかせ ⑥考え中\n画面のお題へのひとことと一緒に、決まっていたら番号をおしえてね。ルームに入っている人は、自分の端末で押してもOK。もう一度押すと取り消せるよ。\nまだ決まっていなければ「考え中」でOK。' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'ステップ', sectionEn:'pick a game', num:'3',
+  /* 6 */ { noteId:'fixed-5', legacyNotes:[4,5], type:'content', accent:'teal', section:'ステップ', sectionEn:'pick a game', num:'3',
     headline:'遊びたい<span class="hl">ゲームの番号</span>をおしえてね',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">grid_view</span></div><div><div class="row__t">画面に、ゲームが8つ並ぶ</div><div class="row__d">その人数で遊べるものから、毎回ちがう8つが出るよ</div></div></div>
@@ -258,7 +264,7 @@ const SLIDES = [
     </div>`,
     note:'つぎは、みんなで遊ぶゲームを決めるよ。\n画面にゲームが8つ並ぶので、遊びたいゲームの番号をおしえてね。声でも、チャットに番号だけでもOK。ルームに入っている人は、自分の端末で押してもいいよ。\nほかに遊びたいゲームがあったら、自分の端末の「ゲームをさがす」でさがして選べるよ。端末がなければ、名前をおしえてくれたら、さがして候補に入れるよ。' },
 
-  /* 7 */ { type:'content', accent:'coral', section:'ステップ', sectionEn:'roulette', num:'3',
+  /* 7 */ { noteId:'fixed-6', legacyNotes:[5,6], type:'content', accent:'coral', section:'ステップ', sectionEn:'roulette', num:'3',
     headline:'<span class="hl">ルーレット</span>をまわして決める',
     body:`<div class="wheel-demo"><svg viewBox="-110 -120 220 230" aria-hidden="true"><circle r="104" fill="#A3561A"/>
         <path d="M0 0 L0 -96 A96 96 0 0 1 83.1 48 Z" fill="#E9A54B"/><path d="M0 0 L83.1 48 A96 96 0 0 1 -48 83.1 Z" fill="#7FB3CC"/>
@@ -272,7 +278,7 @@ const SLIDES = [
     </div>`,
     note:'えらばれたゲームが、ルーレットに入るよ。えらんだ人が多いゲームほど、マスが大きくなります。\nまわして止まったゲームを、みんなで遊ぼう。決まったゲームは、ルームに入っている人の端末にも出るよ。\n見てるだけでも、途中からでもOKだよ。' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 8 */ { noteId:'fixed-7', legacyNotes:[6,7], type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>どう過ごしたいか、まだ決まっていない</div><div class="qa__a"><span class="qa__badge a">A</span>「考え中」でOK。話しながら決めよう</div></div>
@@ -281,11 +287,11 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. まだ決まっていない → A. 「考え中」でOK。話しながら決めよう\nQ. 声を出さなくてもいい？ → A. チャットに番号だけでも、自分の端末で押してもOK\nQ. あとから変えてもいい？ → A. いいよ。途中から入っても、見てるだけでもOK' },
 
-  /* 9 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 9 */ { noteId:'fixed-8', legacyNotes:[7,8], type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、気になることはあるかな？\nマイクかチャットで教えてね！' },
 
-  /* 10 */ { type:'divider', accent:'teal', solid:true, icon:'casino', jp:'＼ はじめよう ／', en:"let's start",
+  /* 10 */ { noteId:9, legacyNotes:[8], type:'divider', accent:'teal', solid:true, icon:'casino', jp:'＼ はじめよう ／', en:"let's start",
     sub:'まずは、このコマのプログラムから',
     note:'それでは、はじめよう！\nまずは、このコマのプログラムから見ていくよ。' },
 ];
@@ -369,7 +375,34 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'hrl_note_'+i;
+  let cur=0; const KEY=(i)=>'hrl_note_'+SLIDES[i].noteId;
+  // 旧番号は複数のページに対応するため、候補としてだけ読み、元の保存内容には書き込まない。
+  function showLegacy(s){
+    const panel=$('pvLegacy'), list=$('pvCandidates');
+    panel.open=false;
+    list.replaceChildren();
+    for(const index of s.legacyNotes||[]){
+      const text=localStorage.getItem('hrl_note_'+index);
+      if(text===null) continue;
+      const preview=document.createElement('p');
+      preview.style.whiteSpace='pre-wrap';
+      preview.textContent=text||'（空欄）';
+      const use=document.createElement('button');
+      use.type='button';
+      use.className='pv-reset';
+      use.textContent='以前の'+(index+1)+'枚目のノートを使う';
+      use.onclick=()=>{
+        if(elNote.value!==s.note && elNote.value!==text && !confirm('今のノートを置き換えますか？')) return;
+        try{ localStorage.setItem(KEY(cur),text); }
+        catch{ alert('保存できませんでした。以前のノートは残っています。'); return; }
+        elNote.value=text;
+        panel.open=false;
+        elNote.focus();
+      };
+      list.append(preview,use);
+    }
+    panel.hidden=!list.childElementCount;
+  }
   function label(s){
     if(s.type==='title') return 'なにするルーレット（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';
@@ -389,6 +422,7 @@ if(isPresenter){
     elLead.textContent=label(s);
     const saved=localStorage.getItem(KEY(cur));
     elNote.value=(saved!==null)?saved:s.note;
+    showLegacy(s);
     btnCopy.classList.remove('done');
     btnCopy.innerHTML='<span class="material-symbols-rounded">content_copy</span>チャットにコピー';
     elNext.innerHTML=cur<SLIDES.length-1?`次のスライド → <b>${titleOf(SLIDES[cur+1])}</b>`:'<b>最後のスライドです</b>';
@@ -406,7 +440,7 @@ if(isPresenter){
   btnReset.onclick=()=>{ localStorage.removeItem(KEY(cur)); elNote.value=SLIDES[cur].note; };
   function goto(i){ show(i); send({t:'goto',i:cur}); }
   btnPrev.onclick=()=>goto(cur-1); btnNext.onclick=()=>goto(cur+1);
-  document.addEventListener('keydown',(e)=>{ if(e.target===elNote) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
+  document.addEventListener('keydown',(e)=>{ if(e.target===elNote||$('pvLegacy').contains(e.target)) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
   onMsg((m)=>{ if(m.t==='idx'){ elConn.textContent='スライド画面と接続中 ✓'; show(m.i); } });
   show(0); send({t:'hello'}); setTimeout(()=>send({t:'hello'}),400);
 }

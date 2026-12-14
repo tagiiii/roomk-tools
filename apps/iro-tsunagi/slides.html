@@ -312,14 +312,15 @@ function padHTML(){
   return '<div class="pad">'+PAD.map(p=>'<div class="padbtn"><div class="padbtn__ic"><span class="material-symbols-rounded">'+p.ic+'</span></div><div class="padbtn__t">'+p.t+'</div><div class="padbtn__k"><span class="key">'+p.k+'</span></div></div>').join('')+'</div>';
 }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（いろつなぎの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは「いろつなぎ」\n上から2つ1組で落ちてくる玉を、回して置いて、同じ色を4つつなげて消すゲームだよ。消えたあとに落ちた玉がまたつながると「れんさ」になる！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは「いろつなぎ」\n上から2つ1組で落ちてくる玉を、回して置いて、同じ色を4つつなげて消すゲームだよ。消えたあとに落ちた玉がまたつながると「れんさ」になる！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'同じ色を<span class="hl">4つつなげる</span>と消える',
     body:`<div class="shapes-card">${colorsStrip()}<div class="shapes-cap">色ごとに<b>中の形</b>がちがうよ。形でも見分けられる</div></div>
     <div class="rows mt">
@@ -328,7 +329,7 @@ const SLIDES = [
     </div>`,
     note:'いろつなぎは、上から2つ1組で落ちてくる玉を、回して置いていくゲーム。\n同じ色が縦か横に4つ以上つながると消えるよ。ななめはつながらない。\n玉は色ごとに中の形がちがうから、形でも見分けられるよ。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'置いた2つは<span class="hl">ばらばらに落ちる</span>',
     body:`<div class="boards">
       <div class="bfig">${miniBoard(['..2...','..1...','......','......','11o3..','343243'])}<div class="bfig__cap">点線の丸に落とすと…</div></div>
@@ -338,7 +339,7 @@ const SLIDES = [
     <div class="demo-cap">盤の中の<b>点線の丸</b>は、そのまま落としたときに玉が入る場所だよ。下があいていれば、2つの玉はそれぞれ落ちる。</div>`,
     note:'置いた2つの玉は、下があいていれば、それぞれ落ちるよ。\n盤の中に出る点線の丸は、そのまま落としたときに玉が入る場所。\nこの例だと、赤が横に3つならんだ。あと1つで消えるね。' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'chain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'chain', num:'2',
     headline:'消えたあとに、またつながると<span class="hl">れんさ</span>',
     body:`<div class="boards">
       <div class="bfig">${miniBoard(CHAIN_BEFORE, { pop:['4,0','5,0','5,1','3,2'] })}<div class="bfig__cap">赤が4つで消えると…</div></div>
@@ -348,13 +349,13 @@ const SLIDES = [
     <div class="demo-cap">れんさが長いほど、<b>点が多い</b>よ。盤の玉が全部消えると「全部消えた！」</div>`,
     note:'消えたあと、上にあった玉が落ちて、また同じ色が4つつながると、続けて消える。これが「れんさ」だよ。\nこの例だと、赤が4つで消えて、上の青が落ちて、右の青3つとつながって2れんさ！\nれんさが長いほど、点が多くなる。盤の玉が全部消えると「全部消えた！」と出るよ。' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'controls', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'controls', num:'3',
     headline:'動かしかた',
     body:`${padHTML()}
     <div class="demo-cap">ボタンは盤の下。左・右・下は、<b>押しっぱなしで続けて動く</b>よ。下の段の文字はキーボードのキー。「とめる」「おわる」は上のバー。</div>`,
     note:'動かしかただよ。\n左・右・下のボタンで動かす。押しっぱなしにすると、続けて動くよ。\n回すボタンは、左に回すと右に回すの2つ。\nキーボードなら、← →（A D でも）で動かす、↓（S でも）で下げる、↑（W でも）か X で右に回す、Z で左に回すだよ。' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'tips', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'tips', num:'4',
     headline:'回すときのこつと<br><span class="ul">玉の出かた</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">sync</span></div><div><div class="row__t">かべや玉に当たるときは、少しずれて回る</div><div class="row__d">かべぎわでも回せるよ</div></div></div>
@@ -363,7 +364,7 @@ const SLIDES = [
     </div>`,
     note:'回すときのこつだよ。\nかべや玉に当たるときは、少しずれて回る。かべぎわでも回せるよ。\n1列のすき間で回せないときは、すぐにもう一度回すと、上と下が入れかわる。\n玉は、どの色も同じ数ずつ入った袋から、混ぜて出てくるよ。袋がからになったら、また入れなおす。はじめの6組は3色だけ。ルームでは、みんな同じ順番で出るよ。' },
 
-  /* 8 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'full', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'full', num:'5',
     headline:'<span class="hl">点線の丸</span>がふさがると、盤がいっぱい',
     body:`<div class="side">
       ${miniBoard(['..o...','..3...','..1...','..2...','.33...','2114..','312143'], { small:true })}
@@ -374,7 +375,7 @@ const SLIDES = [
     </div>`,
     note:'盤のいちばん上の、左から3列目にある点線の丸が、玉の出てくる所だよ。\nここに玉がつまると、盤がいっぱい。\nふだんは、盤がからになって、そのままつづく。ひとりであそぶときは「おしまい」も選べるよ。対戦のときは、ホストが決める。\nだから、左から3列目を高くしすぎないのがこつだよ。' },
 
-  /* 9 */ { type:'content', accent:'teal', section:'ルームであそぶ', sectionEn:'room',
+  /* 9 */ { noteId:8, type:'content', accent:'teal', section:'ルームであそぶ', sectionEn:'room',
     headline:'<span class="hl">点をくらべる</span>か、<span class="hl">対戦</span>する',
     body:`<div class="grid2">
       <div class="mode"><div class="mode__t"><span class="material-symbols-rounded">emoji_events</span>①点をくらべる</div>
@@ -387,7 +388,7 @@ const SLIDES = [
     </div>`,
     note:'ルームのあそびかたは2つあるよ。\n①点をくらべる … 時間は2分・3分・5分のどれか。そのあいだにとった点をくらべるよ。盤がいっぱいになっても、からにしてつづく。\n②対戦 … れんさをすると、相手の盤にじゃまの玉が落ちる。じゃまを送りあうよ。\nどちらも、みんな同じ順番で玉が出る。「はじめる」のあと、3・2・1 で落ちはじめるよ。どちらにするかは、ホストが待合室で選ぶ。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'対戦', sectionEn:'versus', num:'1',
+  /* 10 */ { noteId:9, type:'content', accent:'blue', section:'対戦', sectionEn:'versus', num:'1',
     headline:'灰色の<span class="hl">じゃまの玉</span>',
     body:`<div class="side">
       ${miniBoard(JAMA, { small:true })}
@@ -399,7 +400,7 @@ const SLIDES = [
     </div>`,
     note:'対戦では、灰色のじゃまの玉が落ちてくるよ。\nじゃまの玉は、つながらない。でも、となりの玉が消えると、いっしょに消える。\n自分に来るじゃまは、横の「来るじゃま」に数が出て、つぎに置いて消えなかったときに、上から落ちてくる。1回に30こまで。\n自分がれんさをすると、来るじゃまを先にへらせるよ。へらしたぶん、送る数は少なくなる。' },
 
-  /* 11 */ { type:'content', accent:'coral', section:'対戦', sectionEn:'versus', num:'2',
+  /* 11 */ { noteId:10, type:'content', accent:'coral', section:'対戦', sectionEn:'versus', num:'2',
     headline:'点が多いほど、<span class="hl">たくさん送る</span>',
     body:`<div class="atk">
       <div class="atk__i"><div class="atk__t">消して入った点<small>70点ごとに</small></div><div class="atk__n">1こ</div></div>
@@ -411,7 +412,7 @@ const SLIDES = [
     <div class="demo-cap">送る相手は、最後にじゃまを<b>送ってきた人</b>（まだならならびでつぎの人）。れんさが長いほど点が多いので、たくさん送れるよ。</div>`,
     note:'送るじゃまの数だよ。\n消して入った点の、70点ごとに1こ送る。\n4つだけ消すと40点だから、まだ送らない。のこりの点は、つぎに消したときに足すよ。\n2れんさ（4つと4つ）だと360点で、5こ。れんさが長いほど点が多いので、たくさん送れる。\n盤が全部消えたら、さらに6こ。\n送る相手は、最後にじゃまを送ってきた人。まだだれからも来ていなければ、ならびでつぎの人だよ。' },
 
-  /* 12 */ { type:'content', accent:'teal', section:'対戦', sectionEn:'versus', num:'3',
+  /* 12 */ { noteId:11, type:'content', accent:'teal', section:'対戦', sectionEn:'versus', num:'3',
     headline:'盤が<span class="hl">いっぱい</span>になったら',
     body:`<div class="grid2">
       <div class="mode"><div class="mode__t"><span class="material-symbols-rounded">flag</span>その人はここまで</div>
@@ -422,7 +423,7 @@ const SLIDES = [
     <div class="demo-cap">どちらにするかは、ホストが待合室で選ぶよ。</div>`,
     note:'対戦で、盤がいっぱいになったときのルールは2つあるよ。ホストが待合室で選ぶ。\n「その人はここまで」… いっぱいになった人は、そこで止まるよ。上の「みんなの盤を見る」を押すと、のこっている人の盤を大きく見て待てる。のこった人が上。のこりが1人になったらおしまい。時間は、なし・2分・3分・5分から選べる。\n「からにしてつづける」… 盤がからになって、そのままつづく。時間のうちに、送ったじゃまの数をくらべるよ。' },
 
-  /* 13 */ { type:'content', accent:'blue', section:'待合室の設定', sectionEn:'settings',
+  /* 13 */ { noteId:12, type:'content', accent:'blue', section:'待合室の設定', sectionEn:'settings',
     headline:'待合室で<span class="hl">ホストが選ぶ</span>こと',
     body:`<div class="grid2">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">sports_esports</span></div><div><div class="row__t">「ホストもあそぶ」</div><div class="row__d">外すと、ホストの画面は、あそぶ人の盤をならべて見る画面になる</div></div></div>
@@ -434,7 +435,7 @@ const SLIDES = [
     </div>`,
     note:'待合室では、ホストがこんなことを選ぶよ。\n「ホストもあそぶ」… 外すと、ホストの画面は、あそぶ人の盤をならべて見る画面になる。\nあそびかた … 点をくらべるか、対戦か。はじめは「点をくらべる」。\n時間 … 2分・3分・5分。対戦の「ここまで」のときは、なしも選べる。\n落ちる速さ … ゆっくり・ふつう・はやい。\n色の数 … 3色・4色・5色。少ないほど、つながりやすいよ。\n盤がいっぱいになったら … 対戦のときだけ。その人はここまで、か、からにしてつづける。\n効果音と音楽は、それぞれの端末で「入」「切」を選べるよ。' },
 
-  /* 14 */ { type:'content', accent:'coral', section:'はじめかた', sectionEn:'how to join',
+  /* 14 */ { noteId:13, type:'content', accent:'coral', section:'はじめかた', sectionEn:'how to join',
     headline:'名前 → ルームコード →<br>「参加する」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">名前、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -443,7 +444,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、名前、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクからひらいたときは、ルームコードは入っているので名前だけ入れてね。スマホやタブレットの人は、QRコードを読み取ってもOK。' },
 
-  /* 15 */ { type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
+  /* 15 */ { noteId:14, type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ひとりで練習したいときは？</div><div class="qa__a"><span class="qa__badge a">A</span>トップの「ひとりであそぶ」。色の数・速さ・時間・いっぱいになったら、を選べるよ。「とめる」でとめられる。</div></div>
@@ -452,15 +453,15 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. ひとりで練習したいときは？→ A. トップの「ひとりであそぶ」。色の数・速さ・時間・いっぱいになったらどうするかを選べるよ。「とめる」でとめられる。\nQ. みんなの盤を画面で見せたいときは？→ A. ホストのバーの「みんなにみせる画面」。あそぶ人の盤がならぶ、見るだけの画面だよ。\nQ. 音は鳴る？→ A. はじめは鳴らないよ。効果音と音楽は、それぞれ「入」にした端末だけで鳴る。' },
 
-  /* 16 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 16 */ { noteId:15, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 17 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 17 */ { noteId:16, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'3・2・1 で落ちはじめるよ！',
     note:'それでは、いろつなぎスタート！\nまずはルームに参加してね。「はじめる」のあと、3・2・1 で落ちはじめるよ。わからなくなったら、いつでも聞いてね' },
 
-  /* 18 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 18 */ { noteId:17, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nおつかれさま。最後にひとことずつ、ふりかえってみよう。' },
 ];
@@ -544,7 +545,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'its_note_v1_'+i;
+  let cur=0; const KEY=(i)=>'its_note_v1_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'いろつなぎ（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

@@ -236,14 +236,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（名前変えゲームの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『名前変えゲーム』！\nMetalifeでこっそり名前を変えた人がいるよ。変わった名前がだれのものか、みんなで当てる推理ゲームだよ' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『名前変えゲーム』！\nMetalifeでこっそり名前を変えた人がいるよ。変わった名前がだれのものか、みんなで当てる推理ゲームだよ' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'<span class="hl">変わった名前</span>は、だれのもの？<br>みんなで当てる<ruby>推理<rt>すいり</rt></ruby>ゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">edit</span></div><div><div class="row__t">Metalife でこっそり名前チェンジ</div><div class="row__d">名前を変える人と、当てる人に分かれてあそぶよ</div></div></div>
@@ -252,7 +253,7 @@ const SLIDES = [
     </div>`,
     note:'『名前変えゲーム』は、Metalifeで名前を変えた人がだれなのかを当てる推理ゲーム。\n名前を変える人と、当てる人に分かれてあそびます。\n勝ち負けはなくて、「何人に見やぶられたかな？」をみんなで楽しむゲームだよ' },
 
-  /* 4 */ { type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'<ruby>役割<rt>やくわり</rt></ruby>は3つ',
     body:`<div class="rows">
       <div class="row"><div class="row__ic navy-bg" style="color:#fff"><span class="material-symbols-rounded">supervisor_account</span></div><div><div class="row__t">GM（進行役）</div><div class="row__d">ルームを作って、ゲームを進める人。ふだんは投票や名前変えはしないけど、いっしょに参加することもできるよ</div></div></div>
@@ -261,7 +262,7 @@ const SLIDES = [
     </div>`,
     note:'役割は3つあります。\nGM（進行役）… ルームを作ってゲームを進める人。ふだんは投票しませんが、待合室で選べばGMもいっしょに参加できます。\n名前変え役… Metalifeで名前を変えて、変えた名前をアプリに入力する人。\n投票役… 名前を変えていない人。変わった名前がだれのものか投票します。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'ゲームの<span class="hl">ながれ</span>は4ステップ',
     body:`<div class="flow">
       <div class="fstep"><div class="fstep__num">1</div><div class="fstep__ic"><span class="material-symbols-rounded">login</span></div><div class="fstep__t">ルームに集合</div><div class="fstep__d">元の名前と<br>コードを入れて参加</div></div>
@@ -274,7 +275,7 @@ const SLIDES = [
     </div>`,
     note:'ゲームのながれは4ステップ。\n①ルームに集合（元の名前とコードを入れて参加）\n②名前チェンジ（変える人はMetalifeで名前を変えて、アプリに入力）\n③投票タイム（どの名前がだれのものか投票）\n④答え合わせ（まとめて結果発表！）' },
 
-  /* 6 */ { type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'「変えた？ 変えてない？」を選ぶ',
     body:`<div class="cols">
       <div class="panel panel--purple">
@@ -290,7 +291,7 @@ const SLIDES = [
     </div>`,
     note:'ゲームが始まったら、アプリで「名前を変えた」か「名前を変えていない」を選びます。\n名前を変えた人 → Metalifeで変えた名前を、そのままアプリに入力してね。\n変えていない人 → ボタンを押すだけで投票役になるよ。' },
 
-  /* 7 */ { type:'content', accent:'green', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'green', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'投票タイム：<span class="hl">名前ごとに1人</span>を選ぶ',
     body:`<div class="vote-demo">
       <div class="vmock">
@@ -303,7 +304,7 @@ const SLIDES = [
     </div>`,
     note:'投票タイムでは、変わった名前が1つずつ表示されるよ。\n「この名前はだれのもの？」を考えて、名前ごとに1人を選ぼう。\n同じ人を2つの名前に選ぶことはできません（1人1つまで）。\n全部選び終わったら「投票する」を押してね。' },
 
-  /* 8 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'まとめて<span class="hl">答え合わせ</span>！',
     body:`<div class="result-demo">
       <div class="rrow"><span class="rrow__changed">うちゅうねこ</span><span class="rrow__arrow material-symbols-rounded">arrow_forward</span><span class="rrow__orig">はな</span><span class="rrow__count">3人中2人正解</span></div>
@@ -312,7 +313,7 @@ const SLIDES = [
     </div>`,
     note:'全員が投票したら、まとめて答え合わせ！\n「変わった名前 → 元の名前」と、何人が正解したかが表示されるよ。\n勝ち負けや得点はありません。「見やぶられた〜！」「当たった！」をみんなで楽しもう' },
 
-  /* 9 */ { type:'content', accent:'green', section:'Q&A', sectionEn:'question & answer',
+  /* 9 */ { noteId:8, type:'content', accent:'green', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある<ruby>質問<rt>しつもん</rt></ruby>',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>名前は、いつ変えるの？</div><div class="qa__a"><span class="qa__badge a">A</span>ゲームが始まってからの「名前チェンジタイム」で変えるよ。やり方がわからなかったら聞いてね。</div></div>
@@ -321,31 +322,31 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 名前はいつ変えるの？→ A. ゲームが始まってからの「名前チェンジタイム」で変えるよ。\nQ. どんな名前でもいい？→ A. バレにくい名前がおすすめ！ 嫌な気持ちになる名前はナシでね。\nQ. 変えたくないときは？→ A. 変えなくてOK。投票役として推理を楽しもう！' },
 
-  /* 10 */ { type:'divider', accent:'green', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 10 */ { noteId:9, type:'divider', accent:'green', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'purple', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 11 */ { noteId:10, type:'divider', accent:'purple', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 12 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずはルームに集合！',
     note:'それでは、名前変えゲームスタート！\nまずはルームに集合するよ。わからなくなったら、いつでも聞いてね' },
 
-  /* 13 */ { type:'divider', accent:'teal', icon:'login', jp:'ルームに集合', en:'join the room',
+  /* 13 */ { noteId:12, type:'divider', accent:'teal', icon:'login', jp:'ルームに集合', en:'join the room',
     sub:'いまの名前＋コードで参加してね',
     note:'ルームコードをチャットで送るよ！\n「ルームに参加する」を押して、いまのMetalifeでの名前（元の名前）とコードを入れて参加してね。\n参加用のリンクで送ったときは、リンクをひらくとルームコードが入っているので、元の名前だけ入れてね。' },
 
-  /* 14 */ { type:'divider', accent:'purple', icon:'edit', jp:'名前チェンジタイム', en:'name change',
+  /* 14 */ { noteId:13, type:'divider', accent:'purple', icon:'edit', jp:'名前チェンジタイム', en:'name change',
     sub:'変える人は Metalife で変身！',
     note:'名前チェンジタイム！\n名前を変える人 → Metalifeで名前を変えて、アプリに「変更後の名前」を入力してね。\n変えない人 → 「名前を変えていない」を押して投票役になってね。' },
 
-  /* 15 */ { type:'divider', accent:'green', icon:'how_to_vote', jp:'投票タイム', en:'voting',
+  /* 15 */ { noteId:14, type:'divider', accent:'green', icon:'how_to_vote', jp:'投票タイム', en:'voting',
     sub:'この名前、だれっぽい？',
     note:'投票タイム！\nそれぞれの名前がだれのものか、よ〜く考えて選んでね。\n全部選んだら「投票する」を押すのを忘れずに！' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'けっか', en:'result',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'けっか', en:'result',
     sub:'何人に見やぶられたかな？',
     note:'けっか発表！\n変わった名前の正体を、まとめてオープンするよ。\n見やぶられた人も、だませた人も、最後にひとことずつ感想を聞かせてね！' },
 ];
@@ -429,7 +430,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'nmc_note_'+i;
+  let cur=0; const KEY=(i)=>'nmc_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return '名前変えゲーム（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

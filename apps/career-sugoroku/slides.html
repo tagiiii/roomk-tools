@@ -205,14 +205,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（キャリアすごろくの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『キャリアすごろく』\nすごろくで進みながら「適性」をためて、たまった適性に合う職業を選んでポイントを集めるゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『キャリアすごろく』\nすごろくで進みながら「適性」をためて、たまった適性に合う職業を選んでポイントを集めるゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'すごろくで<span class="hl">適性</span>をためて、<br>合う職業を選ぶゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">サイコロで、子どものころからおとなまで進む</div><div class="row__d">ゴールは35さい</div></div></div>
@@ -221,7 +222,7 @@ const SLIDES = [
     </div>`,
     note:'『キャリアすごろく』は、子どものころからおとなになるまでを、すごろくで進むゲーム。\n止まったマスの体験で「適性」がたまっていきます。たまった適性に合う職業を選ぶと、ポイントが多くもらえるよ。\nゴールしたとき、ポイントがいちばん多い人の勝ち。ポイントは、ゲームの中だけのものだよ。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'自分の番は、<span class="hl">サイコロをふって進む</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">「サイコロをふる」を押す</div><div class="row__d">2つ振る設定のときは、止まる先を見比べて、進む目を選ぶ</div></div></div>
@@ -230,7 +231,7 @@ const SLIDES = [
     </div>`,
     note:'自分の番が来たら、「サイコロをふる」を押してね。サイコロを2つ振る設定のときは、それぞれの止まる先を見比べて、進む目を選べるよ。\n止まったマスのカードを読んで、選ぶところがあれば選びます。\n「つぎへ」を押すと、次の人の番だよ。' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'マスに止まると、<span class="hl">いろいろなことが起きる</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">category</span></div><div><div class="row__t">体験マス：止まると、その色の適性が +1</div><div class="row__d">「えらぶ体験マス」では、3つの適性から1つ選べる</div></div></div>
@@ -239,7 +240,7 @@ const SLIDES = [
     </div>`,
     note:'マスにはいろいろな種類があるよ。\n体験マスに止まると、その色の適性が1つたまります。「えらぶ体験マス」では、3つの適性から1つ選べるよ。\nイベントやなかまマスでは、カードをめくったり、だれかをさそったり。\nしごとマスは、通るたびに今の職業のポイントがもらえます。ぴったり止まると2倍だよ。' },
 
-  /* 6 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'15・18・22さいの<span class="hl">節目</span>で、道を選ぶ',
     body:`<div class="cols">
       <div class="panel panel--blue">
@@ -255,7 +256,7 @@ const SLIDES = [
     </div>`,
     note:'15さい・18さい・22さいの節目では、かならず止まって、道を選ぶよ。\n学びの道… 次の節目に着いたときに、好きな適性がもらえます。職業を選ぶのは、あとになるよ。\nしごとの道… その場で職業を選びます。しごとマスを通るたびに、ポイントがもらえるよ。\nどちらの道も長さは同じ。好きなほうを選んでね。' },
 
-  /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'しごとのポイントは、<span class="hl">いちばん少ない適性</span>で決まる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">looks_3</span></div><div><div class="row__t">職業には、合う適性が3つずつある</div><div class="row__d">選ぶときに、もらえるポイントが出るので見比べよう</div></div></div>
@@ -264,7 +265,7 @@ const SLIDES = [
     </div>`,
     note:'しごとマスでもらえるポイントの決まり方だよ。\n職業には、合う適性が3つずつあります。その3つのうち、いちばん少ない適性でポイントが決まるよ。1つだけ多くても上がらなくて、3つともためると高くなります。\n職業を選ぶときに、もらえるポイントが画面に出るので、見比べて選んでね。適性はあとからも育つよ。' },
 
-  /* 8 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'みんなで<span class="hl">ミニゲーム</span>。そして<span class="hl">ゴール</span>へ',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">sports_esports</span></div><div><div class="row__t">ミニゲームマスに止まると、全員でミニゲーム</div><div class="row__d">「大きい？小さい？」「じゃんけん」「合計ピッタリ」の3つ</div></div></div>
@@ -273,7 +274,7 @@ const SLIDES = [
     </div>`,
     note:'ミニゲームマスに止まると、全員でミニゲーム。「大きい？小さい？」「じゃんけん」「合計ピッタリ」の3つがあって、自分の端末で答えるよ。\n早くゴールするほど、ボーナスのポイントが多くもらえます。\nゴールした人は、まだの人のサイコロに +1 して応援できるよ。全員がゴールしたら結果です。' },
 
-  /* 9 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 9 */ { noteId:8, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>職業は、あとから変えられる？</div><div class="qa__a"><span class="qa__badge a">A</span>「転職チャンス」のマスや、次の節目で変えられるよ。</div></div>
@@ -282,19 +283,19 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 職業は、あとから変えられる？→ A. 「転職チャンス」のマスや、次の節目で変えられるよ。\nQ. 道をまちがえて選んだら？→ A. その番のうちなら「もどって道を選び直す」で選び直せる。\nQ. 選んだ職業は、自分に向いているってこと？→ A. ちがうよ。ゲームの中でたまった適性の話。どの職業でも選べる。' },
 
-  /* 10 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 10 */ { noteId:9, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:'let\'s check',
+  /* 11 */ { noteId:10, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:'let\'s check',
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 12 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'リンクをひらいて、名前を入れよう',
     note:'それでは、キャリアすごろくスタート！\nこのあと送るリンクをひらいて、名前を入れて「参加する」を押してね。\n端末がない人は教えてね。その人の番は、ホストが代わりに押すよ。' },
 
-  /* 13 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'ゴール！', en:'goal',
+  /* 13 */ { noteId:12, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'ゴール！', en:'goal',
     sub:'どんな道を進んだ？',
     note:'おつかれさま！\nどんな適性がたまって、どの職業を選んだかな？\nひとことずつ、チャットか声で教えてね' },
 ];
@@ -378,7 +379,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'csg_note_'+i;
+  let cur=0; const KEY=(i)=>'csg_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'キャリアすごろく（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

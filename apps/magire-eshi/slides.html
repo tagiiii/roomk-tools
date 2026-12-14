@@ -216,14 +216,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（まぎれ絵師の説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『まぎれ絵師』\nみんなで1枚の絵を1筆ずつ描いて完成させるよ。\nでも…1人だけ、お題を知らない「まぎれ絵師」がまぎれてる！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『まぎれ絵師』\nみんなで1枚の絵を1筆ずつ描いて完成させるよ。\nでも…1人だけ、お題を知らない「まぎれ絵師」がまぎれてる！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'みんなで<span class="hl">1枚の絵</span>を1筆ずつ。<br>でも1人だけ、<span class="ul">お題を知らない</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">draw</span></div><div><div class="row__t">順番に、1人1筆ずつ描く</div><div class="row__d">線1本を足していって、みんなで1枚の絵を完成させるよ</div></div></div>
@@ -232,7 +233,7 @@ const SLIDES = [
     </div>`,
     note:'『まぎれ絵師』は、みんなで1枚の絵を1筆ずつ描くゲーム。\nでも1人だけ、お題を知らない「まぎれ絵師」がまぎれてる！\n絵を見て、だれがまぎれ絵師かを当てよう。うまい絵を目指すゲームじゃないから、線1本でだいじょうぶだよ。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'役割は3つ。ホストは<span class="hl">ふだんは</span>進行役',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">palette</span></div><div><div class="row__t">ゲスト（3〜8人）</div><div class="row__d">お題を見て、順番に1筆ずつ描く人たち</div></div></div>
@@ -241,7 +242,7 @@ const SLIDES = [
     </div>`,
     note:'役割は3つあるよ。\nゲスト（3〜8人）…お題を見て、順番に1筆ずつ描く。\nまぎれ絵師（ゲストのうち1人）…お題を知らない！ヒントはカテゴリだけ。\nホスト（メンター）…ふだんは進行だけ。いっしょに遊ぶ日は、描いたり投票したりするよ。まぎれ絵師になることもあるよ。' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'お題カードの<span class="hl">見え方</span>が、1人だけちがう',
     body:`<div class="cols">
       <div class="panel panel--guest">
@@ -265,7 +266,7 @@ const SLIDES = [
     </div>`,
     note:'ゲームが始まると、1人ずつお題カードが配られるよ。\nふつうのゲストには、お題（例：ねこ）が全部見える。\nまぎれ絵師には、お題は出なくて、カテゴリ（例：どうぶつ）だけ。\nだれがまぎれ絵師かは、本人にしか分からない…！' },
 
-  /* 6 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'流れは<span class="hl">4ステップ</span>',
     body:`<div class="rows rows--4">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">style</span></div><div><div class="row__t">①お題配り</div><div class="row__d">自分のカードをタップして、こっそり確認</div></div></div>
@@ -275,7 +276,7 @@ const SLIDES = [
     </div>`,
     note:'流れは4ステップ！\n①お題配り…自分のカードをタップしてこっそり確認\n②お絵かき…1人1筆ずつ、最大2周。自分の番に線を1本だけ描くよ。時間を決めたときは、その人の時間が終わると次の人に進むよ\n③相談タイム…だれがあやしいか話し合う。チャットでもOK\n④投票…まぎれ絵師だと思う人に1票！' },
 
-  /* 7 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'当てられても、<span class="hl">逆転チャンス</span>あり！',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">visibility_off</span></div><div><div class="row__t">最多票がまぎれ絵師じゃない／同数だった → まぎれ絵師の勝ち</div><div class="row__d">逃げ切り成功！だれにも票が入らなかったときも、まぎれ絵師の勝ち</div></div></div>
@@ -284,7 +285,7 @@ const SLIDES = [
     </div>`,
     note:'勝敗はこうなるよ。\n最多票がまぎれ絵師じゃない・同数だった・だれにも票が入らなかった→まぎれ絵師の勝ち（逃げ切り成功！）\n当てられても逆転当てのチャンス！お題をズバリ当てたら、それでもまぎれ絵師の勝ち。当たりか外れかは、ホストが決めるよ（ホストもいっしょに遊ぶときは、まぎれ絵師が6つの中から選んで、自動で決まるよ）\n逆転当てが外れたら、みんなの勝ち！' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 8 */ { noteId:7, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>絵がへたでもいい？</div><div class="qa__a"><span class="qa__badge a">A</span>もちろん！1筆は線1本。点だけでもOK。うまい絵を目指すゲームじゃないよ。</div></div>
@@ -293,35 +294,35 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 絵がへたでもいい？→ A. もちろん！1筆は線1本、点だけでもOK。うまい絵を目指すゲームじゃないよ。\nQ. 話すのが苦手…→ A. チャットだけでOK。描く・見る・投票するだけでも主役！\nQ. まぎれ絵師になったら？→ A. カテゴリとみんなの線をヒントに、それっぽく描いて逃げ切ろう！' },
 
-  /* 9 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 9 */ { noteId:8, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクONかチャットで教えてね！' },
 
-  /* 10 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 10 */ { noteId:9, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 11 */ { noteId:10, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'ルームコードをチャットで送るよ',
     note:'それでは、まぎれ絵師スタート！\n今からルームコードをチャットで送るね。「ルームに参加する」を押して、ニックネームとルームコードを入れて「参加する」を押してね。リンクで送ったときは、リンクをひらくとコードが入っているので、ニックネームだけ入れてね。わからなくなったら、いつでも聞いてね' },
 
-  /* 12 */ { type:'divider', accent:'blue', icon:'style', jp:'お題配り', en:'topic',
+  /* 12 */ { noteId:11, type:'divider', accent:'blue', icon:'style', jp:'お題配り', en:'topic',
     sub:'カードをタップして、こっそり確認',
     note:'お題カードを配ったよ！\n自分のカードをタップして、こっそり確認してね。\n確認できたら「確認した」を押してね。' },
 
-  /* 13 */ { type:'divider', accent:'teal', icon:'draw', jp:'お絵かきタイム', en:'drawing',
+  /* 13 */ { noteId:12, type:'divider', accent:'teal', icon:'draw', jp:'お絵かきタイム', en:'drawing',
     sub:'1人1筆ずつ、最大2周',
     note:'お絵かきタイム！自分の番が来たら、線を1本だけ描いて「これでOK」を押してね（「描き直す」もできるよ）。\n点でも、まるひとつでもOK。時間を決めたときは、自分の番の残り時間を見ながら進めてね' },
 
-  /* 14 */ { type:'divider', accent:'blue', icon:'forum', jp:'相談タイム', en:'discussion',
+  /* 14 */ { noteId:13, type:'divider', accent:'blue', icon:'forum', jp:'相談タイム', en:'discussion',
     sub:'だれがまぎれ絵師…？',
     note:'絵が完成！相談タイムだよ。\n「〇〇さんの2筆目があやしい」みたいに、気づいたことを話そう。\n声でもチャットでもOK！' },
 
-  /* 15 */ { type:'divider', accent:'coral', icon:'how_to_vote', jp:'投票', en:'voting',
+  /* 15 */ { noteId:14, type:'divider', accent:'coral', icon:'how_to_vote', jp:'投票', en:'voting',
     sub:'まぎれ絵師だと思う人に1票',
     note:'投票タイム！\nまぎれ絵師だと思う人を1人選んで、投票してね。\n全員の投票がそろったら、結果が出るよ' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'結果', en:'result',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'結果', en:'result',
     sub:'おつかれさま！',
     note:'結果発表！\nまぎれ絵師は逃げ切れたかな？それとも逆転当て…？\n最後にひとことずつ、振り返ってみよう。' },
 ];
@@ -405,7 +406,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'mgr_note_'+i;
+  let cur=0; const KEY=(i)=>'mgr_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'まぎれ絵師（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

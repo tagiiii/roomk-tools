@@ -255,14 +255,15 @@ function pc(rank, suit, small){
 }
 function cards(list, small){ return '<div class="cards">'+list.map(([r,s])=>pc(r,s,small)).join('')+'</div>'; }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（大富豪の説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは「大富豪」\n場のカードより強いカードを出していき、手札を早くなくした人からあがるトランプのゲームだよ。3〜6人であそべて、人数が足りないときはCPUを足せるよ。' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは「大富豪」\n場のカードより強いカードを出していき、手札を早くなくした人からあがるトランプのゲームだよ。3〜6人であそべて、人数が足りないときはCPUを足せるよ。' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'場より<span class="hl">強いカード</span>を出して、<br>手札を早くなくそう',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">group</span></div><div><div class="row__t">3〜6人であそぶ</div><div class="row__d">人数が足りないときは、ホストがCPUを足せる</div></div></div>
@@ -271,14 +272,14 @@ const SLIDES = [
     </div>`,
     note:'「大富豪」は、場に出ているカードより強いカードを出していくゲーム。\n手札がなくなった人から、あがりになるよ。\n自分の手札は、自分の画面にだけ出るので、ほかの人には見えないよ。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'カードの強さ。<br><span class="ul">3がいちばん弱く、2がいちばん強い</span>',
     body:`<div class="strength">${cards([['3','c'],['4','d'],['5','s'],['6','h'],['7','c'],['8','d'],['9','s'],['10','h'],['J','c'],['Q','d'],['K','s'],['A','h'],['2','c'],['JK']])}</div>
       <div class="str-cap"><span>弱い</span><span class="hi">強い</span></div>
       <div class="foot-note">ジョーカーは、いつもいちばん強い。1枚で出すほか、ほかのカードといっしょに出すと、どの数にもなる。<br>マーク（♠♥♦♣）で強さは変わらない。</div>`,
     note:'カードの強さだよ。\n3がいちばん弱くて、4、5、6…10、J、Q、K、A、2の順に強くなるよ。\nジョーカーはいつもいちばん強いカード。ほかのカードといっしょに出すと、どの数にもなれるよ。\nマークで強さは変わらないよ。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'出し方は3つ',
     body:`<div class="demo-rows">
       <div class="demo"><div class="demo__t">1枚</div><div class="demo__ex">${cards([['9','h']],true)}</div></div>
@@ -287,7 +288,7 @@ const SLIDES = [
     </div>`,
     note:'出し方は3つ。\n1枚だけ出す。\n同じ数を2枚・3枚・4枚まとめて出す。ジョーカーはどの数にもなるよ。\n階段は、同じマークで続いた数を3枚以上まとめて出す出し方。たとえば♥の5・6・7。\n手札のカードを選んで「出す」を押してね。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'場と<span class="hl">同じ枚数</span>で、場より強いカードを出す',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">playing_cards</span></div><div><div class="row__t">♦3を持っている人から。場が空なら好きなカード</div><div class="row__d">次の人からは、場と同じ形・同じ枚数で、場より強いものを出す</div></div></div>
@@ -296,7 +297,7 @@ const SLIDES = [
     </div>`,
     note:'はじめは、♦3を持っている人から。場が空いているときは、好きなカードを出せるよ。\n次の人からは、場と同じ枚数で、場より強いカードを出す。2枚なら2枚、階段なら同じ長さの階段だよ。\n出せない・出したくないときは「パス」。パスした人は、場が流れるまで出せないよ。\nみんながパスしたら場が流れて、最後に出した人から、また好きなカードを出せるよ。' },
 
-  /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'あがった順に、<span class="hl">呼び名</span>がつく',
     body:`<div class="ranks">
       <div class="rank"><div class="rank__n">1番</div><div class="rank__t">大富豪</div></div>
@@ -308,7 +309,7 @@ const SLIDES = [
     <div class="foot-note">のこりが1人になったら、その回はおしまい。結果の「あがった順」に呼び名が出る。<br>3人のときは大富豪・平民・大貧民。ホストは「もう一回（配りなおす）」で、同じ人たちでもう一回あそべる。</div>`,
     note:'手札がなくなった人から、あがり。のこりが1人になったら、その回はおしまいだよ。\n結果の画面には、あがった順に「大富豪・富豪・平民・貧民・大貧民」の呼び名が出るよ。3人のときは、大富豪・平民・大貧民。\nホストが「もう一回（配りなおす）」を押すと、同じ人たちでもう一回あそべるよ。' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'はじめから入っているルール', sectionEn:'basic rules',
+  /* 8 */ { noteId:7, type:'content', accent:'blue', section:'はじめから入っているルール', sectionEn:'basic rules',
     headline:'<span class="badge on"><span class="material-symbols-rounded">check_circle</span>はじめからオン</span> 階段・革命・8切り',
     body:`<div class="tiles two">
       <div class="tile"><div class="tile__h"><span class="material-symbols-rounded">stairs</span>階段</div><div class="tile__d">同じマークで続いた数を3枚以上まとめて出せる</div></div>
@@ -319,7 +320,7 @@ const SLIDES = [
     <div class="foot-note">ジョーカーは、はじめは1枚（なし・2枚にもできる）。どれもホストが待合室で外せる。</div>`,
     note:'はじめから入っているルールだよ。\n階段…同じマークで続いた数を3枚以上まとめて出せる。\n革命…同じ数を4枚出すと、強さが逆になって3がいちばん強くなる。もう一度起きると元にもどるよ。\n階段革命…4枚以上の階段でも革命になる。\n8切り…8を出すと場が流れて、出した人が続けて出せる。\nジョーカーは、はじめは1枚。どのルールも、ホストが待合室で変えられるよ。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'ホストが選べるルール', sectionEn:'local rules 1',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'ホストが選べるルール', sectionEn:'local rules 1',
     headline:'<span class="badge opt"><span class="material-symbols-rounded">tune</span>設定でオンにしたときだけ</span> 数で起きる効果',
     body:`<div class="tiles">
       <div class="tile"><div class="tile__h"><span class="material-symbols-rounded">swap_vert</span>イレブンバック</div><div class="tile__d">Jを出すと、場が流れるまで強さが逆になる</div></div>
@@ -332,7 +333,7 @@ const SLIDES = [
     <div class="foot-note">どれも、1枚か同じ数でまとめて出したときだけ。階段に入っていても起きない（8切りも同じ）。</div>`,
     note:'ここからは、ホストが設定でオンにしたときだけ使うルールだよ。\nイレブンバック…Jを出すと、場が流れるまで強さが逆になる。\n10捨て…10を出すと、出した枚数まで手札を捨てられる。\n7渡し…7を出すと、出した枚数まで手札を次の人にわたせる。\nQボンバーと4止め…Qや4を出すと場が流れて、続けて出せる。\n5飛び…5を出すと、出した枚数だけ次の人をとばす。\nどれも1枚か同じ数でまとめて出したときだけで、階段に入っていても起きないよ。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'ホストが選べるルール', sectionEn:'local rules 2',
+  /* 10 */ { noteId:9, type:'content', accent:'blue', section:'ホストが選べるルール', sectionEn:'local rules 2',
     headline:'<span class="badge opt"><span class="material-symbols-rounded">tune</span>設定でオンにしたときだけ</span> しばりなど',
     body:`<div class="tiles">
       <div class="tile"><div class="tile__h"><span class="material-symbols-rounded">lock</span>しばり</div><div class="tile__d">同じマークが2回続くと、場が流れるまでそのマークだけ</div></div>
@@ -343,7 +344,7 @@ const SLIDES = [
     </div>`,
     note:'これも、設定でオンにしたときだけのルール。\nしばり…同じマークが2回続くと、場が流れるまでそのマークしか出せない。\n3連しばり…同じマークが3回続くとかかる。しばりもオンなら2回でかかるよ。\n数しばり…5の次に6のように続きの数が出ると、続きの数しか出せない。しばりと重なると「激しばり」。\nスペ3返し…ジョーカー1枚には♠3で勝てる。\nジョーカー・2・8ではあがれない…最後の1手にそのカードを入れられない。のこり1枚がそのカードなら出せるけど、順番は最後になるよ。' },
 
-  /* 11 */ { type:'content', accent:'teal', section:'ホストが選べるルール', sectionEn:'joker',
+  /* 11 */ { noteId:10, type:'content', accent:'teal', section:'ホストが選べるルール', sectionEn:'joker',
     headline:'ジョーカーも、<span class="hl">数の効果</span>を数える',
     body:`<div class="demo-rows">
       <div class="demo"><div class="demo__t">数といっしょに出す</div><div class="demo__ex">${cards([['10','d'],['JK']],true)}<div class="demo__note">10が2枚として数える。10捨てなら2枚捨てられる（8なら8切り、Jならイレブンバック）</div></div></div>
@@ -351,7 +352,7 @@ const SLIDES = [
     </div>`,
     note:'ジョーカーのルールだよ。\nジョーカーを数といっしょに出すと、その数として効果も数えるよ。たとえば10とジョーカーなら、10が2枚。10捨てがオンなら2枚捨てられるよ。\nジョーカーだけを出すときは、「そのまま」か「7として」「8として」「10として」「Jとして」を選べる。ボタンは、オンにしたルールの分だけ出るよ。強さはいちばん強いままで、効果だけつくよ。' },
 
-  /* 12 */ { type:'content', accent:'coral', section:'2回目からのルール', sectionEn:'from round 2',
+  /* 12 */ { noteId:11, type:'content', accent:'coral', section:'2回目からのルール', sectionEn:'from round 2',
     headline:'<span class="badge opt"><span class="material-symbols-rounded">tune</span>設定でオンにしたときだけ</span> カード交換・都落ち',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">swap_horiz</span></div><div><div class="row__t">カード交換</div><div class="row__d">配ったあと、前回の大貧民のいちばん強いカード2枚が大富豪へ。大富豪は好きなカード2枚を選んで「返す」。4人以上なら富豪と貧民も1枚ずつ。交換がある回は大貧民から出す</div></div></div>
@@ -360,7 +361,7 @@ const SLIDES = [
     <div class="foot-note">どちらも2回目から。前回と同じ人たちであそぶときだけ。</div>`,
     note:'2回目からのルールだよ。これも設定でオンにしたときだけ。\nカード交換…配ったあと、前回の大貧民のいちばん強いカード2枚が大富豪にわたって、大富豪は好きなカード2枚を選んで「返す」。4人以上なら、富豪と貧民も1枚ずつとりかえるよ。交換がある回は、大貧民から出すよ。\n都落ち…前回の大富豪がいちばんにあがれなかったら、その場で抜けて大貧民になるよ。\nどちらも、前回と同じ人たちであそぶときだけだよ。' },
 
-  /* 13 */ { type:'content', accent:'blue', section:'時間とCPU', sectionEn:'time & cpu',
+  /* 13 */ { noteId:12, type:'content', accent:'blue', section:'時間とCPU', sectionEn:'time & cpu',
     headline:'時間切れ・抜けた人の番は<span class="hl">CPU</span>が出す',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">timer</span></div><div><div class="row__t">1回に考える時間は、はじめは30秒</div><div class="row__d">時間切れはパスになる。ホストの設定で「CPUが代わりに出す」にもできる</div></div></div>
@@ -369,7 +370,7 @@ const SLIDES = [
     </div>`,
     note:'1回に考える時間は、はじめは30秒。ホストが、なし・15秒・60秒にも変えられるよ。\n時間をすぎるとパスになるよ。\n2回続けて時間切れになると、CPUが代わりに出してくれる。「自分でやる」を押すと、また自分で出せるよ。\n通信が切れた人や、「退出する」で抜けた人の番も、CPUが代わりに出すよ。同じ名前で入りなおせば、また自分で出せるよ。' },
 
-  /* 14 */ { type:'content', accent:'teal', section:'はじめかた', sectionEn:'how to join',
+  /* 14 */ { noteId:13, type:'content', accent:'teal', section:'はじめかた', sectionEn:'how to join',
     headline:'名前 → ルームコード →<br>「参加する」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">名前、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -378,7 +379,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、名前、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクから開いたときは、ルームコードは入っているので名前だけ入れてね。スマホやタブレットの人は、QR コードを読み取ってもOK。\nみんながそろったら、ホストが「配ってはじめる」を押すよ。人数が足りないときは、CPUを足すよ。' },
 
-  /* 15 */ { type:'content', accent:'coral', section:'Q&A', sectionEn:'question & answer',
+  /* 15 */ { noteId:14, type:'content', accent:'coral', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>どのカードが出せるか、わからないときは？</div><div class="qa__a"><span class="qa__badge a">A</span>自分の番になると、出せないカードは薄くなるよ（ホストが外していなければ）。</div></div>
@@ -387,19 +388,19 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. どのカードが出せるかわからないときは？→ A. 自分の番になると、出せないカードは薄くなるよ。\nQ. 場が空いているときにパスできる？→ A. できないよ。好きなカードを出してね。\nQ. いまどのルールを使っているか見たいときは？→ A. 画面の下の「いまのルール」を開くと見られるよ。' },
 
-  /* 16 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 16 */ { noteId:15, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 17 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 17 */ { noteId:16, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 18 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 18 */ { noteId:17, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'♦3を持っている人から！',
     note:'それでは、大富豪スタート！\nルームに入る人は、まずはルームに参加してね。♦3を持っている人から出すよ。わからなくなったら、いつでも聞いてね' },
 
-  /* 19 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'結果', en:'result',
+  /* 19 */ { noteId:18, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'結果', en:'result',
     sub:'おつかれさま！',
     note:'結果発表！\nおつかれさま。最後にひとことずつ、ふりかえってみよう。' },
 ];
@@ -483,7 +484,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'dfg_note_'+i;
+  let cur=0; const KEY=(i)=>'dfg_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return '大富豪（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

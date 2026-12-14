@@ -270,14 +270,15 @@ function resultColumns(target, names){
   }).join('')+'</div>';
 }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（ことばメーターの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは「ことばメーター」\n出題者が思い浮かべた「どれくらい」を、ヒントのことばから1〜5で予想するゲームだよ。みんなの数字を一斉に見せて、感じ方のちがいを楽しもう！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは「ことばメーター」\n出題者が思い浮かべた「どれくらい」を、ヒントのことばから1〜5で予想するゲームだよ。みんなの数字を一斉に見せて、感じ方のちがいを楽しもう！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'ヒントのことばから、<br><span class="hl">どれくらい</span>かを予想するゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">lock</span></div><div><div class="row__t">出題者は、秘密の数字（1〜5）を見てヒントを出す</div><div class="row__d">その数字くらいだと思う、ものや場面をことばにする</div></div></div>
@@ -286,7 +287,7 @@ const SLIDES = [
     </div>`,
     note:'ことばメーターは、出題者が思い浮かべた「どれくらい」を当てるゲーム。\n出題者は秘密の数字（1〜5）を見て、その数字くらいだと思うものや場面をヒントにするよ。\nほかのみんなは1〜5で予想して、一斉に公開。数字は出題者の感覚なので、違う感じ方も楽しんでね。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'お題ごとに、<br>1から5の<span class="ul">メーター</span>があるよ',
     body:`<div class="mdemo">
       <div class="mtheme"><div class="mtheme__l">お題</div><div class="mtheme__t">あたたかさ</div></div>
@@ -296,7 +297,7 @@ const SLIDES = [
     </div>`,
     note:'お題ごとに、1から5のメーターがあるよ。\nたとえば「あたたかさ」なら、1が少しあたたかい、5がとてもあたたかい。\nお題は、大きさ・甘さ・明るさ・のんびり感・もふもふ度など、21のお題からランダムで出ます。' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'出題者は、秘密の数字に合う<br><span class="hl">ことば</span>を考える',
     body:`<div class="cols">
       <div class="panel secret">
@@ -313,7 +314,7 @@ const SLIDES = [
     </div>`,
     note:'出題者の画面には、自分だけの秘密の数字が出るよ。\nその数字くらいだと思う、ものや場面をことばにして「ヒントを出す」。たとえば「あたたかさ」の4なら「毛布にくるまった体」みたいな感じ。\n思いつかないときは「ヒント例を見る」、お題を変えたいときは「お題を変更する」が使えるよ。制限時間があるときは、残り時間が出ます。' },
 
-  /* 6 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'ほかのみんなは、<br><span class="hl">1〜5</span>をタップして予想',
     body:`<div class="mdemo">
       ${voteButtons(3)}
@@ -324,7 +325,7 @@ const SLIDES = [
     </div>`,
     note:'ヒントが出たら、ほかのみんなは1〜5をタップして予想するよ。\n公開する前なら選び直せるし、迷ったら「今回はパス」もできる。\n公開するまで、ほかの人の数字は見えないので、自分の感じ方で選んでね。' },
 
-  /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'一斉に公開して、<br><span class="ul">感じ方のちがい</span>を話そう',
     body:`<div class="mdemo">
       ${resultColumns(4, { 3:['そら +1'], 4:['ゆう +2','はる +2'], 5:['りく +1'] })}
@@ -332,7 +333,7 @@ const SLIDES = [
     </div>`,
     note:'進行役が「回答を締め切って公開」を押すと、出題者の数字と、みんなの予想が一斉に出るよ。\n点数は、ぴったりなら2点、1つちがいなら1点。出題者も、ぴったりの人がいれば2点もらえるよ。パスは点なし。結果の画面に順位が出ます。\n出題者の数字は、ことばの正解ではなくて出題者の感覚。「私はこのくらいに感じたよ」と、思い浮かべたものを話してみよう。次のラウンドは、参加した順に出題者が交代するよ。' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'はじめかた', sectionEn:'how to join',
+  /* 8 */ { noteId:7, type:'content', accent:'blue', section:'はじめかた', sectionEn:'how to join',
     headline:'ニックネーム → ルームコード →<br>「参加する」',
     body:`<div class="rows rows--compact">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">ニックネーム、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -342,7 +343,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、ニックネーム、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクから開いたときは、ルームコードは入っているのでニックネームだけ入れてね。\n画面共有には「みんなにみせる画面」が出るので、お題やヒント、結果はそこでも見られるよ。\n端末がない人も参加できるよ。数字はメンターに個別のチャットで送ってね。メンターが代わりに入力するよ。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'Q&A', sectionEn:'question & answer',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>出題者と同じ数字じゃないと、だめ？</div><div class="qa__a"><span class="qa__badge a">A</span>ちがってもOK。1つちがいでも1点。感じ方のちがいも楽しんでね。</div></div>
@@ -351,31 +352,31 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 出題者と同じ数字じゃないとだめ？→ A. ちがってもOK。1つちがいでも1点もらえるよ。感じ方のちがいも楽しんでね。\nQ. ヒントが思いつかないとき→ A. 「ヒント例を見る」や「お題を変更する」を使ってみてね。\nQ. どうしてその数字にしたか言わないといけない？→ A. 話したいときだけでOK。数字を選ぶだけでも参加できるよ。' },
 
-  /* 10 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 10 */ { noteId:9, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 11 */ { noteId:10, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 12 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずはルームに入ろう！',
     note:'それでは、ことばメータースタート！\nまずはルームに参加してね。わからなくなったら、いつでも聞いてね' },
 
-  /* 13 */ { type:'divider', accent:'coral', icon:'edit', jp:'ヒントタイム', en:'hint',
+  /* 13 */ { noteId:12, type:'divider', accent:'coral', icon:'edit', jp:'ヒントタイム', en:'hint',
     sub:'秘密の数字に合うことばを考えよう',
     note:'出題者さんは、秘密の数字を見て、その数字くらいだと思うことばを考えよう。\n決まったら「ヒントを出す」を押してね！' },
 
-  /* 14 */ { type:'divider', accent:'blue', icon:'touch_app', jp:'予想タイム', en:'guess',
+  /* 14 */ { noteId:13, type:'divider', accent:'blue', icon:'touch_app', jp:'予想タイム', en:'guess',
     sub:'1〜5をタップしよう',
     note:'ヒントが出たよ。みんなは、出題者がどの数字を思い浮かべたか、1〜5をタップして予想してね。\n迷ったら「今回はパス」でもOK！' },
 
-  /* 15 */ { type:'divider', accent:'teal', icon:'forum', jp:'公開', en:'reveal',
+  /* 15 */ { noteId:14, type:'divider', accent:'teal', icon:'forum', jp:'公開', en:'reveal',
     sub:'みんなには、こう感じた！',
     note:'みんなの数字を公開するよ！\n「私はこのくらいに感じたよ」と、思い浮かべたものを話してみよう。話したい人だけでOKだよ。' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'おしまい', en:'thank you',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'おしまい', en:'thank you',
     sub:'おつかれさま！',
     note:'おしまい！おつかれさま。\n進行役が「そのほかの操作」の「ここでおしまい」を押すと、最後の順位が出るよ。\n最後に、楽しかったお題やヒントを、ひとことずつ教えてね。' },
 ];
@@ -459,7 +460,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'kmt_note_'+i;
+  let cur=0; const KEY=(i)=>'kmt_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'ことばメーター（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

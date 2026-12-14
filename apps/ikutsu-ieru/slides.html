@@ -205,14 +205,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（いくつ言える？の説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『いくつ言える？』\nお題に合う答えを、時間内にいくつ思いつくかやってみて、終わったらみんなの答えをながめるゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『いくつ言える？』\nお題に合う答えを、時間内にいくつ思いつくかやってみて、終わったらみんなの答えをながめるゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'お題に合う答えを、<br><span class="hl">いくつ思いつくか</span>やってみるゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">lightbulb</span></div><div><div class="row__t">お題の例：「最近ハマっていることは？」</div><div class="row__d">正解はないよ。思いついたものを書こう</div></div></div>
@@ -221,7 +222,7 @@ const SLIDES = [
     </div>`,
     note:'『いくつ言える？』は、お題に合う答えを、時間内にいくつ思いつくかやってみるゲーム。\nお題は「最近ハマっていることは？」のようなもの。正解はないので、思いついたものを書いてね。\n数をきそうゲームではないので、1つでもOK。終わったら、みんなの答えをながめるよ。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'思いついたら、<span class="hl">書いて追加</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">edit</span></div><div><div class="row__t">答えを書いて、追加する</div><div class="row__d">Enterキーでも追加できる</div></div></div>
@@ -230,7 +231,7 @@ const SLIDES = [
     </div>`,
     note:'お題が出たら、思いついた答えを書いて追加していってね。Enterキーでも追加できるよ。\n思いつくかぎり、いくつでも書けます。短いことばでOK。\n時間になったら、しめきりだよ。' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'時間になったら、<span class="hl">みんなの答え</span>がならぶ',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">palette</span></div><div><div class="row__t">同じ答えには、色がつく</div><div class="row__d">「同じこと考えてた！」が見つかる</div></div></div>
@@ -239,7 +240,7 @@ const SLIDES = [
     </div>`,
     note:'時間になったら、みんなの答えが画面にならぶよ。同じ答えには色がつくので、「同じこと考えてた！」が見つかるかも。\n気になる答えがあったら、「それ、どういうこと？」と聞いてみてね。\nホストが「次のお題」を押すと、次のラウンドに進みます。' },
 
-  /* 6 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 6 */ { noteId:5, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>1つも思いつかなかったら？</div><div class="qa__a"><span class="qa__badge a">A</span>大丈夫。みんなの答えをながめるだけでも楽しいよ。</div></div>
@@ -248,27 +249,27 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 1つも思いつかなかったら？→ A. 大丈夫。みんなの答えをながめるだけでも楽しいよ。\nQ. ほかの人と同じ答えでもいい？→ A. いいよ。同じ答えには色がついて、仲間が見つかる。\nQ. お題と少しずれていてもいい？→ A. 正解はないので、思いついたものを書いてOK。' },
 
-  /* 7 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 7 */ { noteId:6, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 8 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:'let\'s check',
+  /* 8 */ { noteId:7, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:'let\'s check',
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 9 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 9 */ { noteId:8, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'リンクをひらいて、ニックネームを入れよう',
     note:'それでは、いくつ言える？スタート！\nこのあと送るリンクをひらいて、ニックネームを入れて「参加する」を押してね。\nわからなくなったら、いつでも聞いてね' },
 
-  /* 10 */ { type:'divider', accent:'coral', icon:'edit', jp:'書く時間', en:'write',
+  /* 10 */ { noteId:9, type:'divider', accent:'coral', icon:'edit', jp:'書く時間', en:'write',
     sub:'思いついたら、どんどん書こう',
     note:'お題が出たよ！\n時間内に、思いついた答えを書いて追加していってね。\n1つでもOK。ゆっくりで大丈夫。' },
 
-  /* 11 */ { type:'divider', accent:'blue', icon:'visibility', jp:'みんなの答え', en:'answers',
+  /* 11 */ { noteId:10, type:'divider', accent:'blue', icon:'visibility', jp:'みんなの答え', en:'answers',
     sub:'気になる答えは、あった？',
     note:'みんなの答えがならんだよ。\n同じ答えには色がついているね。\n気になる答えや、「なるほど！」と思った答えはあったかな？' },
 
-  /* 12 */ { type:'divider', accent:'teal', solid:true, icon:'auto_stories', jp:'ふりかえり', en:'look back',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', solid:true, icon:'auto_stories', jp:'ふりかえり', en:'look back',
     sub:'いちばん「なるほど！」と思った答えは？',
     note:'おつかれさま！\n全部のお題をふりかえってみよう。\nいちばん「なるほど！」と思った答えを、ひとこと教えてね' },
 ];
@@ -352,7 +353,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'iki_note_'+i;
+  let cur=0; const KEY=(i)=>'iki_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'いくつ言える？（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

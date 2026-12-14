@@ -268,14 +268,15 @@ const AFTER_2 = [4,4,0,5,5,5,1,4,4,4,4,4,4,0];
 const CAP_BEFORE = [1,0,3,2,0,0,9,1,2,0,3,6,1,20];
 const CAP_AFTER = [0,0,3,2,0,0,16,1,2,0,3,0,1,20];
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（マンカラの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは「マンカラ」\n自分の穴の石をすくって、となりの穴から1つずつ入れていくゲームだよ。最後に自分のゴールの石が多いほうの勝ち！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは「マンカラ」\n自分の穴の石をすくって、となりの穴から1つずつ入れていくゲームだよ。最後に自分のゴールの石が多いほうの勝ち！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'石を1つずつ入れて、<br><span class="hl">自分のゴールに集めよう</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">grain</span></div><div><div class="row__t">自分の穴の石を全部すくって、1つずつ入れる</div><div class="row__d">先の人からはじめて、交互にまくよ</div></div></div>
@@ -284,7 +285,7 @@ const SLIDES = [
     </div>`,
     note:'マンカラは、2人で交互に、自分の穴の石をすくって、となりの穴から1つずつ入れていくゲーム。先の人からはじめるよ。\n入れていくうちに、自分のゴールにも石がたまっていく。\n最後に、自分のゴールの石が多いほうの勝ち！ 対戦しない人も、自分の画面で勝負を見られるよ。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'盤のみかた', sectionEn:'the board',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'盤のみかた', sectionEn:'the board',
     headline:'下の段が<span class="hl">自分の穴</span>、<br>右はしが<span class="hl">自分のゴール</span>',
     body:`<div class="boards"><div class="mk-wrap">
       <div class="mk-lab"><span class="p1">相手のゴール</span><span class="p1">上の段 ＝ 相手の穴</span><span></span></div>
@@ -294,7 +295,7 @@ const SLIDES = [
     <div class="demo-cap">はじめは、どの穴にも石が <b>4つずつ</b>。自分の画面では、いつも自分の側が下に出るよ。</div>`,
     note:'盤のみかただよ。\n下の段の6つの穴が自分の穴、右はしの長い穴が自分のゴール。上の段は相手の穴で、左はしが相手のゴール。\nはじめは、どの穴にも石が4つずつ入っているよ。自分の画面では、いつも自分の側が下に出るから安心してね。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'穴を1つ選んで、<br>石を<span class="hl">右どなりから1つずつ</span>入れる',
     body:`<div class="boards">
       <div class="bfig">${mini(START, { sm:true, pick:0, path:[1,2,3,4], end:4 })}<div class="bfig__cap">いちばん左の穴を選ぶと、<span>点線の穴</span>に入る</div></div>
@@ -304,7 +305,7 @@ const SLIDES = [
     <div class="demo-cap">反時計まわりに進むよ。自分のゴールにも入れる。<b>相手のゴールにはとばして入れない</b>。</div>`,
     note:'まき方だよ。自分の穴を1つ選ぶと、中の石を全部すくって、右どなりの穴から1つずつ入れていく。\nたとえば、いちばん左の穴の4つをまくと、となりから4つの穴に1つずつ入るよ。\n反時計まわりに進んで、自分のゴールにも入れる。相手のゴールにはとばして入れないよ。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'最後の1つが自分のゴールに入ったら<br><span class="hl">もう1回！</span>',
     body:`<div class="boards">
       <div class="bfig">${mini(START, { sm:true, pick:2, path:[3,4,5,6], end:6 })}<div class="bfig__cap">3番めの穴の4つは、<span>ちょうどゴール</span>で終わる</div></div>
@@ -314,7 +315,7 @@ const SLIDES = [
     <div class="demo-cap">石の数と、ゴールまでの穴の数が同じだと、ぴったり入るよ。</div>`,
     note:'最後の1つが自分のゴールにぴったり入ったら、もう1回まけるよ。\nたとえば、はじめに左から3番めの穴の4つをまくと、最後の1つがちょうどゴールに入る。\nもう1回が続くと、たくさんゴールに入れられるかも！' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'自分の空の穴で終わったら、<br>向かいの石を<span class="hl">よこどり</span>',
     body:`<div class="boards">
       <div class="bfig">${mini(CAP_BEFORE, { sm:true, pick:0, path:[1], end:1, cap:[11] })}<div class="bfig__cap">最後の1つが、<span>自分の空の穴</span>に入る</div></div>
@@ -324,7 +325,7 @@ const SLIDES = [
     <div class="demo-cap">向かいの穴が空のときは、よこどりはないよ。</div>`,
     note:'よこどりだよ。最後の1つが自分の空っぽの穴に入って、その向かいの相手の穴に石があったら、向かいの石と最後の1つを、まとめて自分のゴールにもらえる。\n向かいの穴が空のときは、よこどりはないよ。' },
 
-  /* 8 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 8 */ { noteId:7, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'どちらかの穴が空になったら<br>おしまい',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">block</span></div><div><div class="row__t">どちらかの側の6つの穴が、全部空になったら</div><div class="row__d">そこでおしまい</div></div></div>
@@ -333,7 +334,7 @@ const SLIDES = [
     </div>`,
     note:'どちらかの側の6つの穴が全部空になったら、おしまい。\n残っている石は、その側の人のゴールに入るよ。\nゴールの石が多いほうの勝ち、同じ数なら引き分けだよ。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'5',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'はじめてでも安心。<br><span class="ul">補助</span>を使えるよ',
     body:`<div class="side">
       ${mini(START, { sm:true, pick:2, path:[3,4,5,6], end:6 })}
@@ -344,7 +345,7 @@ const SLIDES = [
     </div>`,
     note:'はじめての人も安心。「補助」を使えるよ。\nまく前にたしかめる … 1回押すと、石が入る穴に点線の印が出る。「ここからまく」か、同じ穴をもう1回押すとまくよ。\nいい手に印を出す … もう1回になる穴と、よこどりできる穴に印が出るよ。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'ways to play',
+  /* 10 */ { noteId:9, type:'content', accent:'blue', section:'あそびかた', sectionEn:'ways to play',
     headline:'ルームで対戦、<br>1台の画面なら<span class="hl">CPU とも</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">groups</span></div><div><div class="row__t">ルーム：2人がそれぞれの端末でまく</div><div class="row__d">ほかの人は観戦。だれが先と後かはホストが決める</div></div></div>
@@ -353,7 +354,7 @@ const SLIDES = [
     </div>`,
     note:'遊びかたは2つ。\nルームでは、対戦する2人がそれぞれの端末でまいて、ほかの人は観戦できるよ。\n1台の画面で遊ぶときは、まきたい穴を「左から3番め」のように声かチャットで教えてね。画面を動かす人がまくよ。CPU とも対戦できて、強さは「よわい・ふつう・つよい」から選べるよ。\n1手の制限時間を決めたときは、時間を過ぎると CPU が代わりにまくよ。' },
 
-  /* 11 */ { type:'content', accent:'coral', section:'はじめかた', sectionEn:'how to join',
+  /* 11 */ { noteId:10, type:'content', accent:'coral', section:'はじめかた', sectionEn:'how to join',
     headline:'名前 → ルームコード →<br>「参加する」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">名前、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -362,7 +363,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、名前、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクから開いたときは、ルームコードは入っているので名前だけ入れてね。スマホやタブレットの人は、QR コードを読み取ってもOK。\n対戦するのは2人で、ほかの人は自分の画面で勝負を見られるよ。だれが先と後になるかは、ホストが決めるよ。' },
 
-  /* 12 */ { type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
+  /* 12 */ { noteId:11, type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>相手の穴や空の穴は選べる？</div><div class="qa__a"><span class="qa__badge a">A</span>選べないよ。自分の側の、石が入っている穴だけ押せるよ。</div></div>
@@ -371,19 +372,19 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 相手の穴や空の穴は選べる？→ A. 選べないよ。自分の側の、石が入っている穴だけ押せるよ。\nQ. 相手の番のときは？→ A. 盤は押せないよ。相手の石が入っていくのを見ていてね。\nQ. まちがえてまいちゃったら？→ A. ホストに伝えてね。「1手もどす」でもどせるよ。' },
 
-  /* 13 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 13 */ { noteId:12, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 14 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 14 */ { noteId:13, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'対戦してみたい人〜？\n「①対戦したい」「②見ていたい」「③その他」を、チャットで教えてね！' },
 
-  /* 15 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 15 */ { noteId:14, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'先の人からまこう！',
     note:'それでは、マンカラスタート！\nルームに入る人は、まずはルームに参加してね。先の人からまこう。わからなくなったら、いつでも聞いてね' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nおつかれさま。最後にひとことずつ、ふりかえってみよう。' },
 ];
@@ -467,7 +468,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'mcs_note_'+i;
+  let cur=0; const KEY=(i)=>'mcs_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'マンカラ（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

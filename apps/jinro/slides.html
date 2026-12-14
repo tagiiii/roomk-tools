@@ -226,14 +226,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'navy', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'navy', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（人狼ゲームの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『人狼ゲーム』\n村の中に、こっそり「人狼」が紛れ込んでいます。\n誰が人狼なのか、みんなで話し合って見つけ出すゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『人狼ゲーム』\n村の中に、こっそり「人狼」が紛れ込んでいます。\n誰が人狼なのか、みんなで話し合って見つけ出すゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'navy', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'navy', section:'ゲームについて', sectionEn:'summary',
     headline:'村に隠れた<span class="hl">人狼</span>を、<br>話し合いで見つけるゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">theater_comedy</span></div><div><div class="row__t">自分の役職は、自分だけのヒミツ</div><div class="row__d">ゲームが始まると、1人1つ「役職」が配られるよ</div></div></div>
@@ -242,7 +243,7 @@ const SLIDES = [
     </div>`,
     note:'『人狼ゲーム』は、村に隠れた人狼を話し合いで見つけるゲーム。\nゲームが始まると、1人1つ「役職」が配られます。自分の役職は自分だけのヒミツ！\n昼はみんなで話し合い、夜は役職のある人がこっそり行動するよ。' },
 
-  /* 4 */ { type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'チームは3つ。役職は全部で<span class="hl">14種類</span>',
     body:`<div class="cols3">
       <div class="panel panel--village">
@@ -264,7 +265,7 @@ const SLIDES = [
     <div class="panels-note">ほかにも霊媒師・パン屋・猫又・神様など、全部で<b>14種類</b>。アプリの右下の「？」ボタンで、いつでも見られるよ</div>`,
     note:'チームは3つ。\n村人チーム…占い師や騎士など、人狼を見つけたい人たち。\n人狼チーム…正体を隠す人狼と、その味方の狂人など。\n第三チーム…てるてる坊主や妖狐など、自分だけの目標を持つ人たち。\n役職は全部で14種類！ アプリの右下の「？」ボタンで、いつでも一覧が見られるよ。' },
 
-  /* 5 */ { type:'content', accent:'amber', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'amber', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'「夜 → 朝 → 昼 → 投票」をくり返す',
     body:`<div class="cycle">
       <div class="step"><div class="step__ic night-bg"><span class="material-symbols-rounded">bedtime</span></div><div class="step__t">夜</div><div class="step__d">役職のある人が<br>こっそり行動</div></div>
@@ -278,7 +279,7 @@ const SLIDES = [
     <div class="notice"><span class="material-symbols-rounded">nightlight</span><div class="notice__t">1日目の夜は、誰もおそいません　<span>まずは安心して、最初の話し合いからスタート！</span></div></div>`,
     note:'ゲームは「夜→朝→昼→投票」のくり返し。\n夜…役職のある人がこっそり行動。\n朝…夜に起きたことが知らされる。\n昼…みんなで話し合って、あやしい人を考える。\n投票…1人を選んで村から追放。\nそして大事なお知らせ：1日目の夜は、誰もおそいません！安心してね。' },
 
-  /* 6 */ { type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'purple', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'投票は<span class="hl">1人1票</span>。同点なら決選投票か追放なし',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">how_to_vote</span></div><div><div class="row__t">「あやしい」と思う人に、1人1票</div><div class="row__d">いちばん票が多かった人が、村から追放される</div></div></div>
@@ -287,7 +288,7 @@ const SLIDES = [
     </div>`,
     note:'昼の話し合いのあとは投票タイム。「あやしい」と思う人に1人1票で、いちばん票が多かった人が村から追放されます。\n同点になったら、GMが決選投票にするかを決めるよ。決選投票では、並んだ人の中から、もう一度投票し直すよ。\nGMが「今日は誰も追放しない」を押すと、誰も追放しないで次の夜へ進みます。押せるのは1日目と、同点になったときだけだよ。' },
 
-  /* 7 */ { type:'content', accent:'navy', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'navy', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'勝ちの条件は、チームごとにちがう',
     body:`<div class="rows">
       <div class="row"><div class="row__ic" style="color:#fff;background:var(--village)"><span class="material-symbols-rounded">home</span></div><div><div class="row__t">村人チーム → 人狼を全員見つけたら勝ち！</div><div class="row__d">話し合いと投票で、人狼を村からいなくさせよう</div></div></div>
@@ -296,7 +297,7 @@ const SLIDES = [
     </div>`,
     note:'勝ちの条件はチームごとにちがうよ。\n村人チーム…人狼を全員見つけたら勝ち！\n人狼チーム…人狼と村人が同じ人数になったら勝ち。\n第三チーム…てるてる坊主は「決められた日まで残って、投票で選ばれたら勝ち」など、役職ごとに自分だけの目標があるよ。' },
 
-  /* 8 */ { type:'content', accent:'amber', section:'Q&A', sectionEn:'question & answer',
+  /* 8 */ { noteId:7, type:'content', accent:'amber', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>最初の夜に、いきなりねらわれない？</div><div class="qa__a"><span class="qa__badge a">A</span>大丈夫。1日目の夜は、誰もおそいません。</div></div>
@@ -305,35 +306,35 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 最初の夜にいきなりねらわれない？→ A. 大丈夫、1日目の夜は誰もおそいません。\nQ. 騎士は自分を守ってもいい？→ A. いいよ！ただし同じ人を2晩続けては守れません。\nQ. 途中で退場したら？→ A. 続きは見ていてOK。役職や知っていることはナイショのままでね。' },
 
-  /* 9 */ { type:'divider', accent:'purple', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 9 */ { noteId:8, type:'divider', accent:'purple', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクONかチャットで教えてね！' },
 
-  /* 10 */ { type:'divider', accent:'amber', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 10 */ { noteId:9, type:'divider', accent:'amber', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'navy', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 11 */ { noteId:10, type:'divider', accent:'navy', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'ルームコードを入れて入ろう！',
     note:'それでは、人狼ゲームスタート！\nチャットに送ったリンクからアプリを開いて「ルームに参加する」を押し、ニックネームとルームコードを入れて「参加する」を押してね。参加用のリンクのときは、ルームコードが入っているので、ニックネームだけ入れて「参加する」を押してね。\n分からなくなったら、いつでも聞いてね' },
 
-  /* 12 */ { type:'divider', accent:'purple', icon:'style', jp:'役職確認', en:'your role',
+  /* 12 */ { noteId:11, type:'divider', accent:'purple', icon:'style', jp:'役職確認', en:'your role',
     sub:'カードをタップしてめくろう（周りの人には見せないでね）',
     note:'役職が配られたよ！\nカードをタップして、自分の役職をこっそり確認しよう。見たら「確認した！」を押してね。\n画面は絶対に共有しないでね。役職は自分だけのヒミツ' },
 
-  /* 13 */ { type:'divider', accent:'navy', icon:'bedtime', jp:'夜の時間', en:'night',
+  /* 13 */ { noteId:12, type:'divider', accent:'navy', icon:'bedtime', jp:'夜の時間', en:'night',
     sub:'役職のある人は、こっそり行動',
     note:'夜になりました\n役職のある人は、画面の案内に沿って、こっそり行動してね。\n行動のない人は、静かに朝を待とう。' },
 
-  /* 14 */ { type:'divider', accent:'amber', icon:'forum', jp:'昼の話し合い', en:'discussion',
+  /* 14 */ { noteId:13, type:'divider', accent:'amber', icon:'forum', jp:'昼の話し合い', en:'discussion',
     sub:'誰があやしいかな？',
     note:'昼の話し合いタイム\n夜の出来事をヒントに、「誰があやしいか」をみんなで話そう。\n答えにくいことは、無理に言わなくても大丈夫だよ。' },
 
-  /* 15 */ { type:'divider', accent:'purple', icon:'how_to_vote', jp:'投票タイム', en:'vote',
+  /* 15 */ { noteId:14, type:'divider', accent:'purple', icon:'how_to_vote', jp:'投票タイム', en:'vote',
     sub:'1人を選んで投票しよう',
     note:'投票タイム\n「あやしい」と思う人を1人選んで、画面から投票してね。\n同点になったら、決選投票にするか、誰も追放しないかをGMが決めるよ。' },
 
-  /* 16 */ { type:'divider', accent:'navy', solid:true, icon:'emoji_events', jp:'結果', en:'result',
+  /* 16 */ { noteId:15, type:'divider', accent:'navy', solid:true, icon:'emoji_events', jp:'結果', en:'result',
     sub:'おつかれさま！',
     note:'結果発表！\nどのチームが目標を達成できたかな？\n最後にひとことずつ、振り返ってみよう。' },
 ];
@@ -417,7 +418,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'jnr_note_'+i;
+  let cur=0; const KEY=(i)=>'jnr_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return '人狼ゲーム（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

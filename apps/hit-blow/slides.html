@@ -230,6 +230,11 @@
   <div class="pv-lead" id="pvLead"></div>
   <div class="pv-card">
     <h3><span class="material-symbols-rounded">chat</span>Metalife チャット用メッセージ</h3>
+    <details id="pvLegacy" hidden style="margin-bottom:12px;overflow-wrap:anywhere">
+      <summary style="cursor:pointer">以前のノートを確認する</summary>
+      <p>スライドの順番が変わりました。内容を確認して、このページで使うノートを選んでください。</p>
+      <div id="pvCandidates"></div>
+    </details>
     <textarea id="pvNote" spellcheck="false"></textarea>
     <div class="pv-actions">
       <button class="pv-copy" id="pvCopy"><span class="material-symbols-rounded">content_copy</span>チャットにコピー</button>
@@ -268,14 +273,15 @@ function tryRow(lab, ids, hit, blow, say){
   return `<div class="try"><div class="try__lab">${lab}</div>${row(ids)}<div class="try__res">${dots(hit, blow, ids.length)}${hit === ids.length ? 'ぜんぶヒット' : `ヒット${hit}・ブロー${blow}`}</div>${say ? `<div class="try__say">${say}</div>` : ''}</div>`;
 }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（ヒット&ブローの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは「ヒット&ブロー」\nかくれた色のならびを、ヒントを手がかりに当てるゲームだよ。先にそろえた人の勝ち！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは「ヒット&ブロー」\nかくれた色のならびを、ヒントを手がかりに当てるゲームだよ。先にそろえた人の勝ち！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'かくれた<span class="hl">色のならび</span>を、<br>ヒントで当てよう',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">visibility_off</span></div><div><div class="row__t">色のならびが、かくれている</div><div class="row__d">ふつうは、同じ色は使われていないよ</div></div></div>
@@ -284,7 +290,7 @@ const SLIDES = [
     </div>`,
     note:'ヒット&ブローは、かくれた色のならびを当てるゲーム。答えには、ふつうは同じ色は使われていないよ（ホストが「同じ色」を「あり」にしたときだけ、入ることがある）。\n自分の番に色をならべて予想すると、ヒントがわかる。\n先にぜんぶそろえた人の勝ち！ 遊ばない人も、自分の画面で予想とヒントを見られるよ。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'ヒントは<span class="hl">ヒット</span>と<span class="hl">ブロー</span>の数',
     body:`<div class="tries">
       <div class="try"><div class="try__lab">答え</div>${row(['red','blue','yellow'])}<div class="try__res" style="font-size:20px;color:var(--ink-soft)">（説明のために見せているよ）</div></div>
@@ -294,7 +300,7 @@ const SLIDES = [
     <div class="demo-cap">赤は場所もあっているので<b>ヒット</b>、黄は答えにあるけれど場所がちがうので<b>ブロー</b>。緑は答えにないよ。</div>`,
     note:'ヒントは「ヒット」と「ブロー」の数だよ。\nヒットは、色も場所もあっている数。ブローは、色は答えにあるけれど、場所がちがう数。\nたとえば答えが「赤・青・黄」で、「赤・黄・緑」と予想すると、赤はヒット、黄はブロー、緑は入っていないので、ヒット1・ブロー1。\nどの色がヒットかは教えてくれないよ。数だけがヒントになるんだ。' },
 
-  /* 5 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'ヒントから<span class="hl">しぼりこもう</span>',
     body:`<div class="tries">
       ${tryRow('1回め', ['green','purple','orange'], 0, 0, 'この3色は入っていない！')}
@@ -304,7 +310,7 @@ const SLIDES = [
     <div class="demo-cap">ヒットとブローが<b>どちらも0</b>なら、その色はぜんぶ答えにない。たして<b>ならべた数</b>なら、色はそろっているので、ならびを変えよう。</div>`,
     note:'ヒントから、答えをしぼりこんでいこう。\nヒットもブローも0なら、ならべた色はぜんぶ答えに入っていない。\nヒットとブローをたして、ならべた数になったら、色はそろっている。あとは、ならびを変えていこう。\n少ない回数でそろえられるかな？' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'色には<span class="hl">しるし</span>がついている',
     body:`<div class="pal">${Object.keys(COL).map((k) => `<div class="pal__it">${pg(k, 70)}${COL[k][3]}</div>`).join('')}</div>
     <div class="lv">
@@ -314,7 +320,7 @@ const SLIDES = [
     </div>`,
     note:'色には、ハート・しずく・星などのしるしがついているよ。色の名前でも、しるしの名前でも伝えられるね。\nむずかしさは3つ。やさしいは6色から3つ、ふつうは6色から4つ、むずかしいは8色から4つだよ。' },
 
-  /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'色を押して、<span class="hl">ならべて</span>聞く',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">色を押すと、左の空いている場所から入る</div><div class="row__d">同じ色なしのときは、もう使った色は押せないよ</div></div></div>
@@ -323,7 +329,7 @@ const SLIDES = [
     </div>`,
     note:'自分の番になったら、色を押してならべよう。押した色は、左の空いている場所から入るよ。同じ色なしのときは、もう使った色は押せない。\nならべた色を押すと、その色をけせる。「ぜんぶけす」で、はじめからならべなおせるよ。\nそろったら「これで聞く」。ヒントが出て、次の人の番になるよ。' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'5',
+  /* 8 */ { noteId:'fixed-7', legacyNotes:[7], type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'置く<span class="hl">場所を選べる</span>・<span class="hl">入れかえられる</span>',
     body:`<div class="cols">
       <div class="panel">
@@ -349,7 +355,7 @@ const SLIDES = [
     </div>`,
     note:'色を置く場所は、選べるよ。\n空いた場所を押すと、次の色はそこに入る。たとえば、3つめを押してから赤を押すと、赤は3つめに入るよ。場所がわかった色から、先に置けるね。\nならべた色は、ドラッグしてほかの場所に重ねると、入れかわる。空いた場所に重ねると、そこへ移るよ。' },
 
-  /* 9 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'6',
+  /* 9 */ { noteId:'fixed-8', legacyNotes:[8], type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'6',
     headline:'ならべている色は、<span class="hl">みんなの画面</span>にも出る',
     body:`<div class="cols">
       <div class="panel">
@@ -369,7 +375,7 @@ const SLIDES = [
     </div>`,
     note:'自分の番にならべている色は、ほかの人の画面にもそのまま出るよ。\n置いたり、けしたり、入れかえたりすると、みんなの画面でも同じように変わる。「○○がならべている色」のところを見てね。\nほかの人の番のときは、どんな色をならべているか見ながら、いっしょに考えよう。\n2人で対戦のはじめに決める答えは、相手には出ないから安心してね。' },
 
-  /* 10 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'7',
+  /* 10 */ { noteId:'fixed-9', legacyNotes:[8,9], type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'7',
     headline:'ホストが選べる「<span class="hl">同じ色あり</span>」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">tune</span></div><div><div class="row__t">「あり」にすると、答えに同じ色が入ることがある</div><div class="row__d">入らないこともあるよ。予想にも、同じ色をならべられる。はじめは「なし」</div></div></div>
@@ -381,7 +387,7 @@ const SLIDES = [
     </div>`,
     note:'「同じ色」は、ホストが待合室で選べるよ（1台の画面では、はじめる前の画面で選ぶ）。はじめは「なし」。\n「あり」にすると、答えに同じ色が入ることがある。入らないこともあるよ。予想にも、同じ色をならべられる。\nヒントの数え方に気をつけてね。答えに赤が1つなら、赤を2つならべても、赤のヒントは1つまで。この例だと、1つめの赤がヒットで、2つめの赤は数えないので、ヒット1・ブロー0になるよ。' },
 
-  /* 11 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'two players', num:'A',
+  /* 11 */ { noteId:'fixed-10', legacyNotes:[7,9,10], type:'content', accent:'blue', section:'あそびかた', sectionEn:'two players', num:'A',
     headline:'<span class="hl">2人で対戦</span><br>おたがいの答えを当て合う',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">lock</span></div><div><div class="row__t">はじめに、相手に当ててもらう答えを決める</div><div class="row__d">色をならべて「これにする」。「おまかせ」でも決められる</div></div></div>
@@ -390,7 +396,7 @@ const SLIDES = [
     </div>`,
     note:'2人で対戦は、おたがいの答えを当て合うあそびかた。\nはじめに、相手に当ててもらう答えを決めるよ。色をならべて「これにする」。「おまかせ」でも決められる。\nそれから、相手の答えを交互に当てていく。先にそろえた人の勝ち！\n先の番の人が当てたら、後の人にもう1回だけ番があるよ。後の人も当てたら、引き分け。' },
 
-  /* 12 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'everyone', num:'B',
+  /* 12 */ { noteId:'fixed-11', legacyNotes:[8,10,11], type:'content', accent:'coral', section:'あそびかた', sectionEn:'everyone', num:'B',
     headline:'<span class="hl">みんなで対戦</span><br>コンピューターの答えを順番に',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">smart_toy</span></div><div><div class="row__t">答えはコンピューターがかくす</div><div class="row__d">2〜6人で遊べるよ</div></div></div>
@@ -399,7 +405,7 @@ const SLIDES = [
     </div>`,
     note:'みんなで対戦は、コンピューターがかくした答えを、順番に当てるあそびかた。2人から6人で遊べるよ。\nみんなの予想とヒントは全員に見えるから、ほかの人のヒントも手がかりになる。\n最初にそろえた人の勝ち！' },
 
-  /* 13 */ { type:'content', accent:'teal', section:'はじめかた', sectionEn:'how to join',
+  /* 13 */ { noteId:'fixed-12', legacyNotes:[9,11,12], type:'content', accent:'teal', section:'はじめかた', sectionEn:'how to join',
     headline:'名前 → ルームコード →<br>「参加する」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">名前、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -408,7 +414,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、名前、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクから開いたときは、ルームコードは入っているので名前だけ入れてね。スマホやタブレットの人は、QR コードを読み取ってもOK。\nだれが遊んで、だれが見るかは、ホストが決めるよ。端末がない人は、ホストが名前を足して、代わりに押すよ。\n1台の画面でみんなで遊ぶときは、ならべたい色を声かチャットで教えてね。' },
 
-  /* 14 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 14 */ { noteId:'fixed-13', legacyNotes:[10,12,13], type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>どの色がヒットかはわかる？</div><div class="qa__a"><span class="qa__badge a">A</span>わからないよ。数だけがヒント。予想を変えながら考えよう。</div></div>
@@ -417,19 +423,19 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. どの色がヒットかはわかる？→ A. わからないよ。数だけがヒント。\nQ. 同じ色を2回ならべられる？→ A. ふつうは、ならべられないよ。答えにも、同じ色は使われていない。ホストが「同じ色」を「あり」にしたときだけ、ならべられる。\nQ. ほかの人の番のときは？→ A. 色は押せないよ。番の人がならべている色と、出てくるヒントを見て、次の予想を考えておこう。' },
 
-  /* 15 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 15 */ { noteId:'fixed-14', legacyNotes:[11,13,14], type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 16 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 16 */ { noteId:'fixed-15', legacyNotes:[12,14,15], type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'遊んでみたい人〜？\n「①遊びたい」「②見ていたい」「③その他」を、チャットで教えてね！' },
 
-  /* 17 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 17 */ { noteId:'fixed-16', legacyNotes:[13,15,16], type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'色をならべて、当てよう！',
     note:'それでは、ヒット&ブロースタート！\nルームに入る人は、まずはルームに参加してね。わからなくなったら、いつでも聞いてね' },
 
-  /* 18 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 18 */ { noteId:17, legacyNotes:[14,16], type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nおつかれさま。最後にひとことずつ、ふりかえってみよう。' },
 ];
@@ -513,7 +519,34 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'hbs_note_'+i;
+  let cur=0; const KEY=(i)=>'hbs_note_'+SLIDES[i].noteId;
+  // 旧番号は複数のページに対応するため、候補としてだけ読み、元の保存内容には書き込まない。
+  function showLegacy(s){
+    const panel=$('pvLegacy'), list=$('pvCandidates');
+    panel.open=false;
+    list.replaceChildren();
+    for(const index of s.legacyNotes||[]){
+      const text=localStorage.getItem('hbs_note_'+index);
+      if(text===null) continue;
+      const preview=document.createElement('p');
+      preview.style.whiteSpace='pre-wrap';
+      preview.textContent=text||'（空欄）';
+      const use=document.createElement('button');
+      use.type='button';
+      use.className='pv-reset';
+      use.textContent='以前の'+(index+1)+'枚目のノートを使う';
+      use.onclick=()=>{
+        if(elNote.value!==s.note && elNote.value!==text && !confirm('今のノートを置き換えますか？')) return;
+        try{ localStorage.setItem(KEY(cur),text); }
+        catch{ alert('保存できませんでした。以前のノートは残っています。'); return; }
+        elNote.value=text;
+        panel.open=false;
+        elNote.focus();
+      };
+      list.append(preview,use);
+    }
+    panel.hidden=!list.childElementCount;
+  }
   function label(s){
     if(s.type==='title') return 'ヒット&ブロー（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';
@@ -533,6 +566,7 @@ if(isPresenter){
     elLead.textContent=label(s);
     const saved=localStorage.getItem(KEY(cur));
     elNote.value=(saved!==null)?saved:s.note;
+    showLegacy(s);
     btnCopy.classList.remove('done');
     btnCopy.innerHTML='<span class="material-symbols-rounded">content_copy</span>チャットにコピー';
     elNext.innerHTML=cur<SLIDES.length-1?`次のスライド → <b>${titleOf(SLIDES[cur+1])}</b>`:'<b>最後のスライドです</b>';
@@ -550,7 +584,7 @@ if(isPresenter){
   btnReset.onclick=()=>{ localStorage.removeItem(KEY(cur)); elNote.value=SLIDES[cur].note; };
   function goto(i){ show(i); send({t:'goto',i:cur}); }
   btnPrev.onclick=()=>goto(cur-1); btnNext.onclick=()=>goto(cur+1);
-  document.addEventListener('keydown',(e)=>{ if(e.target===elNote) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
+  document.addEventListener('keydown',(e)=>{ if(e.target===elNote||$('pvLegacy').contains(e.target)) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
   onMsg((m)=>{ if(m.t==='idx'){ elConn.textContent='スライド画面と接続中 ✓'; show(m.i); } });
   show(0); send({t:'hello'}); setTimeout(()=>send({t:'hello'}),400);
 }

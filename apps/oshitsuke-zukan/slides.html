@@ -224,14 +224,15 @@ function kindGrid(){
   ).join('')+'</div>';
 }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（おしつけずかんの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日の遊びは『おしつけずかん』。\nイヤ〜な生きもののカードを、宣言つきでほかの人へ押しつけ合うゲームだよ。「ホントかウソか」を見やぶれるかな？' },
+  /* 2 */ { noteId:1, type:'title', note:'今日の遊びは『おしつけずかん』。\nイヤ〜な生きもののカードを、宣言つきでほかの人へ押しつけ合うゲームだよ。「ホントかウソか」を見やぶれるかな？' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'<span class="hl">宣言つき</span>のカードを、<br>押しつけ合うブラフゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">swap_horiz</span></div><div><div class="row__t">「これはムカデです」と言って、裏向きで渡す</div><div class="row__d">カードは見せずに、宣言だけ伝えて相手に渡すよ</div></div></div>
@@ -240,12 +241,12 @@ const SLIDES = [
     </div>`,
     note:'『おしつけずかん』は、イヤ〜な生きもののカードを宣言つきで押しつけ合うブラフゲーム。\n「これはムカデです」のように言って、裏向きのカードを渡します。宣言はウソでもホントでもOK。\n引き取ったカードは自分の「ずかん」にたまっていって、同じ生きものが4枚になるか、8種類全部がそろったら、その人のひとり負けになるよ。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'イヤ〜な生きものは<br><span class="hl">8種類</span>',
     body:`${kindGrid()}<div class="oz-kind-note">絵は出てこないよ。色と名前だけで見分けるカードなんだ。</div>`,
     note:'カードは8種類の生きもの。ナメクジ・ムカデ・カ・ミミズ・ヘビ・ゲジゲジ・ヒル・カラスだよ。\n絵は出てこなくて、色と名前だけで見分けるカードになっているよ。' },
 
-  /* 5 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'自分の番になったら<br>宣言つきで「渡す」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">style</span></div><div><div class="row__t">①手札から1枚選ぶ</div><div class="row__d">「あなたの手札」から、押しつけたいカードをタップするよ</div></div></div>
@@ -254,7 +255,7 @@ const SLIDES = [
     </div>`,
     note:'自分の番になったら、①手札から1枚、②宣言（①〜⑧の生きもの）、③渡す相手を選んで「渡す」ボタンを押すよ。\n宣言はウソでもホントでもいいからね。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'カードを受け取ったら、<br><span class="hl">2つ</span>から選ぶ',
     body:`<div class="oz-choice-cols">
       <div class="oz-choice"><div class="oz-choice__ic"><span class="material-symbols-rounded">fact_check</span></div><div class="oz-choice__t">ホント・ウソを当てる</div><div class="oz-choice__d">「ホント」か「ウソ」を選んで公開。当たれば出した人が、外れれば自分がカードを引き取るよ</div></div>
@@ -262,7 +263,7 @@ const SLIDES = [
     </div>`,
     note:'カードを受け取ったら、2つから選べます。\n①「ホント」「ウソ」を選んで公開する。当たれば、出した人がカードを引き取り、外れれば自分が引き取ります。\n②「こっそり見る」…自分だけ中身を見て、まだ見ていない人に、新しい宣言をつけて回すことができるよ。' },
 
-  /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'当てた結果で、<br>カードの行き先が決まる',
     body:`<div class="oz-banner-demo">
       <div class="flow"><span>たろうさん</span><span class="material-symbols-rounded">arrow_forward</span><span>はなこさん</span></div>
@@ -270,7 +271,7 @@ const SLIDES = [
     </div><div class="oz-kind-note">はなこさんが「ホント」か「ウソ」を選んで公開。<br>当たればたろうさんが、外れればはなこさんが引き取るよ。</div>`,
     note:'「ホント」「ウソ」を正しく当てたら、カードを出した人が引き取ります。見抜けずに外れたら、自分が引き取ります。\n引き取ったカードは、表向きで「ずかん」にたまっていくよ。' },
 
-  /* 8 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'「こっそり見る」は<br><span class="hl">やり直しできない</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">visibility</span></div><div><div class="row__t">見たら「ホント」「ウソ」には戻れない</div><div class="row__d">選ぶ前に「カードを見ると、『ホント』『ウソ』は選べなくなるよ。見て回す？」と確認が出るよ</div></div></div>
@@ -279,7 +280,7 @@ const SLIDES = [
     </div>`,
     note:'「こっそり見る」は、一度選ぶと「ホント」「ウソ」には戻れません。選ぶ前に確認が出るよ。\n見たあとは、新しい宣言をつけて、まだ見ていない人に回します。回せる相手がいないときは「ホント」「ウソ」しか選べないよ。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'6',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'6',
     headline:'同じ生きもの<span class="hl">4枚</span>か<span class="hl">全8種類</span>で、<br>ひとり負け',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">warning</span></div><div><div class="row__t">ずかんの同じ生きものが4枚、または全8種類に</div><div class="row__d">そこで、その人のひとり負けで終了！</div></div></div>
@@ -288,7 +289,7 @@ const SLIDES = [
     </div>`,
     note:'だれかの「ずかん」で同じ生きものが4枚になるか、8種類全部がそろったら、その人のひとり負けで即終了。\n引き取った人の手札が0枚になっても、負けになります。\n順位づけはしないから、負けた人以外はみんな仲間だよ。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 10 */ { noteId:9, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>宣言は、絶対ウソをつかなきゃダメ？</div><div class="qa__a"><span class="qa__badge a">A</span>ううん、ホントでもウソでも自由。読み合いが楽しいよ。</div></div>
@@ -297,19 +298,19 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 宣言は絶対ウソ？→ A. ホントでもウソでも自由。読み合いが楽しいところだよ。\nQ. こっそり見たあと、やっぱり当てたいときは？→ A. それはできない。見たら回すだけ。\nQ. 回せる相手がだれもいないときは？→ A.「ホント」「ウソ」しか選べなくなるよ。' },
 
-  /* 11 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 11 */ { noteId:10, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクONかチャットで教えてね！' },
 
-  /* 12 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 12 */ { noteId:11, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！ 見学は「見るだけ」からも見られるよ。' },
 
-  /* 13 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 13 */ { noteId:12, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'ウソ、どんどんついていいよ！',
     note:'それでは、おしつけずかんスタート！\nホストが「ルームを作る」でコードを出して、みんなに伝えてね。3〜6人で遊べます。\n参加用のリンクを送ったときは、リンクを開くとルームコードが入っているので、ニックネームだけ入れてね。\n画面を共有するときは、トップの「見るだけ」から入った画面を見せてね（自分の参加画面には手札が映っちゃうので、共有は「見るだけ」の画面から）。\nウソ、どんどんついていいからね！' },
 
-  /* 14 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'結果', en:'result',
+  /* 14 */ { noteId:13, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'結果', en:'result',
     sub:'おつかれさま！',
     note:'結果発表！\nだれかのずかんがいっぱいになったかな？ 負けた人も、ナイス演技だったね。最後にひとことずつ、感想をどうぞ。' },
 ];
@@ -403,7 +404,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'ozd_note_'+i;
+  let cur=0; const KEY=(i)=>'ozd_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'おしつけずかん（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

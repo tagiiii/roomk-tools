@@ -231,6 +231,11 @@
   <div class="pv-lead" id="pvLead"></div>
   <div class="pv-card">
     <h3><span class="material-symbols-rounded">chat</span>Metalife チャット用メッセージ</h3>
+    <details id="pvLegacy" hidden style="margin-bottom:12px;overflow-wrap:anywhere">
+      <summary style="cursor:pointer">以前のノートを確認する</summary>
+      <p>以前は「カンペ放送局」と「ことばひろい」で保存先が同じでした。内容を確認して、このページで使うノートを選んでください。</p>
+      <div id="pvCandidates"></div>
+    </details>
     <textarea id="pvNote" spellcheck="false"></textarea>
     <div class="pv-actions">
       <button class="pv-copy" id="pvCopy"><span class="material-symbols-rounded">content_copy</span>チャットにコピー</button>
@@ -250,21 +255,22 @@
 function tileRow(chars){ return `<div class="tl">${chars.map((c)=>`<span class="tl__c">${c}</span>`).join('')}</div>`; }
 function word(w){ return `<span class="tl-word">${w}</span>`; }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:'fixed-0', legacyNotes:[0], type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（ことばひろいの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のあそびは「ことばひろい」\n並んだひらがなから文字をえらんで、言葉をつくるゲームだよ！' },
+  /* 2 */ { noteId:'fixed-1', legacyNotes:[1], type:'title', note:'今日のあそびは「ことばひろい」\n並んだひらがなから文字をえらんで、言葉をつくるゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'あそびについて', sectionEn:'summary',
+  /* 3 */ { noteId:'fixed-2', legacyNotes:[2], type:'content', accent:'teal', section:'あそびについて', sectionEn:'summary',
     headline:'並んだ文字から、<br><span class="hl">言葉をひろい出そう</span>',
     body:`${tileRow(['う','さ','ぎ','な','か','ま'])}
       <div class="tl-arrow"><span class="material-symbols-rounded">arrow_downward</span>3文字の言葉をつくると…</div>
       <div class="tl-words">${word('うさぎ')}${word('うなぎ')}${word('なかま')}</div>`,
     note:'ことばひろいは、並んだひらがなから文字をえらんで、言葉をつくるゲーム。\nたとえば「う さ ぎ な か ま」から3文字の言葉なら、うさぎ、うなぎ、なかま……。\n答えはひとつじゃないよ。いくつ見つかるかな？' },
 
-  /* 4 */ { type:'content', accent:'coral', section:'ルール', sectionEn:'rules', num:'1',
+  /* 4 */ { noteId:'fixed-3', legacyNotes:[3], type:'content', accent:'coral', section:'ルール', sectionEn:'rules', num:'1',
     headline:'決められた<span class="hl">文字数</span>の言葉をつくる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">straighten</span></div><div><div class="row__t">「3文字の言葉」のように、文字数が決まっている</div><div class="row__d">やさしいは2文字、ふつうは3文字、むずかしいは3文字か4文字</div></div></div>
@@ -273,7 +279,7 @@ const SLIDES = [
     </div>`,
     note:'ルールはかんたん。\n「3文字の言葉」のように、つくる言葉の文字数が決まっています。\n1つの言葉の中で、同じ文字は1回だけ使えます。\nでも、言葉ごとに、また全部の文字を使っていいよ。\n問題は、やさしい8問・ふつう10問・むずかしい4問の、ぜんぶで22問あるよ。' },
 
-  /* 5 */ { type:'content', accent:'blue', section:'すすめかた', sectionEn:'how to play', num:'2',
+  /* 5 */ { noteId:'fixed-4', legacyNotes:[4], type:'content', accent:'blue', section:'すすめかた', sectionEn:'how to play', num:'2',
     headline:'文字を<span class="hl">順に押して</span>、<br>「これにする」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">① 文字を、言葉の順に押す</div><div class="row__d">押した文字は上のマスに入り、下の文字はうすくなる</div></div></div>
@@ -282,7 +288,7 @@ const SLIDES = [
     </div>`,
     note:'画面ではこう進めます。\n① 文字を、言葉の順に押す。\n② 「これにする」で出す。ボードにある言葉なら、伏せたマスに入るよ。\nまちがえたら「1文字もどす」や「ぜんぶ消す」。\n「文字をまぜる」で並びを変えると、ちがう言葉が見えてくることもあるよ。' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'遊び方', sectionEn:'two modes', num:'3',
+  /* 6 */ { noteId:'fixed-5', legacyNotes:[5], type:'content', accent:'teal', section:'遊び方', sectionEn:'two modes', num:'3',
     headline:'<span class="hl">協力</span>と<span class="hl">個人戦</span>',
     body:`<div class="modes">
       <div class="mode"><div class="mode__ic"><span class="material-symbols-rounded">groups</span></div><div class="mode__t">協力</div><div class="mode__d">みんなでボードの言葉をうめる。<br>全部うまったらクリア！</div></div>
@@ -290,7 +296,7 @@ const SLIDES = [
     </div>`,
     note:'遊び方は2つ。どちらにするかはホストが決めるよ。\n協力は、みんなでボードの言葉をうめる。全部うまったらクリア！\n個人戦は、早く見つけた人の言葉になる。もう見つかった言葉は、ほかの人は出せないよ。最後に、見つけた数が出ます。' },
 
-  /* 7 */ { type:'content', accent:'coral', section:'ボードにない言葉', sectionEn:'check together', num:'4',
+  /* 7 */ { noteId:'fixed-6', legacyNotes:[6], type:'content', accent:'coral', section:'ボードにない言葉', sectionEn:'check together', num:'4',
     headline:'ボードにない言葉は、<br><span class="ul">みんなでたしかめる</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">help</span></div><div><div class="row__t">ボードにない言葉は「たしかめ中」になる</div><div class="row__d">用意した言葉なら、その場でほかの言葉に入る。だれが出した言葉かは、画面に出ない</div></div></div>
@@ -299,7 +305,7 @@ const SLIDES = [
     </div>`,
     note:'ボードにない言葉でも、用意してある言葉なら、その場で「ボードのほかに見つけた言葉」に入ります。それ以外の言葉は「たしかめ中」になります。だれが出したかは出ないよ。\n「これ、言葉かな？」をみんなで話して、ホストが「OK」を押すと「ボードのほかに見つけた言葉」に入ります。' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'ルームで遊ぶ', sectionEn:'room', num:'5',
+  /* 8 */ { noteId:'fixed-7', legacyNotes:[7], type:'content', accent:'blue', section:'ルームで遊ぶ', sectionEn:'room', num:'5',
     headline:'それぞれの端末で、<br><span class="hl">ルームに入って</span>遊ぶ',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」で、名前 → ルームコード</div><div class="row__d">リンクからひらいたときは、名前だけ入れて「参加する」。スマホはQRコードを読みとってもOK</div></div></div>
@@ -308,7 +314,7 @@ const SLIDES = [
     </div>`,
     note:'それぞれの端末でルームに入って遊びます。\n「ルームに参加する」で、名前、ルームコードの順に入れてね。リンクからひらいたときは、名前だけでOK。スマホの人はQRコードを読みとってね。\n途中からでも、すぐに言葉を出せるよ。\n端末のない人は、ホストが名前を足して、代わりに押します。見つけた言葉はチャットか声で教えてね。' },
 
-  /* 9 */ { type:'content', accent:'teal', section:'ヒントとおしまい', sectionEn:'hint & finish', num:'6',
+  /* 9 */ { noteId:'fixed-8', legacyNotes:[8], type:'content', accent:'teal', section:'ヒントとおしまい', sectionEn:'hint & finish', num:'6',
     headline:'こまったら、ホストの「<span class="hl">ヒント</span>」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">lightbulb</span></div><div><div class="row__t">「ヒントを出す」で、最初の1文字が出る</div><div class="row__d">まだのマスを1つえらんで、みんなの画面に出る</div></div></div>
@@ -316,13 +322,13 @@ const SLIDES = [
     </div>`,
     note:'こまったら、ホストが「ヒントを出す」を押します。まだのマスの最初の1文字が、みんなの画面に出るよ。\nボードが全部うまるか、ホストが「のこりのこたえを出す」を押すと、その問題はおしまい。見つからなかった言葉も、そこで見られます。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'やってみよう', sectionEn:'try it',
+  /* 10 */ { noteId:'fixed-9', legacyNotes:[9], type:'content', accent:'blue', section:'やってみよう', sectionEn:'try it',
     headline:'この5文字から、<br>2文字の言葉はいくつ見つかる？',
     body:`${tileRow(['ね','こ','ま','め','た'])}
       <div class="tl-note">たとえば「ねこ」。ほかには？</div>`,
     note:'ためしにやってみよう。\n「ね こ ま め た」から、2文字の言葉はいくつ見つかるかな？\nたとえば「ねこ」。チャットか声で教えてね。\n（こたえの例: こま・こめ・たこ・たね・たま・ねこ・まね・まめ）' },
 
-  /* 11 */ { type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
+  /* 11 */ { noteId:'fixed-10', legacyNotes:[10], type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ボードにない言葉を出してもいい？</div><div class="qa__a"><span class="qa__badge a">A</span>いいよ。「たしかめ中」になって、みんなで言葉かどうか話すよ。</div></div>
@@ -331,27 +337,27 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. ボードにない言葉を出してもいい？→ A. いいよ。「たしかめ中」になって、みんなで言葉かどうか話すよ。\nQ. なかなか見つからないときは？→ A. 「文字をまぜる」で並びを変えてみよう。ホストの「ヒント」もあるよ。\nQ. 声を出さなくても参加できる？→ A. できるよ。文字を押すだけで遊べる。たしかめるときはチャットでもOK。' },
 
-  /* 12 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 12 */ { noteId:'fixed-11', legacyNotes:[11], type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 13 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 13 */ { noteId:'fixed-12', legacyNotes:[12], type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'ルームに入ったら、はじめよう！',
     note:'それでは、ことばひろいスタート！\nさっきのルームコードかリンクで、ルームに入ってね。\nわからなくなったら、いつでも聞いてね' },
 
-  /* 14 */ { type:'divider', accent:'coral', icon:'forum', jp:'たしかめタイム', en:'check together',
+  /* 14 */ { noteId:'fixed-13', legacyNotes:[13], type:'divider', accent:'coral', icon:'forum', jp:'たしかめタイム', en:'check together',
     sub:'この言葉、知ってる？',
     note:'たしかめ中の言葉が出てきたよ。\nこの言葉、知っている人はいるかな？ 意味を知っていたら、声かチャットで教えてね！' },
 
-  /* 15 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'おつかれさま', en:'finish',
+  /* 15 */ { noteId:'fixed-14', legacyNotes:[14], type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'おつかれさま', en:'finish',
     sub:'見つけてうれしかった言葉は？',
     note:'おつかれさま！\n今日見つけた言葉で、うれしかったものや、おもしろかったものはあったかな？ ひとことずつ、教えてね。' },
 ];
 
 /* ===== ウィンドウ間同期 ===== */
 const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('kotoba_hiroi_deck') : null;
-function send(msg){ if(channel) channel.postMessage(msg); try{ localStorage.setItem('khs_msg', JSON.stringify({...msg,_t:Date.now()})); }catch(e){} }
-function onMsg(h){ if(channel) channel.onmessage=(e)=>h(e.data); window.addEventListener('storage',(e)=>{ if(e.key==='khs_msg'&&e.newValue){ try{ h(JSON.parse(e.newValue)); }catch(err){} } }); }
+function send(msg){ if(channel) channel.postMessage(msg); try{ localStorage.setItem('khr_msg', JSON.stringify({...msg,_t:Date.now()})); }catch(e){} }
+function onMsg(h){ if(channel) channel.onmessage=(e)=>h(e.data); window.addEventListener('storage',(e)=>{ if(e.key==='khr_msg'&&e.newValue){ try{ h(JSON.parse(e.newValue)); }catch(err){} } }); }
 const isPresenter = new URLSearchParams(location.search).get('view')==='presenter';
 
 /* ===== レンダリング ===== */
@@ -411,7 +417,7 @@ if(!isPresenter){
   window.addEventListener('resize',fit); document.addEventListener('fullscreenchange',fit);
   function toggleFull(){ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); }
   document.getElementById('btnFull').onclick=toggleFull;
-  function openPresenter(){ const url=new URL(location.href); url.searchParams.set('view','presenter'); url.hash=''; const w=window.open(url.toString(),'khs_presenter','width=620,height=800'); if(!w) alert('発表者ノートのウィンドウがブロックされました。\nブラウザのポップアップを許可してから、もう一度お試しください。'); }
+  function openPresenter(){ const url=new URL(location.href); url.searchParams.set('view','presenter'); url.hash=''; const w=window.open(url.toString(),'khr_presenter','width=620,height=800'); if(!w) alert('発表者ノートのウィンドウがブロックされました。\nブラウザのポップアップを許可してから、もう一度お試しください。'); }
   document.getElementById('btnPresenter').onclick=openPresenter;
   onMsg((m)=>{ if(m.t==='goto') goTo(m.i,false); else if(m.t==='hello') send({t:'idx',i:idx}); });
   fit(); render();
@@ -427,7 +433,34 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'khs_note_'+i;
+  let cur=0; const KEY=(i)=>'khr_note_'+SLIDES[i].noteId;
+  // 旧番号は複数のページに対応するため、候補としてだけ読み、元の保存内容には書き込まない。
+  function showLegacy(s){
+    const panel=$('pvLegacy'), list=$('pvCandidates');
+    panel.open=false;
+    list.replaceChildren();
+    for(const index of s.legacyNotes||[]){
+      const text=localStorage.getItem('khs_note_'+index);
+      if(text===null) continue;
+      const preview=document.createElement('p');
+      preview.style.whiteSpace='pre-wrap';
+      preview.textContent=text||'（空欄）';
+      const use=document.createElement('button');
+      use.type='button';
+      use.className='pv-reset';
+      use.textContent='以前の'+(index+1)+'枚目のノートを使う';
+      use.onclick=()=>{
+        if(elNote.value!==s.note && elNote.value!==text && !confirm('今のノートを置き換えますか？')) return;
+        try{ localStorage.setItem(KEY(cur),text); }
+        catch{ alert('保存できませんでした。以前のノートは残っています。'); return; }
+        elNote.value=text;
+        panel.open=false;
+        elNote.focus();
+      };
+      list.append(preview,use);
+    }
+    panel.hidden=!list.childElementCount;
+  }
   function label(s){
     if(s.type==='title') return 'ことばひろい（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';
@@ -447,6 +480,7 @@ if(isPresenter){
     elLead.textContent=label(s);
     const saved=localStorage.getItem(KEY(cur));
     elNote.value=(saved!==null)?saved:s.note;
+    showLegacy(s);
     btnCopy.classList.remove('done');
     btnCopy.innerHTML='<span class="material-symbols-rounded">content_copy</span>チャットにコピー';
     elNext.innerHTML=cur<SLIDES.length-1?`次のスライド → <b>${titleOf(SLIDES[cur+1])}</b>`:'<b>最後のスライドです</b>';
@@ -464,7 +498,7 @@ if(isPresenter){
   btnReset.onclick=()=>{ localStorage.removeItem(KEY(cur)); elNote.value=SLIDES[cur].note; };
   function goto(i){ show(i); send({t:'goto',i:cur}); }
   btnPrev.onclick=()=>goto(cur-1); btnNext.onclick=()=>goto(cur+1);
-  document.addEventListener('keydown',(e)=>{ if(e.target===elNote) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
+  document.addEventListener('keydown',(e)=>{ if(e.target===elNote||$('pvLegacy').contains(e.target)) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
   onMsg((m)=>{ if(m.t==='idx'){ elConn.textContent='スライド画面と接続中 ✓'; show(m.i); } });
   show(0); send({t:'hello'}); setTimeout(()=>send({t:'hello'}),400);
 }

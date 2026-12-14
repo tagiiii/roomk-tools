@@ -239,6 +239,11 @@
   <div class="pv-lead" id="pvLead"></div>
   <div class="pv-card">
     <h3><span class="material-symbols-rounded">chat</span>Metalife チャット用メッセージ</h3>
+    <details id="pvLegacy" hidden style="margin-bottom:12px;overflow-wrap:anywhere">
+      <summary style="cursor:pointer">以前のノートを確認する</summary>
+      <p>スライドの順番が変わりました。内容を確認して、このページで使うノートを選んでください。</p>
+      <div id="pvCandidates"></div>
+    </details>
     <textarea id="pvNote" spellcheck="false"></textarea>
     <div class="pv-actions">
       <button class="pv-copy" id="pvCopy"><span class="material-symbols-rounded">content_copy</span>チャットにコピー</button>
@@ -267,14 +272,15 @@ const ITEMS = Object.fromEntries(ArekuEngine.ITEMS.map((it) => [it.id, it]));
 const item = (id, big, cue) => { const it = ITEMS[id]; return `<div class="item${big ? ' item--big' : ''}"><div class="item__art">${ArekuArt.item(id)}</div><div class="item__name">${it.name}</div>${cue ? `<div class="item__cue">${cue}</div>` : ''}</div>`; };
 const tag = (t) => `<span class="tag">${ArekuArt.tag(t)}${t}</span>`;
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（あれください商店の説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日は『あれください商店』。\nへんな物ばかりの商店街で、ほしい物をヒントでたのむゲームだよ。\nちがう物が出てくることもあるから、何が出てくるか楽しみにしてね。' },
+  /* 2 */ { noteId:1, type:'title', note:'今日は『あれください商店』。\nへんな物ばかりの商店街で、ほしい物をヒントでたのむゲームだよ。\nちがう物が出てくることもあるから、何が出てくるか楽しみにしてね。' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
     headline:'へんな物ばかりの<span class="hl">商店街</span>で、<br>ほしい物をさがそう',
     body:`<div class="shot-wrap"><img class="shot" src="../assets/thumbnails/arekudasai-shoten.png" alt="あれください商店の画面の例" />${rows(
       ['storefront', '1人が1つずつ、自分のお店を持つ', 'お店には、へんな品物が4つずつ並んでいるよ'],
@@ -283,7 +289,7 @@ const SLIDES = [
     )}</div>`,
     note:'『あれください商店』は、へんな物ばかりの商店街のゲーム。\nみんな1つずつ、自分のお店を持っているよ。\n番の人だけがお客さんになって、ほしい物をさがす。でも名前を思い出せないから、ヒント2つで聞くんだ。\nちがう物が出てくることもあるよ。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'役わり', sectionEn:'roles',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'役わり', sectionEn:'roles',
     headline:'番の人は<span class="hl">お客さん</span>、ほかの人は<span class="hl">お店の人</span>',
     body:`<div class="cols">
       <div class="panel panel--red">
@@ -301,7 +307,7 @@ const SLIDES = [
     </div>`,
     note:'役わりは2つ。\n自分の番のときは「お客さん」。ほしい物が自分の画面にだけ出るよ。ヒントを2つえらんで聞いて、出てきた箱から1つ受け取る。ヒントを決める時間は、ホストが決めるよ（はじめは、なし）。\nほかの人の番のときは「お店の人」。ヒントを聞いて、自分のお店から出すか、出さないかを決めるよ。\n画面のいちばん上に「今のあなた」と、いまの役わりが出ているよ。' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'1',
+  /* 5 */ { noteId:4, type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'1',
     headline:'お客さん: <span class="hl">ヒントを2つ</span>えらんで<br>「これください！」',
     body:`<div class="demo">${item('reizouko', true)}<div class="demo__side">${rows(
       ['visibility', 'たとえば、ほしい物が「ものしりな冷蔵庫」なら', '名前は言えない。絵をよく見て、特徴を考える'],
@@ -310,7 +316,7 @@ const SLIDES = [
     )}</div></div>`,
     note:'お客さんの番は、こんな流れ。\nたとえば、ほしい物が「ものしりな冷蔵庫」だったら、名前は言えないから、絵をよく見て特徴を考えるよ。\n雪の結晶があるから「つめたい」、音符があるから「音が出る」。形を見ると「大きい」とも考えられるね。\nヒントを2つえらんで、「これください！」を押す。どの2つなら伝わりやすいか、考えてみてね。\nヒントを決める時間をホストが決めているときは、時間が来たら、えらんだヒントで送られるよ。' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
+  /* 6 */ { noteId:5, type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
     headline:'お店の人: <span class="hl">3つ</span>のうちから、えらぶ',
     body: rows(
       ['add_shopping_cart', '① 品物を出す', '「これかな？」と思う物を押して、「この品物を出す」で決める。「箱に入れて出したよ」と出て、コメントも送れる'],
@@ -319,7 +325,7 @@ const SLIDES = [
     ),
     note:'お店の人は、この3つからえらぶよ。\n①品物を出す。「これかな？」と思う物を、下の「あなたのお店」から押してね。押したら「この品物を出す」で決めてね。「箱に入れて出したよ」と出て、出した品物には「出した」の印が付くよ。\n②お客さんに質問する。まよったら「それは、まるい？」みたいに聞けるよ。お客さんが、ほしい物の絵を見て「はい」か「いいえ」で答えてくれる。2回までね。\n③出さない。合う物がないときは、出さなくていいよ。「うちにはないです、ごめんね」と伝わるよ。\n決める時間は、ホストが決めた時間（はじめは30秒）。時間が来たら、まだ決めていないお店は、出さなかったことになるよ。時間を「なし」にしたときは、みんな決めるまで待つよ。' },
 
-  /* 6b */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'3',
+  /* 6b */ { noteId:'fixed-6', legacyNotes:[6], type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'3',
     headline:'箱を出したら、<span class="hl">コメント</span>を送ろう',
     body:`<div class="says">${['どうぞ！', 'これだと思う！', 'たぶん、これかな', 'ちょっと自信ないけど…', 'ちがったらごめんね', 'おすすめです'].map((t) => `<span class="say">${t}</span>`).join('')}</div>${rows(
       ['touch_app', '言葉を1つえらんで、「送る」を押す', 'お客さんが箱をえらぶまで、「送りなおす」で変えられる'],
@@ -327,12 +333,12 @@ const SLIDES = [
     )}`,
     note:'品物を出したら、お客さんにコメントを送れるよ。\n「どうぞ！」「これだと思う！」「たぶん、これかな」「ちょっと自信ないけど…」「ちがったらごめんね」「おすすめです」の6つから、1つえらんで「送る」を押してね。\nコメントは、お客さんが箱をえらぶ画面で、その箱の下に出るよ。お客さんが箱をえらぶまでは、「送りなおす」で変えられる。\n送らなくても、だいじょうぶだよ。' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'4',
+  /* 7 */ { noteId:'fixed-7', legacyNotes:[6,7], type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'4',
     headline:'特徴の言葉は書いていない。<br><span class="hl">絵をよく見て</span>考えよう',
     body:`<div class="demo-row">${item('kotatsu', false, `羽 → ${tag('とぶ')} 湯気 → ${tag('あたたかい')}`)}${item('donatsu', false, `音符 → ${tag('音が出る')}`)}${item('kakigoori', false, `きらきら → ${tag('光る')} 雪 → ${tag('つめたい')}`)}</div><p class="demo-cap">「大きい」「まるい」「かたい」などは、形から考えよう。まよったら質問！</p>`,
     note:'品物の札には、特徴の言葉は書いていないよ。絵をよく見て考えよう。\n羽があったら「とぶ」、湯気は「あたたかい」、音符は「音が出る」、きらきらは「光る」、雪の結晶は「つめたい」。\n「大きい」「まるい」「かたい」みたいな特徴は、形から考えてね。\nまよったら、お客さんに質問してみよう。' },
 
-  /* 8 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'5',
+  /* 8 */ { noteId:'fixed-8', legacyNotes:[7,8], type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'5',
     headline:'出てきた<span class="hl">箱</span>から、1つ受け取る',
     body: rows(
       ['inventory_2', '箱には、出したお店の名前とコメントが出る', '「どうぞ！」「これだと思う！」など、出した人がえらんで送る。中は、開けるまでわからない'],
@@ -341,7 +347,7 @@ const SLIDES = [
     ),
     note:'お店の人が決めたら、お客さんの画面に箱が出てくるよ。\n箱には、出したお店の名前が出る。箱を出した人は、「どうぞ！」「これだと思う！」「ちがったらごめんね」みたいなコメントをえらんで、「送る」で送れるよ。コメントは、その箱の下に出る。中は開けるまでわからないよ。お客さんは、1つえらんで受け取ってね。\n品物を出さなかった人は、お客さんがえらぶ前に、ぴったりだと思う箱を「おすすめ」できるよ。お客さんには、おすすめの数が見える。えらぶのはお客さんだよ。\n箱が開くと、何が出てきたか、みんなの画面に出るよ。出てきた物の特徴も3つとも出るから、答え合わせしてみよう。見おわったら「次へ」を押してね。\nどのお店も出さなかったときは「べつの物にする」で、次の人の番になるよ。' },
 
-  /* 9 */ { type:'content', accent:'teal', section:'ポイント', sectionEn:'points',
+  /* 9 */ { noteId:'fixed-9', legacyNotes:[8,9], type:'content', accent:'teal', section:'ポイント', sectionEn:'points',
     headline:'みんなで<span class="hl">ぴったり</span>を届けると、ポイント',
     body: rows(
       ['stars', 'ぴったり: お客さんと、出したお店の人に3ポイントずつ', 'ちがう物なら、お客さんに1ポイント。出したお店は1ポイント減る（0より下にはならない）'],
@@ -351,7 +357,7 @@ const SLIDES = [
     ),
     note:'ポイントのつき方だよ。\nぴったりなら、お客さんと出したお店の人に3ポイントずつ。\nちがう物なら、お客さんに1ポイント。出したお店は1ポイント減るよ。0より下にはならないよ。\nえらばれなかったお店でも、ヒントに合う物を出していたら1ポイント。\nぴったりが届いた番は、ぴったりの箱をおすすめした人と、合う物がなくて「出さない」をえらんだお店にも1ポイント。\nみんなで力を合わせて、ぴったりを届けよう。画面に出るのは、自分のポイントだけ。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'おわり', sectionEn:'finish',
+  /* 10 */ { noteId:'fixed-10', legacyNotes:[9,10], type:'content', accent:'blue', section:'おわり', sectionEn:'finish',
     headline:'時間が来たら、<span class="hl">おしまい</span>',
     body: rows(
       ['timer', 'あそぶ時間は、ホストが決める', '5分・10分・15分・なし。品物がなくなっても、おしまい'],
@@ -360,7 +366,7 @@ const SLIDES = [
     ),
     note:'あそぶ時間が来たら、おしまい。品物がなくなったときも、おしまいだよ。\nおわりには、1人ずつちがう名前が出るよ。「名ヒント」「たすけ名人」「びっくり名人」……どんな名前になるかな？\nホストが「もう一回」を押すと、また遊べるよ。' },
 
-  /* 11 */ { type:'content', accent:'coral', section:'Q&A', sectionEn:'question & answer',
+  /* 11 */ { noteId:'fixed-11', legacyNotes:[10,11], type:'content', accent:'coral', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       ${qa('出さないと、だめ？', 'だいじょうぶ。合う物が本当にないなら、「出さない」をえらんでね。ぴったりが届いた番は1ポイント。出さなかった人は、箱のおすすめもできるよ。')}
@@ -369,23 +375,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 出さないとだめ？→ A. だいじょうぶ。合う物が本当にないなら、「出さない」をえらんでね。ぴったりが届いた番は1ポイント。出さなかった人は、箱のおすすめもできるよ。\nQ. とちゅうから入ったら？→ A. その回は見る番。ホストが「もう一回」を押すと、お店が出るよ。\nQ. 自分の端末がない人は？→ A. 「みんなにみせる画面」を見ながら、声やチャットで、いっしょに考えてね。' },
 
-  /* 12 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 12 */ { noteId:'fixed-12', legacyNotes:[11,12], type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 13 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 13 */ { noteId:'fixed-13', legacyNotes:[12,13], type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 14 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 14 */ { noteId:'fixed-14', legacyNotes:[13,14], type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずは、ルームに入ろう',
     note:'それでは、あれください商店 スタート！\n「ルームに参加する」を押して、名前とルームコードを入れてね。\nチャットのリンクから開いた人は、名前だけ入れればOKだよ。' },
 
-  /* 15 */ { type:'divider', accent:'coral', icon:'shopping_bag', jp:'ヒントでたのもう', en:'ask with hints',
+  /* 15 */ { noteId:'fixed-15', legacyNotes:[14,15], type:'divider', accent:'coral', icon:'shopping_bag', jp:'ヒントでたのもう', en:'ask with hints',
     sub:'「今のあなた」を見てね',
     note:'はじまったよ。\nまずは、画面のいちばん上の「今のあなた」を見てね。お客さんか、お店の人か、出ているよ。\nお客さんの人は、ヒントを2つえらんで「これください！」。お店の人は、ヒントが届くのを待ってね。' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'storefront', jp:'おしまい', en:'finish',
+  /* 16 */ { noteId:16, legacyNotes:[15], type:'divider', accent:'teal', solid:true, icon:'storefront', jp:'おしまい', en:'finish',
     sub:'おつかれさま！',
     note:'おしまい！ おつかれさま。\nどんな名前が出たかな？ びっくりする物は出てきた？\nさいごに、ひとことずつ感想を教えてね。' },
 ];
@@ -469,7 +475,34 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'aks_note_'+i;
+  let cur=0; const KEY=(i)=>'aks_note_'+SLIDES[i].noteId;
+  // 旧番号は複数のページに対応するため、候補としてだけ読み、元の保存内容には書き込まない。
+  function showLegacy(s){
+    const panel=$('pvLegacy'), list=$('pvCandidates');
+    panel.open=false;
+    list.replaceChildren();
+    for(const index of s.legacyNotes||[]){
+      const text=localStorage.getItem('aks_note_'+index);
+      if(text===null) continue;
+      const preview=document.createElement('p');
+      preview.style.whiteSpace='pre-wrap';
+      preview.textContent=text||'（空欄）';
+      const use=document.createElement('button');
+      use.type='button';
+      use.className='pv-reset';
+      use.textContent='以前の'+(index+1)+'枚目のノートを使う';
+      use.onclick=()=>{
+        if(elNote.value!==s.note && elNote.value!==text && !confirm('今のノートを置き換えますか？')) return;
+        try{ localStorage.setItem(KEY(cur),text); }
+        catch{ alert('保存できませんでした。以前のノートは残っています。'); return; }
+        elNote.value=text;
+        panel.open=false;
+        elNote.focus();
+      };
+      list.append(preview,use);
+    }
+    panel.hidden=!list.childElementCount;
+  }
   function label(s){
     if(s.type==='title') return 'あれください商店（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';
@@ -489,6 +522,7 @@ if(isPresenter){
     elLead.textContent=label(s);
     const saved=localStorage.getItem(KEY(cur));
     elNote.value=(saved!==null)?saved:s.note;
+    showLegacy(s);
     btnCopy.classList.remove('done');
     btnCopy.innerHTML='<span class="material-symbols-rounded">content_copy</span>チャットにコピー';
     elNext.innerHTML=cur<SLIDES.length-1?`次のスライド → <b>${titleOf(SLIDES[cur+1])}</b>`:'<b>最後のスライドです</b>';
@@ -506,7 +540,7 @@ if(isPresenter){
   btnReset.onclick=()=>{ localStorage.removeItem(KEY(cur)); elNote.value=SLIDES[cur].note; };
   function goto(i){ show(i); send({t:'goto',i:cur}); }
   btnPrev.onclick=()=>goto(cur-1); btnNext.onclick=()=>goto(cur+1);
-  document.addEventListener('keydown',(e)=>{ if(e.target===elNote) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
+  document.addEventListener('keydown',(e)=>{ if(e.target===elNote||$('pvLegacy').contains(e.target)) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
   onMsg((m)=>{ if(m.t==='idx'){ elConn.textContent='スライド画面と接続中 ✓'; show(m.i); } });
   show(0); send({t:'hello'}); setTimeout(()=>send({t:'hello'}),400);
 }

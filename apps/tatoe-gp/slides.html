@@ -202,14 +202,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（たとえグランプリの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『たとえグランプリ』\nお題を「たとえ」で表現して、みんなの回答の中からお気に入りに投票する大喜利ゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『たとえグランプリ』\nお題を「たとえ」で表現して、みんなの回答の中からお気に入りに投票する大喜利ゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'お題を「<span class="hl">たとえ</span>」で表現して、<br>お気に入りに<span class="hl">1票</span>いれる大喜利ゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">lightbulb</span></div><div><div class="row__t">お題に「たとえ」で答える</div><div class="row__d">たとえば お題が「めちゃくちゃ暑い日」なら、どうたとえる？</div></div></div>
@@ -218,7 +219,7 @@ const SLIDES = [
     </div>`,
     note:'『たとえグランプリ』は、お題に「たとえ」で答えるゲーム。\nだれが書いたか分からない状態で、お気に入りの回答に投票します。\nうまさを競うより、自由な発想を出して笑い合うのがいちばんの目的だよ' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'お題に「<span class="hl">たとえ</span>」で答える',
     body:`<div class="demo">
       <div class="demo-theme"><span class="tag">お題</span><span class="t">「めちゃくちゃ暑い日」って、たとえるなら？</span></div>
@@ -228,7 +229,7 @@ const SLIDES = [
     </div>`,
     note:'たとえば、お題が「めちゃくちゃ暑い日」なら…\n「アイスが3秒で降参する日」みたいに、たとえで答えます。\n30文字以内なら、文でも単語でもOK。正解はないから、思いついたままでだいじょうぶ！' },
 
-  /* 5 */ { type:'content', accent:'navy', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'navy', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'1ラウンドの流れは<span class="hl">3ステップ</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">checklist</span></div><div><div class="row__t">① ホストが3つのお題から1つえらぶ</div><div class="row__d">みんなの画面には「ホストがお題を選んでいます…」と出るよ</div></div></div>
@@ -237,7 +238,7 @@ const SLIDES = [
     </div>`,
     note:'1ラウンドの流れはこの3ステップ。\n①ホストが3つのお題から1つえらぶ\n②全員が30文字以内でたとえを書いて送信\n③匿名投票→結果発表！\nこれを何ラウンドかくり返して、合計点がいちばん高い人が優勝だよ。' },
 
-  /* 6 */ { type:'content', accent:'amber', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'amber', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'投票は<span class="hl">匿名</span>。1票 ＝ <span class="hl">+10pt</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">visibility_off</span></div><div><div class="row__t">投票のとき、名前は見えない</div><div class="row__d">回答だけを見てえらぶ。自分の回答には投票できないよ</div></div></div>
@@ -246,7 +247,7 @@ const SLIDES = [
     </div>`,
     note:'投票のルールだよ\n・投票のときは、だれが書いたか名前は見えません\n・自分の回答には投票できないよ\n・1票もらうごとに +10pt\n・ひとりだけ最多票なら「グランプリ」で +10pt ボーナス（同率トップのときはボーナスなし）' },
 
-  /* 7 */ { type:'content', accent:'navy', section:'Q&A', sectionEn:'question & answer',
+  /* 7 */ { noteId:6, type:'content', accent:'navy', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある<ruby>質問<rt>しつもん</rt></ruby>',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>おもしろいことを言える自信がないよ…</div><div class="qa__a"><span class="qa__badge a">A</span>だいじょうぶ！うまさを競うゲームじゃないよ。思いついたままでOK。</div></div>
@@ -255,39 +256,39 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. おもしろいこと言える自信がない…→ A. だいじょうぶ！うまさを競うゲームじゃないよ。思いついたままでOK。\nQ. 「〜みたいに」って書かないとダメ？→ A. なくてもOK。30文字以内なら文でも単語でも自由。\nQ. どうしても思いつかないときは？→ A. むりしなくてOK。ホストが締め切って、そのラウンドは回答なしで進めるよ。' },
 
-  /* 8 */ { type:'divider', accent:'navy', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 8 */ { noteId:7, type:'divider', accent:'navy', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 9 */ { type:'divider', accent:'amber', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 9 */ { noteId:8, type:'divider', accent:'amber', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 10 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 10 */ { noteId:9, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずはルームに集まろう！',
     note:'それでは、たとえグランプリ スタート！\nホストがルームを作るので、ちょっと待っててね。' },
 
-  /* 11 */ { type:'divider', accent:'navy', icon:'meeting_room', jp:'ルームに集合', en:'join the room',
+  /* 11 */ { noteId:10, type:'divider', accent:'navy', icon:'meeting_room', jp:'ルームに集合', en:'join the room',
     sub:'コードを入れて参加しよう',
     note:'ルームコードをチャットに送るよ。\nアプリを開いて「ルームに参加する」→ ニックネームとコードを入れて「参加する」を押してね！\n参加用のリンクで送ったときは、リンクを開くとコードが入っているので、ニックネームだけ入れてね。' },
 
-  /* 12 */ { type:'divider', accent:'teal', icon:'checklist', jp:'お題えらび', en:'theme',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', icon:'checklist', jp:'お題えらび', en:'theme',
     sub:'ホストが3つから1つえらぶよ',
     note:'ホストが3つのお題から1つえらぶよ。\nどんなお題が出るかな？ ちょっと待っててね！' },
 
-  /* 13 */ { type:'divider', accent:'amber', icon:'edit_note', jp:'回答タイム', en:'answer',
+  /* 13 */ { noteId:12, type:'divider', accent:'amber', icon:'edit_note', jp:'回答タイム', en:'answer',
     sub:'30文字以内でたとえよう',
     note:'回答タイム！お題を見て、30文字以内でたとえを書いて「回答を送信」を押してね。\n思いついたままでだいじょうぶ！' },
 
-  /* 14 */ { type:'divider', accent:'navy', icon:'how_to_vote', jp:'投票タイム', en:'voting',
+  /* 14 */ { noteId:13, type:'divider', accent:'navy', icon:'how_to_vote', jp:'投票タイム', en:'voting',
     sub:'お気に入りの回答に1票',
     note:'投票タイム！だれの回答か分からないまま、いちばん好きな回答に「この回答に投票」で1票いれてね。\n自分の回答には投票できないよ' },
 
-  /* 15 */ { type:'divider', accent:'teal', icon:'celebration', jp:'けっかはっぴょう', en:'result',
+  /* 15 */ { noteId:14, type:'divider', accent:'teal', icon:'celebration', jp:'けっかはっぴょう', en:'result',
     sub:'だれの回答だったかな？',
     note:'結果発表！だれの回答だったか、ここで名前が出るよ。\n1票ごとに +10pt、ひとりだけ最多票ならグランプリボーナス +10pt！\n次のラウンドに進むよ〜' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'さいしゅうけっか', en:'final result',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'さいしゅうけっか', en:'final result',
     sub:'おつかれさま！',
     note:'さいしゅうけっか発表〜！\n合計点がいちばん高かった人が優勝！\n最後に、お気に入りだった「たとえ」をひとことずつふりかえってみよう' },
 ];
@@ -371,7 +372,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'ttg_note_'+i;
+  let cur=0; const KEY=(i)=>'ttg_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'たとえグランプリ（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

@@ -251,14 +251,15 @@ const row = (icon, title, desc) => `<div class="row"><div class="row__ic"><span 
 const rows = (...items) => `<div class="rows">${items.map((x) => row(...x)).join('')}</div>`;
 const qa = (...items) => `<div class="qa">${items.map(([q, a]) => `<div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>${q}</div><div class="qa__a"><span class="qa__badge a">A</span>${a}</div></div>`).join('')}</div>`;
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから。\n今の気分や、最近あったことを、ひとことチャットか声で教えてね。\n（よさマップの説明は、このあとすぐ）' },
 
-  /* 2 */ { type:'title', note:'今日は『よさマップ』。\n「やさしい」「行動力がある」などのよさと、それが出る場面を選んでいくと、自分のよさの地図ができるよ。' },
+  /* 2 */ { noteId:1, type:'title', note:'今日は『よさマップ』。\n「やさしい」「行動力がある」などのよさと、それが出る場面を選んでいくと、自分のよさの地図ができるよ。' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
     headline:'よさと場面を選ぶと、<br>自分の<span class="hl">よさの地図</span>ができる',
     body: rows(
       ['touch_app', '選ぶだけで作れる', '「やさしい」「行動力がある」など、ありそうなよさを選んでいく'],
@@ -267,7 +268,7 @@ const SLIDES = [
     ),
     note:'よさマップは、選ぶだけで作れるよ。\n「やさしい」「行動力がある」など、自分にありそうなよさを選んで、それが出る場面も選ぶと、名前を真ん中にしたマップが広がっていく。\nできたらマップをながめて、質問をきっかけに話すよ。点数や順位はないよ。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'1',
     headline:'ルームに入って、<br><span class="ul">名前を入れる</span>',
     body: rows(
       ['link', 'ホストがリンクを送る', 'ホストが「ルームをつくる」を押して、参加用のリンクをチャットに送る'],
@@ -276,7 +277,7 @@ const SLIDES = [
     ),
     note:'まずルームに入ろう。\nチャットに送ったリンクをひらいて、名前を入れて「参加する」を押してね。ルームコードはもう入っているよ。\n端末のない人は、ホストが代わりに押すから、声かチャットで教えてね。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
     headline:'マップの<span class="hl">「＋」</span>を押して、<br>よさを足す',
     body: rows(
       ['add_circle', '「＋ よさを足す」を押す', '名前から出ている「＋」を押すと、よさの一覧が出る'],
@@ -285,7 +286,7 @@ const SLIDES = [
     ),
     note:'はじまると、名前だけのマップが出るよ。\n名前から出ている「＋ よさを足す」を押すと、よさの一覧が出る。やさしい、行動力がある、集中力がある、など14こあるよ。\n「ちょっとあるかも」くらいでいいから、1つ選んでみよう。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'3',
     headline:'つづけて、<br>それが出る<span class="hl">場面</span>を選ぶ',
     body: rows(
       ['check_circle', 'いくつ選んでもいい', '「やさしい」なら だれかが困っているとき・人の話を聞くとき…。もう一度押すと外れる'],
@@ -294,7 +295,7 @@ const SLIDES = [
     ),
     note:'よさを選ぶと、つづけて「どんなときに出る？」と場面を選べるよ。\nたとえば「やさしい」なら、だれかが困っているとき、人の話を聞くとき。いくつ選んでもいいし、選ばなくてもいい。\n選択肢になければ「自分で書く」で足せるよ。選べたら「マップにもどる」を押そう。' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'4',
     headline:'あとから<span class="ul">足す・消す</span>も、<br>マップを押すだけ',
     body: rows(
       ['add', 'よさの丸い「＋」で足す', 'よさの横の「＋」を押すと、場面をまた選べる'],
@@ -303,7 +304,7 @@ const SLIDES = [
     ),
     note:'あとから変えたいときも、マップを押すだけだよ。\nよさの横の丸い「＋」を押すと、場面を足せる。「×」のついた札を押すと、その場で消える。\nべつのよさを足したいときは、「＋ よさを足す」を押してね。' },
 
-  /* 8 */ { type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'5',
     headline:'マップの作り方は<span class="hl">2つ</span>。<br>ホストが選ぶよ',
     body: rows(
       ['person', 'それぞれ自分のマップを作って、見せあう', 'それぞれの画面で自分のマップを作り、1人ずつ出して見せあう'],
@@ -311,7 +312,7 @@ const SLIDES = [
     ),
     note:'マップの作り方は2つあって、ホストが選ぶよ。\n1つめは、それぞれ自分のマップを作って、1人ずつ見せあう作り方。\n2つめは、1人のマップをみんなの画面に出して、いっしょに作る作り方。\n今日はどちらで作るか、このあと伝えるね。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'それぞれのマップ', sectionEn:'your own map',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'それぞれのマップ', sectionEn:'your own map',
     headline:'できたら<span class="hl">「マップを完成する」</span>。<br>1人ずつ見せあう',
     body: rows(
       ['task_alt', '「マップを完成する」を押して待つ', '「選びなおす」で、あとから直せる'],
@@ -320,7 +321,7 @@ const SLIDES = [
     ),
     note:'それぞれ自分のマップを作るときの流れだよ。\nマップができたら「マップを完成する」を押してね。あとから「選びなおす」で直せるよ。\nみんなに見せたくないときは、「見せあいのときにみんなに出す」を外しておけば、自分のマップは出ない。\nみんなができたら、1人ずつマップを出して見せあうよ。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'みんなで1人のマップ', sectionEn:'one map together', num:'1',
+  /* 10 */ { noteId:9, type:'content', accent:'blue', section:'みんなで1人のマップ', sectionEn:'one map together', num:'1',
     headline:'その人のよさが<span class="hl">見えた場面</span>を、<br>みんなで足す',
     body: rows(
       ['groups', '1人のマップが、みんなの画面に出る', 'だれのマップを作るかは、ホストが選ぶ'],
@@ -329,7 +330,7 @@ const SLIDES = [
     ),
     note:'みんなで1人のマップを作るときの流れだよ。\nホストが選んだ人のマップが、みんなの画面に出る。\nその人のよさが見えた場面を選ぶと、点線の札でマップに出るよ。もう一度押すと外れる。\nマップの本人は、いつもどおり自分でよさと場面を足せるよ。' },
 
-  /* 11 */ { type:'content', accent:'teal', section:'みんなで1人のマップ', sectionEn:'one map together', num:'2',
+  /* 11 */ { noteId:10, type:'content', accent:'teal', section:'みんなで1人のマップ', sectionEn:'one map together', num:'2',
     headline:'点線の札は、<br>本人が<span class="hl">「もらう」</span>か選べる',
     body: rows(
       ['touch_app', '本人が点線の札を押す', 'だれから見えた場面かが出る'],
@@ -338,7 +339,7 @@ const SLIDES = [
     ),
     note:'点線の札は、マップの本人が押すと、だれから見えた場面かが出るよ。\n「もらう」を押すと、自分の札になる。「このまま置いておく」を選ぶと、点線のままマップに残る。どちらでもいいよ。\nできたら、本人かホストが「マップを完成する」を押して、みんなでながめよう。' },
 
-  /* 12 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 12 */ { noteId:11, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body: qa(
       ['ぴったりのよさが、ないときは？', '「ちょっとあるかも」くらいのものでいいよ。場面は「自分で書く」で足せる。'],
@@ -347,19 +348,19 @@ const SLIDES = [
     ),
     note:'よくある質問だよ。\nぴったりのよさがないときは、「ちょっとあるかも」くらいのものでいいよ。場面は「自分で書く」でも足せる。\n少ししか選ばなくてもだいじょうぶ。よさ1つだけでも完成できる。\nそれぞれのマップを作るときは、みんなに見せたくなければ「見せあいのときにみんなに出す」を外してね。' },
 
-  /* 13 */ { type:'divider', accent:'blue', icon:'help', jp:'質問タイム', en:'questions',
+  /* 13 */ { noteId:12, type:'divider', accent:'blue', icon:'help', jp:'質問タイム', en:'questions',
     sub:'わからないことはあるかな？',
     note:'ここまでで、わからないことはあるかな？\nチャットでも声でも、なんでも聞いてね。' },
 
-  /* 14 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ マップを作ろう ／', en:'start',
+  /* 14 */ { noteId:13, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ マップを作ろう ／', en:'start',
     sub:'まずは「＋」を押してみよう',
     note:'それでは、よさマップをはじめるよ。\nまずは、名前から出ている「＋ よさを足す」を押してみよう。「ちょっとあるかも」くらいでいいよ。' },
 
-  /* 15 */ { type:'divider', accent:'coral', icon:'slideshow', jp:'マップをながめよう', en:'look & talk',
+  /* 15 */ { noteId:14, type:'divider', accent:'coral', icon:'slideshow', jp:'マップをながめよう', en:'look & talk',
     sub:'できたマップを出していくよ',
     note:'できたマップをながめる時間だよ。\n「きいてみよう」の質問に、声かチャットで答えてみよう。話したいことだけでいいよ。' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'favorite', jp:'おしまい', en:'thank you',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'favorite', jp:'おしまい', en:'thank you',
     sub:'おつかれさま！',
     note:'これでおしまい。\nいろいろなよさが見られたね。おつかれさま。' },
 ];
@@ -443,7 +444,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'ysm_note_'+i;
+  let cur=0; const KEY=(i)=>'ysm_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'よさマップ（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

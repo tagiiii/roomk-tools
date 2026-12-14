@@ -235,6 +235,11 @@
   <div class="pv-lead" id="pvLead"></div>
   <div class="pv-card">
     <h3><span class="material-symbols-rounded">chat</span>Metalife チャット用メッセージ</h3>
+    <details id="pvLegacy" hidden style="margin-bottom:12px;overflow-wrap:anywhere">
+      <summary style="cursor:pointer">以前のノートを確認する</summary>
+      <p>スライドの順番が変わりました。内容を確認して、このページで使うノートを選んでください。</p>
+      <div id="pvCandidates"></div>
+    </details>
     <textarea id="pvNote" spellcheck="false"></textarea>
     <div class="pv-actions">
       <button class="pv-copy" id="pvCopy"><span class="material-symbols-rounded">content_copy</span>チャットにコピー</button>
@@ -257,14 +262,15 @@ const role = (icon, title, desc) => `<div class="role-row"><span class="material
 const stageRow = (no, title, desc) => `<div class="role-row"><span class="stage-no">${no}</span><div><b>${title}</b><span class="d">${desc}</span></div></div>`;
 const qa = (q, a) => `<div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>${q}</div><div class="qa__a"><span class="qa__badge a">A</span>${a}</div></div>`;
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（のりあいロードの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日は『のりあいロード』。\nみんなで右へ進んで、全員でゴールのとびらに入る、協力のアクションゲームだよ。\n勝ち負けはなし。みんなでクリアをめざそう！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日は『のりあいロード』。\nみんなで右へ進んで、全員でゴールのとびらに入る、協力のアクションゲームだよ。\n勝ち負けはなし。みんなでクリアをめざそう！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
     headline:'頭に<span class="hl">乗り合って</span>、<br>全員でゴールへ',
     body:`<div class="shot-wrap"><img class="shot" src="../assets/thumbnails/noriai-road.png" alt="のりあいロードの画面の例" />${rows(
       ['directions_run', '自分のキャラを動かして、右へ進む', '1人に1つ、番号の付いたキャラがあるよ'],
@@ -273,7 +279,7 @@ const SLIDES = [
     )}</div>`,
     note:'『のりあいロード』は、みんなで右へ進んで、全員がゴールのとびらに入るとクリアのゲーム。\n1人では進めないしかけが出てくるから、友だちの頭に乗ったり、みんなで箱を押したりしてこえていくよ。\n落ちても、すぐ近くから戻れるから、何回落ちてもだいじょうぶ！' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'うごかしかた', sectionEn:'controls', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'うごかしかた', sectionEn:'controls', num:'1',
     headline:'歩く・<span class="hl">ジャンプ</span>・投げる',
     body: rows(
       ['keyboard', 'パソコンは、矢印キー', '左右で歩く。上（スペースでも）でジャンプ。下で、持っているものを投げる'],
@@ -282,7 +288,7 @@ const SLIDES = [
     ),
     note:'まずは、自分のキャラを動かしてみよう。\nパソコンは矢印キー。左右で歩いて、上の矢印かスペースでジャンプ、下の矢印で、持っているものを投げるよ。ばねのときは、下の矢印で、ひろう・置くになるよ。\nスマホやタブレットは、画面のボタンで動かしてね。\n自分のキャラには、頭の上に三角の印が出ているよ。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'しかけ', sectionEn:'gimmicks', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'しかけ', sectionEn:'gimmicks', num:'2',
     headline:'高い所は、<span class="hl">友だちの頭に乗って</span>上がる',
     body: rows(
       ['height', '2マスの高さは、ひとりでは跳べない', 'だれかが下に立って、その頭に乗ってからジャンプ'],
@@ -291,7 +297,7 @@ const SLIDES = [
     ),
     note:'このゲームでいちばん大事なのが、友だちの頭に乗ること！\n2マスの高さは、ひとりでは跳べないよ。だれかが下に立って、その頭に乗ってからジャンプすると上がれる。\n乗ったまま下の人が歩くと、いっしょに動くよ。\n先に上がった人が台の上のスイッチに乗ると、下のとびらが開いて、ほかの人も通れるよ。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'しかけ', sectionEn:'gimmicks', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'しかけ', sectionEn:'gimmicks', num:'3',
     headline:'スイッチと、<span class="hl">番号のかべ</span>',
     body: rows(
       ['door_open', 'スイッチに乗っている間だけ、とびらが開く', '同じ色と形のしるしのスイッチと、とびらがつながっている'],
@@ -300,7 +306,7 @@ const SLIDES = [
     ),
     note:'スイッチに乗っている間だけ、同じしるしのとびらが開くよ。\n番号の書いてあるかべは、その番号の人だけ通れる。向こうがわのスイッチをその人がおさえると、みんな通れるようになるよ。\n番号のブロックの中にカギがあることもあるよ。その番号の人の出番！' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'しかけ', sectionEn:'gimmicks', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'しかけ', sectionEn:'gimmicks', num:'4',
     headline:'数字は、<span class="hl">要る人数</span>',
     body: rows(
       ['package_2', '重い箱は、数字の人数で押すと動く', 'みんなで同じ向きに押そう。箱は、とびらの前で止まる'],
@@ -309,7 +315,7 @@ const SLIDES = [
     ),
     note:'箱やリフトに書いてある数字は、要る人数だよ。\n重い箱は、その人数で同じ向きに押すと動く。\n箱は足場にもなるよ。2マスのかべは、人の頭に乗って上がれるけど、最後の1人は、かべの前まで押した箱に乗って上がろう。\nリフトは、その人数が乗ると上がるよ。人の頭に乗っている人も、ちゃんと数に入る。\n動く床も同じ。数字の人数が乗ると向こうへわたるけど、途中でおりると、もどってしまうよ。\n人数が多いときは、数字は5までになるから、何回かに分かれて乗ってね。' },
 
-  /* 8 */ { type:'content', accent:'teal', section:'しかけ', sectionEn:'gimmicks', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'teal', section:'しかけ', sectionEn:'gimmicks', num:'5',
     headline:'<span class="hl">シーソー</span>と<span class="hl">ボール</span>',
     body:`<div class="cols">
       <div class="panel">
@@ -325,7 +331,7 @@ const SLIDES = [
     </div>`,
     note:'シーソーは、重いほうが下がるよ。重い箱は、人2人ぶんの重さ。\n反対がわにだれかが乗ると、上がった側から高い段へ跳び移れるよ。最後の1人は、乗ってくれる人がいないから、反対がわに箱を乗せてから上がろう。\nボールを持っている間は、ジャンプできないよ。投げて、友だちにわたそう。\n高いかごに入れると、とびらが開く。地面からだと届かないから、友だちの頭の上から投げてみてね。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'しかけ', sectionEn:'gimmicks', num:'6',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'しかけ', sectionEn:'gimmicks', num:'6',
     headline:'<span class="hl">ひも</span>と、みんなの画面',
     body: rows(
       ['link', 'ステージ4は、となりの番号の人とひもでつながる', 'はなれすぎると進めない。ぶら下がったら、ジャンプで上がれる。5人からは、いくつかの組に分かれる'],
@@ -334,7 +340,7 @@ const SLIDES = [
     ),
     note:'ステージ4は、となりの番号の人と、ひもでつながっているよ。5人より多いときは、いくつかの組に分かれるよ。はなれすぎると進めない。ぶら下がったら、ジャンプで上がれるよ。\nそれから、みんなが画面の中にいるように動くから、ひとりだけ先へは行けないよ。\n落ちても、すぐ近くから戻れるから、安心してね。' },
 
-  /* 10 */ { type:'content', accent:'teal', section:'しかけ', sectionEn:'gimmicks', num:'7',
+  /* 10 */ { noteId:'fixed-9', legacyNotes:[9], type:'content', accent:'teal', section:'しかけ', sectionEn:'gimmicks', num:'7',
     headline:'<span class="hl">ばね</span>と、<span class="hl">同時のスイッチ</span>',
     body: rows(
       ['height', 'ばねに乗ると、高く跳べる', 'ふつうのジャンプでとどかない穴や、高いかべをこえられる'],
@@ -343,7 +349,7 @@ const SLIDES = [
     ),
     note:'ステージ6からは、新しいしかけが出てくるよ。\nばねに乗ると、高く跳べる。ふつうのジャンプでとどかない穴や、高いかべをこえられるよ。\nとびらに「0/2」と書いてあったら、同じしるしのスイッチを全部、同時におさえると開くよ。手分けしよう。一度開いたら、ずっと開いたまま。\n番号のスイッチは、その番号の人だけがおさえられる。\n3マスの高い台は、2人重なった上から跳ぶと上がれるよ。' },
 
-  /* 10b */ { type:'content', accent:'coral', section:'しかけ', sectionEn:'gimmicks', num:'8',
+  /* 10b */ { noteId:'fixed-10', legacyNotes:[10], type:'content', accent:'coral', section:'しかけ', sectionEn:'gimmicks', num:'8',
     headline:'<span class="hl">しかけブロック</span>と、持ち運べるばね',
     body: rows(
       ['groups', 'しかけブロックの数字の人数が乗ると、ばねが出てくる', '人の頭に乗っている人も、数に入るよ'],
@@ -352,7 +358,7 @@ const SLIDES = [
     ),
     note:'ステージ13には、しかけブロックが出てくるよ。\nブロックに書いてある数字の人数が乗ると、ばねが出てくる。人の頭に乗っている人も、数に入るよ。\nばねは「ひろう」で持って、「置く」で目の前に置ける。パソコンは下の矢印キーだよ。\nその先の広い穴は、ふつうのジャンプではわたれない。穴の手前にばねを置いて、ばねで跳ぼう。最後の1人も使うから、ばねは置いたままにしてね。' },
 
-  /* 10c */ { type:'content', accent:'teal', section:'しかけ', sectionEn:'gimmicks', num:'9',
+  /* 10c */ { noteId:'fixed-11', legacyNotes:[11], type:'content', accent:'teal', section:'しかけ', sectionEn:'gimmicks', num:'9',
     headline:'決まった人数までの<span class="hl">細い橋</span>',
     body: rows(
       ['reduce_capacity', '橋の下の「2人まで」の人数までしか乗れない', '人の頭の上の人や、箱も数に入るよ'],
@@ -361,7 +367,7 @@ const SLIDES = [
     ),
     note:'ステージ14には、細い橋が出てくるよ。\n橋の下に「2人まで・いま1人」みたいに出ていて、その人数までしか乗れない。人の頭の上の人や、箱も数に入るよ。\nそれより多く乗ると、ゆっくり沈む。人数がへると浮き上がるから、あわてずにもどろう。\n箱は、押す人と2人でわたれるよ。\n「待って」「行くよ」と声をかけて、順番にわたろう。' },
 
-  /* 10d */ { type:'content', accent:'blue', section:'しかけ', sectionEn:'gimmicks', num:'10',
+  /* 10d */ { noteId:'fixed-12', legacyNotes:[12], type:'content', accent:'blue', section:'しかけ', sectionEn:'gimmicks', num:'10',
     headline:'<span class="hl">つるべの床</span>と、<span class="hl">切りかえブロック</span>',
     body: rows(
       ['elevator', 'つるべの床は、同じしるしの板に乗っている間だけ上がる', '床に乗った人は、自分では板をおさえられない。おさえる人と乗る人に分かれよう'],
@@ -370,7 +376,7 @@ const SLIDES = [
     ),
     note:'ステージ15は「つるべの床」。\n床の近くの板と同じしるしの板に、だれかが乗っている間だけ、床が上がるよ。床に乗った人は、自分では板をおさえられないから、おさえる人と乗る人に分かれよう。\n高い台の上にも板があるよ。上に行った人がその板に乗ると、さいごの人も上がれる。\nステージ16は「切りかえブロック」。切りかえスイッチをふむたびに、赤と青のかべが入れかわるよ。赤はまる、青はしかくの印。点線のかべは通れる。\nかべの間に入ったら、ほかの人に切りかえてもらって進もう。' },
 
-  /* 10e */ { type:'content', accent:'teal', section:'しかけ', sectionEn:'gimmicks', num:'11',
+  /* 10e */ { noteId:'fixed-13', legacyNotes:[13], type:'content', accent:'teal', section:'しかけ', sectionEn:'gimmicks', num:'11',
     headline:'<span class="hl">運べるブロック</span>と、<span class="hl">あかりの道</span>',
     body: rows(
       ['package_2', 'ブロックは「ひろう」で持って、「置く」で目の前に置く', '持っている間はジャンプできない。積むと階段になる'],
@@ -379,7 +385,7 @@ const SLIDES = [
     ),
     note:'ステージ17は「運べるブロック」。\nブロックは「ひろう」で頭の上に持って、「置く」で目の前に置けるよ。持っている間はジャンプできない。ブロックを積むと、階段になるよ。\n高いかべは、ブロックの階段で上がろう。さいごの1人はブロックがないと上がれないから、置いたままにしてね。\nステージ18は「あかりの道」。夜の道で、ランプのまわりだけが見えるよ。ランプは投げてわたせる。みんなで照らしながら進もう。' },
 
-  /* 11 */ { type:'content', accent:'blue', section:'ゴール', sectionEn:'goal',
+  /* 11 */ { noteId:'fixed-14', legacyNotes:[9,10,11,12,14], type:'content', accent:'blue', section:'ゴール', sectionEn:'goal',
     headline:'全員が<span class="hl">ゴールのとびら</span>に入ると、クリア！',
     body: rows(
       ['key', 'カギがいるステージもある', 'カギを持ってとびらにふれると、とびらが開く'],
@@ -388,7 +394,7 @@ const SLIDES = [
     ),
     note:'ゴールは、とびら。カギがいるステージでは、カギを持ってとびらにふれると開くよ。\n開いたとびらにふれると、中に入る。まだ手伝うことがあったら、下の矢印か「出る」のボタンで出られるよ。\n全員が入るとクリア！ ホストが「次のステージへ」を押すと、次のステージがはじまるよ。\nタイムアタックにしたときは、クリアの画面に、みんなでクリアするまでの時間が出るよ。「次のステージへ」で続けてクリアすると、ここまでの合計のタイムも出る。ステージ1から18まで続けたら、ぜんぶのステージの合計のタイムが出るよ。' },
 
-  /* 12 */ { type:'content', accent:'teal', section:'ひとこと', sectionEn:'quick words',
+  /* 12 */ { noteId:'fixed-15', legacyNotes:[10,11,12,13,15], type:'content', accent:'teal', section:'ひとこと', sectionEn:'quick words',
     headline:'「ひとこと」で、<br><span class="hl">言葉をえらんで</span>知らせられる',
     body:`${rows(
       ['chat_bubble', '「ひとこと」を押して、言葉をえらぶ', '自分のキャラの上に、吹き出しが出るよ'],
@@ -396,7 +402,7 @@ const SLIDES = [
     )}<div class="says"><span class="say">待って</span><span class="say">行くよ</span><span class="say">乗って</span><span class="say">押して</span><span class="say">ありがとう</span><span class="say">いいね</span></div>`,
     note:'声のほかに、「ひとこと」でも伝えられるよ。\n「ひとこと」を押すと言葉の一覧が出るから、1つえらんでね。自分のキャラの上に、吹き出しが出るよ。\n「待って」「乗って」「押して」などがあるよ。\n声でも、ひとことでも、どちらで伝えてもOK！' },
 
-  /* 13 */ { type:'content', accent:'blue', section:'ステージ', sectionEn:'stages',
+  /* 13 */ { noteId:'fixed-16', legacyNotes:[11,12,13,14,16], type:'content', accent:'blue', section:'ステージ', sectionEn:'stages',
     headline:'ステージは<span class="hl">19こ</span>',
     body:`<div class="cols cols--tight cols--3">
       <div class="panel">
@@ -425,7 +431,7 @@ const SLIDES = [
     </div>`,
     note:'ステージは19こあるよ。まずは14こ目まで。\n1つ目は「のりあいの練習」。頭に乗る、スイッチ、番号のかべ、カギが出てくるよ。\n2つ目は「重い箱と動く床」、3つ目は「シーソーとボール」、4つ目は「ひもでつながる」、5つ目は「ぜんぶ」。\n6つ目からは新しいしかけ。「高い台」「ばねでとぶ」「手分けの道」「ひもと高い台」、10こ目からは、むずかしい道。「さいごの道」「ひもでつながる長い道」「いちばん長い道」。\n13こ目は「しかけブロック」。みんなで乗ると、持ち運べるばねが出てくるよ。\n14こ目は「細い橋」。決まった人数までしか乗れない橋を、順番にわたるよ。' },
 
-  /* 13b */ { type:'content', accent:'teal', section:'ステージ', sectionEn:'stages',
+  /* 13b */ { noteId:'fixed-17', legacyNotes:[17], type:'content', accent:'teal', section:'ステージ', sectionEn:'stages',
     headline:'15から、<span class="hl">新しいしかけ</span>と<span class="hl">おまかせの道</span>',
     body:`<div class="cols cols--tight">
       <div class="panel">
@@ -444,7 +450,7 @@ const SLIDES = [
     </div>`,
     note:'15こ目からは、新しいしかけ。「つるべの床」「切りかえブロック」「運べるブロック」「あかりの道」だよ。\nさいごの19こ目は「おまかせの道」。はじめるたびに、しかけの並びがかわるよ。長さは「短い・ふつう・長い」から、ホストが待合室でえらぶ。\n「もう一回」は同じ道、クリアのあとの「べつの道へ」で新しい道になるよ。' },
 
-  /* 14 */ { type:'content', accent:'coral', section:'Q&A', sectionEn:'question & answer',
+  /* 14 */ { noteId:'fixed-18', legacyNotes:[12,13,14,15,18], type:'content', accent:'coral', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa qa--tight">
       ${qa('進めなくなったら、どうする？', 'ホストが「このステージをやりなおす」で、はじめの場所にもどせるよ。')}
@@ -454,23 +460,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 進めなくなったら？→ A. ホストが「このステージをやりなおす」で、はじめの場所にもどせるよ。\nQ. とちゅうから入ったら？→ A. そのステージは見る番。次のステージからキャラが出るよ。\nQ. 1台のパソコンで遊べる？→ A. トップの「1台のパソコンで遊ぶ」で、1つのキーボードで2〜4人を動かせるよ。\nQ. タイムアタックはできる？→ A. 待合室でホストが「タイムアタック」をオンにすると、みんなでクリアするまでの時間が出るよ。「次のステージへ」で続けてクリアすると、ここまでの合計のタイムも出るよ。' },
 
-  /* 15 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 15 */ { noteId:'fixed-19', legacyNotes:[13,14,15,16,19], type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 16 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 16 */ { noteId:'fixed-20', legacyNotes:[14,15,16,17,20], type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 17 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 17 */ { noteId:21, legacyNotes:[15,16,17,18], type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずは、ルームに入ろう',
     note:'それでは、のりあいロード スタート！\n「ルームに参加する」を押して、名前とルームコードを入れてね。\nチャットのリンクから開いた人は、名前だけ入れればOKだよ。' },
 
-  /* 18 */ { type:'divider', accent:'blue', icon:'forum', jp:'声をかけ合おう', en:'talk together',
+  /* 18 */ { noteId:22, legacyNotes:[16,17,18,19], type:'divider', accent:'blue', icon:'forum', jp:'声をかけ合おう', en:'talk together',
     sub:'「乗って」「押して」「待って」',
     note:'ステージがはじまったよ。\nまずは、自分のキャラを動かしてみよう。\n「乗って」「押して」「待って」って、声か「ひとこと」で伝え合ってね。\nしかけブロックは、みんなで乗ろう。出てきたばねは、最後の1人も使うから、穴の手前に置いたままにしてね。\nタイムアタックにしたときは、ステージの上に時計が出るよ。あせらなくて大丈夫。落ちてもすぐ戻れるからね。' },
 
-  /* 19 */ { type:'divider', accent:'teal', solid:true, icon:'flag', jp:'クリア！', en:'clear',
+  /* 19 */ { noteId:23, legacyNotes:[17,18,19,20], type:'divider', accent:'teal', solid:true, icon:'flag', jp:'クリア！', en:'clear',
     sub:'おつかれさま！',
     note:'クリア、おめでとう！ みんなで力を合わせたね。\nもう1ステージやる？ それとも、今日はここまでにする？\nタイムアタックにしたときは、「もう一回」で、さっきのタイムより速くクリアできるか、みんなでためしてみるのもいいね。「次のステージへ」で続けて、ぜんぶのステージの合計のタイムにちょうせんするのもいいよ。\nさいごに、ひとことずつ感想を教えてね。' },
 ];
@@ -554,7 +560,34 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'nrs_note_'+i;
+  let cur=0; const KEY=(i)=>'nrs_note_'+SLIDES[i].noteId;
+  // 旧番号は複数のページに対応するため、候補としてだけ読み、元の保存内容には書き込まない。
+  function showLegacy(s){
+    const panel=$('pvLegacy'), list=$('pvCandidates');
+    panel.open=false;
+    list.replaceChildren();
+    for(const index of s.legacyNotes||[]){
+      const text=localStorage.getItem('nrs_note_'+index);
+      if(text===null) continue;
+      const preview=document.createElement('p');
+      preview.style.whiteSpace='pre-wrap';
+      preview.textContent=text||'（空欄）';
+      const use=document.createElement('button');
+      use.type='button';
+      use.className='pv-reset';
+      use.textContent='以前の'+(index+1)+'枚目のノートを使う';
+      use.onclick=()=>{
+        if(elNote.value!==s.note && elNote.value!==text && !confirm('今のノートを置き換えますか？')) return;
+        try{ localStorage.setItem(KEY(cur),text); }
+        catch{ alert('保存できませんでした。以前のノートは残っています。'); return; }
+        elNote.value=text;
+        panel.open=false;
+        elNote.focus();
+      };
+      list.append(preview,use);
+    }
+    panel.hidden=!list.childElementCount;
+  }
   function label(s){
     if(s.type==='title') return 'のりあいロード（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';
@@ -574,6 +607,7 @@ if(isPresenter){
     elLead.textContent=label(s);
     const saved=localStorage.getItem(KEY(cur));
     elNote.value=(saved!==null)?saved:s.note;
+    showLegacy(s);
     btnCopy.classList.remove('done');
     btnCopy.innerHTML='<span class="material-symbols-rounded">content_copy</span>チャットにコピー';
     elNext.innerHTML=cur<SLIDES.length-1?`次のスライド → <b>${titleOf(SLIDES[cur+1])}</b>`:'<b>最後のスライドです</b>';
@@ -591,7 +625,7 @@ if(isPresenter){
   btnReset.onclick=()=>{ localStorage.removeItem(KEY(cur)); elNote.value=SLIDES[cur].note; };
   function goto(i){ show(i); send({t:'goto',i:cur}); }
   btnPrev.onclick=()=>goto(cur-1); btnNext.onclick=()=>goto(cur+1);
-  document.addEventListener('keydown',(e)=>{ if(e.target===elNote) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
+  document.addEventListener('keydown',(e)=>{ if(e.target===elNote||$('pvLegacy').contains(e.target)) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
   onMsg((m)=>{ if(m.t==='idx'){ elConn.textContent='スライド画面と接続中 ✓'; show(m.i); } });
   show(0); send({t:'hello'}); setTimeout(()=>send({t:'hello'}),400);
 }

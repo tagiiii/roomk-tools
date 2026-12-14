@@ -237,14 +237,15 @@ function pcard(rank, suit, sm){
   return `<div class="pcard ${red?'red':'black'}${sm?' pcard--sm':''}"><span class="r">${rank}</span><span class="s">${suit}</span></div>`;
 }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（ブラックジャックの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームはトランプの定番『ブラックジャック』！\nカードを引いて、合計を21にできるだけ近づけるゲーム。相手は人じゃなくて、ディーラー（アプリ）だよ' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームはトランプの定番『ブラックジャック』！\nカードを引いて、合計を21にできるだけ近づけるゲーム。相手は人じゃなくて、ディーラー（アプリ）だよ' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'カードを引いて、<br>合計<span class="hl">21ちょうど</span>をめざすゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">smart_toy</span></div><div><div class="row__t">相手はディーラー（アプリ）</div><div class="row__d">となりの人とは戦わない。みんなそれぞれディーラーと勝負するよ</div></div></div>
@@ -253,7 +254,7 @@ const SLIDES = [
     </div>`,
     note:'『ブラックジャック』は、カードを引いて手札の合計を21にできるだけ近づけるゲーム。\n相手はディーラー（アプリ）だから、となりの人と戦うわけじゃないよ。\n21を超えたら「バースト」で負け。もう1枚引くか、止まるかのドキドキを楽しもう！' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'カードの<ruby>数<rt>かぞ</rt></ruby>え方は3つだけ',
     body:`<div class="count-demo">
       <div class="count-g"><div class="cards">${pcard('2','♠',1)}${pcard('7','♥',1)}${pcard('10','♦',1)}</div><div class="eq">=</div><div class="v">そのまま</div><div class="d">2〜10は、書いてある数字のとおり</div></div>
@@ -262,7 +263,7 @@ const SLIDES = [
     </div>`,
     note:'カードの数え方は3つだけ。\n・2〜10 … 書いてある数字のとおり\n・J、Q、K（絵札）… ぜんぶ10\n・A（エース）… 1でも11でもOK。アプリが有利なほうで自動で数えてくれるよ' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'1ラウンドの<ruby>流<rt>なが</rt></ruby>れ',
     body:`<div class="rows rows--tight">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">toll</span></div><div><div class="row__t">① かけるポイントを選ぶ（1・2・3・5）</div><div class="row__d">たくさんかけるほど、勝ったときに増える。最初は1がおすすめ</div></div></div>
@@ -272,7 +273,7 @@ const SLIDES = [
     </div>`,
     note:'1ラウンドの流れはこの4つ。\n① かけるポイントを選ぶ（1・2・3・5）\n② カードが2枚配られる（ディーラーの1枚はふせてある）\n③ 「カードを引く」か「これでストップ」を自分のタイミングで選ぶ\n④ 全員決めたらディーラーの番。21に近いほうの勝ち！' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'<span class="hl">引く？</span> それとも <span class="hl">止まる？</span>',
     body:`<div class="decide">
       <div class="hand">${pcard('9','♠')}${pcard('7','♦')}<div class="total">合計 16</div></div>
@@ -284,7 +285,7 @@ const SLIDES = [
     </div>`,
     note:'たとえば合計16のとき。もう1枚引く？ それとも止まる？\n引いて21を超えたらバーストで負け。でも16のままだと、ディーラーに勝てないかも…。\nちなみにディーラーは、合計17以上になるまで引き続けるルールだよ。' },
 
-  /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'ポイントの<ruby>増<rt>ふ</rt></ruby>え<ruby>方<rt>かた</rt></ruby>・<ruby>減<rt>へ</rt></ruby>り<ruby>方<rt>かた</rt></ruby>',
     body:`<div class="rows rows--tight">
       <div class="row"><div class="row__ic solid" style="background:#00A77F"><span class="material-symbols-rounded">check_circle</span></div><div><div class="row__t">勝ち → かけた分だけもらえる</div><div class="row__d">ディーラーより21に近い、またはディーラーがバースト</div></div></div>
@@ -294,7 +295,7 @@ const SLIDES = [
     </div>`,
     note:'ポイントの増え方はこんな感じ。\n・勝ち → かけた分もらえる\n・最初の2枚でピッタリ21 → 2倍！\n・負け、バースト → かけた分減る。引き分けはそのまま\n・もし0ポイントになっても、自動で10ポイントチャージされるから、最後まで遊べるよ' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 8 */ { noteId:7, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある<ruby>質問<rt>しつもん</rt></ruby>',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ほかの人の手札は見てもいい？</div><div class="qa__a"><span class="qa__badge a">A</span>見えてOK！ 戦う相手はディーラーだけだから、かくす必要はないよ。</div></div>
@@ -303,23 +304,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. ほかの人の手札は見ていい？→ A. 見えてOK！戦う相手はディーラーだけ。\nQ. 途中から参加できる？→ A. できるよ。ラウンドの合間に「ルームに参加する」から入ってね。\nQ. いくつかけるかまよったら？→ A. 正解はないよ。まよったら1でOK！' },
 
-  /* 9 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 9 */ { noteId:8, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 10 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 10 */ { noteId:9, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'teal', icon:'login', jp:'ルームに入ろう', en:'join room',
+  /* 11 */ { noteId:10, type:'divider', accent:'teal', icon:'login', jp:'ルームに入ろう', en:'join room',
     sub:'ニックネームとコードを入れてね',
     note:'ルームコードをチャットに送るよ。\nアプリを開いて「ルームに参加する」→ ニックネームとコードを入れてね。\nリンクで送ったときは、リンクをひらくとルームコードが入っているので、ニックネームだけ入れてね。\n入れたら、待合室に名前が出るよ！' },
 
-  /* 12 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずは1ポイントからためしてみよう',
     note:'それでは、ブラックジャックスタート！\nまずは1ポイントかけて、ためしにやってみよう。わからなくなったら、いつでも聞いてね' },
 
-  /* 13 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 13 */ { noteId:12, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nいちばんポイントが多かったのはだれかな？\n最後に「いちばんドキドキした場面」を、ひとことずつふりかえってみよう。' },
 ];
@@ -403,7 +404,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'bjk_note_'+i;
+  let cur=0; const KEY=(i)=>'bjk_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'ブラックジャック（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

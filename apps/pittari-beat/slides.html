@@ -251,14 +251,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから。\n今の気分や、最近あったことを、ひとことチャットか声で教えてね。\n（ぴったりビートの説明は、このあとすぐ）' },
 
-  /* 2 */ { type:'title', note:'今日のあそびは「ぴったりビート」\n上から落ちてくるしるしが線に来たら、音に合わせてボタンをたたくリズムあそびだよ。' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のあそびは「ぴったりビート」\n上から落ちてくるしるしが線に来たら、音に合わせてボタンをたたくリズムあそびだよ。' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'あそびについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'あそびについて', sectionEn:'summary',
     headline:'しるしが線に来たら、<br><span class="hl">音に合わせてたたく</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">music_note</span></div><div><div class="row__t">曲に合わせて、しるしが上から落ちてくる</div><div class="row__d">線にぴったり重なったときにたたくと、点が入るよ</div></div></div>
@@ -267,7 +268,7 @@ const SLIDES = [
     </div>`,
     note:'「ぴったりビート」は、曲に合わせて上から落ちてくるしるしが、線にぴったり重なったときにボタンをたたくあそびです。\n画面共有だと音が遅れて届くので、みんなは自分のパソコンやスマホで遊んでね。\n何回でも遊べて、ランキングには、ひとりひとりのいちばんよい点数がのります。' },
 
-  /* 4 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'1',
     headline:'まる は左、<span class="hl">ひしがた</span> は右',
     body:`<div class="pbd">
       <div>
@@ -285,7 +286,7 @@ const SLIDES = [
     </div>`,
     note:'しるしは「まる」と「ひしがた」の2種類。\nまる は左、ひしがた は右のボタンでたたきます。パソコンなら、まる が F、ひしがた が J のキー。\nマークの数を3つにすると、まんなかに「さんかく」が入ります。さんかく は まんなかのボタン、パソコンならスペースキー。\nやさしいコースは まる だけで、どのボタンでもOKだよ。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
     headline:'ぴったりなら<span class="hl">100点</span>、いいねなら50点',
     body:`<div class="pts">
       <div class="pt"><div class="pt__k">ぴったり</div><div class="pt__v">100点</div><div class="pt__d">線にぴったり重なったとき</div></div>
@@ -294,7 +295,7 @@ const SLIDES = [
     </div>`,
     note:'線にぴったり重なったときにたたくと「ぴったり」で100点、ほんの少しずれると「いいね」で50点。\nずれても、しるしが流れていくだけ。気にせずつづけてね。' },
 
-  /* 6 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'3',
     headline:'コースは3つ、曲は3つ',
     body:`<div class="cols" style="height:auto">
       <div class="panel">
@@ -314,7 +315,7 @@ const SLIDES = [
     <div class="row__d" style="margin-top:22px;font-size:22px">ルームでは、みんな同じコース・マークの数・曲で遊べるように、進行役が1つに決めるよ</div>`,
     note:'コースは「やさしい」「ふつう」「むずかしい」の3つ、曲は「ゆっくり」「ふつう」「はやい」の3つ。\nふつう・むずかしいは、マークの数を2つか3つから選べます。\nルームで遊ぶときは、みんな同じコース・マークの数・曲で遊べるように、進行役が1つに決めます。' },
 
-  /* 7 */ { type:'content', accent:'teal', section:'参加のしかた', sectionEn:'join', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'teal', section:'参加のしかた', sectionEn:'join', num:'4',
     headline:'チャットのリンクから入って、<br>「<span class="hl">はじめる</span>」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">link</span></div><div><div class="row__t">① チャットのリンクをひらく</div><div class="row__d">ルームコードが入った画面がひらくよ（コードを入れて入ることもできる）</div></div></div>
@@ -323,7 +324,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかた。\n① チャットに送ったリンクをひらいてね。ルームコードが入った画面がひらきます。\n② ニックネームを入れて「参加する」。\n③「はじめる」で遊べます。「もう一回」で何回でも遊べて、ランキングには、いちばんよい点数がのるよ。' },
 
-  /* 8 */ { type:'content', accent:'coral', section:'音のこと', sectionEn:'sound', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'coral', section:'音のこと', sectionEn:'sound', num:'5',
     headline:'音がずれるときは<br>「<span class="hl">タイミング合わせ</span>」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">volume_up</span></div><div><div class="row__t">まず、音が出るか確かめよう</div><div class="row__d">音の大きさのつまみや、スマホのマナーモードを見てね。「たたく音」を入にすると、当たったときに音が鳴るよ</div></div></div>
@@ -332,7 +333,7 @@ const SLIDES = [
     </div>`,
     note:'はじめる前に、音が出るか確かめてね。音の大きさのつまみや、スマホのマナーモードも見てみよう。\n「たたく音」を入にすると、当たったときに短い音が鳴るよ。はじめは切になっています。\nワイヤレスのイヤホンは音が遅れやすいので、しるしと音が合わないと感じたら「タイミング合わせ」をしてね。\n手拍子に合わせて8回くらいたたくと、遅れた分を差し引いて数えてくれます。' },
 
-  /* 9 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 9 */ { noteId:8, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>画面共有を見ながらたたいてもいい？</div><div class="qa__a"><span class="qa__badge a">A</span>画面共有は音が遅れるので、自分の画面で遊んでね。</div></div>
@@ -341,23 +342,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ。\nQ. 画面共有を見ながらたたいてもいい？ → A. 画面共有は音が遅れるので、自分の画面で遊んでね。\nQ. とちゅうで止めたいときは？ → A. 右上のボタンで止められるよ。「つづける」で少し前から始まります。\nQ. 点数が下がったら、ランキングも下がる？ → A. 下がらないよ。のるのは、いちばんよい点数だけ。' },
 
-  /* 10 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 10 */ { noteId:9, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクをオンにするか、チャットで教えてね。' },
 
-  /* 11 */ { type:'divider', accent:'coral', icon:'play_circle', jp:'お手本', en:'demo',
+  /* 11 */ { noteId:10, type:'divider', accent:'coral', icon:'play_circle', jp:'お手本', en:'demo',
     sub:'まずは見てみよう',
     note:'まずは、お手本を見せるね。\n画面共有だと音が少し遅れて聞こえるけど、しるしの動きを見てみてね。' },
 
-  /* 12 */ { type:'divider', accent:'teal', icon:'link', jp:'ルームに参加', en:'join',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', icon:'link', jp:'ルームに参加', en:'join',
     sub:'チャットのリンクからどうぞ',
     note:'チャットにリンクを送ったよ。\nひらいて、ニックネームを入れて「参加する」を押してね。入れたら、チャットで教えてね。' },
 
-  /* 13 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ スタート ／', en:'game start',
+  /* 13 */ { noteId:12, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ スタート ／', en:'game start',
     sub:'「はじめる」を押してね',
     note:'それでは、ぴったりビートスタート。\n「はじめる」を押して遊んでね。何回遊んでもOKだよ。わからなくなったら、いつでも聞いてね。' },
 
-  /* 14 */ { type:'divider', accent:'coral', solid:true, icon:'emoji_events', jp:'ランキング', en:'ranking',
+  /* 14 */ { noteId:13, type:'divider', accent:'coral', solid:true, icon:'emoji_events', jp:'ランキング', en:'ranking',
     sub:'おつかれさま！',
     note:'おつかれさま。ランキングを見てみよう。\n最後に、やってみてどうだったか、ひとことずつ教えてね。' },
 ];
@@ -441,7 +442,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'pbt_note_'+i;
+  let cur=0; const KEY=(i)=>'pbt_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'ぴったりビート（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

@@ -300,8 +300,9 @@
 /* ============================================================
    スライド内容（本文HTML＋チャット用ノート）
    ============================================================ */
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  {
+  { noteId:0,
     label:'はじめに',
     title:'みんなで協力！<br><span class="hl">ヒントを出してお題を当てよう</span>',
     note:'これから「かぶらずヒント」をやります！\nひとりの“回答者”に、お題（ことば）を当ててもらう協力ゲームです。\nみんなはヒントを出す味方。でも…ヒントが他の人とかぶると消えちゃうのがポイント！',
@@ -310,7 +311,7 @@ const SLIDES = [
       <div class="bulb"><span class="material-symbols-rounded">lightbulb</span></div>
       <div class="lead">1人が当てる役（回答者）、ほかのみんなはヒントを出す味方。<br>でも、ヒントが<b style="color:var(--amber2)">かぶると消えちゃう</b>…！</div>`
   },
-  {
+  { noteId:1,
     label:'どんなゲーム？',
     title:'1人の「回答者」に<br>お題を当ててもらおう',
     note:'ゲームの目的はシンプル！\n・回答者は毎回ひとり\n・お題はひとつの“ことば”\n・みんなのヒントで、回答者に当ててもらう\n勝ち負けじゃなくて、チームでいくつ当てられるかに挑戦します',
@@ -321,7 +322,7 @@ const SLIDES = [
         <div class="point"><div class="point__no amber">3</div><div><div class="point__t">みんなのヒントで当ててもらう</div><div class="point__d">勝ち負けではなく、チームで何問当てられるかに挑戦！</div></div></div>
       </div>`
   },
-  {
+  { noteId:2,
     label:'いちばん大事なルール',
     title:'ヒントが「かぶる」と<br><span class="hl">消えちゃう！</span>',
     note:'このゲームの一番のポイント\nヒントが他の人とかぶると、その言葉は消えてしまいます。\nだから、残るのは“自分だけが思いついた言葉”。\nみんなとちょっとちがう発想が、回答者を助けます！',
@@ -333,7 +334,7 @@ const SLIDES = [
       </div>
       <div class="hintnote">同じ言葉を2人が出すと、<b>どちらも消えます</b>。<br>残るのは“自分だけが思いついた言葉”。だから、みんなと少しずらすのがコツ。</div>`
   },
-  {
+  { noteId:3,
     label:'登場人物',
     title:'役割は2つだけ',
     note:'役割は2つだけ！\n①回答者（1人）… お題は見えません。最後に当てる人。\n②ヒントを出す人（残り全員）… お題が見えて、1語ヒントを出します。\n毎回、回答者は順番に交代していきます',
@@ -357,7 +358,7 @@ const SLIDES = [
         </div>
       </div>`
   },
-  {
+  { noteId:4,
     label:'あそびかた ①',
     title:'お題が出る<br><span class="hl">（回答者には見えない）</span>',
     note:'【あそびかた①】お題が出ます。\nお題は、回答者“以外”のみんなにだけ表示されます。\n回答者の画面にはお題は出ません（ここがドキドキポイント！）。',
@@ -373,7 +374,7 @@ const SLIDES = [
         </div>
       </div>`
   },
-  {
+  { noteId:5,
     label:'あそびかた ②',
     title:'ヒントを<br>「<span class="hl">1語だけ</span>」書く',
     note:'【あそびかた②】ヒントを1語だけ書きます。\nお題を連想する“ことば”をひとつ。文章ではなく単語で！\n（例：ねこ → にゃー／ペット／ひげ／こたつ）\nお題そのものを書くのはナシですよ',
@@ -387,7 +388,7 @@ const SLIDES = [
       </div>
       <div class="hintnote"><b>単語でひとつだけ。</b>文章はNG、お題そのもの（=「ねこ」）もNG。</div>`
   },
-  {
+  { noteId:6,
     label:'あそびかた ③',
     title:'かぶったヒントは<br><span class="hl">消える</span>',
     note:'【あそびかた③】かぶったヒントは消えます。\n同じ言葉を2人以上が出すと、その言葉はぜんぶ消えます。\n「ネコ」と「ねこ」のような書き方のちがいも、同じ言葉あつかい。\n残ったヒントだけが、回答者にわたります。',
@@ -400,7 +401,7 @@ const SLIDES = [
       </div>
       <div class="hintnote">「ネコ＝ねこ＝ﾈｺ」のような<b>書き方のちがいも同じあつかい</b>。<br>残ったヒントだけが回答者に見せられます。</div>`
   },
-  {
+  { noteId:7,
     label:'あそびかた ④',
     title:'残ったヒントで<br><span class="hl">回答者が当てる</span>',
     note:'【あそびかた④】回答者が当てます。\n残ったヒントを見て、お題を予想して答えます。\nわからないときは「パス」してもOK（その回はチームの不正解あつかい）。\n気軽にいきましょう〜',
@@ -411,7 +412,7 @@ const SLIDES = [
         <div class="point"><div class="point__no"><span class="material-symbols-rounded" style="font-size:24px">skip_next</span></div><div><div class="point__t">わからなければ「パス」もOK</div><div class="point__d">パスはチームの不正解あつかい。気軽にどうぞ</div></div></div>
       </div>`
   },
-  {
+  { noteId:8,
     label:'あそびかた ⑤',
     title:'正解？ 不正解？<br><span class="hl">チームで記録</span>',
     note:'【あそびかた⑤】結果を発表します。\n正解か不正解かをホストが判定して、チームの記録に残します。\n全員が1回ずつ回答者をやったら終了です。\n最後に「○問正解！」をみんなで見ましょう',
@@ -422,7 +423,7 @@ const SLIDES = [
         <div class="point"><div class="point__no amber"><span class="material-symbols-rounded" style="font-size:24px">military_tech</span></div><div><div class="point__t">最後に「○問正解！」</div><div class="point__d">チームみんなのスコアをふりかえり</div></div></div>
       </div>`
   },
-  {
+  { noteId:9,
     label:'うまくいくコツ',
     title:'「<span class="hl">かぶらない、でも伝わる</span>」を狙う',
     note:'うまくいくコツ\n・ありきたりすぎる言葉 → みんなとかぶって消えがち\n・マニアックすぎる言葉 → 回答者に伝わらない\nその“ちょうど真ん中”をねらうのがポイント。\n迷ったら、みんなと少しだけずらしてみよう！',
@@ -433,7 +434,7 @@ const SLIDES = [
         <div class="tip good"><span class="material-symbols-rounded">target</span><div><div class="tip__t">「少しだけずらす」がちょうどいい</div><div class="tip__d">かぶらず、でも伝わるラインをねらおう</div></div></div>
       </div>`
   },
-  {
+  { noteId:10,
     label:'はじめる前に',
     title:'3人以上で、<br>コードを入れて参加',
     note:'はじめる前のじゅんび\n・3人以上で遊べます\n・ホストが「ルームをつくる」→出てくるコードを共有\n・みんなはニックネーム＋コードを入れて参加\n・リンクで送ったときは、リンクをひらくとコードが入っているので、ニックネームだけ入れればOK\n・スマホでもPCでもOK！',
@@ -444,7 +445,7 @@ const SLIDES = [
         <div class="point"><div class="point__no amber"><span class="material-symbols-rounded" style="font-size:24px">devices</span></div><div><div class="point__t">ニックネーム＋コードで参加</div><div class="point__d">リンクからひらくとコードは入っているよ。スマホでもPCでもOK</div></div></div>
       </div>`
   },
-  {
+  { noteId:11,
     label:'じゅんびOK',
     title:'さあ、<span class="hl">やってみよう！</span>',
     note:'それでは、やってみましょう！\nまずは1ラウンド、練習のつもりで気軽に。\nわからなくなったら、いつでもチャットや声で聞いてくださいね',
@@ -458,8 +459,7 @@ const SLIDES = [
 /* ============================================================
    共通：ウィンドウ間の同期
    ============================================================ */
-const CH_NAME = 'kaburazuhint_deck';
-const channel = ('BroadcastChannel' in window) ? new BroadcastChannel(CH_NAME) : null;
+const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('kaburazuhint_deck') : null;
 function send(msg){
   if(channel) channel.postMessage(msg);
   try{ localStorage.setItem('kbz_msg', JSON.stringify({...msg, _t:Date.now()})); }catch(e){}
@@ -579,7 +579,7 @@ if(isPresenter){
   const btnPrev = document.getElementById('pvPrev');
   const btnNext = document.getElementById('pvNext');
   let cur = 0;
-  const NOTE_KEY = (i)=>'kbz_note_'+i;
+  const NOTE_KEY = (i)=>'kbz_note_'+SLIDES[i].noteId;
 
   function plain(html){ const d=document.createElement('div'); d.innerHTML=html; return (d.textContent||'').replace(/\s+/g,' ').trim(); }
 

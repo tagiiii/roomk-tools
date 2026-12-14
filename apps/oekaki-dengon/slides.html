@@ -235,14 +235,15 @@ function chainFlow(){
     + '</div>';
 }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（お絵描き伝言ゲームの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは「お絵描き伝言ゲーム」\n書いた文を次の人が絵にして、その絵を次の人が文にして……と、順番に回していく伝言ゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは「お絵描き伝言ゲーム」\n書いた文を次の人が絵にして、その絵を次の人が文にして……と、順番に回していく伝言ゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'書いた文を<span class="hl">絵</span>に、絵を<span class="hl">文</span>に。<br>順番に回していく伝言ゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">edit_note</span></div><div><div class="row__t">書く・描くを交互にくり返す</div><div class="row__d">最初はお題の文。次の人がそれを絵にして、その次の人は絵を見て文にする</div></div></div>
@@ -251,12 +252,12 @@ const SLIDES = [
     </div>`,
     note:'「お絵描き伝言ゲーム」は、書いた文を次の人が絵にして、その絵を次の人が文にして……と、順番に回していくゲームだよ。\nみんな同時に進むから、待ち時間はほとんどなし。\n点数や勝ち負けはないよ。最初のお題がどう変わっていくかを、みんなで楽しもう。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'1つの列は、こんなふうに回っていく',
     body:chainFlow(),
     note:'たとえば1人目が「空を飛ぶペンギン」と書いたら、2人目はそれを絵にする。\n3人目はその絵だけを見て、何の絵かを文で書く。\nこれを人数分くり返すよ。同じことが、みんなの列で同時に進んでいく。\n人数が偶数のときは、人数より1回少なくまわすよ。どの列も、最後は絵を見て文を書いて終わるよ。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'自分の番でやることは<span class="hl">3つ</span>だけ',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">edit_note</span></div><div><div class="row__t">お題を書く（最初の1回だけ）</div><div class="row__d">描いてほしいものを文で書く。思いつかないときは「おまかせ」</div></div></div>
@@ -265,7 +266,7 @@ const SLIDES = [
     </div>`,
     note:'自分の番でやることは3つだけ。\n最初はお題を書く。思いつかないときは「おまかせ」を押すと、お題が入るよ。\nあとは、回ってきた文を絵にするか、回ってきた絵を見て文にするか。絵には文字を書かないでね。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'できたら「<span class="hl">完了</span>」。<br>みんなそろうか、時間になったら次へ',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">check_circle</span></div><div><div class="row__t">書けたら・描けたら「完了」</div><div class="row__d">完了のあとも、次に回るまでは「なおす」で直せる</div></div></div>
@@ -274,7 +275,7 @@ const SLIDES = [
     </div>`,
     note:'書けたら・描けたら「完了」を押してね。完了のあとも、次に回るまでは「なおす」で直せるよ。\nみんなが完了するか、時間になったら次の人に回る。\n時間になったら描きかけのまま回るけど、それも楽しみのうち！' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'全員に回ったら、<span class="hl">見せあい</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">photo_library</span></div><div><div class="row__t">1列ずつ、最初のお題からめくる</div><div class="row__d">ホストが「つぎへ」を押すと、1つずつ出てくる</div></div></div>
@@ -283,7 +284,7 @@ const SLIDES = [
     </div>`,
     note:'全員に回ったら見せあい！\nホストが「つぎへ」を押すと、1列ずつ、最初のお題から順番に出てくるよ。みんなの画面に同じものが出る。\n最後は好きな列を選んで見返せるよ。' },
 
-  /* 8 */ { type:'content', accent:'coral', section:'Q&A', sectionEn:'question & answer',
+  /* 8 */ { noteId:7, type:'content', accent:'coral', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>絵が苦手でも大丈夫？</div><div class="qa__a"><span class="qa__badge a">A</span>上手に描くゲームじゃないよ。伝わり方が変わっていくのがおもしろいところ。</div></div>
@@ -292,31 +293,31 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 絵が苦手でも大丈夫？→ A. 上手に描くゲームじゃないよ。伝わり方が変わっていくのがおもしろいところ。\nQ. 何を書けばいいか思いつかない→ A. 「おまかせ」を押すとお題が入るよ。書きかえてもOK。\nQ. 途中でページを閉じちゃったら？→ A. 「ルームに参加する」から、同じニックネームとルームコードで入りなおせるよ。描きかけも残っているよ。' },
 
-  /* 9 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 9 */ { noteId:8, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 10 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 10 */ { noteId:9, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 11 */ { noteId:10, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'ルームに参加しよう',
     note:'それでは、お絵描き伝言ゲームスタート！\n「ルームに参加する」を押して、ニックネームとルームコードを入れたら「参加する」を押してね。\nリンクで送ったときは、リンクをひらくとルームコードが入っているので、ニックネームだけ入れてね。' },
 
-  /* 12 */ { type:'divider', accent:'teal', icon:'edit_note', jp:'お題を書こう', en:'write',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', icon:'edit_note', jp:'お題を書こう', en:'write',
     sub:'思いつかないときは「おまかせ」',
     note:'まずはお題を書こう。描いてほしいものを文で書いてね。\n思いつかないときは「おまかせ」を押すと、お題が入るよ。書けたら「完了」！' },
 
-  /* 13 */ { type:'divider', accent:'blue', icon:'brush', jp:'描いて、書いて', en:'pass it on',
+  /* 13 */ { noteId:12, type:'divider', accent:'blue', icon:'brush', jp:'描いて、書いて', en:'pass it on',
     sub:'回ってきた文は絵に、絵は文に',
     note:'回ってきた文は絵に、回ってきた絵は文にしよう。\n絵には文字を書かないでね。できたら「完了」！' },
 
-  /* 14 */ { type:'divider', accent:'coral', icon:'photo_library', jp:'見せあい', en:'show time',
+  /* 14 */ { noteId:13, type:'divider', accent:'coral', icon:'photo_library', jp:'見せあい', en:'show time',
     sub:'どう変わったかな？',
     note:'全員に回ったよ。いよいよ見せあい！\n1列ずつ、最初のお題からめくっていくね。どう変わったかな？' },
 
-  /* 15 */ { type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'おしまい', en:'thank you',
+  /* 15 */ { noteId:14, type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'おしまい', en:'thank you',
     sub:'おつかれさま！',
     note:'おつかれさま！\n見せあいをやってみて、ひとことどうぞ。おもしろかったところ、びっくりしたところ、なんでもOK。' },
 ];
@@ -400,7 +401,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'oek_note_'+i;
+  let cur=0; const KEY=(i)=>'oek_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'お絵描き伝言ゲーム（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

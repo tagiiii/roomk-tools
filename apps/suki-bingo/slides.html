@@ -205,14 +205,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（好きなものビンゴの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『好きなものビンゴ』\n好きなものを選んでビンゴカードを作るよ。あとは、ひかれるのを見ているだけ。むずかしいことは何もないよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『好きなものビンゴ』\n好きなものを選んでビンゴカードを作るよ。あとは、ひかれるのを見ているだけ。むずかしいことは何もないよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'好きなものを<span class="hl">9個</span>選んで、<br>ビンゴカードを作るゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">grid_on</span></div><div><div class="row__t">テーマにそって、好きなものを9個選ぶ</div><div class="row__d">テーマは16個。候補の数は、ホストが16・20・24個から選ぶ。ゲームのたびに顔ぶれが変わる</div></div></div>
@@ -221,7 +222,7 @@ const SLIDES = [
     </div>`,
     note:'『好きなものビンゴ』は、好きなものでビンゴカードを作るゲーム。\nテーマは「食べもの」「生きもの」「乗りもの」「ゲーム・あそび」など、16個あるよ。そのテーマの候補から、好きなものを9個選びます。\n候補の数は、ホストが16個・20個・24個から選ぶよ。テーマごとに24個ある中から、ゲームのたびに選んだ数だけ出るので、同じテーマでも顔ぶれが変わります。\nホストが候補から1つずつひいて、ひかれたものがカードにあれば、そのマスが開くよ。\nたて・よこ・ななめに3つそろったらビンゴ。ビンゴになるかは運だけで、順位はつけません。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'カードは、<span class="hl">選ぶだけ</span>で作れる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">好きなものを9個押す</div><div class="row__d">選んだ順に、3×3のカードにならぶ。深く考えなくてOK</div></div></div>
@@ -230,7 +231,7 @@ const SLIDES = [
     </div>`,
     note:'カードの作り方だよ。\n画面に候補が出るので、好きなものを9個押してね。選んだ順に、3×3のカードにならぶよ。深く考えなくてOK。\nまよったら「おまかせで選ぶ」を押すと、残りのマスをアプリが決めてくれます。全部おまかせでもいいよ。\nおまかせに入れたくないものがあるときは、先に「おまかせに入れないものを選ぶ」を押して、その候補を押してね。✕ がついたものは、おまかせで選ばれないよ。\nできたら「このカードで決める」を押してね。ビンゴが始まるまでは、「カードを作りなおす」で選びなおせるよ。' },
 
-  /* 5 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'ひかれるたびに、<span class="ul">選んでいた人の名前</span>が出る',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">ホストが「ひく」を押す</div><div class="row__d">候補から1つ、アプリがランダムにひく</div></div></div>
@@ -239,7 +240,7 @@ const SLIDES = [
     </div>`,
     note:'ビンゴの進み方だよ。\nホストが「ひく」を押すと、候補から1つ、アプリがランダムにひきます。みんなは見ているだけでOK。\nひかれたものを選んでいた人の名前が、画面に出るよ。「同じものが好きなんだ」が見つかるかも。\nひかれたものが自分のカードにあれば、そのマスが開きます。たて・よこ・ななめに3つそろったらビンゴ。あと1つのときは「リーチ」と出るよ。\n決まった回数をひいたら、おしまい。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'ルームに入れない人も、<span class="hl">チャットで参加</span>できる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">chat</span></div><div><div class="row__t">好きなものの番号を9個、チャットで送る</div><div class="row__d">候補には、①から順に番号がついている</div></div></div>
@@ -248,7 +249,7 @@ const SLIDES = [
     </div>`,
     note:'自分の画面でルームに入れない人も、参加できるよ。\n候補には①からの番号がついているので、好きなものの番号を9個、チャットで送ってね。ホストが、かわりにカードを作ります。\n選ぶのがたいへんなときは、「おまかせ」と送ってくれればOK。おまかせに入れたくない番号があれば、「おまかせ。③は入れないで」のように送ってね。\nカードは、共有している画面に出るよ。ひかれたマスは、画面の上で開いていきます。' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>ビンゴにならなかったら？</div><div class="qa__a"><span class="qa__badge a">A</span>ビンゴになるかは運だけ。順位はつけないよ。</div></div>
@@ -257,27 +258,27 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. ビンゴにならなかったら？→ A. ビンゴになるかは運だけ。順位はつけないよ。\nQ. 好きなものが9個もないときは？→ A. 「おまかせで選ぶ」が、残りを決めてくれるよ。入ってほしくないものには、先に「おまかせに入れないものを選ぶ」で ✕ をつけておけるよ。\nQ. とちゅうから入ってもいい？→ A. いいよ。ひいているとちゅうなら、つぎのゲームから遊べるよ。' },
 
-  /* 8 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 8 */ { noteId:7, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 9 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 9 */ { noteId:8, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①自分の画面で参加」「②チャットで参加（番号を送る）」「③見学」を、チャットで教えてね！' },
 
-  /* 10 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 10 */ { noteId:9, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'リンクをひらいて、名前を入れよう',
     note:'それでは、好きなものビンゴスタート！\n自分の画面で参加する人は、このあと送るリンクをひらいて、名前を入れて「参加する」を押してね。\nチャットで参加する人は、そのまま共有している画面を見ていてね。' },
 
-  /* 11 */ { type:'divider', accent:'coral', icon:'grid_on', jp:'カードを作ろう', en:'make your card',
+  /* 11 */ { noteId:10, type:'divider', accent:'coral', icon:'grid_on', jp:'カードを作ろう', en:'make your card',
     sub:'好きなものを、9個選んでね',
     note:'テーマが決まったよ。好きなものを9個選んで、「このカードで決める」を押してね。\nまよったら「おまかせで選ぶ」でもOK。おまかせに入れたくないものがあれば、先に「おまかせに入れないものを選ぶ」で ✕ をつけてね。\nチャットで参加する人は、好きなものの番号を9個、チャットで送ってね。「おまかせ」でもいいよ。' },
 
-  /* 12 */ { type:'divider', accent:'blue', icon:'casino', jp:'ビンゴタイム', en:'bingo time',
+  /* 12 */ { noteId:11, type:'divider', accent:'blue', icon:'casino', jp:'ビンゴタイム', en:'bingo time',
     sub:'何がひかれるかな？',
     note:'ビンゴをはじめるよ。1つずつひいていくね。\nひかれたものがカードにあったら、マスが開くよ。たて・よこ・ななめに3つそろったらビンゴ！\n選んでいた人の名前も出るから、見てみてね。' },
 
-  /* 13 */ { type:'divider', accent:'teal', solid:true, icon:'campaign', jp:'おつかれさま', en:'result',
+  /* 13 */ { noteId:12, type:'divider', accent:'teal', solid:true, icon:'campaign', jp:'おつかれさま', en:'result',
     sub:'みんなの「好き」を、ながめてみよう',
     note:'おつかれさま！\n画面には、選んだ人が多かったものと、みんなのカードが出ているよ。「これ、わたしも好き」があったら、チャットか声で教えてね。\nもう1回やるときは、テーマをえらびなおすよ。同じテーマでも、候補の顔ぶれは変わるよ。' },
 ];
@@ -361,7 +362,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'skb_note_'+i;
+  let cur=0; const KEY=(i)=>'skb_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return '好きなものビンゴ（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

@@ -232,6 +232,11 @@
   <div class="pv-lead" id="pvLead"></div>
   <div class="pv-card">
     <h3><span class="material-symbols-rounded">chat</span>Metalife チャット用メッセージ</h3>
+    <details id="pvLegacy" hidden style="margin-bottom:12px;overflow-wrap:anywhere">
+      <summary style="cursor:pointer">以前のノートを確認する</summary>
+      <p>スライドの順番が変わりました。内容を確認して、このページで使うノートを選んでください。</p>
+      <div id="pvCandidates"></div>
+    </details>
     <textarea id="pvNote" spellcheck="false"></textarea>
     <div class="pv-actions">
       <button class="pv-copy" id="pvCopy"><span class="material-symbols-rounded">content_copy</span>チャットにコピー</button>
@@ -311,14 +316,15 @@ const MINI = ['r b s g k', '. . . . p', '. . . . .', 'P . . . .', 'K G S B R'];
 const HON = ['l n s g k g s n l', '. r . . . . . b .', 'p p p p p p p p p', '. . . . . . . . .', '. . . . . . . . .', '. . . . . . . . .', 'P P P P P P P P P', '. B . . . . . R .', 'L N S G K G S N L'];
 const MATE = ['. . k . .', '. . G . .', '. . P . .', '. . . . .', 'K . . . .'];
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（将棋の説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは「将棋」\n2人で交互に駒を動かして、相手の王を詰ませたら勝ちのゲームだよ。小さい盤の「5五将棋」なら、1局が5分から10分で終わるよ。' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは「将棋」\n2人で交互に駒を動かして、相手の王を詰ませたら勝ちのゲームだよ。小さい盤の「5五将棋」なら、1局が5分から10分で終わるよ。' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'駒を動かして、<br><span class="hl">相手の王を詰ませよう</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">swap_horiz</span></div><div><div class="row__t">先手（▲）と後手（△）で、交互に1手ずつ指す</div><div class="row__d">先手から指すよ。自分の番に、駒を1つ動かすか、持ち駒を1つ打つ</div></div></div>
@@ -327,7 +333,7 @@ const SLIDES = [
     </div>`,
     note:'将棋は、先手と後手で交互に1手ずつ指すゲーム。先手から指すよ。\n自分の番には、駒を1つ動かすか、持ち駒を1つ打つ。\n相手の駒がある所へ動くと、その駒を取れて、取った駒は「持ち駒」になって、あとで自分の駒として使えるよ。\n相手の王が、どう動いても取られてしまう形にしたら勝ち。これを「詰み」というよ。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'盤をえらぶ', sectionEn:'two boards',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'盤をえらぶ', sectionEn:'two boards',
     headline:'小さい<span class="hl">5五将棋</span>と、ふつうの<span class="hl">本将棋</span>',
     body:`<div class="boards">
       <div class="bfig">${sboard(MINI, { size:'mid' })}<div class="bfig__cap">5五将棋（5×5）<br><span>5〜10分</span>で終わる</div></div>
@@ -336,7 +342,7 @@ const SLIDES = [
     <div class="demo-cap">5五将棋には、桂と香がないよ。はじめての人は<b>5五将棋</b>からがおすすめ。</div>`,
     note:'盤は2つから選べるよ。\n5五将棋は、5かける5の小さい盤。駒が少なくて、5分から10分で終わる。桂と香はないよ。\n本将棋は、9かける9のふつうの将棋。30分以上かかることもあるよ。\nはじめての人は、5五将棋からがおすすめ。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'駒の動き', sectionEn:'how pieces move', num:'1',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'駒の動き', sectionEn:'how pieces move', num:'1',
     headline:'青い点の所へ、<span class="hl">1つだけ</span>動ける',
     body:`<div class="moves" style="--k:4">
       ${mvFig('K', '玉・王', 'まわり8か所の<br>どこへでも')}
@@ -347,7 +353,7 @@ const SLIDES = [
     <div class="demo-cap">図は先手の向き。後手の駒は、反対の向きに動くよ。</div>`,
     note:'駒の動きを見ていこう。青い点の所へ、1つだけ動けるよ。\n玉と王は、まわり8か所のどこへでも。\n金は、ななめうしろ以外。\n銀は、前の3つとななめうしろ。\n歩は、まっすぐ前へ1つ。\n図は先手の向きで、後手の駒は反対の向きに動くよ。' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'駒の動き', sectionEn:'how pieces move', num:'2',
+  /* 6 */ { noteId:5, type:'content', accent:'teal', section:'駒の動き', sectionEn:'how pieces move', num:'2',
     headline:'うすい点の列は、<span class="hl">どこまでも</span>進める',
     body:`<div class="moves" style="--k:4">
       ${mvFig('R', '飛', 'たて・よこに<br>どこまでも')}
@@ -358,7 +364,7 @@ const SLIDES = [
     <div class="demo-cap">飛・角・香は、ほかの駒を<b>とびこえられない</b>。桂だけは、とびこえて跳べるよ。（香と桂は本将棋だけ）</div>`,
     note:'うすい点の列は、どこまでも進める向きだよ。\n飛は、たてとよこにどこまでも。角は、ななめにどこまでも。香は、前へどこまでも。\nただし、ほかの駒をとびこえることはできないよ。\n桂は、2つ前の左右へ跳ぶ。桂だけは、間に駒があってもとびこえられるよ。香と桂は本将棋だけの駒だよ。' },
 
-  /* 7 */ { type:'content', accent:'coral', section:'成る', sectionEn:'promotion',
+  /* 7 */ { noteId:6, type:'content', accent:'coral', section:'成る', sectionEn:'promotion',
     headline:'相手の陣に入ると<span class="hl">「成る」</span>を選べる',
     body:`<div class="side">
       <div class="moves" style="--k:2">
@@ -373,7 +379,7 @@ const SLIDES = [
     </div>`,
     note:'相手の陣に入るか、そこから出るときに「成る」を選べるよ。5五将棋は奥の1段、本将棋は奥の3段が相手の陣。\n成ると字が赤くなって、動きが変わる。飛は龍、角は馬になって、もとの動きに1つずつ動ける向きが増えるよ。\n銀・桂・香・歩は、成ると金と同じ動きになる。歩が成ると「と」になるよ。\n金と玉は成らない。もう先へ進めない所では、自動で成るよ。' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'持ち駒', sectionEn:'drop',
+  /* 8 */ { noteId:7, type:'content', accent:'blue', section:'持ち駒', sectionEn:'drop',
     headline:'取った駒は、<span class="hl">空いている所</span>に打てる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">持ち駒を押してから、打つ所を押す</div><div class="row__d">持ち駒は、自分の名前の下に出ているよ。1手で打てるのは1枚</div></div></div>
@@ -382,7 +388,7 @@ const SLIDES = [
     </div>`,
     note:'取った駒は、自分の番に、盤の空いている所に打てるよ。持ち駒を押してから、打つ所を押してね。\nただし、同じたての列に自分の歩を2枚置く「二歩」はできない。歩を打ってすぐに詰ませる「打ち歩詰め」もできないよ。\n二歩や打ち歩詰めの所を押すと、画面に理由が出て、その手は指せないよ。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'王手と詰み', sectionEn:'check & checkmate',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'王手と詰み', sectionEn:'check & checkmate',
     headline:'王手をかけられたら、<span class="hl">よけよう</span>',
     body:`<div class="side">
       <div class="bfig">${sboard(MATE, { size:'mid', check:'31', last:'32' })}<div class="bfig__cap">▲３二金で<span>詰み</span></div></div>
@@ -394,7 +400,7 @@ const SLIDES = [
     </div>`,
     note:'次に王が取られそうな形を「王手」というよ。画面に「王手」と出て、王のますが赤くなる。\n王手をかけられたら、よけよう。王が逃げる、王手をしている駒を取る、あいだに駒を置く、のどれかだよ。うっかりよけないで指すと、相手に王を取られて負けになるよ。\nどうやってもよけられないのが「詰み」。図は、王がどこへ逃げても金に取られて、金を取ると歩に取られる。これで詰み、勝ちだよ。' },
 
-  /* 10 */ { type:'content', accent:'teal', section:'おわりかた', sectionEn:'how it ends',
+  /* 10 */ { noteId:9, type:'content', accent:'teal', section:'おわりかた', sectionEn:'how it ends',
     headline:'詰みのほかにも、おわりかたがあるよ',
     body:`<div class="rows tight">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">flag</span></div><div><div class="row__t">「投了する」で、負けを認めて終わりにできる</div><div class="row__d">相手の番でも押せるよ</div></div></div>
@@ -404,7 +410,7 @@ const SLIDES = [
     </div>`,
     note:'詰みのほかにも、おわりかたがあるよ。\n「投了する」を押すと、負けを認めて終わりにできる。相手の番でも押せるよ。\n同じ形が4回くり返されると「千日手」。本将棋は引き分け、5五将棋は先手の負けになる。王手を続けて千日手になったときは、王手をかけていた人の負けだよ。\n本将棋で、王が相手の陣に入って条件がそろうと、「入玉宣言で勝ちにする」が出て、押すと勝ちになるよ。\n持ち時間があるときは、自分の番の時間だけが減って、なくなると秒読みになるよ。秒読みは1手ごとにもとにもどる。時間が切れたら負けだよ。' },
 
-  /* 11 */ { type:'content', accent:'coral', section:'補助', sectionEn:'assist',
+  /* 11 */ { noteId:10, type:'content', accent:'coral', section:'補助', sectionEn:'assist',
     headline:'はじめてでも安心。<br><span class="ul">補助</span>を使えるよ',
     body:`<div class="side">
       <div class="bfig">${sboard(MINI.map((r, i) => i === 3 ? '. . . . .' : i === 2 ? 'P . . . .' : r), { size:'mid', dots:['52'], ring:'53' })}<div class="bfig__cap">歩を選ぶと、<span>動ける所に点</span></div></div>
@@ -416,7 +422,7 @@ const SLIDES = [
     </div>`,
     note:'はじめての人も安心。「補助」を使えるよ。\n動ける所を見せる … 駒や持ち駒を選ぶと、動ける所・打てる所に点が出る。\n駒に動ける向きを出す … 駒のふちに、動ける向きの印が出る。\n取られそうな駒を知らせる … 相手の駒が利いている自分の駒に、点線の枠が出る。\n「王が取られる手は指せないようにする」をオンにすると、王手をよけない手は止めてくれるよ。\n補助は、先手の人だけ・後手の人だけにもできるよ。' },
 
-  /* 12 */ { type:'content', accent:'blue', section:'場所の言いかた', sectionEn:'where to move',
+  /* 12 */ { noteId:11, type:'content', accent:'blue', section:'場所の言いかた', sectionEn:'where to move',
     headline:'場所は「<span class="hl">７六</span>」のように言おう',
     body:`<div class="side">
       ${sboard(HON, { size:'m44', ring:'76', coords:true })}
@@ -429,7 +435,7 @@ const SLIDES = [
     </div>`,
     note:'場所は「７六」のように言うよ。\n横は右から１から９、盤の上の数字。たては上から一から九、盤の右の漢数字だよ。\n後手の人の画面は、自分の駒が手前に来るように盤が逆向きになっているよ。\n1台の画面でみんなで遊ぶときは、「７六に歩」のように声かチャットで教えてね。画面を動かす人が指すよ。' },
 
-  /* 13 */ { type:'content', accent:'blue', section:'遊びかた', sectionEn:'vs CPU',
+  /* 13 */ { noteId:'fixed-12', legacyNotes:[12], type:'content', accent:'blue', section:'遊びかた', sectionEn:'vs CPU',
     headline:'<span class="hl">CPU</span> とも対戦できる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">devices</span></div><div><div class="row__t">「1台の画面であそぶ」で、対戦の相手を「CPU」にする</div><div class="row__d">自分が先手か後手かも選べるよ。先手が先に指す</div></div></div>
@@ -438,7 +444,7 @@ const SLIDES = [
     </div>`,
     note:'CPU とも対戦できるよ。\n1台の画面で遊ぶときは、「1台の画面であそぶ」で対戦の相手を「CPU」にしてね。自分が先手か後手かも選べる。先手が先に指すよ。\nルームでは、ホストが席に「CPU」を選べる。ほかの人は、CPU との対局を観戦できるよ。\nCPU の強さは、よわい・ふつう・つよいの3つ。持ち時間があっても、CPU は時間を使わないよ。「1手もどす」を押すと、CPU の手と、その前の自分の手をいっしょにもどせるよ。' },
 
-  /* 14 */ { type:'content', accent:'coral', section:'はじめかた', sectionEn:'how to join',
+  /* 14 */ { noteId:'fixed-13', legacyNotes:[12,13], type:'content', accent:'coral', section:'はじめかた', sectionEn:'how to join',
     headline:'名前 → ルームコード →<br>「参加する」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">名前、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -447,7 +453,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、名前、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクから開いたときは、ルームコードは入っているので名前だけ入れてね。スマホやタブレットの人は、QR コードを読み取ってもOK。\n対戦するのは2人で、ほかの人は自分の画面で対局を見られるよ。だれが先手と後手になるかは、ホストが決めるよ。ホストが席に CPU を選ぶと、CPU と対戦できるよ。' },
 
-  /* 15 */ { type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
+  /* 15 */ { noteId:'fixed-14', legacyNotes:[13,14], type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>指せない所を押したら？</div><div class="qa__a"><span class="qa__badge a">A</span>理由が出るだけで、駒は動かないよ。もう一度、駒から選びなおしてね。</div></div>
@@ -456,19 +462,19 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 指せない所を押したら？→ A. 理由が出るだけで、駒は動かないよ。\nQ. 相手の番のときは？→ A. 盤は押せないよ。相手がどこに指すか見ていてね。\nQ. まちがえて指しちゃったら？→ A. ホストに伝えてね。「1手もどす」でもどせるよ。' },
 
-  /* 16 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 16 */ { noteId:'fixed-15', legacyNotes:[14,15], type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 17 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 17 */ { noteId:'fixed-16', legacyNotes:[15,16], type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'対戦してみたい人〜？\n「①対戦したい」「②見ていたい」「③その他」を、チャットで教えてね！' },
 
-  /* 18 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 18 */ { noteId:'fixed-17', legacyNotes:[16,17], type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'先手から指そう！',
     note:'それでは、将棋スタート！\nルームに入る人は、まずはルームに参加してね。先手の人から指そう。わからなくなったら、いつでも聞いてね' },
 
-  /* 19 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 19 */ { noteId:18, legacyNotes:[17], type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nおつかれさま。最後にひとことずつ、ふりかえってみよう。' },
 ];
@@ -552,7 +558,34 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'shs_note_'+i;
+  let cur=0; const KEY=(i)=>'shs_note_'+SLIDES[i].noteId;
+  // 旧番号は複数のページに対応するため、候補としてだけ読み、元の保存内容には書き込まない。
+  function showLegacy(s){
+    const panel=$('pvLegacy'), list=$('pvCandidates');
+    panel.open=false;
+    list.replaceChildren();
+    for(const index of s.legacyNotes||[]){
+      const text=localStorage.getItem('shs_note_'+index);
+      if(text===null) continue;
+      const preview=document.createElement('p');
+      preview.style.whiteSpace='pre-wrap';
+      preview.textContent=text||'（空欄）';
+      const use=document.createElement('button');
+      use.type='button';
+      use.className='pv-reset';
+      use.textContent='以前の'+(index+1)+'枚目のノートを使う';
+      use.onclick=()=>{
+        if(elNote.value!==s.note && elNote.value!==text && !confirm('今のノートを置き換えますか？')) return;
+        try{ localStorage.setItem(KEY(cur),text); }
+        catch{ alert('保存できませんでした。以前のノートは残っています。'); return; }
+        elNote.value=text;
+        panel.open=false;
+        elNote.focus();
+      };
+      list.append(preview,use);
+    }
+    panel.hidden=!list.childElementCount;
+  }
   function label(s){
     if(s.type==='title') return '将棋（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';
@@ -572,6 +605,7 @@ if(isPresenter){
     elLead.textContent=label(s);
     const saved=localStorage.getItem(KEY(cur));
     elNote.value=(saved!==null)?saved:s.note;
+    showLegacy(s);
     btnCopy.classList.remove('done');
     btnCopy.innerHTML='<span class="material-symbols-rounded">content_copy</span>チャットにコピー';
     elNext.innerHTML=cur<SLIDES.length-1?`次のスライド → <b>${titleOf(SLIDES[cur+1])}</b>`:'<b>最後のスライドです</b>';
@@ -589,7 +623,7 @@ if(isPresenter){
   btnReset.onclick=()=>{ localStorage.removeItem(KEY(cur)); elNote.value=SLIDES[cur].note; };
   function goto(i){ show(i); send({t:'goto',i:cur}); }
   btnPrev.onclick=()=>goto(cur-1); btnNext.onclick=()=>goto(cur+1);
-  document.addEventListener('keydown',(e)=>{ if(e.target===elNote) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
+  document.addEventListener('keydown',(e)=>{ if(e.target===elNote||$('pvLegacy').contains(e.target)) return; if(e.key==='ArrowRight'||e.key===' '){ e.preventDefault(); goto(cur+1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); goto(cur-1); } });
   onMsg((m)=>{ if(m.t==='idx'){ elConn.textContent='スライド画面と接続中 ✓'; show(m.i); } });
   show(0); send({t:'hello'}); setTimeout(()=>send({t:'hello'}),400);
 }

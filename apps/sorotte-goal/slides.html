@@ -244,14 +244,15 @@ const rows = (...items) => `<div class="rows">${items.map((x) => row(x[0], x[1],
 const role = (icon, title, desc) => `<div class="role-row"><span class="material-symbols-rounded">${icon}</span><div><b>${title}</b><span class="d">${desc}</span></div></div>`;
 const qa = (q, a) => `<div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>${q}</div><div class="qa__a"><span class="qa__badge a">A</span>${a}</div></div>`;
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（そろってゴールの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日は『そろってゴール』。\nみんなでコマを動かして、全員でゴールに入る協力のゲームだよ。\n勝ち負けはなし。みんなでクリアをめざそう！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日は『そろってゴール』。\nみんなでコマを動かして、全員でゴールに入る協力のゲームだよ。\n勝ち負けはなし。みんなでクリアをめざそう！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'どんなあそび？', sectionEn:'summary',
     headline:'コマを1マスずつ動かして、<br><span class="hl">全員でゴール</span>に入ろう',
     body:`<div class="shot-wrap"><img class="shot" src="../assets/thumbnails/sorotte-goal.png" alt="そろってゴールの画面の例" />${rows(
       ['pets', '自分のコマを動かす', '1人に1つ、番号の付いたコマがあるよ'],
@@ -260,7 +261,7 @@ const SLIDES = [
     )}</div>`,
     note:'『そろってゴール』は、みんなでコマを1マスずつ動かして、全員がゴールに入るとクリアのゲーム。\n1人では進めないしかけが出てくるから、声をかけ合ってこえていくよ。\n時間は決まっていないし、勝ち負けもなし。ゆっくり考えてOK！' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'1',
     headline:'<span class="hl">自分のコマ</span>を、1マスずつ動かす',
     body: rows(
       ['keyboard_arrow_up', '矢印キーか、画面の矢印のボタンで動かす', '上・下・左・右に1マスずつ。スマホやタブレットは、画面のボタンで'],
@@ -269,7 +270,7 @@ const SLIDES = [
     ),
     note:'まずは、自分のコマを動かしてみよう。\nパソコンは矢印キー、スマホやタブレットは画面の矢印のボタンで、1マスずつ動くよ。\n自分のコマの上には「あなた」と出ているよ。\n進めないときは、どうして進めないかが盤の上に出るから、読んでみてね。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'2',
     headline:'スイッチに<span class="hl">乗っている間だけ</span>、<br>とびらが開く',
     body: rows(
       ['radio_button_checked', '同じしるしのスイッチと、とびらがつながっている', 'まる・さんかく・しかく など。色と形で見分けられるよ'],
@@ -278,7 +279,7 @@ const SLIDES = [
     ),
     note:'スイッチに乗っている間だけ、同じしるしのとびらが開くよ。\n1人がスイッチに乗って、その間にほかの人が通る。\n先に行った人が、向こうがわのスイッチに乗っておさえ返すと、さいごの1人も通れるよ。\n「乗ってるよ」「いま通るね」って、声をかけ合おう。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'3',
     headline:'重い箱は、<span class="hl">ならんで押す</span>',
     body: rows(
       ['package_2', '箱の数字は、押すのに要る人数', '「2」なら、押す人のうしろに、もう1人'],
@@ -287,7 +288,7 @@ const SLIDES = [
     ),
     note:'重い箱は、1人では動かないよ。\n箱に書いてある数字が、押すのに要る人数。「2」なら、押す人のうしろにもう1人ならぶと動くよ。\n箱をスイッチの上まで運ぶと、とびらが開いたままになる。\n押しすぎて動かせなくなったら、ホストが「やりなおす」ではじめにもどせるから、だいじょうぶ。' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'あそびかた', sectionEn:'how to play', num:'4',
     headline:'<span class="hl">カギ</span>と、番号の付いた<span class="hl">橋</span>',
     body: rows(
       ['key', 'カギを持って、かぎつきのとびらへ', 'カギのマスに入ると持てる。とびらは、開いたままになる'],
@@ -296,7 +297,7 @@ const SLIDES = [
     ),
     note:'カギのマスに入ると、カギを持てるよ。カギを持った人が、かぎつきのとびらに入ると、開いたままになる。\n番号の付いた橋は、同じ番号のコマの人だけ渡れるよ。橋の先にあるものは、その番号の人の出番！\nすみにあるカギや星は、とびらの先にあることもあるよ。1人がスイッチをおさえている間に、もう1人がとりに行こう。' },
 
-  /* 8 */ { type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'teal', section:'あそびかた', sectionEn:'how to play', num:'5',
     headline:'人数が多いと、<br><span class="hl">もっと大人数のしかけ</span>も出る',
     body: rows(
       ['groups', '3人、4人…とならんで押す箱', '箱の数字を見て、その人数でたてにならぼう'],
@@ -305,7 +306,7 @@ const SLIDES = [
     ),
     note:'人数が多いときは、もっと大人数のしかけも出てくるよ。\n3人や4人でならんで押す箱。箱の数字を見て、その人数でたてにならぼう。\n数字の付いたスイッチは、その数だけ同時におさえると、とびらが開くよ。\nだれがどこに行くか、声をかけ合って手分けしよう。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'6',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'あそびかた', sectionEn:'how to play', num:'6',
     headline:'全員が<span class="hl">旗のマス</span>に入ると、クリア！',
     body: rows(
       ['flag', 'ゴールは、旗のマス。人数ぶんあるよ', '全員が入ると「クリア！」'],
@@ -314,7 +315,7 @@ const SLIDES = [
     ),
     note:'ゴールは、旗のマス。人数ぶんあるから、全員が入るとクリアだよ！\n星は、とってもとらなくてもOK。とった数は、クリアのときに出るよ。\nクリアしたら、ホストが「次のステージへ」を押すと、次の番号のステージがはじまるよ。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'ひとこと', sectionEn:'quick words',
+  /* 10 */ { noteId:9, type:'content', accent:'blue', section:'ひとこと', sectionEn:'quick words',
     headline:'「ひとこと」で、<br><span class="hl">言葉をえらんで</span>知らせられる',
     body:`${rows(
       ['chat_bubble', '「ひとこと」を押して、言葉をえらぶ', '自分のコマの上に、吹き出しが出るよ'],
@@ -322,7 +323,7 @@ const SLIDES = [
     )}<div class="says"><span class="say">スイッチに乗るよ</span><span class="say">いま通って</span><span class="say">うしろから押して</span><span class="say">こっちに来て</span><span class="say">ちょっと待って</span><span class="say">ありがとう</span></div>`,
     note:'声のほかに、「ひとこと」でも伝えられるよ。\n「ひとこと」を押すと言葉の一覧が出るから、1つえらんでね。自分のコマの上に、吹き出しが出るよ。\n「スイッチに乗るよ」「いま通って」「こっちに来て」などがあるよ。\n声でも、ひとことでも、どちらで伝えてもOK！' },
 
-  /* 11 */ { type:'content', accent:'teal', section:'ホストがえらべること', sectionEn:'options',
+  /* 11 */ { noteId:10, type:'content', accent:'teal', section:'ホストがえらべること', sectionEn:'options',
     headline:'むずかしさと、<span class="hl">2つのチャレンジ</span>',
     body:`<div class="cols">
       <div class="panel">
@@ -338,7 +339,7 @@ const SLIDES = [
     </div>`,
     note:'むずかしさは「やさしい」「ふつう」「むずかしい」「げきむず」の4つ。ホストがえらぶよ。\nそのほかに、チャレンジが2つあるよ。\n「くらやみ」は、自分のコマのまわりだけが見えるステージ。見えた所を、みんなに伝えよう。\n「砂時計」は、残り時間が出るよ。0になってもおわりじゃなくて、つづけるか、ほかのステージにするかを、ホストがえらぶよ。' },
 
-  /* 12 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 12 */ { noteId:11, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       ${qa('進めなくなったら、どうする？', 'ホストが「このステージをやりなおす」で、はじめの場所にもどせるよ。')}
@@ -347,23 +348,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 進めなくなったら？→ A. ホストが「このステージをやりなおす」で、はじめの場所にもどせるよ。\nQ. とちゅうから入ったら？→ A. そのステージは見る番。次のステージからコマが出るよ。\nQ. 自分の端末がない人は？→ A. ホストが名前を足して、その人のコマを代わりに動かすよ。動かしたい向きを伝えてね。' },
 
-  /* 13 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 13 */ { noteId:12, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 14 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 14 */ { noteId:13, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 15 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 15 */ { noteId:14, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずは、ルームに入ろう',
     note:'それでは、そろってゴール スタート！\n「ルームに参加する」を押して、名前とルームコードを入れてね。\nチャットのリンクから開いた人は、名前だけ入れればOKだよ。' },
 
-  /* 16 */ { type:'divider', accent:'blue', icon:'forum', jp:'声をかけ合おう', en:'talk together',
+  /* 16 */ { noteId:15, type:'divider', accent:'blue', icon:'forum', jp:'声をかけ合おう', en:'talk together',
     sub:'「乗ってるよ」「いま通るね」',
     note:'ステージがはじまったよ。\nまずは、自分のコマを動かしてみよう。\n「スイッチに乗ってるよ」「いま通るね」って、声か「ひとこと」で伝え合ってね。' },
 
-  /* 17 */ { type:'divider', accent:'teal', solid:true, icon:'flag', jp:'クリア！', en:'clear',
+  /* 17 */ { noteId:16, type:'divider', accent:'teal', solid:true, icon:'flag', jp:'クリア！', en:'clear',
     sub:'おつかれさま！',
     note:'クリア、おめでとう！ みんなで力を合わせたね。\nもう1ステージやる？ それとも、今日はここまでにする？\nさいごに、ひとことずつ感想を教えてね。' },
 ];
@@ -447,7 +448,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'sgs_note_'+i;
+  let cur=0; const KEY=(i)=>'sgs_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'そろってゴール（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

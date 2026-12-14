@@ -205,14 +205,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（こっそりワードの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『こっそりワード』\n2人の雑談の中に、ある言葉がこっそりまぎれているよ。聞いているみんなで、その言葉を見抜くゲーム！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『こっそりワード』\n2人の雑談の中に、ある言葉がこっそりまぎれているよ。聞いているみんなで、その言葉を見抜くゲーム！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'2人の<span class="hl">雑談</span>にまぎれた、<br>「お題」の言葉を見抜くゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">key</span></div><div><div class="row__t">お題を知っているのは、話し手の2人だけ</div><div class="row__d">お題は「りんご」「電車」のような、身近な言葉</div></div></div>
@@ -221,7 +222,7 @@ const SLIDES = [
     </div>`,
     note:'『こっそりワード』は、2人の雑談を聞いて、まぎれている言葉を見抜くゲーム。\n話し手の2人だけが「お題」の言葉を知っていて、雑談の中で3回以上その言葉を言います。\n聞いていたみんなは、お題がどの言葉だったかを当てるよ。得点はつけません。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'役割は2つ。<span class="hl">話し手</span>と<span class="hl">聞き手</span>',
     body:`<div class="cols">
       <div class="panel panel--blue">
@@ -237,7 +238,7 @@ const SLIDES = [
     </div>`,
     note:'役割は2つあります。\n話し手（2人）… お題の言葉を知っていて、雑談の中で2人あわせて3回以上その言葉を言う人。\n聞き手（ほかのみんな）… 雑談をよく聞いて、お題だと思う言葉を答える人。\n話し手は毎回かわるよ。' },
 
-  /* 5 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'1回の流れは、<span class="ul">雑談 → 答える → 発表</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">forum</span></div><div><div class="row__t">雑談タイム</div><div class="row__d">話し手の2人が、通話でふつうにおしゃべりする（1〜5分。ホストが決める）</div></div></div>
@@ -246,7 +247,7 @@ const SLIDES = [
     </div>`,
     note:'1回の流れは3つ。\n雑談タイム… 話し手の2人が、通話でふつうにおしゃべりします。時間は1分から5分で、ホストが決めるよ。\n答える時間… 聞き手が、お題だと思う言葉を答えます。\n発表… お題と、見抜いた人が画面に出るよ。\n終わったら、話し手をかえてもう1回！' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'話し手は、<span class="hl">気づかれないように</span>自然に',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">checklist</span></div><div><div class="row__t">お題は、3つの中から1つえらぶ</div><div class="row__d">自分で決めてもOK。準備ができたら「雑談をはじめる」で時間がスタート</div></div></div>
@@ -255,7 +256,7 @@ const SLIDES = [
     </div>`,
     note:'話し手のポイントだよ。\nお題は、画面に出る3つの中から、2人のどちらかが1つえらびます。話したい言葉を自分で決めてもOK。声に出して相談すると聞こえちゃうから気をつけてね。\nお題が決まっても、時間はまだ動かないよ。準備ができたら「雑談をはじめる」を押してね。そこから時間がスタートします。\nお題だけを何回も言うと、すぐ気づかれちゃう。ほかの言葉もわざと何回か言うと、見抜かれにくくなるよ。\n回数はきっちり数えなくてOK。「3回以上言えたな」と思ったら「話しおわった」を押してね。時間になったら自動で次へ進むよ。' },
 
-  /* 7 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'聞き手の答え方は、<span class="hl">2通り</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">edit</span></div><div><div class="row__t">ルームに入っている人</div><div class="row__d">自分の画面に言葉を書いて「これで答える」を押す</div></div></div>
@@ -264,7 +265,7 @@ const SLIDES = [
     </div>`,
     note:'聞き手の答え方は2通り。\nルームに入っている人は、自分の画面に言葉を書いて「これで答える」を押してね。\nルームに入っていない人は、声やチャットで答えてOK。\nわからないときは、なんとなくで大丈夫。発表までは書き直せるよ。' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 8 */ { noteId:7, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>話し手は、お題を何回言えばいい？</div><div class="qa__a"><span class="qa__badge a">A</span>2人あわせて3回以上。きっちり数えなくてOKだよ。</div></div>
@@ -273,27 +274,27 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 話し手はお題を何回言えばいい？→ A. 2人あわせて3回以上。きっちり数えなくてOK。\nQ. 聞きながらメモをとってもいい？→ A. いいよ。気になった言葉を書いておこう。\nQ. 話し手をやりたくないときは？→ A. ホストに言えば、ほかの人に代わってもらえるよ。' },
 
-  /* 9 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 9 */ { noteId:8, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 10 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 10 */ { noteId:9, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①話し手もやってみたい」「②聞き手で参加」「③見学」を、チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 11 */ { noteId:10, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'話し手をやってみたい人は、ルームに入ろう',
     note:'それでは、こっそりワードスタート！\n話し手をやってみたい人と、画面に書いて答えたい人は、このあと送るリンクをひらいて、名前を入れて「参加する」を押してね。\n聞いて当てるだけの人は、ルームに入らなくてもOK。声やチャットで答えてね。' },
 
-  /* 12 */ { type:'divider', accent:'coral', icon:'hearing', jp:'雑談タイム', en:'small talk',
+  /* 12 */ { noteId:11, type:'divider', accent:'coral', icon:'hearing', jp:'雑談タイム', en:'small talk',
     sub:'2人の話を、よく聞いてね',
     note:'雑談タイム！\n話し手の2人は、まずお題を1つえらんでね。準備ができたら「雑談をはじめる」を押して、お題の言葉を2人あわせて3回以上、こっそりまぎれこませよう。\n聞き手のみんなは、何回も出てくる言葉はどれか、よく聞いてみよう。' },
 
-  /* 13 */ { type:'divider', accent:'blue', icon:'edit', jp:'答える時間', en:'answer',
+  /* 13 */ { noteId:12, type:'divider', accent:'blue', icon:'edit', jp:'答える時間', en:'answer',
     sub:'お題は、なんだった？',
     note:'答える時間だよ。お題はなんだったかな？\nルームに入っている人は、画面に書いて「これで答える」を押してね。\n入っていない人は、チャットか声で教えてね！' },
 
-  /* 14 */ { type:'divider', accent:'teal', solid:true, icon:'campaign', jp:'発表', en:'result',
+  /* 14 */ { noteId:13, type:'divider', accent:'teal', solid:true, icon:'campaign', jp:'発表', en:'result',
     sub:'見抜けたかな？',
     note:'発表！ お題はこれでした。\n見抜けた人、いるかな？ 話し手の2人は、かくし方がうまかったね。\nつぎは話し手をかえて、もう1回やってみよう。' },
 ];
@@ -377,7 +378,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'ksw_note_'+i;
+  let cur=0; const KEY=(i)=>'ksw_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'こっそりワード（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

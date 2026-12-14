@@ -205,14 +205,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（コトバペアの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『コトバペア』\nカードをめくって、意味がつながる2枚をみんなでそろえていくゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『コトバペア』\nカードをめくって、意味がつながる2枚をみんなでそろえていくゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'<span class="hl">意味がつながる2枚</span>を、<br>みんなでそろえるゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">style</span></div><div><div class="row__t">カードには、ことばが1つずつ書いてある</div><div class="row__d">同じことばを合わせるのではなく、「つながり」をさがす</div></div></div>
@@ -221,7 +222,7 @@ const SLIDES = [
     </div>`,
     note:'『コトバペア』は、意味がつながる2枚のことばカードを、みんなでそろえるゲーム。\n同じことばを合わせるのではなくて、「大きい」と「小さい」、「公園で」と「あそぶ」のように、つながる2枚をさがします。\nみんなで全部そろえる協力ゲームなので、相談しながら進めてOKだよ。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'順番に、<span class="hl">カードを2枚めくる</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">looks_one</span></div><div><div class="row__t">順番がきた人が、カードを1枚めくる</div><div class="row__d">めくったことばは、全員の画面で見える</div></div></div>
@@ -230,7 +231,7 @@ const SLIDES = [
     </div>`,
     note:'順番がきた人が、カードを1枚めくります。めくったことばは、全員の画面で見えるよ。\n続けて、つながりそうなカードをもう1枚めくってね。\nめくりたくないときは「パスする」を押せばOK。' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'そろったら<span class="hl">もう一回</span>。<br>ちがったら次の人へ',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">check_circle</span></div><div><div class="row__t">つながったら、2枚とも表のまま残る</div><div class="row__d">つながるわけが、1行で出るよ</div></div></div>
@@ -239,7 +240,7 @@ const SLIDES = [
     </div>`,
     note:'2枚がつながったら、表のまま残って、つながるわけが1行で出るよ。そろえた人は、もう一回めくれます。\nちがったときは、2枚を少し見せてから裏にもどって、次の人の番。\nどこに何があったか、みんなでおぼえておこう。' },
 
-  /* 6 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'<span class="ul">相談しながら</span>選んでOK',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">forum</span></div><div><div class="row__t">「①と⑤、つながるかも」のように、番号で言うと伝わりやすい</div><div class="row__d">声でもチャットでもOK</div></div></div>
@@ -248,7 +249,7 @@ const SLIDES = [
     </div>`,
     note:'相談しながら選んで大丈夫。「①と⑤、つながるかも」のように、番号で言うと伝わりやすいよ。\nホストがルームをつくるときに「表向き」を選ぶと、はじめから全部のことばが見えます。おぼえるのが苦手でも、意味を考えるだけで遊べるよ。\n全部そろうと結果が出て、「もういちど遊ぶ」で新しい並びで遊べます。' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>どのカードがつながるか、わからないときは？</div><div class="qa__a"><span class="qa__badge a">A</span>みんなに聞いてみよう。相談しながら選んでOK。</div></div>
@@ -257,19 +258,19 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. どのカードがつながるか、わからないときは？→ A. みんなに聞いてみよう。相談しながら選んでOK。\nQ. カードの場所をおぼえるのが苦手…→ A. 「表向き」なら、はじめから全部見えるよ。ホストに言ってね。\nQ. 自分の番で、めくりたくないときは？→ A. 「パスする」を押せばOK。' },
 
-  /* 8 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 8 */ { noteId:7, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 9 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:'let\'s check',
+  /* 9 */ { noteId:8, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:'let\'s check',
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 10 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 10 */ { noteId:9, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'リンクをひらいて、ニックネームを入れよう',
     note:'それでは、コトバペアスタート！\nこのあと送るリンクをひらいて、ニックネームを入れて「参加する」を押してね。\nわからなくなったら、いつでも聞いてね' },
 
-  /* 11 */ { type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'ぜんぶそろった！', en:'complete',
+  /* 11 */ { noteId:10, type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'ぜんぶそろった！', en:'complete',
     sub:'どのペアが、むずかしかった？',
     note:'ぜんぶそろったね、おつかれさま！\n「このペアはむずかしかった」「このつながりは面白い」と思ったものはあったかな？\nもう1回遊ぶ人は、そのまま待っていてね。' },
 ];
@@ -353,7 +354,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'ktp_note_'+i;
+  let cur=0; const KEY=(i)=>'ktp_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'コトバペア（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

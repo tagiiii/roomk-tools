@@ -231,14 +231,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（興味スゴロクの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『興味スゴロク』\nサイコロを振ってマスに止まると、質問が出てくるよ。\n答えは、3つの中から押して選ぶだけでもOK！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『興味スゴロク』\nサイコロを振ってマスに止まると、質問が出てくるよ。\n答えは、3つの中から押して選ぶだけでもOK！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'止まったマスの<span class="hl">質問</span>に答える<br>スゴロク',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">サイコロを振って、コマを進める</div><div class="row__d">止まったマスで、質問が1つ出てくるよ</div></div></div>
@@ -247,7 +248,7 @@ const SLIDES = [
     </div>`,
     note:'『興味スゴロク』は、サイコロを振って進むスゴロクだよ。\n止まったマスで質問が1つ出てくるので、3つの中から押して選んでね。\n答えに正解はないよ。答えにくいときは「別の質問」に変えてOK！' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'あそびかたは、<span class="hl">2つ</span>から選べる',
     body:`<div class="cols">
       <div class="panel panel--red">
@@ -263,7 +264,7 @@ const SLIDES = [
     </div>`,
     note:'あそびかたは2つあるよ。\n「テーマで話す」… 好きなものや、もしも…などのテーマの質問に答える。だれかがゴールしたらおわり。\n「道中すごろく」… 小さいころから、おとなになったらまで、4つの場面をたどる。みんながゴールしたらおわり。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'<ruby>参加<rt>さんか</rt></ruby>は、ルームコードかリンクで',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">meeting_room</span></div><div><div class="row__t">ホストが「ルームを作る」</div><div class="row__d">ルームコード（6文字）やリンク、QRコードで、みんなを呼べる</div></div></div>
@@ -272,7 +273,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\nホストがルームを作ったら、ルームコードかリンクを送るね。\n「ルームに参加する」を押して、名前とルームコードを入れてね。\n自分の端末がない人は、ホストが名前を足して代わりに押すから、声やチャットで教えてね。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'自分の番になったら、<br>「<span class="hl">サイコロを振る</span>」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">casino</span></div><div><div class="row__t">止まったマスの質問が、みんなの画面に出る</div><div class="row__d">自分の番でないときは、見ているだけでOK</div></div></div>
@@ -281,7 +282,7 @@ const SLIDES = [
     </div>`,
     note:'自分の番になったら「サイコロを振る」を押してね。\n止まったマスの質問がみんなの画面に出るよ。\n3つの中から1つ選ぶと、次の人の番になるよ。\n3つの中にないときは「自由に話す」を押してね。ひとこと書いてもいいし、書かなくてもOK！' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'道中すごろく', sectionEn:'journey', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'道中すごろく', sectionEn:'journey', num:'4',
     headline:'サイコロは2つ。<br><span class="hl">進む目を選べる</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">looks_two</span></div><div><div class="row__t">振ると、目が2つ出る</div><div class="row__d">どっちの目で進むかを、自分で選べるよ</div></div></div>
@@ -290,7 +291,7 @@ const SLIDES = [
     </div>`,
     note:'ここからは「道中すごろく」のルールだよ。\nサイコロを振ると、目が2つ出るよ。どっちの目で進むかを選んでね。\n止まるマスの種類も出るから、好きなほうを選んでOK！\n同じ目が出たときは、そのまま進むよ。' },
 
-  /* 8 */ { type:'content', accent:'teal', section:'道中すごろく', sectionEn:'journey', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'teal', section:'道中すごろく', sectionEn:'journey', num:'5',
     headline:'マスは<span class="hl">6種類</span>',
     body:`<div class="cols">
       <div class="panel panel--red">
@@ -306,7 +307,7 @@ const SLIDES = [
     </div>`,
     note:'道中すごろくのマスは6種類あるよ。\nえらぶ… 番の人が3つから選ぶ。\nきく… 番の人が、だれかに質問する。\nできごと… 先へ進めることがあるよ。\nみんなで… お題に合うものを、順に1つずつ選ぶ。\nいっしょ・よそう… みんなが同時に選ぶマス。このあと説明するね。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'道中すごろく', sectionEn:'journey', num:'6',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'道中すごろく', sectionEn:'journey', num:'6',
     headline:'「きく」は、<span class="hl">だれかに質問</span>するマス',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">person_search</span></div><div><div class="row__t">① 聞く相手を選ぶ</div><div class="row__d">「みんなに聞く」も選べるよ</div></div></div>
@@ -315,7 +316,7 @@ const SLIDES = [
     </div>`,
     note:'「きく」のマスは、番の人がだれかに質問するよ。\n① まず、聞く相手を選ぶ。「みんなに聞く」でもOK。\n② 3枚の質問から、聞きたい1枚を選ぶ。\n③ 聞かれた人が、自分の画面で3つから選んで答える。\n答えにくいときは「別の質問」に変えていいよ！' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'道中すごろく', sectionEn:'journey', num:'7',
+  /* 10 */ { noteId:9, type:'content', accent:'blue', section:'道中すごろく', sectionEn:'journey', num:'7',
     headline:'「いっしょ」「よそう」は、<br><span class="hl">みんな同時に</span>選ぶ',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">visibility_off</span></div><div><div class="row__t">自分の画面で、3つから選ぶ</div><div class="row__d">みんながそろって開くまで、ほかの人には見えないよ</div></div></div>
@@ -324,7 +325,7 @@ const SLIDES = [
     </div>`,
     note:'「いっしょ」と「よそう」は、みんなが同時に選ぶマスだよ。\n自分の画面で3つから選んでね。みんながそろって開くまで、ほかの人には見えないよ。\nいっしょ… 番の人と同じものを選んだ人が1マス進む。\nよそう… 番の人がどれを選ぶかを予想する。当たったら1マス進む。\nちがっていても、進まないだけだから気楽に選んでね！' },
 
-  /* 11 */ { type:'content', accent:'teal', section:'道中すごろく', sectionEn:'journey', num:'8',
+  /* 11 */ { noteId:10, type:'content', accent:'teal', section:'道中すごろく', sectionEn:'journey', num:'8',
     headline:'ゴールしたあとも、<span class="hl">出番がある</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">favorite</span></div><div><div class="row__t">おうえん</div><div class="row__d">ゴールした人は、自分の番に、だれかを1マス進められる</div></div></div>
@@ -333,7 +334,7 @@ const SLIDES = [
     </div>`,
     note:'道中すごろくは、みんながゴールしたらおわりだよ。\n先にゴールした人は、自分の番に「おうえん」で、だれかを1マス進められるよ。\n「きく」で答えてもらうと「おたすけカード」が1枚もらえるよ。サイコロの前に使うと、だれかを2マス進められる。\nみんなでゴールをめざそう！\nはじめる前に「順位を出す」にしておくと、ゴールした順の順位も出るよ。' },
 
-  /* 12 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 12 */ { noteId:11, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある<ruby>質問<rt>しつもん</rt></ruby>',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>答えにくい質問が出たら？</div><div class="qa__a"><span class="qa__badge a">A</span>「別の質問」を押すと、ちがう質問に変えられるよ。</div></div>
@@ -342,23 +343,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 答えにくい質問が出たら？→ A. 「別の質問」を押すと変えられるよ。\nQ. 声を出さなくても遊べる？→ A. 押すだけで答えられるよ。ひとこと書くこともできる。\nQ. 予想がはずれたら？→ A. 何も起きないよ。進まないだけ。' },
 
-  /* 13 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 13 */ { noteId:12, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 14 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 14 */ { noteId:13, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 15 */ { type:'divider', accent:'teal', icon:'alt_route', jp:'あそびかたを選ぼう', en:'choose a mode',
+  /* 15 */ { noteId:14, type:'divider', accent:'teal', icon:'alt_route', jp:'あそびかたを選ぼう', en:'choose a mode',
     sub:'テーマで話す ／ 道中すごろく',
     note:'今日のあそびかたを決めるよ。\n「①テーマで話す」「②道中すごろく」、やってみたいほうをチャットで教えてね！' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'ルームに入ろう！',
     note:'それでは、興味スゴロクスタート！\nルームコードかリンクを送るので、入ってきてね。わからなくなったら、いつでも聞いてね' },
 
-  /* 17 */ { type:'divider', accent:'coral', solid:true, icon:'flag', jp:'ゴール！', en:'goal',
+  /* 17 */ { noteId:16, type:'divider', accent:'coral', solid:true, icon:'flag', jp:'ゴール！', en:'goal',
     sub:'おつかれさま！',
     note:'ゴール！ おつかれさま！\n今日出てきた質問の中で、気になったものはあったかな？ よかったら、ひとこと教えてね。' },
 ];
@@ -442,7 +443,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'kys_note_'+i;
+  let cur=0; const KEY=(i)=>'kys_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return '興味スゴロク（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

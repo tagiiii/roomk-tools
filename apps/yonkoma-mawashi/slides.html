@@ -278,14 +278,15 @@ function strip(panels){
   }).join('')}</div>`;
 }
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（4コマまわしの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のあそびは「4コマまわし」\nみんなでお話の1コマを書いて、となりの人へ回していくよ。4コマそろったら、1コマずつめくって読もう！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のあそびは「4コマまわし」\nみんなでお話の1コマを書いて、となりの人へ回していくよ。4コマそろったら、1コマずつめくって読もう！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'あそびについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'あそびについて', sectionEn:'summary',
     headline:'1コマ書いたら、<span class="hl">となりへ回す</span>。<br>4コマそろったら、めくって読もう',
     body:`${strip([
         {img:'koma1', text:'ある日、ペンギンが公園でおにぎりを食べていた。'},
@@ -296,7 +297,7 @@ const SLIDES = [
       <div class="ks-note" style="margin-top:14px">1コマずつ、ちがう人が書いた4コマだよ</div>`,
     note:'4コマまわしは、4コマのお話を、みんなで1コマずつ書くあそび。\n1コマ書いたら、お話がとなりの人へ回ります。これを4回くり返すと、みんなの手をわたった4コマができるよ。\nさいごに、できた4コマを1コマずつめくって読みます。点数や勝ち負けはないよ。' },
 
-  /* 4 */ { type:'content', accent:'coral', section:'4つのコマ', sectionEn:'four panels', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'coral', section:'4つのコマ', sectionEn:'four panels', num:'1',
     headline:'4つのコマには、<span class="hl">役わり</span>がある',
     body:`<div class="kk">
       <div class="kk__c"><b>起</b><span class="kk__n">はじまり</span><span class="kk__d">お話のはじまりを書こう</span></div>
@@ -307,7 +308,7 @@ const SLIDES = [
     <div class="ks-note">いま何コマ目かは、書く画面の上に出るよ</div>`,
     note:'4つのコマには、それぞれ役わりがあります。\n1コマ目は「はじまり」。2コマ目は「つづき」。3コマ目は「まさかの」で、思いがけないことが起きるよ。4コマ目は「おしまい」。\nいま何コマ目を書いているかは、書く画面の上に出るので、覚えなくて大丈夫！' },
 
-  /* 5 */ { type:'content', accent:'blue', section:'参加のしかた', sectionEn:'join', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'blue', section:'参加のしかた', sectionEn:'join', num:'2',
     headline:'<span class="hl">それぞれの端末</span>で、ルームに入ろう',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」で、名前 → ルームコード</div><div class="row__d">ルームコードは6文字。入れたら「参加する」を押す</div></div></div>
@@ -316,7 +317,7 @@ const SLIDES = [
     </div>`,
     note:'このあそびは、ひとりひとりの端末で遊びます。\n「ルームに参加する」を押して、名前、ルームコードの順に入れてね。ルームコードはこのあとチャットに送るよ。\nリンクからひらいた人は、名前だけ入れて「参加する」。スマホやタブレットの人は、QRコードを読みとってもOK！' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'すすめかた', sectionEn:'how to play', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'teal', section:'すすめかた', sectionEn:'how to play', num:'3',
     headline:'文を書いて、絵を付けて、<span class="hl">「送る」</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">edit</span></div><div><div class="row__t">① 1コマぶんの文を書く</div><div class="row__d">40文字まで。みんなが同時に書くので、順番待ちはないよ</div></div></div>
@@ -325,7 +326,7 @@ const SLIDES = [
     </div>`,
     note:'書く画面ではこう進めます。\n① 1コマぶんの文を書く。40文字までだよ。\n② 「絵を1つ付ける」で、コマに絵を付けられます。付けなくてもOK。\n③ 書けたら「送る」。送ったあとでも「書きなおす」で直せるよ。\nみんなが同時に書くので、順番待ちはありません。' },
 
-  /* 7 */ { type:'content', accent:'coral', section:'思いつかないとき', sectionEn:'help', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'coral', section:'思いつかないとき', sectionEn:'help', num:'4',
     headline:'こまったら、<span class="hl">書き出し</span>と<span class="hl">候補</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">format_quote</span></div><div><div class="row__t">書き出しのボタンを押す</div><div class="row__d">「ある日、」「すると、」「ところが、」などが、文の頭に入る</div></div></div>
@@ -334,7 +335,7 @@ const SLIDES = [
     </div>`,
     note:'思いつかないときは、2つの助けがあるよ。\n1つ目は、書き出しのボタン。「ある日、」「すると、」「ところが、」などを押すと、文の頭に入ります。\n2つ目は「候補から選ぶ」。3つの文から選ぶだけ。「ほかの候補」で入れかえもできるよ。\n選んだ候補は、そのまま送っても、少し書きかえてもOK！' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'回ってきたら', sectionEn:'pass', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'blue', section:'回ってきたら', sectionEn:'pass', num:'5',
     headline:'見えるのは、<span class="hl">直前の1コマだけ</span>',
     body:`${strip([
         {kind:'secret'},
@@ -345,7 +346,7 @@ const SLIDES = [
       <div class="ks-note">みんなが送ると、お話がとなりの人へ回る。前のコマを読んで、続きを書こう</div>`,
     note:'みんなが送ると、お話がとなりの人へ回って、つぎのコマを書きます。\n回ってきたお話は、直前の1コマだけが見えるよ。それより前のコマは「ひみつ」。\nだから、お話がどこへ行くかは、だれにも分かりません。前のコマを読んで、続きを書いてね。' },
 
-  /* 9 */ { type:'content', accent:'teal', section:'待っているあいだ', sectionEn:'while waiting', num:'6',
+  /* 9 */ { noteId:8, type:'content', accent:'teal', section:'待っているあいだ', sectionEn:'while waiting', num:'6',
     headline:'送ったあとは、<span class="hl">「おまかせ4コマ」</span>を読もう',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">auto_stories</span></div><div><div class="row__t">「つぎのコマ」で、1コマずつめくる</div><div class="row__d">自分の画面だけに出る4コマ。ほかの人には見えない</div></div></div>
@@ -354,7 +355,7 @@ const SLIDES = [
     </div>`,
     note:'送ったあと、みんなを待っているあいだは「おまかせ4コマ」が読めるよ。\n「つぎのコマ」で1コマずつめくって、「べつの4コマを見る」で新しい4コマになります。自分の画面だけに出るので、好きなだけ読んでね。\nみんなが送ると、自動でつぎのコマへ進みます。' },
 
-  /* 10 */ { type:'content', accent:'coral', section:'読む', sectionEn:'read', num:'7',
+  /* 10 */ { noteId:9, type:'content', accent:'coral', section:'読む', sectionEn:'read', num:'7',
     headline:'4コマそろったら、<span class="hl">1コマずつ</span>めくる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">expand_more</span></div><div><div class="row__t">ホストが「つぎのコマをめくる」を押す</div><div class="row__d">1コマずつ出る。読みおわったら「つぎの4コマへ」</div></div></div>
@@ -363,7 +364,7 @@ const SLIDES = [
     </div>`,
     note:'4コマ目までそろったら、読む時間です。\nホストが「つぎのコマをめくる」を押すと、1コマずつ出てきます。\n4コマぜんぶめくったあとに、ホストが「書いた人を見る」を押すと、コマごとに書いた人の名前が出るよ。\nお話は人数と同じ数だけできるので、順番に読んでいきます。\n読みおわったら「もう1回書く」で、つぎの回へ。「おしまい」を押すと、できた4コマの一覧が出ます。' },
 
-  /* 11 */ { type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
+  /* 11 */ { noteId:10, type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>前のコマと、話がつながらなくてもいい？</div><div class="qa__a"><span class="qa__badge a">A</span>いいよ。思わぬ方向へ進むのが、このあそびのおもしろいところ。</div></div>
@@ -372,23 +373,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 前のコマと、話がつながらなくてもいい？→ A. いいよ。思わぬ方向へ進むのが、このあそびのおもしろいところ。\nQ. 書きおわる前に、つぎへ進んだら？→ A. 大丈夫。まだのコマには、候補の文がおまかせで入るよ。\nQ. 声を出さなくても参加できる？→ A. できるよ。書くか、候補を選ぶだけで、さいごまで遊べる。' },
 
-  /* 12 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 12 */ { noteId:11, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 13 */ { type:'divider', accent:'coral', icon:'meeting_room', jp:'ルームに入ろう', en:'join the room',
+  /* 13 */ { noteId:12, type:'divider', accent:'coral', icon:'meeting_room', jp:'ルームに入ろう', en:'join the room',
     sub:'名前を入れて「参加する」',
     note:'それでは、ルームに入ろう！\nこのあと、参加用のリンクとルームコードをチャットに送るよ。\nリンクをひらいて、名前を入れて「参加する」を押してね。入れないときは教えてね。' },
 
-  /* 14 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 14 */ { noteId:13, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずは1コマ目、お話のはじまりから！',
     note:'それでは、4コマまわしスタート！\nまずは1コマ目、お話のはじまりを書こう。\n思いつかないときは、書き出しのボタンや「候補から選ぶ」を使ってね。書けたら「送る」！' },
 
-  /* 15 */ { type:'divider', accent:'blue', icon:'auto_stories', jp:'読む時間', en:'reading',
+  /* 15 */ { noteId:14, type:'divider', accent:'blue', icon:'auto_stories', jp:'読む時間', en:'reading',
     sub:'できた4コマを、1コマずつめくるよ',
     note:'4コマそろったので、読む時間だよ！\n1コマずつめくっていくので、いっしょに読もう。\n感想は、声でもチャットでも、いつでもどうぞ。' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'おつかれさま', en:'finish',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'おつかれさま', en:'finish',
     sub:'今日の感想を、ひとことどうぞ',
     note:'おつかれさま！\nみんなで書いた4コマ、どうだったかな？ 今日の感想を、ひとことずつ教えてね。' },
 ];
@@ -472,7 +473,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'ymw_note_'+i;
+  let cur=0; const KEY=(i)=>'ymw_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return '4コマまわし（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

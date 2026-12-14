@@ -216,14 +216,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（もじそろえゲームの説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『もじそろえゲーム』\nひらがなのタイルを1枚取って1枚捨てて、手もとの8枚を3つの言葉にそろえるゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『もじそろえゲーム』\nひらがなのタイルを1枚取って1枚捨てて、手もとの8枚を3つの言葉にそろえるゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'ひらがなのタイル8枚を、<br><span class="hl">3つの言葉</span>にそろえるゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">swap_horiz</span></div><div><div class="row__t">1枚取って、1枚捨てる</div><div class="row__d">自分の番が来たら、これを1回。順番にくり返すよ</div></div></div>
@@ -232,7 +233,7 @@ const SLIDES = [
     </div>`,
     note:'『もじそろえゲーム』は、ひらがなのタイルで言葉を作るゲーム。\n自分の番に「1枚取って、1枚捨てる」を順番にくり返して、手もとの8枚を3つの言葉にそろえたら「あがり」だよ。\n言葉になっているかは、辞書を使わずに、みんなで確かめます。' },
 
-  /* 4 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'そろえる形は「<span class="hl">2文字・3文字・3文字</span>」',
     body:`<div class="tiles-demo">
       <div class="tgroups"><div class="tgroup"><div class="tgroup__label">2文字</div><div class="tgroup__tiles"><div class="tile">い</div><div class="tile">ぬ</div></div></div><div class="tgroup"><div class="tgroup__label">3文字</div><div class="tgroup__tiles"><div class="tile">り</div><div class="tile">ん</div><div class="tile">ご</div></div></div><div class="tgroup"><div class="tgroup__label">3文字</div><div class="tgroup__tiles"><div class="tile">さ</div><div class="tile">か</div><div class="tile">な</div></div></div></div>
@@ -241,7 +242,7 @@ const SLIDES = [
     </div>`,
     note:'そろえる形は「2文字・3文字・3文字」。\n手もとの8枚を、左から2枚・3枚・3枚で区切って、3つとも言葉になっていれば「あがり」だよ。\n例：「いぬ」「りんご」「さかな」\n小さい「っ」や、のばす「ー」も、1枚のタイルとして数えるよ。' },
 
-  /* 5 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'自分の番は、<span class="ul">1枚取って、1枚捨てる</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">add_circle</span></div><div><div class="row__t">「山から1枚引く」か、捨てられた文字から1枚取る</div><div class="row__d">捨てられた文字は、新しい順に3枚までの中から選べる</div></div></div>
@@ -250,7 +251,7 @@ const SLIDES = [
     </div>`,
     note:'最初は、みんなに7枚ずつタイルが配られます。\n自分の番が来たら、「山から1枚引く」か、捨てられた文字（新しい順に3枚まで）から1枚取ってね。これで8枚になるよ。\nそのあと、いらない文字を1枚えらんで捨てます。「捨てて、次の人へ」を押すと、次の人の番。\n捨てた文字は、みんなに見えるよ。' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'待っている間も、<span class="hl">並べかえ</span>て言葉をさがせる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">drag_pan</span></div><div><div class="row__t">タイルは引っぱって、好きな場所に動かせる</div><div class="row__d">タップで選んで、動かしたい場所をタップしてもOK</div></div></div>
@@ -259,7 +260,7 @@ const SLIDES = [
     </div>`,
     note:'タイルは、引っぱって好きな場所に動かせるよ。タップで選んで、動かしたい場所をタップしてもOK。\n上の枠に「2文字・3文字・3文字」の区切りが出るので、言葉になるように並べてみてね。\n並べかえは、自分の番でなくてもいつでもできるよ。' },
 
-  /* 7 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'そろったら「<span class="hl">あがる</span>」。<br>言葉は、みんなで確かめる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">campaign</span></div><div><div class="row__t">「あがる」を押すと、3つの言葉がみんなの画面に出る</div><div class="row__d">押せるのは、自分の番で手もとが8枚のとき</div></div></div>
@@ -268,7 +269,7 @@ const SLIDES = [
     </div>`,
     note:'8枚が3つの言葉になったら、捨てるかわりに「あがる」を押してね。3つの言葉が、みんなの画面に出るよ。\n3つとも言葉になっているか、みんなで確かめます。どんな意味の言葉か、聞いてみよう。\nホストが「OK！あがり」を押したら、そのラウンドはあがり。「ちがうみたい（つづける）」のときは、1枚捨てるところから続けるよ。' },
 
-  /* 8 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'だれもあがらなければ<span class="hl">引き分け</span>。<br>何ラウンドでも遊べる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">layers_clear</span></div><div><div class="row__t">山がなくなるか、決めた回数が終わったら引き分け</div><div class="row__d">最後の番の人も「あがる」を押せるよ</div></div></div>
@@ -277,7 +278,7 @@ const SLIDES = [
     </div>`,
     note:'だれもあがらないまま、山がなくなるか、決めた回数が終わったら、そのラウンドは引き分け。\nホストが「次のラウンド」を押すと、タイルを配り直してもう1回遊べるよ。\n好きなだけ遊んで、ホストが「ここで終わる」を押すと、できた言葉のまとめが出ます。' },
 
-  /* 9 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 9 */ { noteId:8, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>どんな言葉ならOK？</div><div class="qa__a"><span class="qa__badge a">A</span>辞書は使わないよ。名前や地名をどうするかも、みんなで相談して決めよう。</div></div>
@@ -286,23 +287,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. どんな言葉ならOK？→ A. 辞書は使わないよ。名前や地名をどうするかも、みんなで相談して決めよう。\nQ. 小さい「っ」や「ー」はどう数える？→ A. 1枚のタイルで1文字。「きって」は3文字だよ。\nQ. ほかの人が捨てた文字は、いつ取れる？→ A. 自分の番のときだけ。新しい順に3枚までの中から、1枚取れるよ。' },
 
-  /* 10 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 10 */ { noteId:9, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:'let\'s check',
+  /* 11 */ { noteId:10, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:'let\'s check',
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 12 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'リンクをひらいて、ニックネームを入れよう',
     note:'それでは、もじそろえゲームスタート！\nこのあと送るリンクをひらいて、ニックネームを入れて「参加する」を押してね。\nわからなくなったら、いつでも聞いてね' },
 
-  /* 13 */ { type:'divider', accent:'coral', icon:'fact_check', jp:'言葉チェック', en:'word check',
+  /* 13 */ { noteId:12, type:'divider', accent:'coral', icon:'fact_check', jp:'言葉チェック', en:'word check',
     sub:'3つとも、言葉になっているかな？',
     note:'あがりの宣言が出たよ！\n3つとも言葉になっているか、みんなで見てみよう。\nどんな意味の言葉か、聞いてみたい人はいるかな？' },
 
-  /* 14 */ { type:'divider', accent:'teal', solid:true, icon:'auto_stories', jp:'まとめ', en:'wrap-up',
+  /* 14 */ { noteId:13, type:'divider', accent:'teal', solid:true, icon:'auto_stories', jp:'まとめ', en:'wrap-up',
     sub:'どんな言葉ができたかな？',
     note:'おつかれさま！\nできた言葉のまとめを見てみよう。\n気に入った言葉や、びっくりした言葉はあったかな？' },
 ];
@@ -386,7 +387,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'mjs_note_'+i;
+  let cur=0; const KEY=(i)=>'mjs_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'もじそろえゲーム（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

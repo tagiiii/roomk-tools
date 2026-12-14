@@ -244,14 +244,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（うそつき辞書の説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『うそつき辞書』\nめずらしいことばに「それっぽい意味」をでっちあげて、どれが本物の意味かをあてっこするゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『うそつき辞書』\nめずらしいことばに「それっぽい意味」をでっちあげて、どれが本物の意味かをあてっこするゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'めずらしいことばに、<br><span class="hl">それっぽい意味</span>をでっちあげるゲーム',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">menu_book</span></div><div><div class="row__t">へんてこな「本当にあることば」が出てくる</div><div class="row__d">聞いたことのない、めずらしい日本語がお題になるよ</div></div></div>
@@ -260,7 +261,7 @@ const SLIDES = [
     </div>`,
     note:'『うそつき辞書』は、めずらしい日本語であそぶゲーム。\nお題のことばの意味が「？？？な動物のこと。」みたいな穴あきの文で出てくるので、？？？に入ることばをでっちあげます。\n本物と嘘をまぜて、どれが本物かをあてっこするよ。\n本当の意味を知らなくて大丈夫、むしろ知らないほうが楽しい！' },
 
-  /* 4 */ { type:'content', accent:'navy', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'navy', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'主役はみんな。<span class="hl">ホストは進行だけ</span>',
     body:`<div class="cols">
       <div class="panel panel--navy">
@@ -276,7 +277,7 @@ const SLIDES = [
     </div>`,
     note:'役割はシンプル。\nホスト（わたし）は進行だけ。嘘を書いたり投票したりはしません。\nゲストのみんなが主役！意味の文の？？？をでっちあげて、本物に投票します。2〜8人であそべるよ。\n（ホストもいっしょに遊ぶ回は、わたしもみんなと同じように嘘を書いて投票します。本当の意味は見ていません）' },
 
-  /* 5 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'1ラウンドは、<span class="hl">3ステップ</span>',
     body:`<div class="steps">
       <div class="step"><div class="step__num">①</div><div class="step__ic"><span class="material-symbols-rounded">edit</span></div><div class="step__t">かく</div><div class="step__d">意味の文の？？？に<br>それっぽいことばを<br>入れる</div></div>
@@ -287,7 +288,7 @@ const SLIDES = [
     </div>`,
     note:'1ラウンドの流れは3ステップ。\n①かく…意味の文の？？？に入ることばをでっちあげる\n②とうひょう…本物だと思う意味をえらぶ\n③けっか…本物はどれか発表！\nこれを新しいことばで何回かくりかえすよ。' },
 
-  /* 6 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'かく：文の<span class="hl">？？？だけ</span>、でっちあげる',
     body:`<div class="word-demo">
       <div class="word-line">
@@ -302,7 +303,7 @@ const SLIDES = [
     </div>`,
     note:'お題のことばと、意味の文の形が出てきます。\nたとえば「ふいご」なら「？？？道具のこと。」。この？？？に入ることばを30文字以内ででっちあげてね。\n例：「ふとんをふくらませるための」→「ふとんをふくらませるための道具のこと。」\n文のおわりはみんな同じになるから、中身だけで勝負！本当の意味を知らなくてもOK！' },
 
-  /* 7 */ { type:'content', accent:'navy', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'navy', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'とうひょう：<span class="ul">どれが本物？</span>',
     body:`<div class="choices">
       <div class="choice"><div class="choice__n">①</div><div class="choice__t">ふとんをふくらませるための道具のこと。</div></div>
@@ -312,7 +313,7 @@ const SLIDES = [
     <div class="choice-cap">みんなの嘘と本物をまぜて表示。文の形はみんなおなじだから、<b>中身だけ</b>で本物をさがそう。<br>※ 自分が書いた嘘には投票できないよ</div>`,
     note:'みんなの嘘と本物の意味をまぜて、①②③…と並べて表示します。\n文の形はみんな同じだから、中身をくらべて「これが本物だ！」と思うものに投票してね。\nひとつだけ注意：自分が書いた嘘には投票できないよ' },
 
-  /* 8 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'あてても、だませても、<span class="hl">ポイント</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">check_circle</span></div><div><div class="row__t">本物の意味に投票できたら ＋2ポイント</div><div class="row__d">「これだ！」が当たったらうれしい</div></div></div>
@@ -321,7 +322,7 @@ const SLIDES = [
     </div>`,
     note:'ポイントは2種類。\n本物の意味に投票できたら +2ポイント。\n自分の書いた嘘に、だれかが1票いれるごとに +1ポイント。\n「あてる楽しさ」と「だます楽しさ」、両方あるってこと。ポイントはおまけだから、気楽にね' },
 
-  /* 9 */ { type:'content', accent:'navy', section:'Q&A', sectionEn:'question & answer',
+  /* 9 */ { noteId:8, type:'content', accent:'navy', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある<ruby>質問<rt>しつもん</rt></ruby>',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>うまく書けなかったら？</div><div class="qa__a"><span class="qa__badge a">A</span>だいじょうぶ。そのラウンドは投票だけ参加でOK。次のことばでまた書けばいいよ。</div></div>
@@ -330,31 +331,31 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. うまく書けなかったら？→ A. そのラウンドは投票だけ参加でOK。次のことばでまた書けばいいよ。\nQ. 本当っぽく書けない…→ A. 笑えるやつでも大かんげい！おもしろい嘘、大歓迎。\nQ. 本当の意味を知ってたら？→ A. 「意味を知ってる」を押してね。ホストが別のことばに変えるよ。' },
 
-  /* 10 */ { type:'divider', accent:'navy', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 10 */ { noteId:9, type:'divider', accent:'navy', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 11 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 11 */ { noteId:10, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 12 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 12 */ { noteId:11, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'まずはルームに入ろう！',
     note:'それでは、うそつき辞書スタート！\nチャットに送ったリンクを開いて、ニックネームとルームコードを入れて入ってね。参加用のリンクのときは、ルームコードは入っているので、ニックネームだけ入れてね。\n始まる前に抜けるときは、待合室の「退出する」を押してね。\nわからなくなったら、いつでも聞いてね' },
 
-  /* 13 */ { type:'divider', accent:'teal', icon:'edit', jp:'かくタイム', en:'writing',
+  /* 13 */ { noteId:12, type:'divider', accent:'teal', icon:'edit', jp:'かくタイム', en:'writing',
     sub:'？？？に入ることばをでっちあげよう',
     note:'かくタイム！\n意味の文の？？？に入ることばを書いて「だす」を押してね。\n本当っぽくなくても、笑えるやつでもOK！' },
 
-  /* 14 */ { type:'divider', accent:'navy', icon:'how_to_vote', jp:'とうひょうタイム', en:'voting',
+  /* 14 */ { noteId:13, type:'divider', accent:'navy', icon:'how_to_vote', jp:'とうひょうタイム', en:'voting',
     sub:'どれが本物かな？',
     note:'とうひょうタイム！\n本物だと思う意味をひとつえらんで投票してね。\n自分の嘘にはいれられないよ。' },
 
-  /* 15 */ { type:'divider', accent:'coral', icon:'autorenew', jp:'つぎのことば', en:'next word',
+  /* 15 */ { noteId:14, type:'divider', accent:'coral', icon:'autorenew', jp:'つぎのことば', en:'next word',
     sub:'あたらしいお題で、もう1回',
     note:'次のラウンドにいくよ！\nあたらしいことばが出てくるので、また「それっぽい意味」をでっちあげてね' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'けっか', en:'result',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'celebration', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'これでおしまい！おつかれさま\nいちばん笑った嘘はどれだった？ 最後にひとことずつ、ふりかえってみよう。' },
 ];
@@ -438,7 +439,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'usj_note_'+i;
+  let cur=0; const KEY=(i)=>'usj_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'うそつき辞書（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

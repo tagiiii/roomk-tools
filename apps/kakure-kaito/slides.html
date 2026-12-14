@@ -216,14 +216,15 @@
 </div>
 
 <script>
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（かくれ怪盗の説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは「かくれ怪盗」\n夜の美術館が舞台だよ。警備員の中に、警備員に変装した怪盗がまざっている。だれが怪盗か、話し合いと投票で見ぬくゲームだよ！' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは「かくれ怪盗」\n夜の美術館が舞台だよ。警備員の中に、警備員に変装した怪盗がまざっている。だれが怪盗か、話し合いと投票で見ぬくゲームだよ！' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'警備員の中に、<br><span class="hl">変装した怪盗</span>がまざっている',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">diamond</span></div><div><div class="row__t">宝石を3回守れば、警備員チームの勝ち</div><div class="row__d">見回りは全部で5回</div></div></div>
@@ -232,7 +233,7 @@ const SLIDES = [
     </div>`,
     note:'美術館の警備員の中に、警備員に変装した怪盗がまざっているよ。\n見回りは全部で5回。宝石を3回守れたら警備員チームの勝ち、3回すり替えられたら怪盗チームの勝ち。\nこのゲームは、だれも途中でぬけないよ。最後までみんなで話し合って遊ぼう。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'1',
     headline:'役は<span class="hl">自分の画面にだけ</span>出る',
     body:`<div class="cols cols--auto">
       <div class="panel panel--blue">
@@ -249,7 +250,7 @@ const SLIDES = [
     <div class="demo-cap">役が配られたら、<b>まわりに見えないように</b>カードをタップしてめくってね。</div>`,
     note:'はじめに、ひとりずつ役が配られるよ。役は自分の画面にだけ出るから、まわりに見えないようにカードをめくってね。\n警備員チームは、だれが怪盗か知らない。見回りでは「異常なし」しか出せないよ。\n怪盗チームは、仲間の怪盗がだれか知っている。見回りでは「異常なし」も「すり替える」も出せるよ。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'2',
     headline:'1回の見回りは<span class="hl">4つのステップ</span>',
     body:`<div class="flow">
       <div class="flow__step"><div class="flow__no">①</div><span class="material-symbols-rounded">flag</span><div class="flow__t">主任が選ぶ</div><div class="flow__d">見回りに行くメンバーを選ぶ。<br>途中もみんなに見える</div></div>
@@ -260,7 +261,7 @@ const SLIDES = [
     <div class="demo-cap">主任は、見回りのたびに<b>となりの人に交代</b>するよ。</div>`,
     note:'1回の見回りは4つのステップで進むよ。\n① 主任が、見回りに行くメンバーを選ぶ。選んでいる途中もみんなに見えるから、声かチャットで意見を言ってね。画面の「ひとことを送る」から、決まった言葉をボタンでみんなに送ることもできるよ。\n② みんなで「賛成」か「反対」を投票する。\n③ 見回りに行ったメンバーが、「異常なし」か「すり替える」をこっそり出す。\n④ 結果が出る。主任は見回りのたびに、となりの人に交代するよ。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'ゲーム説明', sectionEn:'explain', num:'3',
     headline:'賛成が<span class="hl">半分より多ければ</span>出発',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">thumb_up</span></div><div><div class="row__t">賛成が半分より多ければ、見回りに出発</div><div class="row__d">同じ数のときは出発しないよ</div></div></div>
@@ -269,7 +270,7 @@ const SLIDES = [
     </div>`,
     note:'投票で、賛成が半分より多ければ見回りに出発。同じ数のときは出発しないよ。\n反対が多いと、となりの人が主任になって選びなおし。5回目は投票なしで、そのまま出発するよ。\nだれが賛成・反対したかは、みんなの票が開いたあとに出る。だれがどっちに入れたかも、怪盗さがしのヒントになるよ。' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'ゲーム説明', sectionEn:'explain', num:'4',
     headline:'「すり替え」が<span class="hl">1枚でも</span>あれば、<br>宝石はすり替えられる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">theater_comedy</span></div><div><div class="row__t">1枚でも「すり替え」があれば、すり替えられた</div><div class="row__d">7人以上の4回目だけは、2枚いる</div></div></div>
@@ -278,7 +279,7 @@ const SLIDES = [
     </div>`,
     note:'見回りの結果は、「すり替え」が1枚でもあれば、宝石はすり替えられたことになるよ。7人以上で遊ぶときの4回目だけは、2枚いる。\n出るのは枚数だけで、だれが出したかは最後までわからない。\nだから、どのメンバーで見回りに行ったか、だれが賛成したかをふりかえって、あやしい人を話し合おう。' },
 
-  /* 8 */ { type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'teal', section:'ゲーム説明', sectionEn:'explain', num:'5',
     headline:'最後のどんでん返し、<br><span class="ul">見やぶりタイム</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">search</span></div><div><div class="row__t">警備員チームの「名探偵」は、怪盗がだれか知っている</div><div class="row__d">でも、怪盗に名探偵だとばれないようにしよう</div></div></div>
@@ -287,7 +288,7 @@ const SLIDES = [
     </div>`,
     note:'警備員チームには「名探偵」がいるよ。名探偵は、怪盗がだれか知っている。\nでも、ばれてしまうと大変。警備員チームが3回守ったら「見やぶりタイム」になって、怪盗チームが名探偵だと思う人を1人選ぶよ。\n当たったら、怪盗チームの逆転勝ち！ 怪盗みんなで相談して、最後に決めるのは怪盗の「かしら」だよ。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'特別な役', sectionEn:'special roles',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'特別な役', sectionEn:'special roles',
     headline:'ホストが選ぶと、<span class="hl">特別な役</span>も入るよ',
     body:`<div class="cols cols--auto">
       <div class="panel panel--blue">
@@ -304,7 +305,7 @@ const SLIDES = [
     <div class="demo-cap"><b>しらべのルーペ</b>（7人から）: 2・3・4回目のあと、持っている人が1人のチームをこっそり確かめる</div>`,
     note:'ホストが待合室で選ぶと、特別な役も入るよ。\n助手は、名探偵がだれか知っている警備員。\nにせ探偵は、助手からは名探偵に見える怪盗。変装名人は、名探偵にも見やぶられない怪盗。ひとり怪盗は、仲間を知らないし、仲間からも知られていない怪盗だよ。\n7人以上なら「しらべのルーペ」も使える。ルーペは、どちらのチームの人でも持つことがある道具。2・3・4回目の見回りのあと、持っている人が1人のチームをこっそり確かめて、確かめた人にルーペが渡るよ。\n今日入る役は、待合室の画面で見られるよ。' },
 
-  /* 10 */ { type:'content', accent:'blue', section:'はじめかた', sectionEn:'how to join',
+  /* 10 */ { noteId:9, type:'content', accent:'blue', section:'はじめかた', sectionEn:'how to join',
     headline:'名前 → ルームコード →<br>「参加する」',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">login</span></div><div><div class="row__t">「ルームに参加する」を押す</div><div class="row__d">名前、ルームコード（6文字）の順に入れて「参加する」</div></div></div>
@@ -313,7 +314,7 @@ const SLIDES = [
     </div>`,
     note:'参加のしかただよ。\n「ルームに参加する」を押して、名前、ルームコード（6文字）の順に入れて「参加する」。\nチャットのリンクから開いたときは、ルームコードは入っているので名前だけ入れてね。スマホやタブレットの人は、QR コードを読み取ってもOK。\n役が配られたら、まわりに見えないようにカードをタップしてめくって、見たら「たしかめた」を押してね。あとから「自分の役を見る」でも見られるよ。' },
 
-  /* 11 */ { type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
+  /* 11 */ { noteId:10, type:'content', accent:'teal', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある質問',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>怪盗になったら、どうすればいい？</div><div class="qa__a"><span class="qa__badge a">A</span>警備員のふりをして話そう。そういうゲームだから、だましても大丈夫だよ。</div></div>
@@ -322,19 +323,19 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. 怪盗になったら、どうすればいい？→ A. 警備員のふりをして話そう。そういうゲームだから、だましても大丈夫だよ。\nQ. 見回りに選ばれなかったら？→ A. 話し合いと投票で参加しよう。主任は交代するから、次は選ぶ番になるかも。\nQ. 自分の役を忘れちゃったら？→ A. 「自分の役を見る」を押すと、もう一度見られるよ。' },
 
-  /* 12 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 12 */ { noteId:11, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 13 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 13 */ { noteId:12, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'遊んでみたい人〜？\n「①遊びたい」「②見ていたい」「③その他」を、チャットで教えてね！' },
 
-  /* 14 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 14 */ { noteId:13, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'役をこっそりめくろう！',
     note:'それでは、かくれ怪盗スタート！\nまずはルームに参加してね。役が配られたら、まわりに見えないようにめくろう。わからなくなったら、いつでも聞いてね' },
 
-  /* 15 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 15 */ { noteId:14, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'けっか発表！\nおつかれさま。だれが怪盗だったか、どこで気づいたか、ひとことずつふりかえってみよう。' },
 ];
@@ -418,7 +419,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'kks_note_'+i;
+  let cur=0; const KEY=(i)=>'kks_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return 'かくれ怪盗（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';

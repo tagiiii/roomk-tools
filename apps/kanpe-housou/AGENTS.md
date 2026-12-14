@@ -110,6 +110,7 @@ apps/kanpe-housou/
 - `scripts/content-audit.mjs` の `COVERED_APPS` に追加し、`collectEntries()` で原稿の行とおまかせの言葉を抽出
 - `apps/index.html` にカード（`data-genre="kotoba"`・`data-scenes="kotoba bodoge circle"`・`data-keywords="読み上げ、空らん、お笑い、マイクなし"`・`data-slides`）とサムネイル `assets/thumbnails/kanpe-housou.png`（撮り方は `docs/development/thumbnails.md`）
 - 説明スライド `slides.html`（15枚。`RoomkHowto.init` の `slides` で「？」からも開ける）。ルール・ボタン名を変えたらスライドと発表者ノートも直す
+- 発表者ノートと同期には `kph_` を使う。旧版の `khs_note_` はカンペ放送局とことばひろいで共用していたため、以前のノートの候補としてだけ読み、書き込み・削除しない（2026-12-14）。
 - `apps/updates.json` 先頭に `type: "new"`
 - `apps/guide/index.html` の「言葉あそび系」に1行（近い遊び『ニュースの時間です』）
 

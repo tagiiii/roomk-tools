@@ -235,14 +235,15 @@ const B=(size='m')=>`<span class="t t--${size}">${MahjongArt.back()}</span>`;
 const G=(ks,pair=false,size='m')=>`<span class="grp${pair?' grp--pair':''}">${ks.map((k)=>T(k,size)).join('')}</span>`;
 const ROW=(ks,size='s')=>`<div class="tiles">${ks.map((k)=>T(k,size)).join('')}</div>`;
 
+// noteId は保存先の固定ID。並べ替えても変えず、追加時は未使用の名前を付ける。
 const SLIDES = [
-  /* 1 */ { type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
+  /* 1 */ { noteId:0, type:'divider', accent:'teal', icon:'waving_hand', jp:'チェックイン', en:'check-in',
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（麻雀の説明は、このあとすぐ！）' },
 
-  /* 2 */ { type:'title', note:'今日のゲームは『麻雀』\n牌を1枚引いて1枚捨てる、をくり返して、組をそろえたら「あがり」。\n1〜4人で遊べて、あいている席はCPUが打ってくれるよ。' },
+  /* 2 */ { noteId:1, type:'title', note:'今日のゲームは『麻雀』\n牌を1枚引いて1枚捨てる、をくり返して、組をそろえたら「あがり」。\n1〜4人で遊べて、あいている席はCPUが打ってくれるよ。' },
 
-  /* 3 */ { type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
+  /* 3 */ { noteId:2, type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'1枚引いて、1枚捨てる。<br><span class="hl">組をそろえたら「あがり」</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">devices</span></div><div><div class="row__t">自分の手牌は、自分の画面だけに出る</div><div class="row__d">ほかの人の手牌は裏向き。それぞれの端末で打つよ</div></div></div>
@@ -251,7 +252,7 @@ const SLIDES = [
     </div>`,
     note:'麻雀は、自分の番に山から1枚引いて、いらない牌を1枚捨てる、をくり返すゲーム。\n手牌を「あがりの形」にそろえたら、あがりだよ。\n自分の手牌は自分の画面だけに出て、ほかの人のは裏向き。\nルールは「かんたん」と「役あり」の2つから、ホストが選ぶよ。どちらも点数は出さないよ。' },
 
-  /* 4 */ { type:'content', accent:'blue', section:'牌のしゅるい', sectionEn:'tiles', num:'1',
+  /* 4 */ { noteId:3, type:'content', accent:'blue', section:'牌のしゅるい', sectionEn:'tiles', num:'1',
     headline:'数字の牌が3しゅるい ＋ <span class="hl">字牌</span>',
     body:`<div class="kinds">
       <div class="k">萬子<span>まんず・1〜9</span></div>${ROW([1,2,3,4,5,6,7,8,9].map(MAN))}
@@ -262,7 +263,7 @@ const SLIDES = [
     <div class="cap">同じ牌が4枚ずつ、ぜんぶで136枚。わからない牌は「牌の下に名前を出す」で名前が出るよ</div>`,
     note:'牌は、数字の牌が3しゅるい。萬子（まんず）、筒子（ぴんず）、索子（そーず）。それぞれ1から9まで。\nそれと、東・南・西・北・白・發・中の7しゅるいの字牌（じはい）。\n同じ牌が4枚ずつあるよ。牌の名前がわからないときは、ゲームの画面で「牌の下に名前を出す」をオンにすると、名前が出るよ。' },
 
-  /* 5 */ { type:'content', accent:'teal', section:'あがりの形', sectionEn:'winning hand', num:'2',
+  /* 5 */ { noteId:4, type:'content', accent:'teal', section:'あがりの形', sectionEn:'winning hand', num:'2',
     headline:'<span class="hl">3枚の組 × 4</span> ＋ <span class="hl">同じ2枚</span> ＝ 14枚',
     body:`<div class="mat">${G([MAN(2),MAN(3),MAN(4)])}${G([PIN(5),PIN(5),PIN(5)])}${G([SOU(6),SOU(7),SOU(8)])}${G([JI(1),JI(1),JI(1)])}${G([PIN(9),PIN(9)],true)}</div>
     <div class="two" style="margin-top:22px">
@@ -271,7 +272,7 @@ const SLIDES = [
     </div>`,
     note:'あがりの形は、3枚の組を4つと、同じ2枚を1組。あわせて14枚。\n3枚の組は、同じ牌3枚か、同じしゅるいで続いた数3枚。字牌は続けられないよ。\n同じ2枚は「あたま」と呼ぶよ。同じ2枚を7組そろえる形（七対子）もあるよ。' },
 
-  /* 6 */ { type:'content', accent:'coral', section:'打ちかた', sectionEn:'how to play', num:'3',
+  /* 6 */ { noteId:5, type:'content', accent:'coral', section:'打ちかた', sectionEn:'how to play', num:'3',
     headline:'いらない牌を<span class="hl">押して捨てる</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">自分の番になると、1枚引いた牌が右はしに来る</div><div class="row__d">手牌の中から、いらない牌を1枚押すと捨てられる</div></div></div>
@@ -280,7 +281,7 @@ const SLIDES = [
     </div>`,
     note:'自分の番になると、山から1枚引いた牌が右はしに来るよ。\n手牌の中から、いらない牌を1枚押すと捨てられる。\n引いた牌であがりの形になったら「ツモ」、だれかが捨てた牌でそろったら「ロン」。ボタンはあがれるときだけ出るよ。\n山がなくなったら引き分けだよ。' },
 
-  /* 7 */ { type:'content', accent:'blue', section:'ポン・チー', sectionEn:'calls', num:'4',
+  /* 7 */ { noteId:6, type:'content', accent:'blue', section:'ポン・チー', sectionEn:'calls', num:'4',
     headline:'人が捨てた牌を<span class="hl">もらって</span>組にできる',
     body:`<div class="two">
       <div class="box"><div class="box__t"><span class="material-symbols-rounded">group</span>ポン</div>
@@ -293,7 +294,7 @@ const SLIDES = [
     <div class="cap">もらった組はみんなに見せて、1枚捨てる。いらないときは「パス」</div>`,
     note:'人が捨てた牌をもらって、組にすることもできるよ。\nポンは、同じ牌を2枚持っているとき、だれの捨て牌でももらえる。\nチーは、左の人が捨てた牌で、続いた数3枚ができるときだけ。\nもらった組はみんなに見せて、1枚捨てるよ。いらないときは「パス」でだいじょうぶ。' },
 
-  /* 8 */ { type:'content', accent:'teal', section:'見え方', sectionEn:'view', num:'5',
+  /* 8 */ { noteId:7, type:'content', accent:'teal', section:'見え方', sectionEn:'view', num:'5',
     headline:'ヒントは<span class="hl">ひとりずつ</span>、オン・オフできる',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">lightbulb</span></div><div><div class="row__t">ヒントを出す</div><div class="row__d"><span class="dot-o"></span> のついた牌がおすすめの捨て牌。「あがりまであと○枚」や、待っている牌も出る</div></div></div>
@@ -302,7 +303,7 @@ const SLIDES = [
     </div>`,
     note:'ヒントは、ひとりずつオン・オフできるよ。待合室と、ゲームの画面の下にある。\n「ヒントを出す」は、オレンジの点がおすすめの捨て牌。あがりまであと何枚かや、待っている牌も出る。\n「そろった組を枠で囲む」は、もうそろっている組を囲んでくれる。\n「牌の下に名前を出す」で、牌の名前も出せるよ。どれも、自分の画面だけが変わるよ。' },
 
-  /* 9 */ { type:'content', accent:'coral', section:'役ありのルール', sectionEn:'yaku rules', num:'6',
+  /* 9 */ { noteId:8, type:'content', accent:'coral', section:'役ありのルール', sectionEn:'yaku rules', num:'6',
     headline:'<span class="hl">役</span>が1つ以上ないと、あがれない',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">star</span></div><div><div class="row__t">役は「決まった形」や「決まったあがり方」</div><div class="row__d">例: 立直（リーチ）・断么九（1・9・字牌を使わない）・役牌（白・發・中などを3枚）・門前清自摸和（鳴かずにツモ）</div></div></div>
@@ -311,7 +312,7 @@ const SLIDES = [
     </div>`,
     note:'ここからは「役あり」のルール。ホストが役ありを選んだときだけだよ。\n役ありでは、役が1つ以上ないとあがれない。役は、決まった形や決まったあがり方のこと。\nたとえば、リーチ、1・9・字牌を使わない断么九（タンヤオ）、白・發・中などを3枚そろえる役牌。\n役は、ゲームの画面の「ルール」を押すと見られるよ。あがったら、役の名前と翻数が出る。点数は出さないよ。' },
 
-  /* 10 */ { type:'content', accent:'coral', section:'役ありのルール', sectionEn:'riichi', num:'7',
+  /* 10 */ { noteId:9, type:'content', accent:'coral', section:'役ありのルール', sectionEn:'riichi', num:'7',
     headline:'鳴かずにあと1枚になったら<span class="hl">「リーチ」</span>',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">campaign</span></div><div><div class="row__t">「リーチ」を押して、捨てる牌を選ぶ</div><div class="row__d">押せるのは、あと1枚のまま捨てられる牌だけ。リーチするだけで、役が1つつく</div></div></div>
@@ -320,7 +321,7 @@ const SLIDES = [
     </div>`,
     note:'役ありでは、ポンやチーをしないで、あと1枚であがれる形になったら「リーチ」ができるよ。\n「リーチ」を押すと、捨てられる牌だけが押せるようになるから、そこから1枚選んでね。\nリーチするだけで役が1つつくよ。そのかわり、リーチのあとは手牌を変えられなくて、引いた牌を捨てていく。\nリーチしてすぐにあがると一発、リーチであがると裏ドラもつくよ。' },
 
-  /* 11 */ { type:'content', accent:'blue', section:'役ありのルール', sectionEn:'dora & kan', num:'8',
+  /* 11 */ { noteId:10, type:'content', accent:'blue', section:'役ありのルール', sectionEn:'dora & kan', num:'8',
     headline:'<span class="hl">ドラ</span>は1枚で1翻。<span class="hl">カン</span>で4枚の組',
     body:`<div class="two">
       <div class="box"><div class="box__t"><span class="material-symbols-rounded">auto_awesome</span>ドラ</div>
@@ -332,7 +333,7 @@ const SLIDES = [
     </div>`,
     note:'ドラは、画面の上にある「ドラ表示牌」の次の牌。持っていると、1枚で1翻ふえるよ。9の次は1、北の次は東、中の次は白。\nでも、役がないとドラだけではあがれないよ。\nカンは、同じ牌が4枚そろったとき。もう1枚引けて、ドラ表示牌も1枚ふえる。ポンした牌の4枚目を引いたときもできるよ。' },
 
-  /* 12 */ { type:'content', accent:'teal', section:'役ありのルール', sectionEn:'furiten', num:'9',
+  /* 12 */ { noteId:11, type:'content', accent:'teal', section:'役ありのルール', sectionEn:'furiten', num:'9',
     headline:'自分が捨てた牌では<span class="hl">ロンできない</span>（フリテン）',
     body:`<div class="rows">
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">block</span></div><div><div class="row__t">待っている牌を、自分で捨てていたらフリテン</div><div class="row__d">ロンはできない。でも「ツモ」ならあがれる</div></div></div>
@@ -341,7 +342,7 @@ const SLIDES = [
     </div>`,
     note:'フリテンという決まりもあるよ。\n自分が待っている牌を、前に自分で捨てていたら、ロンはできない。でもツモならあがれる。\nあがれる牌を見逃したときも、次に自分が引くまではロンできない。リーチのあとに見逃すと、その局の終わりまで。\nヒントがオンなら、待ちの牌の横に「フリテン」と出るよ。' },
 
-  /* 13 */ { type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
+  /* 13 */ { noteId:12, type:'content', accent:'blue', section:'Q&A', sectionEn:'question & answer',
     headline:'よくある<ruby>質問<rt>しつもん</rt></ruby>',
     body:`<div class="qa">
       <div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>どの牌を捨てればいいかわからない</div><div class="qa__a"><span class="qa__badge a">A</span>ヒントをオンにして、オレンジの点がついた牌を捨ててみよう。</div></div>
@@ -350,23 +351,23 @@ const SLIDES = [
     </div>`,
     note:'よくある質問だよ\nQ. どの牌を捨てればいいかわからない → A. ヒントをオンにして、オレンジの点がついた牌を捨ててみよう。\nQ. 時間がなくなったら？ → A. 引いた牌をそのまま捨てるよ。2回続くとCPUが代わりに打つけど、「自分でやる」でもどれる。\nQ. 通信が切れたら？ → A. その間はCPUが代わりに打つよ。同じ名前で入りなおせば、また自分で打てる。' },
 
-  /* 14 */ { type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
+  /* 14 */ { noteId:13, type:'divider', accent:'blue', icon:'live_help', jp:'質問タイム', en:'any questions?',
     sub:'気になることはある？',
     note:'ここまでで、質問がある人はいるかな？\nマイクON か チャットで教えてね！' },
 
-  /* 15 */ { type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
+  /* 15 */ { noteId:14, type:'divider', accent:'coral', icon:'how_to_reg', jp:'参加確認', en:"let's check",
     sub:'チャットで教えてね',
     note:'やってみたい人〜？\n「①参加」「②見学」「③その他」を、チャットで教えてね！' },
 
-  /* 16 */ { type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
+  /* 16 */ { noteId:15, type:'divider', accent:'teal', solid:true, icon:'rocket_launch', jp:'＼ ゲームスタート ／', en:'game start',
     sub:'ルームコードを入れて参加しよう',
     note:'それでは、麻雀スタート！\n「ルームに参加する」で、名前とルームコードを入れてね。\nわからなくなったら、いつでも聞いてね' },
 
-  /* 17 */ { type:'divider', accent:'blue', icon:'grid_view', jp:'対局タイム', en:'play',
+  /* 17 */ { noteId:16, type:'divider', accent:'blue', icon:'grid_view', jp:'対局タイム', en:'play',
     sub:'1枚引いて、1枚捨てる',
     note:'自分の番が来たら、1枚引いて、いらない牌を1枚捨てよう。\nあがれるときは「ツモ」か「ロン」のボタンが出るよ。' },
 
-  /* 18 */ { type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
+  /* 18 */ { noteId:17, type:'divider', accent:'teal', solid:true, icon:'emoji_events', jp:'けっか', en:'result',
     sub:'おつかれさま！',
     note:'おつかれさま！\nだれがどんな形であがったかな？ 最後にひとことずつ、ふりかえってみよう。' },
 ];
@@ -450,7 +451,7 @@ if(isPresenter){
   const $=(id)=>document.getElementById(id);
   const elCount=$('pvCount'), elTitle=$('pvTitle'), elLead=$('pvLead'), elNote=$('pvNote'), elNext=$('pvNextTitle'), elConn=$('pvConn');
   const btnCopy=$('pvCopy'), btnReset=$('pvReset'), btnPrev=$('pvPrev'), btnNext=$('pvNext');
-  let cur=0; const KEY=(i)=>'mjd_note_'+i;
+  let cur=0; const KEY=(i)=>'mjd_note_'+SLIDES[i].noteId;
   function label(s){
     if(s.type==='title') return '麻雀（タイトル）';
     if(s.type==='divider') return s.jp.replace(/[＼／]/g,'').trim()+'（区切り）';
