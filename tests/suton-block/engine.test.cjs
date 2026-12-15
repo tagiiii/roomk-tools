@@ -246,6 +246,42 @@ t('じゃまのあいた列にブロックを入れると消える', () => {
   assert.strictEqual(res.lines, 1);
 });
 
+t('じゃまのあく列: 1段目はでたらめ・7割で上と同じ列・のこりはほかの9列から', () => {
+  // 決めた数を順に返す rand で、続く／変わるを確かめる
+  const seq = (xs) => { let i = 0; return () => xs[i++]; };
+  assert.deepStrictEqual(E.garbageGaps(4, seq([0.35, 0.1, 0.69, 0.5])), [3, 3, 3, 3], '7割未満は続く');
+  assert.deepStrictEqual(E.garbageGaps(2, seq([0.35, 0.7, 0])), [3, 0], '続かないときは、ほかの列（0）');
+  assert.deepStrictEqual(E.garbageGaps(2, seq([0.35, 0.9, 0.34])), [3, 4], '同じ列（3）をとばして選ぶ');
+  assert.deepStrictEqual(E.garbageGaps(2, seq([0.99, 0.9, 0.99])), [9, 8], 'はしでも盤の外に出ない');
+  assert.deepStrictEqual(E.garbageGaps(0), []);
+  // たくさん作って割合を見る（4段そろって続くのは 0.7^3 ≒ 34.3%・変わったときに同じ列にならない）
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  let keep = 0, pairs = 0, all4 = 0;
+  const first = new Array(E.W).fill(0);
+  const N = 20000;
+  for (let n = 0; n < N; n++) {
+    const gs = E.garbageGaps(4, rnd);
+    first[gs[0]]++;
+    if (gs.every((x) => x === gs[0])) all4++;
+    for (let i = 1; i < 4; i++) { pairs++; if (gs[i] === gs[i - 1]) keep++; }
+    assert.ok(gs.every((x) => Number.isInteger(x) && x >= 0 && x < E.W));
+  }
+  assert.ok(Math.abs(keep / pairs - 0.7) < 0.02, `続く割合 ${keep / pairs}`);
+  assert.ok(Math.abs(all4 / N - 0.343) < 0.02, `4段そろう割合 ${all4 / N}`);
+  assert.ok(first.every((c) => Math.abs(c / N - 0.1) < 0.02), `1段目の列 ${first}`);
+});
+
+t('じゃまの段ごとにあく列を変えられる（上の段から）', () => {
+  const g = E.createGame({ seed: 4 });
+  g.board = E.emptyBoard();
+  E.addGarbage(g, 3, [2, 2, 7]);
+  assert.strictEqual(g.board[E.H - 3][2], null);
+  assert.strictEqual(g.board[E.H - 2][2], null);
+  assert.strictEqual(g.board[E.H - 1][7], null);
+  for (const y of [E.H - 3, E.H - 2, E.H - 1]) assert.strictEqual(g.board[y].filter((c) => c === 'jama').length, E.W - 1);
+});
+
 t('じゃまで押し上げても、見えない段に入るのでつづく（盤の上に出たマスは消えない）', () => {
   const g = E.createGame({ seed: 4, onFull: 'end' });
   g.board[1][5] = 'L';

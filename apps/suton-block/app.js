@@ -1760,7 +1760,7 @@ function afterLock(res, placed = null) {
     if (!res.lines && R.pending > 0 && !g.over) {
       const rows = R.pending;
       R.pending = 0;
-      const gr = E.addGarbage(g, rows, Math.floor(Math.random() * E.W));
+      const gr = E.addGarbage(g, rows, E.garbageGaps(rows));
       if (gr.cleared) res = { ...res, cleared: true };
       else { playSfx('jamaup', 1, 0.06); fxBump(); }
     }
@@ -1776,7 +1776,7 @@ function afterLock(res, placed = null) {
     if (!res.lines && R.pending > 0 && !g.over) {
       const rows = R.pending;
       R.pending = 0;
-      const gr = E.addGarbage(g, rows, Math.floor(Math.random() * E.W));
+      const gr = E.addGarbage(g, rows, E.garbageGaps(rows));
       if (gr.cleared) res = { ...res, cleared: true };
       else { playSfx('jamaup', 1, 0.06); fxBump(); }
     }
@@ -3175,7 +3175,7 @@ function cpuAfterLock(res) {
   if (!res.lines && c.pending > 0 && !c.g.over) {
     const rows = c.pending;
     c.pending = 0;
-    E.addGarbage(c.g, rows, Math.floor(Math.random() * E.W));
+    E.addGarbage(c.g, rows, E.garbageGaps(rows));
   }
   if (c.g.over) { cpuOut(); return; }
   drawCpu();
