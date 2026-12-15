@@ -58,7 +58,8 @@ function watchFx(c, sel) {
   await waitText(H, '#lobbyPeople', 'はる');
   await H.page.click('label:has(input[name="roomMode"][value="battle"])');
   await H.page.click('label:has(input[name="roomTime"][value="0"])');
-  await roomWhen(code, (r) => r.settings.mode === 'battle' && r.settings.time === 0);
+  await H.page.click('label:has(input[name="roomPick"][value="on"])'); // ねらわれた人数で足すのは「押して選べる」のときだけ（2026-12-15）
+  await roomWhen(code, (r) => r.settings.mode === 'battle' && r.settings.time === 0 && r.settings.pick === true);
   await H.page.click('#btnStartGame');
   await Promise.all([H, A, B].map((c) => waitFalling(c)));
   const R = (await roomOf(code)).round;
