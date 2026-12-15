@@ -324,7 +324,24 @@
     return Object.assign({ held: true }, res);
   }
 
+  // じゃまのあく列を、1回に入る段の数だけ決める（上の段から順）。1段目はでたらめ。
+  // 2段目からは、7割で上の段と同じ列、のこりの3割でほかの9列からでたらめ（2026-12-15 フィードバックボード）
+  const GAP_KEEP = 0.7;
+  function garbageGaps(rows, rand) {
+    const r = rand || Math.random;
+    const gaps = [];
+    for (let i = 0; i < rows; i++) {
+      if (i === 0) { gaps.push(Math.min(W - 1, Math.floor(r() * W))); continue; }
+      const prev = gaps[i - 1];
+      if (r() < GAP_KEEP) { gaps.push(prev); continue; }
+      const k = Math.min(W - 2, Math.floor(r() * (W - 1)));
+      gaps.push(k >= prev ? k + 1 : k);
+    }
+    return gaps;
+  }
+
   // じゃまブロック（ルームで「じゃまあり」のとき）。下から rows 段、gapX の列だけあけて押し上げる。
+  // gapX は列の数（全部の段で同じ列）か、段ごとの列の並び（上の段から。garbageGaps）
   // 押し上げたマスは盤の上の見えない段に入る。見えない段のいちばん上より上へ押し出したら、いっぱいと同じ扱い。
   // いま落ちているブロックは重なるぶん上へよける
   function addGarbage(g, rows, gapX) {
@@ -339,7 +356,8 @@
     f = f.slice(rows);
     for (let i = 0; i < rows; i++) {
       const row = new Array(W).fill('jama');
-      row[((gapX % W) + W) % W] = null;
+      const gx = Array.isArray(gapX) ? gapX[i] : gapX;
+      row[((gx % W) + W) % W] = null;
       f.push(row);
     }
     splitField(g, f);
@@ -518,7 +536,7 @@
   return {
     W, H, HB, SHAPES, KINDS, kicksFor,
     rng, makeBag, newPiece, emptyBoard, emptyHidden, fits,
-    createGame, spawn, move, rotate, dropY, lock, hardDrop, addGarbage, hold, spinOf, attackOf,
+    createGame, spawn, move, rotate, dropY, lock, hardDrop, addGarbage, garbageGaps, hold, spinOf, attackOf,
     packBoard, unpackBoard, packHidden, unpackHidden, cellsOf, restoreGame, cpuPlan,
   };
 });
