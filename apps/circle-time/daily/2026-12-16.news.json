@@ -1,0 +1,12 @@
+{ "date": "2026-12-16",
+  "items": [
+    { "title": "アドベンチャーワールドでキタイワトビペンギンの赤ちゃん公開", "text": "和歌山県白浜町のアドベンチャーワールドで、キタイワトビペンギンの赤ちゃんが14日から海獣館で見られるようになりました。人工授精で生まれたのは世界で初めてだそうです。21日まで名前を募集しています。",
+      "ask": "ペンギンの赤ちゃんにどんな名前をつける？", "source": "アドベンチャーワールド", "url": "https://www.aws-s.com/topics/detail?id=top4822", "on": "12月14日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/ZSL_London_-_Northern_rockhopper_penguin_%2801%29.jpg/960px-ZSL_London_-_Northern_rockhopper_penguin_%2801%29.jpg", "credit": "Katie Chan", "license": "CC BY-SA 4.0" } },
+    { "title": "すみだ水族館で冬のクラゲのイベント", "text": "東京スカイツリータウンのすみだ水族館で、18日から2月24日まで「Let’s KURAGE DIVE!」が開かれます。高さ約2mの大きなクラゲの模型や、約5000枚の鏡に光と音が広がるトンネルが登場します。",
+      "ask": "クラゲの動き、見ていたら落ち着く？", "source": "すみだ水族館", "url": "https://www.sumida-aquarium.com/news/s_20261214/", "on": "12月14日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/Aurelia_aurita_2.jpg/960px-Aurelia_aurita_2.jpg", "credit": "Hans Hillewaert", "license": "CC BY-SA 4.0" } },
+    { "title": "小惑星ベンヌの砂から、命に大事なつぶ", "text": "NASAの探査機が小惑星ベンヌから持ち帰った砂を、日本などの研究チームが調べました。生きものが体を動かす力に使う「リン」のなかまが、地球の外のものから初めて見つかったと、JAXAが14日に伝えました。",
+      "ask": "宇宙から持ち帰るなら、何がいい？", "source": "JAXA宇宙科学研究所", "url": "https://www.isas.jaxa.jp/topics/004709.html", "on": "12月14日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/BennuAsteroid.jpg/960px-BennuAsteroid.jpg", "credit": "NASA/Goddard/University of Arizona", "license": "Public domain" } }
+  ] }
