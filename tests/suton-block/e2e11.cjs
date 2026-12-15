@@ -43,7 +43,8 @@ async function dropFour(c) {
   await waitText(H, '#lobbyPeople', 'はる');
   await H.page.click('label:has(input[name="roomMode"][value="battle"])');
   await H.page.click('label:has(input[name="roomTime"][value="0"])');
-  await roomWhen(code, (r) => r.settings.mode === 'battle' && r.settings.time === 0);
+  await H.page.click('label:has(input[name="roomPick"][value="on"])'); // 送る相手を「押して選べる」に（2026-12-15 から設定。はじめは選べない）
+  await roomWhen(code, (r) => r.settings.mode === 'battle' && r.settings.time === 0 && r.settings.pick === true);
   check('K0 待合室の説明に「送る相手は、じゃまを送ってきた人」', (await text(H, '#modeNote')).includes('じゃまを送ってきた人'));
   await H.page.click('#btnStartGame');
   await Promise.all([H, A, B].map((c) => waitFalling(c)));

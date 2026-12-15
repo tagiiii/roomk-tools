@@ -40,7 +40,8 @@ async function setFourWell(c, code, R, name) {
   await waitText(H, '#lobbyPeople', 'そら');
   await H.page.click('label:has(input[name="roomMode"][value="battle"])');
   await H.page.click('label:has(input[name="roomTime"][value="0"])');
-  await roomWhen(code, (r) => r.settings.mode === 'battle' && r.settings.time === 0);
+  await H.page.click('label:has(input[name="roomPick"][value="on"])'); // 送る相手を「押して選べる」に（2026-12-15 から設定。はじめは選べない）
+  await roomWhen(code, (r) => r.settings.mode === 'battle' && r.settings.time === 0 && r.settings.pick === true);
   await H.page.click('#btnStartGame');
   await Promise.all([H, A, B, C].map((c) => waitFalling(c)));
   let room = await roomOf(code);

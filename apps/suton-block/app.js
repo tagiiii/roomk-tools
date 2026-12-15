@@ -55,7 +55,7 @@ const ROOM_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
 const STATUS = { WAITING: 'waiting', PLAY: 'play', RESULT: 'result' };
 const DEFAULT_TITLE = document.title;
 // mode: 'lines' = 消した段の数をくらべる / 'battle' = 対戦。full（対戦だけ）: 'out' = その人はここまで / 'clear' = からにしてつづける
-const DEFAULT_SETTINGS = { mode: 'lines', full: 'out', time: 180, speed: 'slow', jama: false, speedUp: true };
+const DEFAULT_SETTINGS = { mode: 'lines', full: 'out', time: 180, speed: 'slow', jama: false, speedUp: true, pick: false };
 
 const state = {
   role: null,          // 'host' | 'guest' | 'spectator'（みんなにみせる画面）| 'solo'（ひとり）
@@ -462,13 +462,14 @@ function settingsOf(room) {
     speed: SPEED[s.speed] ? s.speed : DEFAULT_SETTINGS.speed,
     jama: s.jama === true,
     speedUp: s.speedUp !== false, // のこりがへったら速くするか（持たないルームは速くする）
+    pick: s.pick === true, // じゃまを送る相手を押して選べるか（2026-12-15。持たないルームは選べない）
   };
 }
 
 function settingsText(s) {
   const time = s.time ? Math.round(s.time / 60) + '分' : '時間なし';
-  if (s.mode === 'battle') return '対戦・' + (s.full === 'out' ? 'いっぱいでここまで' : 'からにしてつづける') + '・' + time + '・' + SPEED_LABEL[s.speed] + (s.full === 'out' && !s.speedUp ? '・速さはそのまま' : '');
-  return '段の数をくらべる・' + time + '・' + SPEED_LABEL[s.speed] + '・じゃま' + (s.jama ? 'あり' : 'なし');
+  if (s.mode === 'battle') return '対戦・' + (s.full === 'out' ? 'いっぱいでここまで' : 'からにしてつづける') + '・' + time + '・' + SPEED_LABEL[s.speed] + (s.full === 'out' && !s.speedUp ? '・速さはそのまま' : '') + (s.pick ? '・送る相手を選べる' : '');
+  return '段の数をくらべる・' + time + '・' + SPEED_LABEL[s.speed] + '・じゃま' + (s.jama ? 'あり' + (s.pick ? '・送る相手を選べる' : '') : 'なし');
 }
 
 function byJoined(entries) {
@@ -514,6 +515,7 @@ function roundOf(room) {
     speed: SPEED[r.speed] ? r.speed : DEFAULT_SETTINGS.speed,
     jama: r.jama === true || mode === 'battle',
     speedUp: r.speedUp !== false,
+    pick: r.pick === true,
     players,
     endedAt: Number(r.endedAt) || null,
   };
@@ -1226,6 +1228,7 @@ function readRoomSettings() {
     speed: document.querySelector('input[name="roomSpeed"]:checked').value,
     jama: document.querySelector('input[name="roomJama"]:checked').value === 'on',
     speedUp: document.querySelector('input[name="roomSpeedUp"]:checked').value !== 'off',
+    pick: document.querySelector('input[name="roomPick"]:checked').value === 'on',
   };
 }
 
@@ -1236,6 +1239,7 @@ function applyLobbyFields(s) {
   $('fsFull').hidden = !battle;
   $('fsJama').hidden = battle;
   $('fsSpeedUp').hidden = !noTime; // 「ここまで」の対戦だけ
+  $('fsPick').hidden = !battle && !s.jama; // じゃまのあるときだけ
   $('modeNote').textContent = battle
     ? '2段いじょう消す・T を回し入れて消す・つづけて消すと、相手の盤の下にじゃまが入る。送る相手は、じゃまを送ってきた人（まだならつぎの人）。来るじゃまは、送るぶんで先にへらせる。'
     : '時間内に消した段の数をくらべる。';
@@ -1246,7 +1250,8 @@ function applyLobbyFields(s) {
   // たたんだ「くわしい設定」の見出しの横に、いまの値を出す（開け閉めはそのまま）
   const time = s.time ? Math.round(s.time / 60) + '分' : '時間なし';
   $('moreSub').textContent = [battle ? (s.full === 'out' ? 'いっぱいでここまで' : 'からにしてつづける') : null,
-    time, SPEED_LABEL[s.speed], noTime && !s.speedUp ? '速さはそのまま' : null, battle ? null : 'じゃま' + (s.jama ? 'あり' : 'なし')].filter(Boolean).join('・');
+    time, SPEED_LABEL[s.speed], noTime && !s.speedUp ? '速さはそのまま' : null, battle ? null : 'じゃま' + (s.jama ? 'あり' : 'なし'),
+    (battle || s.jama) && s.pick ? '送る相手を選べる' : null].filter(Boolean).join('・');
 }
 
 // 設定は続けて変えても取りこぼさないよう、二度押しよけのロックを使わない（中で今の値から作りなおす）
@@ -1296,6 +1301,7 @@ async function startGame() {
         speed: s.speed,
         jama: s.mode === 'battle' || s.jama,
         speedUp: s.speedUp,
+        pick: s.pick,
         players,
       },
       roundUids: uids,
@@ -1499,6 +1505,7 @@ function renderWaiting(room, playing) {
     document.querySelector('input[name="roomSpeed"][value="' + s.speed + '"]').checked = true;
     document.querySelector('input[name="roomJama"][value="' + (s.jama ? 'on' : 'off') + '"]').checked = true;
     document.querySelector('input[name="roomSpeedUp"][value="' + (s.speedUp ? 'on' : 'off') + '"]').checked = true;
+    document.querySelector('input[name="roomPick"][value="' + (s.pick ? 'on' : 'off') + '"]').checked = true;
     $('hostPlays').checked = room.hostPlays !== false;
   }
 }
@@ -1895,6 +1902,7 @@ function defaultTarget(room, R, name) {
 
 // name の人が選んだもの（自分は手元の値、ほかの人は盤に書いた to）。null は選んでいない
 function choiceOf(room, R, name) {
+  if (!R?.pick) return null; // 「送ってきた人に返す」の回は、選んだものを使わない
   return name === state.nickname ? state.jamaTo : boardOf(room, R, name)?.to || null;
 }
 
@@ -1923,9 +1931,9 @@ function attackersOf(room, R, name) {
   return R.players.filter((p) => p !== name && !isOut(room, R, p) && targetsOf(room, R, p).includes(name));
 }
 
-// じゃまを送る相手を選べるか（じゃまのある回で、ほかに2人以上いるとき。1人なら選ぶまでもない）
+// じゃまを送る相手を選べるか（ホストが「押して選べる」にした、じゃまのある回で、ほかに2人以上いるとき。1人なら選ぶまでもない）
 function canChooseTarget(R) {
-  return !!R && R.jama && isRoomPlayer() && otherPlayers().length >= 2;
+  return !!R && R.jama && R.pick && isRoomPlayer() && otherPlayers().length >= 2;
 }
 
 // 押した人（か「ねらってきた人みんな」）を送る相手にする。もう一度押すと、いつもの相手（送ってきた人か並びのつぎ）にもどす。
@@ -1941,11 +1949,11 @@ function chooseTarget(name) {
   renderOthers();
 }
 
-// ねらわれている人数で足すじゃまの数（対戦だけ）。2人で＋1・3人で＋2・4人いじょうで＋3
+// ねらわれている人数で足すじゃまの数（対戦で「押して選べる」のときだけ）。2人で＋1・3人で＋2・4人いじょうで＋3
 const AIM_BONUS_MAX = 3;
 function aimBonus() {
   const R = roundOf(state.room);
-  if (!isBattle(R) || !isRoomPlayer()) return { people: 0, bonus: 0 };
+  if (!isBattle(R) || !R.pick || !isRoomPlayer()) return { people: 0, bonus: 0 };
   const people = attackersOf(state.room, R, state.nickname).length;
   return { people, bonus: people >= 2 ? Math.min(people - 1, AIM_BONUS_MAX) : 0 };
 }
