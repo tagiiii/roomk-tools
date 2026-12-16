@@ -798,7 +798,8 @@ t('CPU: おまかせは、盤のようすから打ち方と、あける列を選
   const e10 = auto(fresh(), { pending: 10 }).eval, e14 = auto(fresh(), { pending: 14 }).eval;
   assert.ok(e10.danger === 10 && e10.safe === 12 && e14.safe === 60, JSON.stringify([e10, e14]));
   plan = auto(fresh(), { pending: 14 });
-  assert.ok(plan.style === 'safe' && plan.mode === 'safe', JSON.stringify(plan));
+  assert.ok(plan.style === 'safe' && plan.mode === 'dig', JSON.stringify(plan)); // 15段までは、掘りながら回し入れもねらう
+  assert.strictEqual(auto(fresh(), { pending: 15 }).mode, 'safe');
   assert.strictEqual(auto(fresh(), { pending: 17 }).mode, 'safe');
 });
 t('CPU: おまかせで置きつづけると、4段・回し入れ・れんぞくがまざる（じゃまが来ても、動かし方の通りに置ける）', () => {
@@ -828,6 +829,70 @@ t('CPU: おまかせで置きつづけると、4段・回し入れ・れんぞ�
       const res = playPath(g, prev);
       if (i % 10 === 9 && !res.lines && !g.over) E.addGarbage(g, 2, E.garbageGaps(2, rand));
     }
+  }
+});
+// ── 掘りながら回し入れ（2026-12-16）: 高いけれど、まだ間があるとき ──
+t('CPU: 回し入れ・おまかせは、高さ10〜14段で、掘りながら回し入れもねらう（下穴の上にひさしをかけて、回し入れで消す）', () => {
+  // 見方の切りかわり（盤の高さ＋来るじゃま）: 回し入れは 10段から掘りながら・15段から消すだけ。4段ねらい・れんぞくは変えない
+  const g0 = E.createGame({ seed: 2, onFull: 'end' });
+  const mode = (style, pending) => E.cpuPlan(g0, { style, well: 6, depth: 1, pending }).mode;
+  assert.deepStrictEqual([9, 10, 14, 15].map((p) => mode('tspin', p)), ['tspin', 'dig', 'dig', 'safe']);
+  assert.deepStrictEqual([10, 12, 13].map((p) => mode('four', p)), ['four', 'four', 'safe']);
+  assert.deepStrictEqual([10, 15, 16].map((p) => mode('ren', p)), ['build', 'build', 'safe']);
+  // じゃま rows 段（あきは gap の列）の上に、gap の両どなりまであけた段を1つのせた盤
+  const dug = (rows, gap, seed) => {
+    const g = E.createGame({ seed: seed || 1, onFull: 'end' });
+    g.board = E.emptyBoard();
+    const top = E.H - rows;
+    for (let y = top; y < E.H; y++) for (let x = 0; x < E.W; x++) if (x !== gap) g.board[y][x] = 'jama';
+    for (let x = 0; x < E.W; x++) if (x < gap - 1 || x > gap + 1) g.board[top - 1][x] = 'jama';
+    return g;
+  };
+  const give = (g, kind) => { g.piece = E.newPiece({ kind }); g.piece.y = -2; E.move(g, 0, 1); E.move(g, 0, 1); };
+  // ひさしまでできていれば、T を回し入れて、じゃまの段ごと2段消す。あき（下穴）は開いたまま
+  for (const style of ['tspin', 'auto']) {
+    const g = dug(12, 4);
+    g.board[E.H - 14][5] = 'jama'; g.board[E.H - 14][6] = 'jama';
+    give(g, 'T');
+    const plan = E.cpuPlan(g, { style, well: 7, depth: 1, hold: true });
+    assert.strictEqual(plan.mode, 'dig');
+    const res = playPath(g, plan);
+    assert.ok(res.spin === 'spin' && res.lines === 2 && res.attack === 4, style + JSON.stringify(res));
+    assert.ok(g.board.every((r, y) => y < E.H - 11 || !r[4]) && g.board[E.H - 11].filter(Boolean).length === 9, 'あきがふさがった');
+  }
+  // ひさしがなくても、T をとっておいてあれば、自分でひさしをかけて回し入れることがある（4こ置くうちに）
+  let tsd = 0, n = 0;
+  for (const style of ['tspin', 'auto']) for (const kind of ['O', 'S', 'Z', 'L', 'J', 'I']) for (const gap of [4, 2, 7]) for (const seed of [1, 2, 3]) {
+    const g = dug(9, gap, seed);
+    g.hold = { kind: 'T' };
+    give(g, kind);
+    let prev = null;
+    n++;
+    for (let i = 0; i < 4; i++) {
+      prev = E.cpuPlan(g, { style, well: 7, depth: 2, hold: true, prev });
+      const res = playPath(g, prev);
+      if (res.spin === 'spin' && res.lines === 2) { tsd++; break; }
+    }
+  }
+  assert.ok(n === 108 && tsd >= 24, 'ひさしをかけて回し入れた数 ' + tsd + '/' + n);
+  // じゃまを入れつづけても、掘りながらの回し入れが出て、いっぱいにならない
+  for (const style of ['tspin', 'auto']) {
+    let dig = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const g = E.createGame({ seed, onFull: 'end' });
+      const rand = E.rng(seed);
+      let prev = null, pending = 0;
+      for (let i = 0; i < 300; i++) {
+        if (i % 10 === 9) pending += 2;
+        prev = E.cpuPlan(g, { style, well: 6, depth: 2, hold: true, prev, pending });
+        const res = playPath(g, prev);
+        assert.ok(!g.over, style + ' いっぱいになった: ' + seed + ' ' + i);
+        pending -= Math.min(pending, res.attack);
+        if (res.spin === 'spin' && res.lines === 2 && prev.mode === 'dig') dig++;
+        if (!res.lines && pending) { E.addGarbage(g, pending, E.garbageGaps(pending, rand)); pending = 0; }
+      }
+    }
+    assert.ok(dig >= 3, style + ' 掘りながらの回し入れ ' + dig);
   }
 });
 t('CPU: 盤が高い・来るじゃまが多いときは、どの打ち方も平らに積んで消すほうへ切りかえる', () => {
