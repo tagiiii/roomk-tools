@@ -11,6 +11,9 @@
 // 説明スライドの3枚目は、この画像を正方形に左から切って出すので、場面が左の約15マスに入るようカメラを置く）
 // 2026-12-03、ステージ17「運べるブロック」の場面にした: 台の上に1番、ブロックを頭の上に持って歩く2番、
 // かべの手前に置いたブロック2つ（1段目の上で3番が「待って」）、かべの上の4番（「いいね」）。時計は「タイム 1:12」
+// 2026-12-16、ステージ22「玉入れ」の場面にした: ボールを持って歩く1番、かごの手前で頭を貸す2番、
+// その頭の上の3番（「行くよ」）、かごへ飛んでいるボール、かごの右の4番（「いいね」）。板は「みんなで 7 こ」「のこり 38秒」
+// （玉入れは時計を出さないので、タイムアタックはオンにしない。位置・数・時間・カメラは撮影用）
 // → $NR_WORK/out/thumb-raw.png（上の行からステージの枠の下まで）
 const L = require('./lib.cjs');
 const path = require('path');
@@ -24,34 +27,34 @@ const path = require('path');
     await c.page.click('#btnGoLocal');
     await L.waitScreen(c, 'local');
     await c.page.click('#localCountSeg .nr-seg__btn:nth-child(3)'); // 4人
-    await c.page.click('#localStageSeg .nr-seg__btn:nth-child(17)');
-    await c.page.check('#localTimer'); // タイムアタック
+    await c.page.click('#localStageSeg .nr-seg__btn:nth-child(22)');
     await c.page.click('#btnLocalStart');
     await L.waitScreen(c, 'game');
     const place = (s, E) => {
       const w = s.world;
-      const blk = w.boxes.filter((b) => b.carry).slice(0, 3); // はじめの区間の運べるブロック
-      const o = Math.round(blk[0].x0 - 3.1); // 区間のはじめ
-      // 1段目のブロックはかべの2マス手前、2段目の下はかべのとなり。のこりの1つは2番が運んでいる
-      const setBox = (b, x, y, holder) => { b.x = x; b.y = y; b.vx = 0; b.vy = 0; b.holder = holder; b.ground = null; };
-      setBox(blk[0], o + 11, 9, 0);
-      setBox(blk[1], o + 12, 9, 0);
-      // 1番は台の上、2番はブロックを持って歩く、3番は1段目の上で待つ、4番はかべの上
-      const at = [[o + 4.6, 8 - E.PH, 1], [o + 8.6, 10 - E.PH, 1], [o + 11.05, 9 - E.PH, 1], [o + 14.4, 7 - E.PH, -1]];
+      const hoop = w.hoops.find((h) => h.count);
+      const o = hoop.x - 8; // 区間のはじめ
+      const balls = w.items.filter((it) => it.kind === 'ball');
+      // 1番はボールを持って歩く、2番はかごの手前で頭を貸す、3番はその頭の上（投げたところ）、4番はかごの右
+      const at = [[o + 2.6, 10 - E.PH, 1], [o + 6.2, 10 - E.PH, 1], [o + 6.25, 10 - E.PH * 2, 1], [o + 10.9, 10 - E.PH, -1]];
       w.players.forEach((p, i) => { p.x = at[i][0]; p.y = at[i][1]; p.vx = 0; p.vy = 0; p.ground = null; p.face = at[i][2]; });
-      const q = w.players[1];
-      setBox(blk[2], q.x + E.PW / 2 - 0.5, q.y - 1 - 0.02, 2);
+      const q = w.players[0];
+      Object.assign(balls[0], { holder: 1, x: q.x + E.PW / 2 - balls[0].w / 2, y: q.y - balls[0].h - 0.02, vx: 0, vy: 0 });
+      // もう1つは、かごへ飛んでいるところ
+      Object.assign(balls[1], { holder: 0, x: hoop.x - 0.55, y: hoop.y - 1.15, vx: 0, vy: 0 });
+      // 入れた数と、のこりの時間（撮影用）
+      Object.assign(w.tama, { state: 1, left: 38, count: 7 });
       // 撮る間だけ、動きを止める（描くのは続ける）
       E.stepLocal = () => {};
       // カメラは撮影用に決める: 説明スライドは画像を正方形に左から切って出すので、場面を左の約15マスに入れる
-      const camL = o + 1.2;
+      const camL = o - 2.5;
       E.camLeft = () => camL;
       s.camX = camL;
       return 1;
     };
     await L.st(c, place);
     await c.page.waitForTimeout(1500);
-    await L.st(c, (s) => { s.says[3] = { text: '待って', until: performance.now() + 60000 }; s.says[4] = { text: 'いいね', until: performance.now() + 60000 }; s.local.t0 = performance.now() - 71500; return 1; });
+    await L.st(c, (s) => { s.says[3] = { text: '行くよ', until: performance.now() + 60000 }; s.says[4] = { text: 'いいね', until: performance.now() + 60000 }; return 1; });
     await c.page.evaluate(() => {
       // 右下の「？」とフィードバックのボタンは撮影時だけ隠す（body の howto-has-fab は残す）
       document.querySelectorAll('[class*="fab"]').forEach((n) => { if (n !== document.body && n !== document.documentElement) n.style.visibility = 'hidden'; });
