@@ -263,12 +263,12 @@ const SLIDES = [
     sub:'今の気分を、ひとことどうぞ',
     note:'まずはチェックインから！\n今の気分や、最近あったことを、ひとことチャットか声で教えてね\n（ババ抜きの説明は、このあとすぐ！）' },
 
-  /* 2 */ { noteId:'title', type:'title', note:'今日のゲームは「ババ抜き」\n次の人の手札から1枚ずつ引いて、同じ数が2枚そろったら捨てていくトランプのゲームだよ。2〜6人であそべて、人数が足りないときはCPUを足せるよ。' },
+  /* 2 */ { noteId:'title', type:'title', note:'今日のゲームは「ババ抜き」\n次の人の手札から1枚ずつ引いて、同じ数が2枚そろったら捨てていくトランプのゲームだよ。2〜8人であそべて、人数が足りないときはCPUを足せるよ。' },
 
   /* 3 */ { noteId:'summary', type:'content', accent:'teal', section:'ゲームについて', sectionEn:'summary',
     headline:'そろったら捨てて、<br>手札を<span class="hl">早くなくそう</span>',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">group</span></div><div><div class="row__t">2〜6人であそぶ</div><div class="row__d">人数が足りないときは、ホストがCPUを足せる</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">group</span></div><div><div class="row__t">2〜8人であそぶ</div><div class="row__d">人数が足りないときは、ホストがCPUを足せる</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">smartphone</span></div><div><div class="row__t">自分の手札は、自分の画面だけに出る</div><div class="row__d">それぞれの端末で、自分の手札を見て引く</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">flag</span></div><div><div class="row__t">手札がなくなった人から、あがり</div><div class="row__d">最後までジョーカーが残った人の負け</div></div></div>
     </div>`,
@@ -378,7 +378,7 @@ function slideHTML(s){
       <div class="title-en">babanuki</div>
       <div class="title-tag">〜 そろったら捨てて、手札を早くなくそう 〜</div>
       <div class="title-meta">
-        <span class="m"><span class="material-symbols-rounded">group</span>2〜6人（CPUを足せる）</span>
+        <span class="m"><span class="material-symbols-rounded">group</span>2〜8人（CPUを足せる）</span>
         <span class="m"><span class="material-symbols-rounded">schedule</span>1回5〜10分</span>
         <span class="m"><span class="material-symbols-rounded">playing_cards</span>トランプ</span>
       </div></section>`;

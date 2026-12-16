@@ -393,9 +393,9 @@ button.bb-card.is-drop { animation: bb-drop 0.15s ease-out both; }
   .bb-player { padding: 6px 8px; }
   .bb-player__name { font-size: 14px; }
   .bb-player { min-width: 0; }
-  .bb-player:is([data-side="left"], [data-side="right"]) { padding: 6px; }
-  .bb-player:is([data-side="left"], [data-side="right"]) .bb-tag { white-space: normal; font-size: 12px; padding: 2px 5px; line-height: 1.4; border-radius: 8px; }
-  .bb-player:is([data-side="left"], [data-side="right"]) .bb-tag--turn { white-space: nowrap; }
+  .bb-player:is([data-side="left"], [data-side="right"], [data-side="lower-left"], [data-side="lower-right"]) { padding: 6px; }
+  .bb-player:is([data-side="left"], [data-side="right"], [data-side="lower-left"], [data-side="lower-right"]) .bb-tag { white-space: normal; font-size: 12px; padding: 2px 5px; line-height: 1.4; border-radius: 8px; }
+  .bb-player:is([data-side="left"], [data-side="right"], [data-side="lower-left"], [data-side="lower-right"]) .bb-tag--turn { white-space: nowrap; }
   .bb-player__count strong { font-size: 18px; }
   .bb-news__item { padding: 6px 10px; }
   /* せまい画面: 場が左右の席にはさまれると細く、できごとの見出しが1〜2文字ずつ折れる。
@@ -403,6 +403,16 @@ button.bb-card.is-drop { animation: bb-drop 0.15s ease-out both; }
   .bb-player[data-side="left"] { grid-row: 2 !important; grid-column: 1 / 7 !important; }
   .bb-player[data-side="right"] { grid-row: 2 !important; grid-column: 7 / 13 !important; }
   .bb-player[data-side="bottom"] { grid-row: 4 !important; }
+  /* 8人: 左下・右下の席も2行目に入れて、2行目を4つに分ける（時計回りに 左下→左 | 右→右下） */
+  .bb-player[data-side="lower-left"] { grid-row: 2 !important; grid-column: 1 / 4 !important; }
+  .bb-player[data-side="lower-right"] { grid-row: 2 !important; grid-column: 10 / 13 !important; }
+  .bb-table:has([data-side="lower-left"]) .bb-player[data-side="left"] { grid-column: 4 / 7 !important; }
+  .bb-table:has([data-side="lower-left"]) .bb-player[data-side="right"] { grid-column: 7 / 10 !important; }
+  /* 横に3〜4つ並ぶ細い席: 名前が1文字ずつ折れないよう、枚数は名前の下の行へ */
+  .bb-player:is([data-side="top"], [data-side="lower-left"], [data-side="lower-right"]) .bb-player__top,
+  .bb-table:has([data-side="lower-left"]) .bb-player:is([data-side="left"], [data-side="right"]) .bb-player__top { flex-wrap: wrap; }
+  .bb-player:is([data-side="top"], [data-side="lower-left"], [data-side="lower-right"]) .bb-player__count,
+  .bb-table:has([data-side="lower-left"]) .bb-player:is([data-side="left"], [data-side="right"]) .bb-player__count { flex-basis: 100%; margin-left: 0; padding-left: 0; }
   .bb-center { grid-row: 3; grid-column: 1 / 13 !important; }
   .bb-news__head { font-size: 19px; }
   .bb-news__sub { font-size: 14px; }

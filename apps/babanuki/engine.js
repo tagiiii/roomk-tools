@@ -9,7 +9,7 @@
   const SUIT_MARK = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const LABEL = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
   const PLAYERS_MIN = 2;
-  const PLAYERS_MAX = 6;
+  const PLAYERS_MAX = 8;
 
   const isJoker = (c) => c === 'X';
   const rankOf = (c) => (isJoker(c) ? 0 : Number(c.slice(1)));

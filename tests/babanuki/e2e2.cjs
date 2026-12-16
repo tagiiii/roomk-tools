@@ -1,4 +1,4 @@
-// ババ抜きの E2E その2: ホストは遊ばない＋6人（CPU 4）の並び・CPU だけの番が進む・ホストの画面に手札が出ない・
+// ババ抜きの E2E その2: ホストは遊ばない＋8人（CPU 6）の並び・CPU だけの番が進む・ホストの画面に手札が出ない・
 // 1280px と 375px の見た目・はみ出し。
 const L = require('./lib.cjs');
 const { check, sleep, roomOf, roomWhen, visible, waitScreen, waitText, overflow, table, humanMove } = L;
@@ -16,11 +16,11 @@ const game = (room) => (room && typeof room.game === 'string' ? JSON.parse(room.
   await L.joinRoom(g2, 'みどり', code);
   await host.page.uncheck('#hostPlays');
   await roomWhen(code, (r) => r.hostPlays === false);
-  for (let k = 0; k < 5; k++) await host.page.click('#btnAddCpu').catch(() => {});
-  const room0 = await roomWhen(code, (r) => r.cpus && Object.keys(r.cpus).length === 4);
-  check('cpu capped at 6 players', Object.keys(room0.cpus).length === 4, room0.cpus);
-  check('add cpu disabled at 6', !(await host.page.isEnabled('#btnAddCpu')));
-  await waitText(g1, '#lobbyCount', '6人');
+  for (let k = 0; k < 7; k++) await host.page.click('#btnAddCpu').catch(() => {});
+  const room0 = await roomWhen(code, (r) => r.cpus && Object.keys(r.cpus).length === 6);
+  check('cpu capped at 8 players', Object.keys(room0.cpus).length === 6, room0.cpus);
+  check('add cpu disabled at 8', !(await host.page.isEnabled('#btnAddCpu')));
+  await waitText(g1, '#lobbyCount', '8人');
   await host.page.screenshot({ path: L.OUT + '/e2e2-lobby-host.png', fullPage: true });
   await g2.page.screenshot({ path: L.OUT + '/e2e2-lobby-375.png', fullPage: true });
   check('lobby 375 no overflow', (await overflow(g2)) <= 0);
@@ -28,10 +28,10 @@ const game = (room) => (room && typeof room.game === 'string' ? JSON.parse(room.
   await host.page.click('#btnStartGame');
   await waitScreen(g1, 'game');
   let G = game(await roomOf(code));
-  check('6 seats, host not seated', G.seats.length === 6 && !G.seats.some((x) => x.name === 'すすめる人'), G.seats.map((x) => x.name));
+  check('8 seats, host not seated', G.seats.length === 8 && !G.seats.some((x) => x.name === 'すすめる人'), G.seats.map((x) => x.name));
   check('host no hand', !(await visible(host, '#mine')));
   const tb = await table(host);
-  check('host table shows 6', tb.length === 6, tb.length);
+  check('host table shows 8', tb.length === 8, tb.length);
 
   // しばらく進める（人の番は引く。CPU の番はホストの画面が引く）
   const people = [{ name: 'あお', c: g1 }, { name: 'みどり', c: g2 }];

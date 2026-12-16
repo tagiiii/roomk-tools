@@ -1,7 +1,7 @@
 const E = require('../../apps/babanuki/engine.js');
 let games = 0, maxTurns = 0;
 const atSeen = new Set();
-for (let n = 2; n <= 6; n++) for (let t = 0; t < 3000; t++) {
+for (let n = 2; n <= 8; n++) for (let t = 0; t < 3000; t++) {
   let s = E.newGame(n, undefined, t % n);
   const total = () => s.hands.reduce((a, h) => a + h.length, 0);
   let turns = 0;

@@ -1296,6 +1296,7 @@ function backEl(tag) {
 }
 
 // 自分（下）以外の席の置き場所。時計回りに 左→上（左から）→右。グリッドは12列×3行（2行目の4〜9列が場）
+// 8人（ほかの人が7人）のときは、上に5つは入らないので、自分の左下・右下（3行目のはし）にも置く: 左下→左→上3つ→右→右下
 function seatSlots(k) {
   const L = { row: 2, col: '1 / 4', side: 'left' };
   const Rt = { row: 2, col: '10 / 13', side: 'right' };
@@ -1303,6 +1304,7 @@ function seatSlots(k) {
   if (k <= 0) return [];
   if (k === 1) return [{ row: 1, col: '4 / 10', side: 'top' }];
   if (k === 2) return [L, Rt];
+  if (k >= 7) return [{ row: 3, col: '1 / 4', side: 'lower-left' }, L, ...top(k - 4), Rt, { row: 3, col: '10 / 13', side: 'lower-right' }];
   return [L, ...top(k - 2), Rt];
 }
 
