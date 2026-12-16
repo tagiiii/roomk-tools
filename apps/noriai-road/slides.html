@@ -112,6 +112,12 @@
   .shot-wrap{ display:flex; gap:34px; align-items:center; height:100%; }
   .shot{ flex:none; height:100%; max-height:400px; aspect-ratio:1 / 1; border-radius:16px; border:1.5px solid var(--line); box-shadow:0 8px 22px rgba(0,0,0,.1); object-fit:cover; object-position:left center; /* 左上のステージ名と時計が切れないように */ }
   .shot-wrap .rows{ flex:1; }
+  /* しかけの画面の例を3つ並べる（絵の下に説明） */
+  .art-panel{ padding:14px 14px 18px; gap:12px; }
+  .art{ display:block; width:100%; height:auto; border-radius:10px; border:1.5px solid var(--line); }
+  .art-t{ padding:0 6px; word-break:auto-phrase; }
+  .art-t b{ display:block; font-size:21px; font-weight:900; color:var(--ink); line-height:1.4; }
+  .art-t .d{ display:block; font-size:17px; color:var(--ink-soft); margin-top:4px; line-height:1.5; }
   /* ひとことの言葉の札 */
   .says{ display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
   .say{ background:var(--white); border:2px solid var(--acc); border-radius:999px; padding:8px 18px; font-size:21px; font-weight:700; color:var(--ink); }
@@ -258,6 +264,8 @@
 const row = (icon, title, desc) => `<div class="row"><div class="row__ic"><span class="material-symbols-rounded">${icon}</span></div><div><div class="row__t">${title}</div><div class="row__d">${desc}</div></div></div>`;
 const rows = (...items) => `<div class="rows">${items.map((x) => row(x[0], x[1], x[2])).join('')}</div>`;
 const role = (icon, title, desc) => `<div class="role-row"><span class="material-symbols-rounded">${icon}</span><div><b>${title}</b><span class="d">${desc}</span></div></div>`;
+// 画面の例の絵（slides-art/。撮り方は tests/noriai-road/shot-slides.cjs）と、その下の説明
+const artPanel = (img, alt, title, desc) => `<div class="panel art-panel"><img class="art" src="slides-art/${img}.png" alt="${alt}" width="850" height="558" decoding="async" /><div class="art-t"><b>${title}</b><span class="d">${desc}</span></div></div>`;
 // ステージの一覧の行（番号札。10より大きい番号にもアイコンがないので、12こを同じ形でそろえる）
 const stageRow = (no, title, desc) => `<div class="role-row"><span class="stage-no">${no}</span><div><b>${title}</b><span class="d">${desc}</span></div></div>`;
 const qa = (q, a) => `<div class="qa__item"><div class="qa__q"><span class="qa__badge q">Q</span>${q}</div><div class="qa__a"><span class="qa__badge a">A</span>${a}</div></div>`;
@@ -387,11 +395,11 @@ const SLIDES = [
 
   /* 10f */ { noteId:'fixed-24', legacyNotes:[], type:'content', accent:'coral', section:'しかけ', sectionEn:'gimmicks', num:'12',
     headline:'<span class="hl">風</span>と、<span class="hl">光のセンサー</span>と、<span class="hl">玉入れ</span>',
-    body: rows(
-      ['air', '風の中は、ひとりだと押しもどされる', '友だちの頭に乗って重なると進める。箱を押して、そのかげを歩いてもいい'],
-      ['flashlight_on', '光にふれると、区間のはじめに戻る', 'ブロックを頭の上に持って光の下に立つと、光が止まる。その間にみんなで通ろう'],
-      ['sports_basketball', '玉入れは、60秒でボールを高いかごへ', 'ボールをひろうとスタート。みんなで入れた数が出るよ'],
-    ),
+    body:`<div class="cols cols--3">
+      ${artPanel('wind', '風の道で、頭に乗って重なった2人が進み、ひとりの人が風でかたむいている画面', '風の中は、ひとりだと進めない', '頭に乗って重なると進める。箱のかげを歩いてもいい')}
+      ${artPanel('sensor', '光のセンサーで、ブロックを頭の上に持った人の所で光が止まっている画面', '光にふれると、はじめに戻る', 'ブロックを頭の上に持って下に立つと、光が止まる')}
+      ${artPanel('tamaire', '玉入れで、頭に乗った人が高いかごへボールを投げ、板に入れた数と残りの秒が出ている画面', '60秒で、ボールを高いかごへ', 'ボールをひろうとスタート。みんなで入れた数が出るよ')}
+    </div>`,
     note:'ステージ20は「風の道」。吹き流しの間は、向かい風が吹いているよ。ひとりだと押しもどされて進めない。\n友だちの頭に乗って重なると、とばされずに進めるよ。箱があるところは、箱を押して、そのかげを歩いてもいい。\nステージ21は「光のセンサー」。光にふれると、区間のはじめに戻るよ。ブロックを頭の上に持って光の下に立つと、光がブロックで止まる。その間に、みんなで下を通ろう。持つ人は、さいごにブロックを持ったまま通れるよ。\nステージ22は「玉入れ」。ボールをひろうと60秒がはじまるよ。かごは高い所にあるから、友だちの頭に乗って投げよう。入ったボールは、元の場所に戻ってくる。時間になったら、みんなで入れた数が出るよ。' },
 
   /* 11 */ { noteId:'fixed-14', legacyNotes:[9,10,11,12,14], type:'content', accent:'blue', section:'ゴール', sectionEn:'goal',

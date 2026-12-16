@@ -179,6 +179,8 @@ function entry(tool, category, text, extra = {}) {
 
 // 重複検査でカバー済みのアプリ（collectEntries が entries を生成する）。
 const COVERED_APPS = [
+  // 2026-12-16 追加（題材ごとの品・めずらしいできあがりの名前・コツ）
+  'tenteko-tewake',
   // 2026-11-25 追加（はじめとゴールのことばの組）
   'hitomoji-change',
   // 2026-11-25 追加（文字の組と、そこから作れる言葉）
@@ -319,6 +321,8 @@ const REPEAT_EXPECTED_VARIANTS = new Set([
 //     （「ダンス」が音楽・スポーツ・動画に、「料理」が動画・つくるに入る。同じジャンル内の重複は collectEntries で fail-fast）
 //   - yosa-map はよさ（variant＝よさの id）ごとの場面で、同じ場面が別のよさに出るのは設計どおり
 //     （「絵をかくとき」が想像力・手先が器用に入る。同じよさの中の重複は collectEntries で fail-fast）
+//   - tenteko-tewake は題材（variant＝題材の id）ごとの品で、同じ品が別の題材に出るのは設計どおり
+//     （「おにぎり」「卵焼き」がごはん・おべんとうに入る。同じ題材の中の重複は collectEntries で fail-fast）
 const CROSS_VARIANT_EXPECTED_TOOLS = new Set([
   // 別のお題・別の欄から独立に引く言葉は再利用できる。同じ欄の一致は残す。
   'tsunagete-story',
@@ -326,6 +330,7 @@ const CROSS_VARIANT_EXPECTED_TOOLS = new Set([
   'suki-bingo',
   'suki-mono-map',
   'yosa-map',
+  'tenteko-tewake',
 ]);
 
 // 禁止題材の候補語（ルート AGENTS.md「使用しない表現・トピック」）。見つけたら stderr に警告を出すだけで、
@@ -795,6 +800,46 @@ function collectEntries() {
   });
   if (komaProblems.length > 0) {
     throw new Error(`yonkoma-mawashi data.js の構造エラー:\n  ${komaProblems.join('\n  ')}`);
+  }
+
+  // tenteko-tewake: data.js の window.TENTEKO_TEWAKE_DATA = { themes: [ { id, name, items, cats: [ { name, dishes: [ { id, n, tip, steps } ] } ] } ] }。
+  //   題材ごとの品の名前・コツ・めずらしいできあがりの名前（手順の early / late / miss / bad）。
+  //   空・同じ題材の中の品の重複・持ち主のいない道具は、ここで fail-fast にする
+  const tewakeContext = { window: {} };
+  vm.createContext(tewakeContext);
+  vm.runInContext(read('apps/tenteko-tewake/data.js'), tewakeContext, { filename: 'apps/tenteko-tewake/data.js' });
+  const tewakeData = tewakeContext.window.TENTEKO_TEWAKE_DATA || {};
+  const tewakeProblems = [];
+  const tewakeThemes = Array.isArray(tewakeData.themes) ? tewakeData.themes : [];
+  if (tewakeThemes.length === 0) tewakeProblems.push('themes が空');
+  tewakeThemes.forEach((theme, t) => {
+    if (!theme || !theme.id || !theme.name) { tewakeProblems.push(`themes[${t}] に id・name がない`); return; }
+    const itemKeys = new Set((theme.items || []).map((item) => item.k));
+    const dishNames = new Set();
+    const oddNames = new Set();
+    if (!Array.isArray(theme.cats) || theme.cats.length !== 4) tewakeProblems.push(`${theme.id}.cats が4つでない`);
+    (theme.cats || []).forEach((cat, c) => {
+      if (!Array.isArray(cat.dishes) || cat.dishes.length === 0) { tewakeProblems.push(`${theme.id}.cats[${c}].dishes が空`); return; }
+      cat.dishes.forEach((dish) => {
+        if (!dish.id || !dish.n || !dish.tip || !Array.isArray(dish.steps) || dish.steps.length === 0) { tewakeProblems.push(`${theme.id} の品「${dish.n || dish.id}」に id・n・tip・steps のどれかがない`); return; }
+        if (dishNames.has(dish.n)) tewakeProblems.push(`${theme.id} の品「${dish.n}」が重複`);
+        dishNames.add(dish.n);
+        rows.push(entry('tenteko-tewake', theme.id, dish.n, { id: `tenteko-tewake:${theme.id}:${dish.id}`, variant: theme.id }));
+        rows.push(entry('tenteko-tewake', `${theme.id}-tip`, dish.tip, { id: `tenteko-tewake:${theme.id}:${dish.id}:tip`, variant: `${theme.id}-tip` }));
+        dish.steps.forEach((step, index) => {
+          if (step.item && !itemKeys.has(step.item)) tewakeProblems.push(`${theme.id} の品「${dish.n}」の手順${index + 1} の道具「${step.item}」が items にない`);
+          [step.early, step.late, step.miss, step.bad].filter(Boolean).forEach((name) => {
+            if (dishNames.has(name)) tewakeProblems.push(`${theme.id} のめずらしいできあがり「${name}」が品の名前と同じ`);
+            if (oddNames.has(name)) return;
+            oddNames.add(name);
+            rows.push(entry('tenteko-tewake', `${theme.id}-odd`, name, { id: `tenteko-tewake:${theme.id}:odd:${name}`, variant: `${theme.id}-odd` }));
+          });
+        });
+      });
+    });
+  });
+  if (tewakeProblems.length > 0) {
+    throw new Error(`tenteko-tewake data.js の構造エラー:\n  ${tewakeProblems.join('\n  ')}`);
   }
 
   // suki-mono-map: data.js の window.SUKI_MONO_MAP_DATA = { genres: [ { id, label, ask, items: [...] } ], asks: [...] }。
