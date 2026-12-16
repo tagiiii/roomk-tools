@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+  <title>てんてこてわけ | あそびのたな</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
+  <link rel="stylesheet" href="style.css?v=20261216c">
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/room-qr.js?v=20261022"></script>
+</head>
+<body data-genre="atekko">
+  <div class="tw-wrap">
+    <header class="tw-header">
+      <h1 class="tw-header__title app-title">てんてこてわけ</h1>
+    </header>
+    <main>
+      <!-- はじめの画面 -->
+      <section class="tw-screen active" id="screen-top">
+        <div class="app-entry">
+          <div class="app-hero"><img class="app-illust" src="../assets/illustrations/tenteko-tewake.webp" alt="" width="156" height="156" decoding="async" onerror="this.parentNode.remove()" /></div>
+          <h1 class="app-title">てんてこてわけ</h1>
+          <p class="app-catch">手分けして、つぎつぎ仕上げよう</p>
+          <p class="app-entry__lead">ごはん・せんたく・おべんとう・そうじから1つ選んで、みんなで手分けして仕上げる協力ゲーム。足りない道具は、持っている人にたのもう。1回2〜5分。</p>
+          <ul class="app-entry__notes">
+            <li>焼きすぎても、入れわすれても、ちょっと変なできあがりになるだけ</li>
+            <li>声を出さなくても、ボタンだけで遊べるよ</li>
+          </ul>
+          <div class="app-entry__actions">
+            <button type="button" class="btn btn-primary btn-full" id="btnGoCreate">ルームをつくる</button>
+            <button type="button" class="btn btn-secondary btn-full" id="btnGoJoin">ルームに参加する</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="tw-screen" id="screen-create">
+        <div class="tw-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack">トップへ戻る</button><h2 class="tw-subhead__title">ルームをつくる</h2></div>
+        <div class="tw-form">
+          <label class="tw-form__label" for="hostName">ホストの名前（8文字まで）</label>
+          <input class="tw-form__input" id="hostName" maxlength="8" autocomplete="nickname">
+          <p class="tw-form__error" id="createError" role="alert" hidden></p>
+          <button type="button" class="btn btn-primary btn-full" id="btnCreateRoom">ルームをつくる</button>
+        </div>
+      </section>
+
+      <section class="tw-screen" id="screen-join">
+        <div class="tw-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack">トップへ戻る</button><h2 class="tw-subhead__title">ルームに参加する</h2></div>
+        <div class="tw-form">
+          <p class="tw-form__hint" id="joinLinkHint" hidden>リンクからひらいたので、ルームコードは入っているよ。名前を入れて「参加する」を押してね。</p>
+          <label class="tw-form__label" for="guestName">名前（8文字まで）</label>
+          <input class="tw-form__input" id="guestName" maxlength="8" autocomplete="nickname">
+          <label class="tw-form__label" for="joinCode">ルームコード（6文字）</label>
+          <input class="tw-form__input tw-form__input--code" id="joinCode" maxlength="6" autocorrect="off" autocapitalize="characters" autocomplete="off" spellcheck="false">
+          <p class="tw-form__error" id="joinError" role="alert" hidden></p>
+          <button type="button" class="btn btn-primary btn-full" id="btnJoinRoom">参加する</button>
+        </div>
+      </section>
+
+      <div class="tw-roombar" id="roomBar" hidden>
+        <span>ルーム <strong id="roomCodeLabel"></strong></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCopyCode">コードをコピー</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+      </div>
+
+      <!-- 待合室 -->
+      <section class="tw-screen" id="screen-lobby">
+        <div class="card">
+          <h2 class="tw-h2">参加する人 <small id="lobbyCount" class="tw-count"></small></h2>
+          <ul class="tw-players" id="lobbyPlayers"></ul>
+          <label class="tw-check" id="hostPlaysField" hidden><input type="checkbox" id="setHostPlays"><span>自分も遊ぶ</span></label>
+          <p class="tw-wait" id="lobbyWait" hidden>ホストがはじめるのを待っているよ</p>
+        </div>
+        <div class="card">
+          <h2 class="tw-h2">あそびの流れ</h2>
+          <ol class="tw-flow">
+            <li><span class="material-symbols-rounded" aria-hidden="true">receipt_long</span><b>札を進める</b><span>手順を1つずつ</span></li>
+            <li><span class="material-symbols-rounded" aria-hidden="true">handshake</span><b>たのむ・わたす</b><span>足りない道具</span></li>
+            <li><span class="material-symbols-rounded" aria-hidden="true">done_all</span><b>そろえる</b><span>みんなの品で1つ</span></li>
+          </ol>
+        </div>
+        <div class="card" id="lobbyHost" hidden>
+          <h2 class="tw-h2">きょうの設定</h2>
+          <fieldset class="tw-field">
+            <legend class="tw-h3">題材</legend>
+            <div id="themeOpts" class="tw-seg tw-seg--pics" role="radiogroup" aria-label="題材"></div>
+            <p id="themeNote" class="tw-note"></p>
+          </fieldset>
+          <fieldset class="tw-field">
+            <legend class="tw-h3">時間</legend>
+            <div id="minOpts" class="tw-seg" role="radiogroup" aria-label="時間"></div>
+          </fieldset>
+          <details class="tw-more">
+            <summary>くわしい設定</summary>
+            <fieldset class="tw-field">
+              <legend class="tw-h3">ゲージの速さ</legend>
+              <div id="levelOpts" class="tw-seg" role="radiogroup" aria-label="ゲージの速さ"></div>
+              <p class="tw-note">焼く・洗うなどのゲージが進む速さ。速いほど、ちょうどいい所で止めるのがむずかしい</p>
+            </fieldset>
+          </details>
+          <button type="button" class="btn btn-primary btn-full tw-btn-main" id="btnStart">はじめる</button>
+          <p class="tw-note tw-center" id="startNote"></p>
+        </div>
+        <div class="card" id="lobbyInfo">
+          <h2 class="tw-h2">きょうの設定</h2>
+          <div class="tw-ruleline"><span id="lobbyPic"></span><p id="lobbyRule" class="tw-rule"></p></div>
+        </div>
+      </section>
+
+      <!-- 遊ぶ -->
+      <section class="tw-screen" id="screen-play">
+        <div class="tw-hud">
+          <div class="tw-hud__theme"><span class="material-symbols-rounded" aria-hidden="true" id="hudIcon"></span><span id="hudTheme"></span></div>
+          <div class="tw-hud__time" id="hudTime" role="timer" aria-label="のこり時間"></div>
+          <div class="tw-hud__count"><span>できた</span><b id="hudCount">0</b><span id="hudUnit"></span></div>
+          <div class="tw-hud__bar" aria-hidden="true"><i id="hudBar"></i></div>
+        </div>
+        <div class="tw-ready" id="playReady" hidden><span id="readyPic"></span><p class="tw-ready__text" id="readyText"></p><p class="tw-ready__sub" id="readySub"></p></div>
+        <div class="tw-news" id="playNews" aria-live="polite" hidden>
+          <div class="tw-news__fx" id="newsFx" aria-hidden="true"></div>
+          <span class="material-symbols-rounded" aria-hidden="true">done_all</span>
+          <div class="tw-news__body"><p class="tw-news__title" id="newsTitle"></p><p class="tw-news__say" id="newsSay"></p><div class="tw-news__pics" id="newsPics" aria-hidden="true"></div></div>
+        </div>
+
+        <div id="station" hidden>
+          <div class="tw-asks" id="askBox" hidden>
+            <h2 class="tw-h3">たのまれたもの</h2>
+            <ul class="tw-asks__list" id="askList"></ul>
+          </div>
+          <div class="tw-slots" id="slots">
+            <article class="tw-slot" id="slot0" aria-label="作業台1"></article>
+            <article class="tw-slot" id="slot1" aria-label="作業台2"></article>
+          </div>
+          <div class="tw-shelf">
+            <h2 class="tw-h3">自分のたな（人にわたせるもの）</h2>
+            <ul class="tw-shelf__list" id="shelfList"></ul>
+            <div class="tw-thanks" id="thanksBox" aria-live="polite" hidden><ul class="tw-thanks__list" id="thanksList"></ul></div>
+          </div>
+        </div>
+
+        <div class="tw-board" id="board">
+          <h2 class="tw-h3" id="boardTitle"></h2>
+          <ol class="tw-orders" id="orderList"></ol>
+          <h2 class="tw-h3 tw-board__done" id="doneTitle" hidden></h2>
+          <ol class="tw-done" id="doneList"></ol>
+        </div>
+
+        <details class="tw-more tw-hostops" id="playHost" hidden>
+          <summary>そのほかの操作</summary>
+          <button type="button" class="btn btn-secondary" id="btnEndNow">ここでおしまいにする</button>
+        </details>
+      </section>
+
+      <!-- おしまい -->
+      <section class="tw-screen" id="screen-result">
+        <div class="card tw-total">
+          <span id="resPic"></span>
+          <p class="tw-total__label" id="resLabel"></p>
+          <p class="tw-total__num"><b id="resNum">0</b><span id="resUnit"></span></p>
+          <p class="tw-total__sub" id="resSub"></p>
+        </div>
+        <div class="card">
+          <h2 class="tw-h2">できあがったもの</h2>
+          <ol class="tw-done tw-done--result" id="resList"></ol>
+          <p class="tw-wait" id="resNone" hidden>こんどは1つ、そろえてみよう</p>
+        </div>
+        <div class="card">
+          <h2 class="tw-h2">めずらしいできあがり</h2>
+          <ul class="tw-zukan" id="resOdd"></ul>
+          <p class="tw-wait" id="resOddNone" hidden>こんどは、ぜんぶきれいに仕上がったよ</p>
+          <p class="tw-note" id="resZukan"></p>
+        </div>
+        <div class="card">
+          <h2 class="tw-h2">きょうのコツ</h2>
+          <ul class="tw-tips" id="resTips"></ul>
+        </div>
+        <button type="button" class="btn btn-primary btn-full tw-btn-main" id="btnAgain" hidden>もう一回（待合室へ）</button>
+        <p id="resWait" class="tw-wait" hidden>ホストが次の回をはじめるのを待っているよ</p>
+      </section>
+    </main>
+  </div>
+  <div class="tw-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="tw-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
+  <script src="data.js?v=20261216c"></script>
+  <script src="engine.js?v=20261216c"></script>
+  <script type="module" src="app.js?v=20261216c"></script>
+  <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
+  <script src="../shared/js/focus-keep.js?v=1" defer></script>
+  <script src="../shared/js/stats.js?v=1" defer></script>
+  <script src="../shared/js/howto.js"></script>
+  <script>
+    RoomkHowto.init({
+      title: 'あそびかた',
+      slides: 'slides.html',
+      lead: 'ごはん・せんたく・おべんとう・そうじを、みんなで手分けして仕上げる協力ゲーム。',
+      sections: [
+        { heading: 'はじめかた', items: [
+          'ホストが「ルームをつくる」で名前を入れる。ルームコードは「コードをコピー」、参加用のリンクは「リンクをコピー」でチャットに送れる。スマホやタブレットで入る人には「QRコードを出す」をカメラで読み取ってもらう',
+          '参加する人は「ルームに参加する」で名前、ルームコード（6文字）の順に入れ、「参加する」を押す。リンクからひらいたときは、ルームコードは入っているので名前だけ入れる',
+          'ホストは「題材」と「時間」を選んで「はじめる」を押す。ホストも遊ぶかは「自分も遊ぶ」で選ぶ',
+          'それぞれの端末の画面で遊ぶよ。10人まで入れる。途中から入った人も、すぐに遊べる',
+        ] },
+        { heading: 'すすめかた', items: [
+          '作業台が2つあって、それぞれに札が1まい来る。札の手順を、上から順にボタンで進めよう',
+          'ボタンに丸が3つあるときは3回押す。「押しつづける」と書いてあるときは、帯がのびきるまで押しつづける（短く何回か押しても進む）',
+          '道具や材料は、持ち主が決まっている。自分のたなにないものは「たのむ」を押すと、持ち主の画面に知らせが出る',
+          'たのまれた人は「わたす」を押す。届くまでのあいだは、もう1つの作業台を進めよう。「なしで進む」で、待たずに進むこともできる。わたしてもらったら「ありがとう」を送れる',
+          '「焼く」「洗濯機を回す」などは、押すとゲージが進む。色の変わった所で止めるボタンを押す。早すぎても、おそすぎても、ちょっと変なできあがりになる',
+          '2つから選ぶ手順は、合うほうを選ぶ。まよったら、札の下のコツを読もう',
+          '札が1まい仕上がると、すぐにつぎの札が来る。みんなの品がそろうと、1つ完成だよ',
+        ] },
+        { heading: 'おわりかた', text: '時間になるとおしまい。できた数と、できあがったもの、めずらしいできあがりが出る。ホストは「もう一回（待合室へ）」で、題材を変えて続けて遊べる。ホストは「そのほかの操作」の「ここでおしまいにする」で、途中でも終われる。' },
+      ],
+    });
+  </script>
+</body>
+</html>
