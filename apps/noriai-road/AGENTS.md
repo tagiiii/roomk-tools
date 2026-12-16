@@ -114,6 +114,7 @@ apps/noriai-road/
 - `apps/index.html` にカード・`apps/updates.json` 先頭に `type: "new"`・`apps/guide/index.html` に1行
 - イラスト `apps/assets/illustrations/noriai-road.webp`（積み重なった丸いキャラ3つ・高い段・カギ・箱。`scripts/illustrations/prompts.json`。1回目の「丘の丸いとびら」は有名な物語の家に見えやすいので作りなおした）
 - サムネイル `apps/assets/thumbnails/noriai-road.png`（撮り方は `docs/development/thumbnails.md`）
+- 説明スライドの画面の例 `slides-art/{wind,sensor,tamaire}.png`（2026-12-16。しかけの12枚目「風と、光のセンサーと、玉入れ」に、3つの画面の例を並べて、その下に説明を出す。通信しない「1台のパソコンで遊ぶ」の4人で、位置・数・時間・カメラを撮影用に置いて撮った。撮り方は `tests/noriai-road/shot-slides.cjs`。850×558・256色。玉入れはサムネイルと同じ場面。発表者ノートは変えていない）
 - 説明スライド `slides.html`（25枚。2026-12-16 に風・光のセンサー・玉入れの1枚を足した。2026-11-19 に細い橋の1枚を、2026-11-18 にしかけブロックの1枚を足した。2026-11-16。同日、ステージ6〜10の新しいしかけの1枚を足した。エンジンは `apps/kotoba-tantei/slides.html` のまま（そろってゴールの写し）、チャンネル `noriai_road_deck`・保存キー `nrs_`）。「？」の「説明スライドを見る」と、ツール一覧のカード（`data-slides`）から開ける。3枚目に、ツール一覧と同じ画面例（`../assets/thumbnails/noriai-road.png`）を出している。ルールを変えたら、スライドと発表者ノートも合わせる
 
 ## 画面構成・フロー
