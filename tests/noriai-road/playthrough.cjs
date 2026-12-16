@@ -4,7 +4,7 @@
 // （シーソーの段で、箱を押した最後の1人が右のシーソーへ移れなかった。PR #369）を見落としたため。
 // 区間ごとに「越え方」を1通り書いてあり、行き詰まったら、どの区間のどの場面かを出す。
 // 新しい区間（SEG）を足したら、ここにも越え方を足す。
-//   node tests/noriai-road/playthrough.cjs            全部（14ステージ × 2〜10人。1秒ほど）
+//   node tests/noriai-road/playthrough.cjs            全部（決まった道 × 2〜10人と、おまかせの道）
 //   node tests/noriai-road/playthrough.cjs 5 2        ステージ5を2人で（区間ごとの時間も出す）
 //   NR_SEEDS=100 node tests/noriai-road/playthrough.cjs 19   おまかせの道を、種100通りで
 'use strict';
@@ -499,6 +499,99 @@ function play(stageIndex, n, opts = {}) {
         bot.until(() => P(C).ground && P(C).y > 7.5, T, 'carry C down');
         goAll(o + 14.5, all, 'carry climb');
         goAll(end, all, 'carry after');
+        return;
+      }
+      case 'wind': {
+        // 風の道: 2人（さいごの組は3人のことも）ずつ、1人がもう1人を頭に乗せて、風の中を歩く
+        // （みんなで1人の頭に乗ってもわたれるが、高く重なると塔がかたむいて、上の人が風の中へ落ちやすい）
+        const z = w.winds.find((q) => near(q.x0, o + 3));
+        const groups = [];
+        for (let k = 0; k < n; k += 2) groups.push(all.slice(k, k + 2));
+        if (groups[groups.length - 1].length === 1) groups[groups.length - 2].push(groups.pop()[0]);
+        // 待つ人は、風のすぐ手前で（画面は横22マスなので、はなれすぎると先の組が風をぬけられない）
+        bot.setAll({ go: o + 0.6, tol: 0.2, hop: false });
+        bot.until(() => all.every((x) => P(x).x < o + 1.0 && P(x).ground), T, 'wind gather');
+        for (const [A, ...riders] of groups) {
+          bot.set(A, { go: o + 2.1, tol: 0.06, hop: false });
+          bot.until(() => near(P(A).x, o + 2.1, 0.08) && P(A).ground, T, 'wind base ' + A);
+          for (const r of riders) stackOn(r, A, 'wind ride ' + r);
+          bot.set(A, { go: z.x1 + 0.3, tol: 0.05, hop: false });
+          bot.until(() => P(A).x >= z.x1 + 0.2 && riders.every((r) => P(r).ground && P(r).ground[0] === 's'), T, 'wind cross ' + A);
+          // 乗っていた人は、風のない右へ降りる（左へ降りると、風にもどされる）
+          bot.set(A, {});
+          bot.setAll({ go: z.x1 + 1.1, tol: 0.1, hop: false }, riders);
+          bot.until(() => riders.every((r) => P(r).ground && P(r).ground !== 's' + A && P(r).x >= z.x1 + 0.5), T, 'wind get off ' + A);
+          bot.set(A, { go: z.x1 + 1.1, tol: 0.1, hop: false });
+        }
+        goAll(end, all, 'wind after');
+        return;
+      }
+      case 'windBox': {
+        // 風よけの箱: みんなで箱の左のかげに入って押す。かべの前まで押したら、箱に乗って上がる
+        const box = w.boxes.find((b) => near(b.x0, o + 2));
+        // 並ぶ間に箱が少し動くことがあるので、行き先は箱の今の位置に合わせなおす
+        bot.untilTick(() => all.every((x) => P(x).x + PW <= box.x + 0.15 && box.x - (P(x).x + PW) < 0.25 && P(x).ground), T, 'windBox line up',
+          () => bot.setAll({ go: box.x - PW - 0.02, tol: 0.05, hop: false }));
+        bot.setAll({ dir: 1, hop: false });
+        bot.until(() => box.x >= o + 12 - 0.02, T, 'windBox push');
+        bot.idle(); bot.run(10);
+        goAll(end, all, 'windBox climb');
+        return;
+      }
+      case 'sensor': {
+        // 光のセンサー: C がブロックを頭の上に持って光の下に立ち、ほかの人が下を通る。C は、さいごに歩いて通る
+        const blk = w.boxes.find((b) => b.carry && near(b.x0, o + 1.5));
+        const beams = w.beams.filter((bm) => bm.x > o && bm.x < next);
+        const C = freeSeat(w);
+        if (!C) throw new Stuck('sensor: 手のあいている人がいない');
+        const rest = all.filter((x) => x !== C);
+        bot.setAll({ go: o + 0.2, tol: 0.2, hop: false });
+        bot.until(() => all.every((x) => P(x).x < o + 0.6 && P(x).ground), T, 'sensor gather');
+        bot.set(C, { go: blk.x - PW - 0.25, tol: 0.08, hop: false });
+        bot.until(() => near(P(C).x, blk.x - PW - 0.25, 0.12) && P(C).ground, T, 'sensor to block');
+        bot.set(C, { act: true }); bot.run(3);
+        bot.until(() => blk.holder === C, 30, 'sensor pick');
+        let waitX = o + 3.2;
+        bot.setAll({ go: waitX, tol: 0.2, hop: false }, rest);
+        for (const bm of beams) {
+          bot.set(C, { go: bm.x - PW / 2, tol: 0.05, hop: false });
+          bot.until(() => near(P(C).x, bm.x - PW / 2, 0.08) && E.beamEnd(w, bm, w.players) < 9, T, 'sensor cover ' + (bm.x - o));
+          bot.until(() => rest.every((x) => P(x).x <= bm.x - PW - 0.1 && P(x).ground), T, 'sensor wait ' + (bm.x - o));
+          waitX = bm.x + 1.1;
+          bot.setAll({ go: waitX, tol: 0.2, hop: false }, rest);
+          bot.until(() => rest.every((x) => P(x).x > bm.x + 0.3 && P(x).ground), T, 'sensor pass ' + (bm.x - o));
+        }
+        goAll(end, all, 'sensor after');
+        // ブロックは、来たほうへ置いていく（次のしかけで両手を使えるように。進む先には置かない）
+        bot.set(C, { dir: -1, hop: false }); bot.run(1); bot.set(C, {}); bot.run(2);
+        bot.set(C, { act: true }); bot.run(3);
+        bot.until(() => !blk.holder, 60, 'sensor put');
+        return;
+      }
+      case 'tamaire': {
+        // 玉入れ: 1こ入れて（下の人が頭の上の人へわたし、頭の上から投げる）、時間になるまで待つ
+        const hoop = w.hoops.find((h) => h.count);
+        // みんなでボールの所を通る（ふれた人がボールを持つ。ボールは人数の半分なので、手のあいた人が残る）
+        bot.setAll({ go: hoop.x + 1.5, tol: 0.4, hop: false });
+        bot.until(() => all.every((x) => P(x).x > hoop.x + 0.8 && P(x).ground), T, 'tamaire walk');
+        const B = holderOf(w, 'ball');
+        if (!B || w.tama.state !== 1) throw new Stuck('tamaire: はじまらない');
+        const Tn = freeSeat(w, [B]);
+        if (!Tn) throw new Stuck('tamaire: 手のあいている人がいない');
+        const xB = hoop.x - 2.8;
+        bot.set(B, { go: xB, tol: 0.04, hop: false });
+        bot.until(() => near(P(B).x, xB, 0.06), T, 'tamaire B');
+        stackOn(Tn, B, 'tamaire T');
+        bot.set(B, { dir: 1, hop: false }); bot.run(1); bot.set(B, { go: xB, tol: 0.04, hop: false }); bot.run(10);
+        bot.set(B, { act: true }); bot.run(3);
+        bot.until(() => holderOf(w, 'ball') === Tn, 30, 'tamaire pass up');
+        bot.set(Tn, { dir: 1, hop: false }); bot.run(1); bot.set(Tn, {}); bot.run(3);
+        bot.set(Tn, { act: true });
+        bot.until(() => w.tama.count === 1, 120, 'tamaire score');
+        if (holderOf(w, 'ball') === Tn) throw new Stuck('tamaire: 入ったボールがもどらない');
+        bot.idle();
+        bot.until(() => w.clear, 60 * 70, 'tamaire time up');
+        if (w.tama.count < 1) throw new Stuck('tamaire: 数が消えた');
         return;
       }
       case 'door': {
