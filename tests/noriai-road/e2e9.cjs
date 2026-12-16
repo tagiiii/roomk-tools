@@ -65,20 +65,22 @@ async function walk(c, key, ms) {
     await L.shot(guest, '91-wind-alone');
     // 重なると、とばされない。下の人が歩くと、いっしょに進む
     await put(guest, 2, z.x0 - 2.5, 10 - 0.9 - 3);
-    await put(host, 1, z.x0 + 3, 10 - 0.9);
-    await sleep(300);
-    await put(guest, 2, z.x0 + 3, 10 - 0.9 - 0.9 - 0.3);
+    await put(host, 1, z.x0 + 6, 10 - 0.9);
+    await put(guest, 2, z.x0 + 6, 10 - 0.9 - 0.9 - 1.2);
     await until(async () => (await posOf(guest, 2)).ground === 's1', 4000);
     check('参加者がホストの頭に乗る', (await posOf(guest, 2)).ground === 's1', await posOf(guest, 2));
     await until(async () => { const a = await posOf(host, 2); const b = await posOf(host, 1); return Math.abs(a.x - b.x) < 0.3 && a.y < b.y - 0.5; }, 4000);
-    await sleep(800);
+    // 乗るまでの間は下の人がひとりなので少し流される。重なってからの位置とくらべる
+    await sleep(400);
+    const h3a = await posOf(host, 1); const g3a = await posOf(guest, 2);
+    await sleep(1000);
     const h3 = await posOf(host, 1); const g3 = await posOf(guest, 2);
-    check('重なっていれば、止まっていても流されない（下の人）', Math.abs(h3.x - (z.x0 + 3)) < 0.15, h3);
-    check('重なっていれば、止まっていても流されない（上の人）', Math.abs(g3.x - (z.x0 + 3)) < 0.4, g3);
+    check('重なっていれば、止まっていても流されない（下の人）', Math.abs(h3.x - h3a.x) < 0.05 && (await st(host, (s, E) => { const q = E.windOn(s.world, s.world.players[0], s.world); return q && q.f === 1 && q.shelter ? 1 : 0; })) === 1, [h3a, h3]);
+    check('重なっていれば、止まっていても流されない（上の人）', Math.abs(g3.x - g3a.x) < 0.05 && g3.ground === 's1', [g3a, g3]);
     await walk(host, 'ArrowRight', 1500);
     await sleep(500);
     const h4 = await posOf(host, 1); const g4 = await posOf(guest, 2);
-    check('下の人が歩くと、風の中を進める', h4.x > z.x0 + 6, h4);
+    check('下の人が歩くと、風の中を進める', h4.x > h3.x + 2.5, [h3, h4]);
     check('上の人も乗ったまま進む（参加者の画面）', g4.ground === 's1' && Math.abs(g4.x - h4.x) < 0.8, [g4, h4]);
     await L.shot(host, '92-wind-stack-host');
     await L.shot(guest, '92-wind-stack-guest');
