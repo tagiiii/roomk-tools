@@ -517,7 +517,7 @@
   // well（あけておく列。'ren' は 0 = 左の4列・それ以外 = 右の4列）・depth（何こ先まで読むか）・pending（来るじゃまの数）。
   // { hold: とっておくを使うか, path: 動かし方（'rotr'・'rotl'・'L'・'R'・'sd' = 下まで落とす・'drop' = 置く）, rot・x（落とすだけの置き方のとき）} を返す。置けなければ null
   function cpuPlan(g, opts) {
-    const o = Object.assign({ hold: false, miss: 0, spread: 1, rand: Math.random, style: 'flat', well: W - 1, depth: 0, pending: 0 }, opts);
+    const o = Object.assign({ hold: false, miss: 0, spread: 1, rand: Math.random, style: 'flat', well: W - 1, depth: 0, pending: 0, prev: null }, opts);
     if (!g.piece || g.over) return null;
     if (o.style !== 'flat' && CPU_STYLES.includes(o.style)) return planStyle(g, o);
     let list = placementsOf(g, g.piece.kind, g.piece).map((c) => Object.assign(c, { hold: false }));
@@ -544,7 +544,7 @@
      ・ren: 4列をあけて、その底に種の3マスだけ入れ、残りの6列を高く積む。あけた4列に置くたびに1段消えて、また3マスにもどるので、れんぞくで消せる
      盤が高い（来るじゃまも足して）ときは、どの打ち方でも平らに積んで消すほうへ切りかえる。
      落としたあとに回す・ずらす置き方（回し入れ・すべりこみ）も探す */
-  const CPU_STYLES = ['flat', 'four', 'tspin', 'ren'];
+  const CPU_STYLES = ['flat', 'four', 'tspin', 'ren', 'auto'];
   const N = HB + H;
   const FULL = (1 << W) - 1;
   const ROT = {};
@@ -810,16 +810,20 @@
   const REN_SEED = 3;    // れんぞくの種（あけた4列に入れておくマスの数）
   const CPU_BEAM = 8;    // 先を読むとき、残す数
 
-  function planStyle(g, o) {
+  function planStyle(g, o0) {
+    let o = o0;
     const rows = bitRows(g);
     fillQueue(g);
     const q = g.queue.map((s) => s.kind);
     const f0 = featB(rows, 0);
     const maxH = N - f0.top;
+    // おまかせ（'auto'）は、いまの盤から打ち方と、あける列を決める
+    const auto = o.style === 'auto' ? autoPick(rows, g, o, f0) : null;
+    if (auto) o = Object.assign({}, o, { style: auto.style, well: auto.well });
     // 打ち方ごとの見方。盤が高いときは 'safe'（平らに積んで消す）
-    const ctx = { mode: o.style, virt: 0, well: 0, off: 0 };
+    const ctx = { mode: o.style, virt: 0, well: 0, off: 0, cancel: auto ? o.pending : 0 };
     if (o.style === 'ren') {
-      ctx.off = o.well === 0 ? 0 : W - 4;
+      ctx.off = auto ? auto.well : o.well === 0 ? 0 : W - 4;
       ctx.virt = 15 << ctx.off;
       const info = renInfo(rows, ctx.virt);
       ctx.mode = info.stack >= REN_START || (g.combo >= 0 && info.stack >= 1) ? 'combo' : 'build';
@@ -829,6 +833,7 @@
       ctx.virt = 1 << ctx.well;
       if (maxH + o.pending >= 13) ctx.mode = 'safe';
     }
+    if (auto && auto.style === 'safe') ctx.mode = 'safe';
     if (ctx.mode === 'safe') ctx.virt = 0;
 
     const board = (r) => {
@@ -850,10 +855,12 @@
       if (f.top < HB) s -= 1000; // 見えない段にはみ出す
       if (ctx.mode === 'four' || ctx.mode === 'tspin') {
         // あけた列に入ってしまったマス（下にあきがあるもの）
-        const bit = ctx.virt;
-        let low = -1;
-        for (let i = N - 1; i >= f.top; i--) if (!(rr[i] & bit)) { low = i; break; }
-        for (let i = f.top; i < low; i++) if (rr[i] & bit) s -= 40;
+        for (let bit = 1; bit <= ctx.virt; bit <<= 1) {
+          if (!(ctx.virt & bit)) continue;
+          let low = -1;
+          for (let i = N - 1; i >= f.top; i--) if (!(rr[i] & bit)) { low = i; break; }
+          for (let i = f.top; i < low; i++) if (rr[i] & bit) s -= 40;
+        }
       } else if (ctx.mode === 'build' || ctx.mode === 'combo') {
         // 種（あけた4列の底の3マス）。3マスより多い・少ない形と、つぎのブロックで続けにくい形は、ひかえる
         const info = renInfo(rr, ctx.virt);
@@ -874,7 +881,8 @@
     };
     const action = (pl, res, before) => {
       let s = CPU_WEIGHT.height * res.landing;
-      if (ctx.mode === 'safe') return s + CPU_WEIGHT.lines * res.lines + 2 * res.attack;
+      // 来るじゃまを、送るぶんで打ち消す（おまかせのとき）
+      if (ctx.mode === 'safe') return s + CPU_WEIGHT.lines * res.lines + 2 * res.attack + 3 * Math.min(res.attack, ctx.cancel);
       s += 8 * res.attack;
       if (ctx.mode === 'four' || ctx.mode === 'tspin') {
         if (res.lines && res.lines < 4 && !pl.spin) s -= 12 * res.lines; // 4段・回し入れのほかの消し方は、ひかえる
@@ -945,7 +953,62 @@
       const n = Math.min(ranked.length, Math.max(2, o.spread));
       pick = ranked[1 + Math.floor(o.rand() * (n - 1))];
     }
-    return { hold: pick.hold, rot: pick.pl.rot, x: pick.pl.x, path: pick.pl.path, score: pick.val, mode: ctx.mode };
+    const plan = { hold: pick.hold, rot: pick.pl.rot, x: pick.pl.x, path: pick.pl.path, score: pick.val, mode: ctx.mode };
+    // おまかせ: 選んだ打ち方・あける列・打ち方ごとの点（つぎに置くとき prev で渡すと、同じ打ち方を続けやすくする）
+    if (auto) Object.assign(plan, { style: auto.style, well: auto.well, eval: auto.eval });
+    return plan;
+  }
+
+  /* ── おまかせ（'auto'）: 盤のようすを数にして、打ち方を選ぶ（2026-12-16 フィードバック
+     「でたらめに戦法を選ぶのではなく、その盤面での組みやすさ・大事さを数にして決めてほしい」）──
+     置くたびに、打ち方ごとの点（組みやすさと、決まったときの大きさ）を出し、いちばん高いものにする。
+     ・tspin: T の回し入れの形（ひさしまであれば 100・まだなら 70。ほかのあき1つにつき −6）。形はまだでも、
+       両どなりより低い1列のくぼみ（穴）があれば 56（屋根をつけて回し入れをねらう）。選んだ列は、あけたまま続ける
+     ・ren: 左はし・まん中・右はしの4列に、種の形の3マスだけが入っている（50＋積めた段×4。消しているさいちゅうは 95。残りの列の穴1つにつき −8）
+     ・four: はしの1列をあけて積む、いつもの打ち方（40＋そろっている段×3）
+     ・safe: 盤の高さ＋来るじゃま（9段をこえた1段につき 12。16段からは、いつも）。消すこと・来るじゃまを打ち消すことを先にする
+     前に選んだ打ち方（prev）には AUTO_KEEP を足して、1手ごとに変わらないようにする */
+  // c 列で、うまっているマスの数（穴がなければ、高さと同じ）
+  const featCol = (rows, c) => { let n = 0; for (let i = 0; i < N; i++) if ((rows[i] >> c) & 1) n++; return n; };
+  const AUTO_KEEP = 12;
+  function autoPick(rows, g, o, f0) {
+    const danger = N - f0.top + o.pending;
+    const keep = (style, well) => !!o.prev && o.prev.style === style && o.prev.well === well;
+    const cands = [];
+    // 4段ねらい
+    for (const c of [0, W - 1]) {
+      let ready = 0;
+      for (let i = f0.top; i < N; i++) if ((rows[i] | (1 << c)) === FULL && !((rows[i] >> c) & 1)) ready++;
+      cands.push({ style: 'four', well: c, score: 40 + 3 * Math.min(4, ready) - (f0.h[c] ? 10 : 0) });
+    }
+    // T の回し入れ。形ができていれば高い。まだでも、両どなりより低い1列のくぼみ（穴）があれば、屋根をつけて回し入れをねらう。
+    // 選んだら、その列をあけたまま続ける（4段もその列でねらう）
+    for (let c = 1; c < W - 1; c++) {
+      const t = tSlot(rows, f0.h, c);
+      if (t && t.miss <= 2) { cands.push({ style: 'tspin', well: c, score: (t.stage === 2 ? 100 : 70) - 6 * t.miss }); continue; }
+      const lo = Math.min(f0.h[c - 1], f0.h[c + 1]), gap = Math.abs(f0.h[c - 1] - f0.h[c + 1]);
+      const kept = keep('tspin', c);
+      if (f0.h[c] !== featCol(rows, c)) continue; // 列の中に穴がある
+      if (kept ? lo >= f0.h[c] && gap <= 3 : lo > f0.h[c] && gap <= 1) cands.push({ style: 'tspin', well: c, score: 56 - 5 * gap });
+    }
+    // れんぞく
+    for (const off of [0, 3, W - 4]) {
+      const virt = 15 << off;
+      const info = renInfo(rows, virt);
+      if (info.res !== REN_SEED || !renValues().has(renShape(rows, off, info.floor))) continue;
+      const going = g.combo >= 0 && info.stack >= 1;
+      // 残りの6列に穴があると積みにくい
+      const holes = featB(rows.map((r, i) => (i < info.floor ? r | virt : FULL)), 0).holes;
+      cands.push({ style: 'ren', well: off, score: (going ? 95 : Math.min(90, 50 + 4 * info.stack)) - 8 * holes });
+    }
+    // 高いときは、消す・打ち消す
+    cands.push({ style: 'safe', well: 0, score: danger >= 16 ? 1000 : 12 * (danger - 9) });
+    cands.forEach((c) => { if (keep(c.style, c.well)) c.score += AUTO_KEEP; });
+    cands.sort((a, b) => b.score - a.score);
+    const best = cands[0];
+    const ev = { danger };
+    cands.forEach((c) => { if (!(c.style in ev)) ev[c.style] = c.score; });
+    return { style: best.style, well: best.well, eval: ev };
   }
 
   return {

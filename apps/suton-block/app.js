@@ -440,8 +440,8 @@ const CPU_STYLES = {
   four: { label: '4段ねらい', wells: [0, 9] },
   tspin: { label: '回し入れ', wells: [2, 3, 6, 7] },
   ren: { label: 'れんぞく', wells: [0, 9] },
+  auto: { label: 'おまかせ', wells: [0] }, // 置くたびに、盤のようすから打ち方と、あける列を決める（engine の autoPick）
 };
-const CPU_STYLE_ANY = ['four', 'tspin', 'ren']; // 「おまかせ」で選ぶもの
 const CPU_TECH_MS = 1400; // CPU の盤の下に、大技・れんぞくの一言を出しておく時間
 const CPU_NAME = 'CPU'; // ほかの人の盤の欄で、じゃまが飛んでいく先の名前（data-name）
 const CPU_COUNTDOWN_MS = 3000;
@@ -3110,12 +3110,12 @@ function startSolo() {
     // CPUと対戦: 同じ種で同じ順番にブロックが出る。ルームの「対戦」と同じく、いっぱいでここまで・時間なし
     const seed = Math.floor(Math.random() * 2 ** 31);
     const key = document.querySelector('input[name="soloCpu"]:checked').value;
-    // 打ち方: 「おまかせ」は、型を使う3つからそのつど選ぶ。あけておく列も、はじめに決める
+    // 打ち方: 「おまかせ」（auto）は、置くたびに盤のようすから選ぶ。ほかは、あけておく列を、はじめに決める
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
     const chosen = document.querySelector('input[name="soloCpuStyle"]:checked').value;
-    const style = chosen === 'any' ? pick(CPU_STYLE_ANY) : CPU_STYLES[chosen] ? chosen : 'flat';
+    const style = chosen === 'any' ? 'auto' : CPU_STYLES[chosen] && chosen !== 'auto' ? chosen : 'flat';
     state.cpu = { lv: CPU_LEVELS[key] || CPU_LEVELS.weak, style, well: style === 'flat' ? 0 : pick(CPU_STYLES[style].wells),
-      g: E.createGame({ seed, onFull: 'end' }), pending: 0, sent: 0, over: false, plan: null, el: null };
+      g: E.createGame({ seed, onFull: 'end' }), pending: 0, sent: 0, over: false, plan: null, prev: null, el: null };
     startRun({ seed, speed: s.speed, onFull: 'end', battle: true, jama: true, startAt: Date.now() + CPU_COUNTDOWN_MS });
     return;
   }
@@ -3145,7 +3145,7 @@ const CPU_STYLE_NOTES = {
   four: 'はしの1列をあけて積み、たて長のブロックで4段いっしょに消す。平積みより多くじゃまが来る。',
   tspin: 'T のブロックを回し入れて消す。4段もねらう。平積みより多くじゃまが来る。',
   ren: '4列をあけて、そこに3マスだけ入れてから高く積み、つづけて何回も消す。平積みより多くじゃまが来る。',
-  any: '4段ねらい・回し入れ・れんぞくのどれかを、そのつど選ぶ。',
+  any: '盤のようすを見て、4段ねらい・回し入れ・れんぞくから、置くたびに選ぶ。高く積まれたら、消すほうを先にする。',
 };
 function syncCpuStyle() {
   $('soloCpuStyleNote').textContent = CPU_STYLE_NOTES[document.querySelector('input[name="soloCpuStyle"]:checked').value] || '';
@@ -3172,8 +3172,9 @@ function cpuTick(now) {
   if (c.over || g.over) return;
   if (!c.plan) {
     const flat = c.style === 'flat';
-    c.plan = E.cpuPlan(g, { hold: flat ? c.lv.hold : true, miss: c.lv.miss, spread: c.lv.spread, style: c.style, well: c.well, depth: c.lv.depth, pending: c.pending })
+    c.plan = E.cpuPlan(g, { hold: flat ? c.lv.hold : true, miss: c.lv.miss, spread: c.lv.spread, style: c.style, well: c.well, depth: c.lv.depth, pending: c.pending, prev: c.prev })
       || { hold: false, path: ['drop'] };
+    c.prev = c.plan.style ? { style: c.plan.style, well: c.plan.well } : null; // おまかせ: 前に選んだ打ち方を続けやすくする
     // 動かし方（とっておく → 回す・ずらす・下まで落とす）。さいごの「置く」は dropAt で
     c.steps = (c.plan.hold ? ['hold'] : []).concat(c.plan.path.filter((a) => a !== 'drop'));
     c.ready = !c.steps.length;
