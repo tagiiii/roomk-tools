@@ -543,6 +543,7 @@
      ・tspin: あけた列の上に T の回し入れの形（両どなりが1段低い＋片側にひさし）をつくり、T を回し入れて2段消す。4段もねらう
      ・ren: 4列をあけて、その底に種の3マスだけ入れ、残りの6列を高く積む。あけた4列に置くたびに1段消えて、また3マスにもどるので、れんぞくで消せる
      盤が高い（来るじゃまも足して）ときは、どの打ち方でも平らに積んで消すほうへ切りかえる。
+     回し入れ・おまかせは、その手前（10〜14段）で、掘りながら回し入れもねらう（'dig'）。
      落としたあとに回す・ずらす置き方（回し入れ・すべりこみ）も探す */
   const CPU_STYLES = ['flat', 'four', 'tspin', 'ren', 'auto'];
   const N = HB + H;
@@ -808,6 +809,9 @@
 
   const REN_START = 10;  // れんぞくをはじめる、積んだ段の数
   const REN_SEED = 3;    // れんぞくの種（あけた4列に入れておくマスの数）
+  const DIG_FROM = 10;   // この高さ（来るじゃまも足して）から、掘りながら回し入れもねらう
+  const DIG_UNTIL = 15;  // この高さ（来るじゃまも足して）までは、掘りながら回し入れもねらう。ここからは、消すだけ
+  const DIG_SLOT = 24;   // 掘りながらのとき、回し入れの形（2段ぴったり消せるもの）ができた盤に足す点
   const CPU_BEAM = 8;    // 先を読むとき、残す数
 
   function planStyle(g, o0) {
@@ -834,7 +838,10 @@
       if (maxH + o.pending >= 13) ctx.mode = 'safe';
     }
     if (auto && auto.style === 'safe') ctx.mode = 'safe';
-    if (ctx.mode === 'safe') ctx.virt = 0;
+    // 回し入れ・おまかせは、高いけれど、まだいっぱいまで間があるとき、掘りながら回し入れもねらう
+    const mix = o0.style === 'tspin' || o0.style === 'auto';
+    if (mix && ctx.mode !== 'combo' && ctx.mode !== 'build' && maxH + o.pending >= DIG_FROM && maxH + o.pending < DIG_UNTIL) ctx.mode = 'dig';
+    if (ctx.mode === 'safe' || ctx.mode === 'dig') ctx.virt = 0;
 
     const board = (r) => {
       let rr = r, s = 0;
@@ -848,6 +855,22 @@
           rr[t.iyb] |= 1 << ctx.well;
           if (t.miss === 0) { rr.splice(t.iy, 2); rr.unshift(0, 0); }
           s += t.stage === 2 ? (t.miss ? 16 : 30) : (t.miss ? 4 : 9);
+        }
+      } else if (ctx.mode === 'dig') {
+        // 掘りながらの回し入れ: どの列でもよい。じゃまのあき（下穴）の上にひさしをかけて、わざとふさぐ形も、
+        // T を回し入れて2段消せば、ふさいだマスごと消えて、あきがまた開く。そのときだけ「回し入れたあとの盤」で見る。
+        // 消しきれない（その2段にほかのあきがある）ふさぎ方は、そのままの盤で見るので、穴として悪く数える
+        const f = featB(r, 0);
+        let t = null, tc = 0;
+        for (let c = 1; c < W - 1; c++) {
+          const u = tSlot(r, f.h, c);
+          if (u && u.stage === 2 && u.miss === 0 && (!t || u.iy > t.iy)) { t = u; tc = c; }
+        }
+        if (t) {
+          rr = r.slice();
+          rr.splice(t.iy, 2);
+          rr.unshift(0, 0);
+          s += DIG_SLOT;
         }
       }
       const f = featB(rr, ctx.virt);
@@ -883,6 +906,8 @@
       let s = CPU_WEIGHT.height * res.landing;
       // 来るじゃまを、送るぶんで打ち消す（おまかせのとき）
       if (ctx.mode === 'safe') return s + CPU_WEIGHT.lines * res.lines + 2 * res.attack + 3 * Math.min(res.attack, ctx.cancel);
+      // 掘りながら: 消すのがいちばん。回し入れで消せば、送るじゃまのぶんも足す
+      if (ctx.mode === 'dig') return s + CPU_WEIGHT.lines * res.lines + (pl.spin ? 6 : 2) * res.attack + 3 * Math.min(res.attack, o.pending);
       s += 8 * res.attack;
       if (ctx.mode === 'four' || ctx.mode === 'tspin') {
         if (res.lines && res.lines < 4 && !pl.spin) s -= 12 * res.lines; // 4段・回し入れのほかの消し方は、ひかえる
@@ -929,7 +954,7 @@
     }
     level.forEach((n) => { n.root.val = n.val; });
     const roots = level.map((n) => n.root);
-    const deepT = ctx.mode === 'tspin';
+    const deepT = ctx.mode === 'tspin' || ctx.mode === 'dig';
     for (let d = 0; d < o.depth; d++) {
       level.sort((a, b) => b.val - a.val);
       const next = [];
