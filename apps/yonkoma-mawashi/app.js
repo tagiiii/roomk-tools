@@ -619,6 +619,13 @@ function komaNode(step, panel, kind, by) {
   return k;
 }
 
+// コピーする文（チャットにはる用）。文だけで、絵と書いた人の名前は入れない。
+const COPY_HEAD = '【4コマまわし】';
+const storyText = (story) => arr(story).slice(0, KOMA).map((panel, k) => `${STEPS[k].mark}：${typeof panel?.t === 'string' ? panel.t : ''}`).join('\n');
+const bookText = (book) => [`${COPY_HEAD}きょうできた4コマ`].concat(book.map((story, i) => `${i + 1}本目\n${storyText(story)}`)).join('\n\n');
+const copyOut = (text, button, ok) => RoomkRTDB.copyText(text, button, ok, 'コピーできませんでした。もう一度ためしてね');
+const copySrc = { story: null, book: [] };
+
 // ══════════════════════════════════════════════
 // 書く（参加する人・遊ぶホスト）
 // ══════════════════════════════════════════════
@@ -895,6 +902,9 @@ function renderShow(room) {
       box.appendChild(node);
     }
   }
+  // ぜんぶめくった4コマは、だれの画面からでも文をコピーできる（とばした4コマは出さない）
+  copySrc.story = !hidden && shown >= KOMA && story.length === KOMA ? story : null;
+  $('sCopyRow').hidden = !copySrc.story;
   $('sHost').hidden = !host;
   $('btnKoma').hidden = done;
   $('btnNextStory').hidden = !done || last;
@@ -912,9 +922,18 @@ function renderResult(room) {
   const book = arr(room.book);
   const ol = $('endBook');
   ol.textContent = '';
+  copySrc.book = book;
+  $('endCopyRow').hidden = book.length === 0;
   book.forEach((story, i) => {
     const li = el('li', 'ym-book__item');
-    li.appendChild(el('p', 'ym-book__no', `${i + 1}本目`));
+    const head = el('div', 'ym-book__head');
+    const btn = el('button', 'btn btn-ghost ym-btn-sub');
+    btn.type = 'button';
+    btn.dataset.copy = String(i);
+    btn.setAttribute('aria-label', `${i + 1}本目をコピー`);
+    btn.append(icon('content_copy'), el('span', null, 'コピー'));
+    head.append(el('p', 'ym-book__no', `${i + 1}本目`), btn);
+    li.appendChild(head);
     arr(story).forEach((panel, k) => { if (k < KOMA) li.appendChild(komaNode(k, panel, '')); });
     ol.appendChild(li);
   });
@@ -950,6 +969,17 @@ $('btnKoma').addEventListener('click', nextKoma);
 $('btnNextStory').addEventListener('click', nextStory);
 $('btnHide').addEventListener('click', hideStory);
 $('btnNames').addEventListener('click', showNames);
+$('btnCopyStory').addEventListener('click', (event) => {
+  if (copySrc.story) copyOut(`${COPY_HEAD}\n${storyText(copySrc.story)}`, event.currentTarget, '4コマをコピーしました');
+});
+$('btnCopyAll').addEventListener('click', (event) => {
+  if (copySrc.book.length) copyOut(bookText(copySrc.book), event.currentTarget, `4コマを${copySrc.book.length}本コピーしました`);
+});
+$('endBook').addEventListener('click', (event) => {
+  const btn = event.target.closest('button[data-copy]');
+  const story = btn && copySrc.book[Number(btn.dataset.copy)];
+  if (story) copyOut(`${COPY_HEAD}\n${storyText(story)}`, btn, '4コマをコピーしました');
+});
 $('btnRound').addEventListener('click', nextRound);
 $('btnEnd').addEventListener('click', endGame);
 $('btnAgain').addEventListener('click', backToLobby);

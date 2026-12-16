@@ -185,6 +185,7 @@ async function writeKoma(c, text, pic) {
   check('show: guest has no host box', !(await L.visible(yu, '#sHost')) && (await L.text(yu, '#sWait')).includes('めくる'));
   check('show: round label', (await L.text(yu, '#sRound')) === '1本目（3本のうち）');
   check('names: no button while turning', !(await L.visible(host, '#btnNames')));
+  check('copy: no button while turning', !(await L.visible(yu, '#btnCopyStory')) && !(await L.visible(host, '#btnCopyStory')));
   await host.page.click('#btnKoma');
   await yu.page.waitForFunction(() => document.querySelectorAll('#sKomas .ym-koma--blank').length === 2);
   await host.page.click('#btnKoma');
@@ -196,6 +197,16 @@ async function writeKoma(c, text, pic) {
   await L.shot(host, '07-show-host');
   await L.shot(mio, '08-show-375');
   check('show 375: no overflow', (await L.overflow(mio)) <= 0);
+
+  // この4コマをコピー: ぜんぶめくったあと、だれの画面からでも文をコピーできる
+  const clip = async (c) => { await c.page.bringToFront(); return c.page.evaluate(() => navigator.clipboard.readText()); };
+  const copy0 = '【4コマまわし】\n' + ['起', '承', '転', '結'].map((m, k) => `${m}：${s0[k]}`).join('\n');
+  check('copy: button after 4 komas (host and guests)', (await L.visible(host, '#btnCopyStory')) && (await L.visible(yu, '#btnCopyStory')) && (await L.visible(mio, '#btnCopyStory')));
+  const beforeCopy = JSON.stringify(await roomOf(code));
+  await yu.page.click('#btnCopyStory');
+  await L.waitToast(yu, '4コマをコピーしました');
+  check('copy: guest gets the story text', (await clip(yu)) === copy0, await clip(yu));
+  check('copy: nothing written to room', JSON.stringify(await roomOf(code)) === beforeCopy);
 
   // 書いた人を見る: 4コマぜんぶめくったあとにホストが押すと、コマごとに名前が出る
   check('names: button after 4 komas, nothing shown yet', (await L.visible(host, '#btnNames')) && (await count(yu, '#sKomas .ym-koma__by')) === 0 && !(await L.visible(yu, '#btnNames')));
@@ -210,6 +221,9 @@ async function writeKoma(c, text, pic) {
   check('names: text unchanged', (await yu.page.$$eval('#sKomas .ym-koma__text', (ns) => ns.map((n) => n.textContent))).join('|') === s0.join('|'));
   await host.page.waitForFunction(() => document.getElementById('btnNames').hidden);
   check('names: next story button stays', await L.visible(host, '#btnNextStory'));
+  await host.page.click('#btnCopyStory');
+  await L.waitToast(host, '4コマをコピーしました');
+  check('copy: no writer names even after names shown', (await clip(host)) === copy0, await clip(host));
   await L.shot(host, '08b-names-host');
   await L.shot(mio, '08c-names-375');
   check('names 375: no overflow', (await L.overflow(mio)) <= 0);
@@ -228,6 +242,7 @@ async function writeKoma(c, text, pic) {
   await L.waitVisible(yu, '#sHidden');
   check('hide: komas hidden', !(await L.visible(yu, '#sKomas')));
   check('names: no button on hidden story', !(await L.visible(host, '#btnNames')));
+  check('copy: no button on hidden story', !(await L.visible(host, '#btnCopyStory')) && !(await L.visible(yu, '#btnCopyStory')));
   await host.page.click('#btnNextStory');
   await L.waitText(yu, '#sRound', '3本目');
   check('show last: round only after reading', (await L.visible(host, '#btnEnd')) && !(await L.visible(host, '#btnRound')));
@@ -254,6 +269,17 @@ async function writeKoma(c, text, pic) {
   await L.waitVisible(yu, '#screen-result');
   check('result: no writer names', (await count(yu, '#endBook .ym-koma__by')) === 0);
   check('result: 6 stories (hidden one excluded)', (await count(yu, '#endBook .ym-book__item')) === 6 && (await count(yu, '#endBook .ym-koma')) === 24);
+  room = await roomOf(code);
+  const lines = (st) => arr(st).map((k, i) => `${['起', '承', '転', '結'][i]}：${k.t}`).join('\n');
+  check('copy: result has all + one per story', (await L.visible(yu, '#btnCopyAll')) && (await count(yu, '#endBook button[data-copy]')) === 6);
+  await yu.page.click('#endBook button[data-copy="2"]');
+  await L.waitToast(yu, '4コマをコピーしました');
+  check('copy: third story text', (await clip(yu)) === '【4コマまわし】\n' + lines(arr(room.book)[2]), await clip(yu));
+  await mio.page.click('#btnCopyAll');
+  await L.waitToast(mio, '4コマを6本コピーしました');
+  const allText = '【4コマまわし】きょうできた4コマ\n\n' + arr(room.book).map((st, i) => `${i + 1}本目\n${lines(st)}`).join('\n\n');
+  check('copy: all stories text', (await clip(mio)) === allText, await clip(mio));
+  check('copy: no names in copied text', !/が書いた|おまかせ$/m.test(await clip(mio)));
   check('result: guest waits', (await L.visible(yu, '#endWait')) && !(await L.visible(yu, '#btnAgain')));
   await L.shot(yu, '09-result');
   check('result 375: no overflow', (await L.overflow(mio)) <= 0);
