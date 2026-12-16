@@ -1,0 +1,11 @@
+{ "date": "2026-12-17",
+  "items": [
+    { "title": "火星探査機MMX、宇宙から火星をうつした", "text": "10月に種子島から打ち上げられた日本の火星衛星探査機MMXが、11月26日に宇宙から火星と木星を撮りました。火星まではまだ約1億7000万kmあり、赤っぽい点のように見えます。JAXAが16日に写真を公開しました。",
+      "ask": "火星に行けたら、何を見てみたい？", "source": "JAXA", "url": "https://www.jaxa.jp/press/2026/12/20261216-1_j.html", "on": "12月16日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Mars_Valles_Marineris_EDIT.jpg/960px-Mars_Valles_Marineris_EDIT.jpg", "credit": "Mars_Valles_Marineris.jpeg: NASA pict ほか", "license": "Public domain" } },
+    { "title": "沖縄で新種のヤスデ、名前は「ナングスク」", "text": "沖縄本島の北部で、新種のヤスデが見つかりました。名護市の名護城（なんぐすく）の近くにいたので「ナングスクフトケヤスデ」と名づけられたと、琉球大学が16日に伝えました。冬に出てくる1〜2cmほどのヤスデのなかまです。",
+      "ask": "新種を見つけたら、どんな名前にする？", "source": "琉球大学", "url": "https://www.u-ryukyu.ac.jp/news/99578/", "on": "12月16日" },
+    { "title": "サンシャイン水族館にサンタのダイバー", "text": "東京・池袋のサンシャイン水族館で、18日から1月4日まで「サンシャイン水族館の冬休み」が開かれます。25日までは、サンタの服を着たダイバーが大きな水槽で魚たちと泳ぐ日があります。年末年始は、来年のえとのひつじにちなんだ展示もあります。",
+      "ask": "水の中を泳げるなら、どの生きものと泳ぐ？", "source": "リセマム", "url": "https://resemom.jp/article/2026/11/27/88460.html", "on": "11月27日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Spheniscus_humboldti_-swimming_-aquarium-8a.jpg/960px-Spheniscus_humboldti_-swimming_-aquarium-8a.jpg", "credit": "su neko", "license": "CC BY 2.0" } }
+  ] }
