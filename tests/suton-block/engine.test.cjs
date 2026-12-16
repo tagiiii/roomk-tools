@@ -699,7 +699,7 @@ t('CPU: 平積みの置き方も、動かし方（path）の通りに置ける',
     playPath(g, E.cpuPlan(g, { hold: true }));
     assert.ok(!g.over);
   }
-  assert.deepStrictEqual(E.CPU_STYLES, ['flat', 'four', 'tspin', 'ren']);
+  assert.deepStrictEqual(E.CPU_STYLES, ['flat', 'four', 'tspin', 'ren', 'auto']);
 });
 t('CPU: 4段ねらいは、1列をあけて積み、4段いっしょに消す', () => {
   for (const well of [0, 9]) {
@@ -757,6 +757,77 @@ t('CPU: れんぞくは、4列をあけて、種の3マスだけ入れて積み�
     assert.ok(n >= 8, 'つづいた数 ' + n);
     const st = runStyle({ style: 'ren', well, depth: 2, hold: true }, 5, 300);
     assert.ok(st.combo >= 9, JSON.stringify(st));
+  }
+});
+// ── おまかせ（2026-12-16）: 盤のようすを数にして、打ち方を選ぶ ──
+t('CPU: おまかせは、盤のようすから打ち方と、あける列を選ぶ', () => {
+  const fresh = (fill) => { const g = E.createGame({ seed: 1, onFull: 'end' }); g.board = E.emptyBoard(); if (fill) fill(g.board); return g; };
+  const auto = (g, more) => E.cpuPlan(g, Object.assign({ style: 'auto', depth: 1, hold: true }, more));
+  // 何もない盤は、はしの1列をあける4段ねらい。打ち方ごとの点（eval）を返す
+  let plan = auto(fresh());
+  assert.ok(plan.style === 'four' && [0, 9].includes(plan.well) && plan.mode === 'four', JSON.stringify(plan));
+  assert.ok(plan.eval.four === 40 && plan.eval.danger === 0 && plan.eval.safe < 0 && !('tspin' in plan.eval) && !('ren' in plan.eval), JSON.stringify(plan.eval));
+  // 前に選んだ打ち方・列を続ける
+  assert.strictEqual(auto(fresh(), { prev: { style: 'four', well: 0 } }).well, 0);
+  assert.strictEqual(auto(fresh(), { prev: { style: 'four', well: 9 } }).well, 9);
+  // 両どなりより低い1列のくぼみ（穴）が1つ → その列で回し入れをねらう
+  plan = auto(fresh((b) => { for (let x = 0; x < E.W; x++) if (x !== 4) { b[E.H - 1][x] = 'jama'; b[E.H - 2][x] = 'jama'; } }));
+  assert.ok(plan.style === 'tspin' && plan.well === 4 && plan.eval.tspin === 56 && plan.mode === 'tspin', JSON.stringify(plan));
+  // T の回し入れの形（ひさしまで）ができている → 100点で回し入れ、T が来ていれば回し入れて2段消す
+  const slot = fresh((b) => {
+    for (let x = 0; x < E.W; x++) { if (x !== 6) b[E.H - 1][x] = 'jama'; if (x < 5 || x > 7) b[E.H - 2][x] = 'jama'; }
+    b[E.H - 3][7] = 'jama'; b[E.H - 3][8] = 'jama';
+  });
+  slot.piece = E.newPiece({ kind: 'T' }); slot.piece.y = -2;
+  E.move(slot, 0, 1); E.move(slot, 0, 1);
+  plan = auto(slot);
+  assert.ok(plan.style === 'tspin' && plan.well === 6 && plan.eval.tspin === 100, JSON.stringify(plan));
+  const res = playPath(slot, plan);
+  assert.ok(res.spin === 'spin' && res.lines === 2, JSON.stringify(res));
+  // はし・まん中の4列に、種の形の3マスだけ → れんぞく（その4列をあける）
+  plan = auto(fresh((b) => { b[E.H - 1][0] = b[E.H - 1][1] = b[E.H - 1][2] = 'jama'; }));
+  assert.ok(plan.style === 'ren' && plan.well === 0 && plan.eval.ren === 50 && plan.mode === 'build', JSON.stringify(plan));
+  plan = auto(fresh((b) => { b[E.H - 1][4] = b[E.H - 1][5] = b[E.H - 1][6] = 'jama'; }));
+  assert.ok(plan.style === 'ren' && plan.well === 3, JSON.stringify(plan));
+  plan = auto(fresh((b) => { b[E.H - 1][7] = b[E.H - 1][8] = b[E.H - 1][9] = 'jama'; }));
+  assert.ok(plan.style === 'ren' && plan.well === 6, JSON.stringify(plan));
+  // 種の形でない3マス（まん中があく）は、れんぞくにしない
+  plan = auto(fresh((b) => { b[E.H - 1][0] = b[E.H - 1][2] = 'jama'; b[E.H - 2][0] = 'jama'; }));
+  assert.notStrictEqual(plan.style, 'ren');
+  // 盤が高い・来るじゃまが多い → 消すほうを先に（点は、高さ＋来るじゃまで上がる）
+  const e10 = auto(fresh(), { pending: 10 }).eval, e14 = auto(fresh(), { pending: 14 }).eval;
+  assert.ok(e10.danger === 10 && e10.safe === 12 && e14.safe === 60, JSON.stringify([e10, e14]));
+  plan = auto(fresh(), { pending: 14 });
+  assert.ok(plan.style === 'safe' && plan.mode === 'safe', JSON.stringify(plan));
+  assert.strictEqual(auto(fresh(), { pending: 17 }).mode, 'safe');
+});
+t('CPU: おまかせで置きつづけると、4段・回し入れ・れんぞくがまざる（じゃまが来ても、動かし方の通りに置ける）', () => {
+  const tot = { four: 0, tsd: 0, combo: 0, styles: {} };
+  for (const seed of [3, 5, 7]) {
+    const g = E.createGame({ seed, onFull: 'end' });
+    let prev = null;
+    for (let i = 0; i < 300; i++) {
+      const plan = E.cpuPlan(g, { style: 'auto', depth: 2, hold: true, prev });
+      prev = plan;
+      tot.styles[plan.style] = (tot.styles[plan.style] || 0) + 1;
+      const res = playPath(g, plan);
+      assert.ok(!g.over, 'いっぱいになった: ' + seed + ' ' + i);
+      if (res.lines === 4) tot.four++;
+      if (res.spin === 'spin' && res.lines === 2) tot.tsd++;
+      tot.combo = Math.max(tot.combo, res.combo);
+    }
+  }
+  assert.ok(tot.four >= 8 && tot.tsd >= 8 && tot.combo >= 8, JSON.stringify(tot));
+  assert.ok(tot.styles.four >= 30 && tot.styles.tspin >= 100 && tot.styles.ren >= 100, JSON.stringify(tot));
+  for (const lv of [{ depth: 2 }, { depth: 1, miss: 0.3, spread: 3 }]) {
+    const g = E.createGame({ seed: 8, onFull: 'end' });
+    const rand = E.rng(8);
+    let prev = null;
+    for (let i = 0; i < 300 && !g.over; i++) {
+      prev = E.cpuPlan(g, Object.assign({ style: 'auto', hold: true, prev, rand }, lv));
+      const res = playPath(g, prev);
+      if (i % 10 === 9 && !res.lines && !g.over) E.addGarbage(g, 2, E.garbageGaps(2, rand));
+    }
   }
 });
 t('CPU: 盤が高い・来るじゃまが多いときは、どの打ち方も平らに積んで消すほうへ切りかえる', () => {

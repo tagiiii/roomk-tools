@@ -218,13 +218,19 @@ async function startCpu(P, level, style = 'flat') {
   await P.page.click('#btnResultTop');
   await waitScreen(P, 'top');
   await startCpu(P, 'strong', 'any');
-  await waitFor(async () => (await cpuPieces(P)) >= 1, 8000);
+  await waitFor(async () => !!(await P.page.evaluate(() => window.__cpuOpts && window.__cpuOpts.style === 'auto')), 8000);
   const ao = await P.page.evaluate(() => window.__cpuOpts);
-  check('S17 おまかせ: 型を使う3つのどれか', ao && ['four', 'tspin', 'ren'].includes(ao.style), ao);
+  const ap = await P.page.evaluate(() => window.__cpuPlan);
+  check('S17 おまかせ: cpuPlan に auto を渡し、選んだ打ち方と、打ち方ごとの点が返る', ao && ao.style === 'auto' && ao.prev === null
+    && ap && ['four', 'tspin', 'ren', 'safe'].includes(ap.style) && typeof ap.eval.four === 'number' && typeof ap.eval.danger === 'number', [ao, ap]);
+  check('S17b 2こ目からは、前に選んだ打ち方（prev）を渡す', await waitFor(async () => {
+    const o = await P.page.evaluate(() => window.__cpuOpts);
+    return !!o.prev && ['four', 'tspin', 'ren', 'safe'].includes(o.prev.style) && typeof o.prev.well === 'number';
+  }, 8000), await P.page.evaluate(() => window.__cpuOpts));
   check('S18 あそんでいる間の CPU の名前は強さだけ', (await text(P, '#others [data-name="CPU"] .sb-mini__name')) === 'CPU（つよい）');
   await P.page.click('#btnPlayEnd');
   await waitScreen(P, 'result');
-  check('S19 おまかせの結果に、選ばれた打ち方', /CPU（つよい・(4段ねらい|回し入れ|れんぞく)）/.test(await text(P, '#resultBody')), await text(P, '#resultBody'));
+  check('S19 おまかせの結果は「CPU（つよい・おまかせ）」', (await text(P, '#resultBody')).includes('CPU（つよい・おまかせ）が送ったじゃま'), await text(P, '#resultBody'));
 
   // ── ほかのあそびかたにもどすと、CPU の盤は出さない ──
   await P.page.click('#btnResultTop');
