@@ -8,7 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
-  <link rel="stylesheet" href="style.css?v=20261216a">
+  <link rel="stylesheet" href="style.css?v=20261216b">
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
@@ -24,6 +24,7 @@
       <!-- はじめの画面 -->
       <section class="tw-screen active" id="screen-top">
         <div class="app-entry">
+          <div class="app-hero"><img class="app-illust" src="../assets/illustrations/tenteko-tewake.webp" alt="" width="156" height="156" decoding="async" onerror="this.parentNode.remove()" /></div>
           <h1 class="app-title">てんてこてわけ</h1>
           <p class="app-catch">手分けして、つぎつぎ仕上げよう</p>
           <p class="app-entry__lead">ごはん・せんたく・おべんとう・そうじから1つ選んで、みんなで手分けして仕上げる協力ゲーム。足りない道具は、持っている人にたのもう。1回2〜5分。</p>
@@ -89,7 +90,7 @@
           <h2 class="tw-h2">きょうの設定</h2>
           <fieldset class="tw-field">
             <legend class="tw-h3">題材</legend>
-            <div id="themeOpts" class="tw-seg" role="radiogroup" aria-label="題材"></div>
+            <div id="themeOpts" class="tw-seg tw-seg--pics" role="radiogroup" aria-label="題材"></div>
             <p id="themeNote" class="tw-note"></p>
           </fieldset>
           <fieldset class="tw-field">
@@ -109,7 +110,7 @@
         </div>
         <div class="card" id="lobbyInfo">
           <h2 class="tw-h2">きょうの設定</h2>
-          <p id="lobbyRule" class="tw-rule"></p>
+          <div class="tw-ruleline"><span id="lobbyPic"></span><p id="lobbyRule" class="tw-rule"></p></div>
         </div>
       </section>
 
@@ -119,11 +120,13 @@
           <div class="tw-hud__theme"><span class="material-symbols-rounded" aria-hidden="true" id="hudIcon"></span><span id="hudTheme"></span></div>
           <div class="tw-hud__time" id="hudTime" role="timer" aria-label="のこり時間"></div>
           <div class="tw-hud__count"><span>できた</span><b id="hudCount">0</b><span id="hudUnit"></span></div>
+          <div class="tw-hud__bar" aria-hidden="true"><i id="hudBar"></i></div>
         </div>
-        <div class="tw-ready" id="playReady" hidden><p class="tw-ready__text" id="readyText"></p><p class="tw-ready__sub" id="readySub"></p></div>
+        <div class="tw-ready" id="playReady" hidden><span id="readyPic"></span><p class="tw-ready__text" id="readyText"></p><p class="tw-ready__sub" id="readySub"></p></div>
         <div class="tw-news" id="playNews" aria-live="polite" hidden>
+          <div class="tw-news__fx" id="newsFx" aria-hidden="true"></div>
           <span class="material-symbols-rounded" aria-hidden="true">done_all</span>
-          <div><p class="tw-news__title" id="newsTitle"></p><p class="tw-news__say" id="newsSay"></p></div>
+          <div class="tw-news__body"><p class="tw-news__title" id="newsTitle"></p><p class="tw-news__say" id="newsSay"></p><div class="tw-news__pics" id="newsPics" aria-hidden="true"></div></div>
         </div>
 
         <div id="station" hidden>
@@ -157,6 +160,7 @@
       <!-- おしまい -->
       <section class="tw-screen" id="screen-result">
         <div class="card tw-total">
+          <span id="resPic"></span>
           <p class="tw-total__label" id="resLabel"></p>
           <p class="tw-total__num"><b id="resNum">0</b><span id="resUnit"></span></p>
           <p class="tw-total__sub" id="resSub"></p>
@@ -182,9 +186,9 @@
     </main>
   </div>
   <div class="tw-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="tw-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
-  <script src="data.js?v=20261216a"></script>
-  <script src="engine.js?v=20261216a"></script>
-  <script type="module" src="app.js?v=20261216a"></script>
+  <script src="data.js?v=20261216b"></script>
+  <script src="engine.js?v=20261216b"></script>
+  <script type="module" src="app.js?v=20261216b"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/focus-keep.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>

@@ -34,6 +34,63 @@ const icon = (name, cls) => {
   s.setAttribute('aria-hidden', 'true');
   return s;
 };
+// 絵（apps/tenteko-tewake/art/{名前}.webp）。読めないときは、下のアイコンがそのまま出る
+const ART_V = '20261216b';
+const artLoaded = new Set();
+function pic(name, iconName, cls) {
+  const box = el('span', 'tw-pic' + (cls ? ' ' + cls : ''));
+  box.setAttribute('aria-hidden', 'true');
+  box.appendChild(icon(iconName, 'tw-pic__icon'));
+  if (!name) return box;
+  const img = document.createElement('img');
+  img.className = 'tw-pic__img';
+  img.alt = '';
+  img.decoding = 'async';
+  img.width = 240;
+  img.height = 240;
+  if (artLoaded.has(name)) box.classList.add('has-img');
+  img.addEventListener('load', () => { artLoaded.add(name); box.classList.add('has-img'); });
+  img.addEventListener('error', () => { artLoaded.delete(name); box.classList.remove('has-img'); img.remove(); });
+  img.src = `art/${name}.webp?v=${ART_V}`;
+  box.appendChild(img);
+  return box;
+}
+// 品の絵。まちがいのある仕上がりは、絵の色あいを変えて見せる（l: おそい・e: 早い・s: なしで進んだ・p: えらびまちがい）
+function dishPic(dish, code, cls) {
+  const box = pic(dish.id, dish.i, cls);
+  if (code != null && Engine.resultName(dish, String(code)).odd) {
+    const flaws = Engine.parseCode(String(code));
+    const kind = ['l', 'p', 's', 'e'].find((k) => flaws.some((f) => f[0] === k));
+    if (kind) box.classList.add('tw-pic--' + kind);
+  }
+  return box;
+}
+// 同じ入れ物の絵を、名前が変わったときだけ入れかえる
+function setPic(box, name, iconName, cls) {
+  if (box.dataset.name === name) return;
+  box.dataset.name = name;
+  box.textContent = '';
+  box.appendChild(pic(name, iconName, cls));
+}
+const REDUCED = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+// 動きをはじめからやり直す
+function replay(node, cls) {
+  node.classList.remove(cls);
+  void node.offsetWidth;
+  node.classList.add(cls);
+}
+// わたしたものが、ふわっと飛んでいく
+function flyIcon(from, name) {
+  if (REDUCED.matches || !from.animate) return;
+  const r = from.getBoundingClientRect();
+  const s = icon(name, 'tw-fly');
+  s.style.left = `${r.left + r.width / 2 - 22}px`;
+  s.style.top = `${r.top}px`;
+  document.body.appendChild(s);
+  const done = () => s.remove();
+  s.animate([{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(-96px) scale(1.5)', opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = done;
+  setTimeout(done, 1200);
+}
 const now = () => RoomkRTDB.now();
 // RTDB は 0,1,2… のキーを配列で返すことがある。どちらでも { 番号: 値 } にそろえる
 function mapOf(v) {
@@ -69,7 +126,7 @@ const state = {
   busy: false,
 };
 // 遊んでいるあいだの、この端末だけの状態（札の途中の手順はルームに書かない）
-const P = { game: null, slots: [], claiming: false, seenDone: -1, news: null, newsUntil: 0, ending: false, zukanGame: null, fresh: [] };
+const P = { game: null, slots: [], claiming: false, seenDone: -1, news: null, newsUntil: 0, ending: false, zukanGame: null, fresh: [], partSt: {} };
 function resetPlay(game) {
   P.game = game == null ? null : game;
   P.slots = Array.from({ length: SLOT_COUNT }, () => null);
@@ -78,6 +135,7 @@ function resetPlay(game) {
   P.news = null;
   P.newsUntil = 0;
   P.ending = false;
+  P.partSt = {};
   for (let i = 0; i < SLOT_COUNT; i += 1) { const box = $('slot' + i); if (box) { box.dataset.sig = ''; box.textContent = ''; } }
 }
 
@@ -682,6 +740,23 @@ function segButtons(box, entries, current, onPick) {
     box.appendChild(b);
   });
 }
+// 題材をえらぶボタン（絵つき）
+function themeButtons(box, current, onPick) {
+  const entries = DATA.themes.map((t) => [t.id, t.name, 'theme-' + t.id, t.icon]).concat([['omakase', 'おまかせ', null, 'shuffle']]);
+  const sig = JSON.stringify([entries.map((e) => e[0]), current]);
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.textContent = '';
+  entries.forEach(([value, label, art, ic]) => {
+    const b = el('button', 'tw-themebtn');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(value === current));
+    b.append(pic(art, ic, 'tw-themebtn__pic'), el('span', 'tw-themebtn__name', label));
+    b.addEventListener('click', () => onPick(value));
+    box.appendChild(b);
+  });
+}
 function actButton(i, kind, label, cls, arg) {
   const b = el('button', 'tw-act' + (cls ? ' ' + cls : ''), label);
   b.type = 'button';
@@ -718,10 +793,11 @@ function renderLobby(room) {
   $('lobbyWait').hidden = host;
   $('lobbyHost').hidden = !host;
   $('lobbyInfo').hidden = host;
+  if (s.theme === 'omakase') setPic($('lobbyPic'), '', 'shuffle', 'tw-rulepic'); else setPic($('lobbyPic'), 'theme-' + s.theme, themeById(s.theme).icon, 'tw-rulepic');
   $('lobbyRule').textContent = `題材: ${themeLabel(s.theme)}　時間: ${minutesOf(room)}分　ゲージの速さ: ${Engine.levelOf(s.level).name}`;
   if (!host) return;
   $('setHostPlays').checked = plays;
-  segButtons($('themeOpts'), DATA.themes.map((t) => [t.id, t.name]).concat([['omakase', 'おまかせ']]), s.theme, (v) => setSetting('theme', v));
+  themeButtons($('themeOpts'), s.theme, (v) => setSetting('theme', v));
   $('themeNote').textContent = s.theme === 'omakase' ? '4つの題材から、そのつど1つ選ばれるよ' : themeById(s.theme).lead;
   segButtons($('minOpts'), MINUTES.map((m) => [m, `${m}分`]), minutesOf(room), (v) => setSetting('minutes', v));
   segButtons($('levelOpts'), Object.entries(Engine.LEVELS).map(([k, v]) => [k, v.name]), levelKeyOf(s.level), (v) => setSetting('level', v));
@@ -741,6 +817,7 @@ function renderPlay(room) {
   $('hudIcon').textContent = theme.icon;
   $('hudTheme').textContent = theme.name;
   $('hudUnit').textContent = theme.unit;
+  setPic($('readyPic'), 'theme-' + theme.id, theme.icon, 'tw-ready__pic');
   $('station').hidden = !playing;
   $('playHost').hidden = state.role !== 'host';
   document.querySelector('.tw-wrap').classList.toggle('is-watch', !playing);
@@ -790,7 +867,7 @@ function drawAsks(room) {
     const b = el('button', 'btn btn-primary tw-ask__btn', 'わたす');
     b.type = 'button';
     b.dataset.key = key;
-    b.addEventListener('click', () => { b.disabled = true; giveAsk(key); });
+    b.addEventListener('click', () => { b.disabled = true; flyIcon(b, it.i); giveAsk(key); });
     li.append(text, b);
     ul.appendChild(li);
   });
@@ -821,12 +898,24 @@ function drawSlot(i) {
   const theme = themeOf(room);
   if (!slot) {
     box.classList.add('tw-slot--empty');
+    box.appendChild(icon(phase === 'over' ? 'flag' : 'receipt_long', 'tw-slot__emptyicon'));
     box.appendChild(el('p', 'tw-slot__empty', phase === 'ready' ? 'もうすぐ札が来るよ' : phase === 'over' ? 'おしまい！' : 'つぎの札を取っているよ'));
     return;
   }
   const dish = slot.info.dish;
+  // 動き: 札が来たとき・手順が進んだときだけ（道具が届いたなどの描き直しでは動かさない）
+  const fresh = slot.seen == null;
+  const stepped = !fresh && slot.seen !== slot.step;
+  slot.seen = slot.step;
+  if (fresh) box.classList.add('is-enter');
   const head = el('div', 'tw-slot__head');
-  head.append(icon(dish.i, 'tw-slot__icon'));
+  const artBox = el('span', 'tw-slot__art');
+  const art = dishPic(dish, slot.result ? (Engine.makeCode(slot.flaws) || CLEAN) : null, 'tw-slot__pic');
+  if (stepped && !slot.result) art.classList.add('is-bump');
+  artBox.appendChild(art);
+  for (let k = 0; k < 3; k += 1) artBox.appendChild(el('i', 'tw-bubble'));
+  if (slot.result) for (let k = 0; k < 6; k += 1) artBox.appendChild(el('i', 'tw-spark'));
+  head.append(artBox);
   const names = el('div', 'tw-slot__names');
   names.append(el('p', 'tw-slot__order', `${slot.info.order + 1}つめの${theme.order}・${theme.cats[slot.info.cat].name}`), el('h3', 'tw-slot__dish', dish.n));
   head.append(names);
@@ -846,7 +935,10 @@ function drawSlot(i) {
 
   const ol = el('ol', 'tw-steps');
   dish.steps.forEach((s, k) => {
-    const li = el('li', 'tw-step' + (k < slot.step ? ' is-past' : k === slot.step ? ' is-now' : ''), stepLine(s));
+    const li = el('li', 'tw-step' + (k < slot.step ? ' is-past' : k === slot.step ? ' is-now' : ''));
+    const kind = s.k === 'use' ? (Engine.itemOf(theme, s.item)?.i || 'handshake') : s.k === 'time' ? 'timer' : s.k === 'pick' ? 'alt_route' : 'touch_app';
+    li.append(el('span', 'tw-step__text', stepLine(s)), icon(kind, 'tw-step__kind'));
+    if (k === slot.step && stepped) li.classList.add('is-new');
     if (k < slot.step && slot.flaws.some((f) => Number(f.slice(1)) === k)) li.classList.add('is-odd');
     if (k === slot.step) li.setAttribute('aria-current', 'step');
     ol.appendChild(li);
@@ -866,10 +958,10 @@ function drawSlot(i) {
       zone.appendChild(actButton(i, 'use', step.l));
     } else if (st === 'ask') {
       const holder = holderOf(room, step.item);
-      const p = el('p', 'tw-slot__msg'); p.append(icon(it.i), el('span', null, `「${it.n}」は ${holder} が持っているよ`)); zone.appendChild(p);
+      const p = el('p', 'tw-slot__msg tw-slot__msg--need'); p.append(icon(it.i), el('span', null, `「${it.n}」は ${holder} が持っているよ`)); zone.appendChild(p);
       zone.appendChild(actButton(i, 'ask', `「${it.n}」をたのむ`, 'tw-act--ask'));
     } else {
-      const p = el('p', 'tw-slot__msg'); p.append(icon('schedule'), el('span', null, `「${it.n}」をたのんだよ。届くまで、もう1つの札を進めよう`)); zone.appendChild(p);
+      const p = el('p', 'tw-slot__msg tw-slot__msg--wait'); p.append(icon(it.i), el('span', null, `「${it.n}」をたのんだよ。届くまで、もう1つの札を進めよう`)); zone.appendChild(p);
       zone.appendChild(actButton(i, 'skip', 'なしで進む', 'tw-act--quiet'));
     }
   } else if (step.k === 'time') {
@@ -885,6 +977,7 @@ function drawSlot(i) {
       z.appendChild(el('span', null, 'ここ'));
       const fill = el('div', 'tw-gauge__fill');
       g.append(z, fill);
+      art.classList.add('is-cook');
       zone.appendChild(g);
       zone.appendChild(actButton(i, 'stop', step.stop, 'tw-act--stop'));
     }
@@ -908,8 +1001,17 @@ function updateGauge(i) {
   if (!fill) return;
   const p = (Date.now() - slot.heatStart) / durOf(state.room);
   fill.style.width = `${Math.min(100, (p / Engine.AUTO_LATE) * 100)}%`;
-  fill.classList.toggle('is-zone', p >= Engine.ZONE_START && p <= 1);
+  const just = p >= Engine.ZONE_START && p <= 1;
+  fill.classList.toggle('is-zone', just);
   fill.classList.toggle('is-late', p > 1);
+  // 絵とゲージも、いまの具合に合わせる（まだ・ちょうど・やりすぎ）
+  fill.parentNode.classList.toggle('is-zone', just);
+  const art = $('slot' + i).querySelector('.tw-slot__pic');
+  if (art) {
+    art.classList.toggle('is-raw', p < Engine.ZONE_START);
+    art.classList.toggle('is-just', just);
+    art.classList.toggle('is-over', p > 1);
+  }
 }
 
 // みんなの注文のようす（だれがどの札かは出さない）
@@ -921,7 +1023,10 @@ function drawBoard(room) {
   const done = mapOf(play.done);
   const completed = Engine.completedOrders(theme, play.seed, parts, done);
   const doneSet = new Set(completed.map((o) => o.order));
-  $('hudCount').textContent = String(completed.length);
+  if ($('hudCount').textContent !== String(completed.length)) {
+    $('hudCount').textContent = String(completed.length);
+    if (completed.length > 0) replay($('hudCount'), 'is-bump');
+  }
   // そろったときの知らせ（読み直した直後は、前のぶんを出しなおさない）
   if (P.seenDone < 0) P.seenDone = completed.length;
   if (completed.length > P.seenDone) {
@@ -951,7 +1056,10 @@ function drawBoard(room) {
       const st = done[t] != null ? 'done' : claim[t] != null ? 'doing' : 'none';
       const res = st === 'done' ? Engine.resultName(info.dish, String(done[t])) : null;
       const chip = el('span', `tw-part tw-part--${st}` + (res?.odd ? ' tw-part--odd' : ''));
-      chip.append(icon(st === 'done' ? (res.odd ? 'auto_awesome' : 'check_circle') : info.dish.i), el('span', null, res ? res.name : info.dish.n));
+      chip.append(dishPic(info.dish, st === 'done' ? String(done[t]) : null, 'tw-part__pic'), el('span', 'tw-part__name', res ? res.name : info.dish.n));
+      if (st === 'done') chip.append(icon(res.odd ? 'auto_awesome' : 'check_circle', 'tw-part__mark'));
+      if (P.partSt[t] && P.partSt[t] !== st) chip.classList.add('is-new');
+      P.partSt[t] = st;
       chip.setAttribute('aria-label', `${res ? res.name : info.dish.n}: ${st === 'done' ? 'できた' : st === 'doing' ? '作っているところ' : 'これから'}`);
       row.appendChild(chip);
     }
@@ -968,8 +1076,12 @@ function drawDone(ol, theme, list) {
     const li = el('li', 'tw-doneitem' + (o.odd ? ' tw-doneitem--odd' : ''));
     li.appendChild(el('p', 'tw-doneitem__title', o.title));
     li.appendChild(el('p', 'tw-doneitem__say', `「${Engine.reaction(theme, o.order, o.odd)}」`));
-    const row = el('p', 'tw-doneitem__items');
-    o.items.forEach((x) => { const s = el('span', x.odd ? 'is-odd' : null, x.name); row.appendChild(s); });
+    const row = el('div', 'tw-doneitem__items');
+    o.items.forEach((x) => {
+      const s = el('span', 'tw-doneitem__item' + (x.odd ? ' is-odd' : ''));
+      s.append(dishPic(x.dish, x.code, 'tw-doneitem__pic'), el('span', null, x.name));
+      row.appendChild(s);
+    });
     li.appendChild(row);
     ol.appendChild(li);
   });
@@ -984,10 +1096,14 @@ function tick() {
   const t = now();
   $('hudTime').textContent = phase === 'ready' ? fmtTime((play.endAt || 0) - (play.startAt || 0)) : fmtTime((play.endAt || 0) - t);
   $('hudTime').classList.toggle('is-last', phase === 'go' && (play.endAt || 0) - t <= 10000);
+  const span = Math.max(1, (play.endAt || 0) - (play.startAt || 0));
+  $('hudBar').style.width = `${phase === 'ready' ? 100 : Math.max(0, Math.min(100, (((play.endAt || 0) - t) / span) * 100))}%`;
+  $('hudBar').classList.toggle('is-last', phase === 'go' && (play.endAt || 0) - t <= 10000);
   const ready = $('playReady');
   ready.hidden = phase === 'go';
   if (phase === 'ready') {
-    $('readyText').textContent = String(Math.max(1, Math.min(3, Math.ceil(((play.startAt || 0) - t) / 1000))));
+    const num = String(Math.max(1, Math.min(3, Math.ceil(((play.startAt || 0) - t) / 1000))));
+    if ($('readyText').textContent !== num) { $('readyText').textContent = num; replay($('readyText'), 'is-pop'); }
     $('readySub').textContent = `${themeOf(room).name}を、手分けして仕上げよう`;
   } else if (phase === 'over') {
     $('readyText').textContent = 'おしまい！';
@@ -1002,6 +1118,13 @@ function tick() {
     news.classList.toggle('tw-news--odd', P.news.odd);
     $('newsTitle').textContent = `そろった！ ${P.news.title}`;
     $('newsSay').textContent = `「${Engine.reaction(themeOf(room), P.news.order, P.news.odd)}」`;
+    const pics = $('newsPics');
+    pics.textContent = '';
+    P.news.items.forEach((x) => pics.appendChild(dishPic(x.dish, x.code, 'tw-news__pic')));
+    const fx = $('newsFx');
+    fx.textContent = '';
+    for (let k = 0; k < 14; k += 1) { const c = el('i'); c.style.setProperty('--x', `${4 + ((k * 37) % 92)}%`); c.style.setProperty('--d', `${(k % 7) * 60}ms`); c.style.setProperty('--h', String((k * 53) % 5)); fx.appendChild(c); }
+    replay(news, 'is-show');
   }
   if (!canPlay(room)) return;
   drawAsks(room);
@@ -1035,11 +1158,12 @@ function renderResult(room) {
   const parts = partsOf(room);
   const done = mapOf(play.done);
   const completed = Engine.completedOrders(theme, play.seed, parts, done);
+  setPic($('resPic'), 'theme-' + theme.id, theme.icon, 'tw-total__pic');
   $('resLabel').textContent = `${theme.name}・できた${theme.order}`;
   $('resNum').textContent = String(completed.length);
   $('resUnit').textContent = theme.unit;
   const tickets = Object.keys(done).map(Number).filter((n) => Number.isInteger(n) && n >= 0).sort((a, b) => a - b)
-    .map((t) => { const info = Engine.ticketInfo(theme, play.seed, parts, t); return { dish: info.dish, ...Engine.resultName(info.dish, String(done[t])) }; });
+    .map((t) => { const info = Engine.ticketInfo(theme, play.seed, parts, t); return { dish: info.dish, code: String(done[t]), ...Engine.resultName(info.dish, String(done[t])) }; });
   $('resSub').textContent = `仕上げた札は ${tickets.length}まい`;
   drawDone($('resList'), theme, completed);
   $('resNone').hidden = completed.length > 0;
@@ -1060,7 +1184,8 @@ function renderResult(room) {
   ul.textContent = '';
   odd.forEach((n) => {
     const li = el('li', 'tw-zukan__item');
-    li.append(icon('auto_awesome'), el('span', null, n));
+    const hit = tickets.find((x) => x.odd && x.name === n);
+    li.append(dishPic(hit.dish, hit.code, 'tw-zukan__pic'), el('span', null, n));
     if (P.fresh.includes(n)) li.appendChild(el('small', 'tw-zukan__new', 'はじめて'));
     ul.appendChild(li);
   });

@@ -127,7 +127,7 @@
         const t = o * parts + p;
         if (typeof d[t] !== 'string') { all = false; break; }
         const info = ticketInfo(theme, seed, parts, t);
-        items.push({ t, dish: info.dish, ...resultName(info.dish, d[t]) });
+        items.push({ t, dish: info.dish, code: d[t], ...resultName(info.dish, d[t]) });
       }
       if (all) out.push({ order: o, items, title: orderTitle(theme, items), odd: items.some((x) => x.odd) });
     }
