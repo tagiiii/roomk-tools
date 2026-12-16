@@ -729,19 +729,34 @@ t('CPU: 回し入れは、自分で形をつくって回し入れる（4段も�
     assert.ok(st.tsd >= 5 && st.four >= 5, well + ' ' + JSON.stringify(st));
   }
 });
-t('CPU: れんぞくは、4列をあけて積み、つづけて消す', () => {
+t('CPU: れんぞくは、4列をあけて、種の3マスだけ入れて積み、つづけて消す', () => {
+  // 種の形（下の段から、あけた4列の4ビットずつ）は、よく知られた10通り
+  const seeds = E.renValues();
+  assert.strictEqual(seeds.size, 10);
+  assert.ok(seeds.has('7') && seeds.has('14') && seeds.has('3,1') && seeds.has('9,8') && !seeds.has('5') && !seeds.has('15'));
   for (const well of [0, 9]) {
     const g = E.createGame({ seed: 5, onFull: 'end' });
-    // 積むあいだ（8段そろうまで）は、あけた4列に置かない・消さない
-    for (let i = 0; i < 10; i++) {
+    const cols = well === 0 ? [0, 1, 2, 3] : [6, 7, 8, 9];
+    const inWell = () => g.board.reduce((n, r) => n + cols.filter((x) => r[x]).length, 0);
+    const shape = () => g.board.slice().reverse().map((r) => cols.reduce((m, x, i) => m | (r[x] ? 1 << i : 0), 0)).filter(Boolean).join(',');
+    // 積むあいだ（10段そろうまで）は消さない。あけた4列には、種の3マスまで
+    for (let i = 0; i < 14; i++) {
       const plan = E.cpuPlan(g, { style: 'ren', well, depth: 2, hold: true });
       assert.strictEqual(plan.mode, 'build');
       assert.strictEqual(playPath(g, plan).lines, 0);
+      assert.ok(inWell() <= 3, 'あけた4列に3マスより多く置いた: ' + i);
     }
-    const cols = well === 0 ? [0, 1, 2, 3] : [6, 7, 8, 9];
-    assert.ok(g.board.every((r) => cols.every((x) => !r[x])), 'あけた4列に置いた');
+    assert.ok(inWell() === 3 && seeds.has(shape()), '種ができていない: ' + shape());
+    // 消しはじめたら、1つ置くごとに1段消して、あけた4列はまた3マスにもどる
+    let res = null, n = 0;
+    for (let i = 0; i < 40 && !(res && res.combo >= 0); i++) res = playPath(g, E.cpuPlan(g, { style: 'ren', well, depth: 2, hold: true }));
+    for (; res.combo >= 0 && n < 30; n++) {
+      assert.ok(res.lines === 1 && inWell() === 3, n + ' ' + shape());
+      res = playPath(g, E.cpuPlan(g, { style: 'ren', well, depth: 2, hold: true }));
+    }
+    assert.ok(n >= 8, 'つづいた数 ' + n);
     const st = runStyle({ style: 'ren', well, depth: 2, hold: true }, 5, 300);
-    assert.ok(st.combo >= 6, JSON.stringify(st));
+    assert.ok(st.combo >= 9, JSON.stringify(st));
   }
 });
 t('CPU: 盤が高い・来るじゃまが多いときは、どの打ち方も平らに積んで消すほうへ切りかえる', () => {

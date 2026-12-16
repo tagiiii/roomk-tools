@@ -541,7 +541,7 @@
      'flat' のほかは、盤を段ごとのビットにして、つぎのブロックを何こか先まで読んで決める（上位だけ残して読む）。
      ・four: 1列（well）をあけて積み、I で4段消す
      ・tspin: あけた列の上に T の回し入れの形（両どなりが1段低い＋片側にひさし）をつくり、T を回し入れて2段消す。4段もねらう
-     ・ren: 4列をあけて残りの6列を高く積み、あけた4列に置いて1段ずつ、れんぞくで消す
+     ・ren: 4列をあけて、その底に種の3マスだけ入れ、残りの6列を高く積む。あけた4列に置くたびに1段消えて、また3マスにもどるので、れんぞくで消せる
      盤が高い（来るじゃまも足して）ときは、どの打ち方でも平らに積んで消すほうへ切りかえる。
      落としたあとに回す・ずらす置き方（回し入れ・すべりこみ）も探す */
   const CPU_STYLES = ['flat', 'four', 'tspin', 'ren'];
@@ -732,19 +732,82 @@
   function renInfo(rows, virt) {
     let floor = N;
     for (let i = 0; i < N; i++) if ((rows[i] & virt) === virt) { floor = i; break; }
-    let stack = 0, res = 0, cover = 0, roof = 0;
+    let stack = 0, res = 0, cover = 0, roof = 0, tall = 0;
     for (let i = 0; i < floor; i++) {
       if (!rows[i]) continue;
       if ((rows[i] | virt) === FULL) stack++;
       const w = rows[i] & virt;
       res += pop(w);
+      if (w) tall++;
       cover += pop(roof & ~w & virt);
       roof |= w;
     }
-    return { floor, stack, res, cover };
+    return { floor, stack, res, cover, tall };
   }
 
-  const REN_START = 8;   // れんぞくをはじめる、積んだ段の数
+  // あけた4列の底に残っているマスの形（下の段から、4ビットずつ）。off = あけた4列の左はしの列。高すぎる形は null
+  function renShape(rows, off, floor) {
+    const out = [];
+    for (let i = floor - 1; i >= 0; i--) {
+      const w = (rows[i] >> off) & 15;
+      if (!w) break;
+      out.push(w);
+    }
+    return out.length <= 4 ? out.join(',') : null;
+  }
+  // 種の形ごとに、7種類のブロックのうち、いくつで「1段消して、また続く形」にできるか（0〜7）。
+  // 3マスの平らな種からはじめて、置いて1段消したあとの形をすべてたどり、続かない形（4種類より少ない）を外していく
+  let renTable = null;
+  function renValues() {
+    if (renTable) return renTable;
+    const side = FULL & ~15, tall = 12;
+    const next = new Map(); // 形 → ブロックの種類ごとの、つぎの形
+    const todo = ['7', '14'];
+    while (todo.length) {
+      const key = todo.pop();
+      if (next.has(key)) continue;
+      const rows = new Array(N).fill(0);
+      for (let i = 0; i < tall; i++) rows[N - 1 - i] = side;
+      key.split(',').forEach((w, i) => { rows[N - 1 - i] |= Number(w); });
+      const by = {};
+      KINDS.forEach((k) => {
+        by[k] = new Set();
+        placementsB(rows, k, null, true).forEach((pl) => {
+          const res = applyB(rows, pl, { combo: 0, b2b: false });
+          if (res.lines !== 1 || res.dead) return;
+          const to = renShape(res.rows, 0, N);
+          if (to === null) return;
+          by[k].add(to);
+          if (!next.has(to)) todo.push(to);
+        });
+      });
+      next.set(key, by);
+    }
+    const val = new Map();
+    const count = (key) => KINDS.filter((k) => [...next.get(key)[k]].some((to) => val.has(to))).length;
+    next.forEach((v, key) => val.set(key, 7));
+    for (let changed = true; changed;) {
+      changed = false;
+      [...val.keys()].forEach((key) => { if (count(key) < 4) { val.delete(key); changed = true; } });
+    }
+    val.forEach((v, key) => val.set(key, count(key)));
+    renTable = val;
+    return val;
+  }
+
+  // 種のとちゅうの形（1〜2マス）か。どれかの種の形から、マスをへらした形ならよい
+  function renPart(shape) {
+    if (shape === null) return false;
+    const a = shape.split(',').map(Number);
+    for (const key of renValues().keys()) {
+      const b = key.split(',').map(Number);
+      if (a.length <= b.length && a.every((w, i) => (w & ~b[i]) === 0)) return true;
+    }
+    return false;
+  }
+
+  const REN_START = 10;  // れんぞくをはじめる、積んだ段の数
+  const REN_SEED = 3;    // れんぞくの種（あけた4列に入れておくマスの数）
   const CPU_BEAM = 8;    // 先を読むとき、残す数
 
   function planStyle(g, o) {
@@ -754,9 +817,10 @@
     const f0 = featB(rows, 0);
     const maxH = N - f0.top;
     // 打ち方ごとの見方。盤が高いときは 'safe'（平らに積んで消す）
-    const ctx = { mode: o.style, virt: 0, well: 0 };
+    const ctx = { mode: o.style, virt: 0, well: 0, off: 0 };
     if (o.style === 'ren') {
-      ctx.virt = o.well === 0 ? 15 : 15 << (W - 4);
+      ctx.off = o.well === 0 ? 0 : W - 4;
+      ctx.virt = 15 << ctx.off;
       const info = renInfo(rows, ctx.virt);
       ctx.mode = info.stack >= REN_START || (g.combo >= 0 && info.stack >= 1) ? 'combo' : 'build';
       if (maxH + o.pending >= 16) ctx.mode = 'safe';
@@ -791,10 +855,20 @@
         for (let i = N - 1; i >= f.top; i--) if (!(rr[i] & bit)) { low = i; break; }
         for (let i = f.top; i < low; i++) if (rr[i] & bit) s -= 40;
       } else if (ctx.mode === 'build' || ctx.mode === 'combo') {
+        // 種（あけた4列の底の3マス）。3マスより多い・少ない形と、つぎのブロックで続けにくい形は、ひかえる
         const info = renInfo(rr, ctx.virt);
-        s -= 12 * info.cover;
-        if (ctx.mode === 'combo') s -= 8 * Math.abs(info.res - 3);
-        else s -= 10 * info.res;
+        const shape = renShape(rr, ctx.off, info.floor);
+        if (info.res === REN_SEED) s += 6 * ((renValues().get(shape) || 0) - 7);
+        else {
+          s -= (ctx.mode === 'combo' ? 8 : 25) * Math.abs(info.res - REN_SEED) + 12 * info.cover;
+          if (info.res < REN_SEED && info.res && !renPart(shape)) s -= 30; // どの種の形にもならない置き方
+          // 種ができるまで、あけた4列のとなりの底をあけておく（種は、となりにまたがるブロックでつくる）
+          if (ctx.mode === 'build' && info.res < REN_SEED && info.floor > 0) {
+            const row = rr[info.floor - 1];
+            if (ctx.off > 0 && (row >> (ctx.off - 1)) & 1) s -= 15;
+            if (ctx.off + 4 < W && (row >> (ctx.off + 4)) & 1) s -= 15;
+          }
+        }
       }
       return s;
     };
@@ -807,11 +881,16 @@
         if (ctx.mode === 'tspin' && pl.kind === 'T' && !pl.spin) s -= 6;
         s -= 30 * res.remain.filter(([x]) => (ctx.virt >> x) & 1).length; // あけた列に残るマス
       } else if (ctx.mode === 'build') {
-        s -= 60 * (res.remain.filter(([x]) => (ctx.virt >> x) & 1).length + res.lines); // 積むあいだは、あけた4列に置かない・消さない
+        // 積むあいだは消さない。あけた4列には、種の3マスまで（3マスより多く入っているときは、消してへらす）
+        const was = renInfo(before.rows, ctx.virt).res;
+        const put = res.remain.filter(([x]) => (ctx.virt >> x) & 1).length;
+        s += was > REN_SEED ? 10 * res.lines : -60 * res.lines;
+        if (put) s -= 60 * Math.max(0, was + put - REN_SEED);
       } else if (ctx.mode === 'combo') {
-        if (res.lines) s += 25;
-        else s -= before.combo >= 0 ? 30 : 4;
-        s -= 12 * res.remain.filter(([x]) => !((ctx.virt >> x) & 1)).length;
+        // 消せるなら、あけた4列に置いて消す。消せないブロックは、種をくずさないように、積んだ側へ置く
+        const put = res.remain.filter(([x]) => (ctx.virt >> x) & 1).length;
+        if (res.lines) s += 25 - 12 * (res.remain.length - put);
+        else s -= (before.combo >= 0 ? 30 : 4) + 20 * put;
       }
       return s;
     };
@@ -873,6 +952,6 @@
     W, H, HB, SHAPES, KINDS, kicksFor,
     rng, makeBag, newPiece, emptyBoard, emptyHidden, fits,
     createGame, spawn, move, rotate, dropY, lock, hardDrop, addGarbage, garbageGaps, hold, spinOf, attackOf,
-    packBoard, unpackBoard, packHidden, unpackHidden, cellsOf, restoreGame, cpuPlan, CPU_STYLES,
+    packBoard, unpackBoard, packHidden, unpackHidden, cellsOf, restoreGame, cpuPlan, CPU_STYLES, renValues,
   };
 });
