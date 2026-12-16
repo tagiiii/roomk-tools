@@ -45,11 +45,19 @@
   const SPAWN_GAP = 1.05;     // はじめに並ぶ間かく
   const SPRING_H = 4.6;       // ばねで跳べる高さ（4マスのかべをこえられる）
   const SPRING_V = Math.sqrt(2 * GRAV * SPRING_H);
+  // 風（2026-12-16）: 向かい風の中は、ひとりだと押しもどされる。人と重なっている人・箱のかげの人は、とばされない
+  const WIND_BACK = 1.5;      // 風に向かって歩いても、この速さで押しもどされる
+  const WIND_IDLE = 4;        // 止まっていると、この速さで流される
+  const WIND_RUN = 10;        // 風と同じ向きへ歩く速さ
+  const WIND_SLOW = 0.6;      // とばされない人も、風の中は少しゆっくり
+  const WIND_SHADOW = 3;      // 箱のかげの長さ（箱の左、このマス数まで）
+  const WIND_EDGE = 1;        // 風のはしは、1マスかけて強くなる（境目で行ったり来たりしないように）
+  const TAMA_SEC = 60;        // 玉入れの時間（秒）
 
   /* ── ステージを作る道具 ── */
   function builder() {
     const cols = [];
-    const meta = { gates: [], switches: [], plats: [], seesaws: [], boxes: [], items: [], hoops: [], springs: [], blocks: [], checkpoints: [], door: null };
+    const meta = { gates: [], switches: [], plats: [], seesaws: [], boxes: [], items: [], hoops: [], springs: [], blocks: [], winds: [], beams: [], tama: false, checkpoints: [], door: null };
     let ox = 0;
     let link = 0;
     function ensure(x) {
@@ -332,6 +340,49 @@
       b.fill(o + 13, o + 21, 7, 9, '#');
       b.advance(23);
     },
+    // 風の道（2026-12-16）: 向かい風が吹く平らな道。ひとりだと押しもどされて進めない。
+    // 友だちの頭に乗って重なると（上の人も下の人も）とばされない。1人の頭に何人乗ってもよい
+    wind(b) {
+      b.begin();
+      const o = b.ox;
+      b.meta.winds.push({ x0: o + 3, x1: o + 12 });
+      b.advance(15);
+    },
+    // 風よけの箱: 重い箱（2人で押す）を、風の中を押していく。箱の左のかげにいる人は、とばされない。
+    // 風の先の2マスのかべは、さいごの1人は箱に乗らないと上がれない（箱の足場と同じ）
+    windBox(b) {
+      b.begin();
+      const o = b.ox;
+      b.meta.boxes.push({ x: o + 2, y: 9, need: 2 });
+      b.meta.winds.push({ x0: o + 4.5, x1: o + 11.5 });
+      b.fill(o + 13, o + 21, 8, 9, '#');
+      b.advance(23);
+    },
+    // 光のセンサー（2026-12-16）: 天井から床までの光。ふれると、この区間のはじめに戻る。
+    // 運べるブロックを頭の上に持って光の下に立つと、光はブロックで止まる。その間に、ほかの人が下を通る。
+    // 持っている人は、いつも自分のブロックのかげにいるので、さいごに通れる
+    sensor(b, count) {
+      b.begin();
+      const o = b.ox;
+      const c = Math.max(1, Math.min(3, count || 1));
+      b.meta.boxes.push({ x: o + 1.5, y: 9, need: 1, carry: true });
+      for (let k = 0; k < c; k++) b.meta.beams.push({ x: o + 5.5 + k * 3 });
+      b.advance(6 + c * 3);
+    },
+    // 玉入れ（2026-12-16）: 時間の中で、高いかごにボールを何こ入れられるか。入ったボールは、はじめの場所にもどる。
+    // かごは地面から投げてもとどかない高さ（ボールとかごと同じ）。ボールは、遊ぶ人数の半分（1〜5こ）。
+    // ゴールのとびらはなく、時間になったら終わり
+    tamaire(b, _, n) {
+      b.begin();
+      const o = b.ox;
+      const L = b.nextLink();
+      const balls = Math.max(1, Math.min(5, Math.floor((n || 2) / 2)));
+      for (let k = 0; k < balls; k++) b.meta.items.push({ kind: 'ball', x: o + 0.4 + k * 0.7, y: 9.4 });
+      b.meta.hoops.push({ x: o + 8, y: 5, w: 1.6, h: 0.8, letter: L, count: true });
+      b.meta.tama = true;
+      b.fill(o + 14, o + 14, 0, H - 1, '#');
+      b.advance(15);
+    },
     // ゴールのとびら。locked ならカギを持った人がふれると開く
     door(b, locked) {
       b.begin();
@@ -451,6 +502,23 @@
       hint: 'はじめるたびに、しかけの並びがかわる道。どんなしかけが出てくるかは、進んでみてのおたのしみ。',
       parts: null,
     },
+    // 20〜22: 風・光のセンサー・玉入れ（2026-12-16。「風を受けながら遊ぶ・レーザーを避ける・時間内に玉入れ」の声で、オーナーが3つとも選んだ）
+    {
+      name: '風の道',
+      hint: '風の中は、ひとりだと押しもどされる。友だちの頭に乗って重なると、とばされずに進めるよ（1人の頭に何人乗ってもいい）。箱のかげに入っても、風をよけられる。重い箱は、かげに入っていっしょに押そう。',
+      parts: [['start'], ['wind'], ['pit', 2], ['windBox'], ['bump'], ['wind'], ['door', false]],
+    },
+    {
+      name: '光のセンサー',
+      hint: '光にふれると、区間のはじめに戻る。ブロックを「ひろう」で頭の上に持って、光の下に立つと、光をさえぎれる。その間に、みんなで下を通ろう。持っている人は、そのまま歩いて通れるよ。',
+      parts: [['start'], ['sensor', 1], ['ledge'], ['sensor', 2], ['pit', 2], ['sensor', 3], ['door', false]],
+    },
+    {
+      name: '玉入れ',
+      tama: true,
+      hint: 'ボールをひろうと、60秒はじまる。高いかごに、みんなで何こ入れられるかな。地面から投げてもとどかないので、友だちの頭の上から投げよう。ボールを持つとジャンプできないので、投げてわたそう。入ったボールは、はじめの場所にもどるよ。',
+      parts: [['start'], ['tamaire']],
+    },
   ];
 
   /* ── おまかせの道 ──
@@ -478,10 +546,11 @@
     ['split', null, 1], ['numPair', null, 1], ['springPit', null, 1], ['springWall', null, 1],
     ['springBlock', (r) => (r() < 0.5 ? 2 : 'all'), 1], ['thinBridge', (r) => (r() < 0.5 ? 1 : 2), 1], ['thinBox', null, 1],
     ['seesaw', null, 1], ['pulley', null, 1], ['toggle', null, 1], ['carry', null, 1],
+    ['wind', null, 1], ['windBox', null, 1], ['sensor', (r) => 1 + Math.floor(r() * 2), 1],
     ['keyBlock', (r) => 1 + Math.floor(r() * 4), 1, 'key'], ['springWall', () => 'key', 1, 'key'], ['seesaw', () => 'key', 1, 'key'],
     ['ballHoop', () => true, 1, 'ball'], ['seesaw', () => 'ball', 1, 'ball'],
   ];
-  const TALL_END = ['boxStep', 'thinBox', 'lift', 'carry', 'pulley', 'ledge', 'stairs', 'tower'];
+  const TALL_END = ['boxStep', 'windBox', 'thinBox', 'lift', 'carry', 'pulley', 'ledge', 'stairs', 'tower'];
   function randomParts(seed, len) {
     const r = rng(seed);
     const want = RANDOM_LEN[len] || RANDOM_LEN[1];
@@ -600,6 +669,11 @@
       blocks: meta.blocks.map((k) => ({ x: k.x, y: k.y, w: k.w, need: resolveNeed(k.need, n), riders: 0, open: false })),
       hoops: meta.hoops.map((h) => ({ ...h, done: false })),
       springs: meta.springs.map((sp) => ({ ...sp })),
+      winds: meta.winds.map((z) => ({ ...z })),
+      // 光のセンサー: y1 は、光がとどく床の高さ
+      beams: meta.beams.map((bm) => { let y1 = 10; for (let ty = 0; ty < H; ty++) if (cols[Math.floor(bm.x)][ty] === '#') { y1 = ty; break; } return { x: bm.x, y1 }; }),
+      // 玉入れ: state 0 はじまる前・1 はかっている・2 おわり
+      tama: meta.tama ? { state: 0, left: TAMA_SEC, count: 0 } : null,
       door: meta.door ? { x: meta.door.x, y: meta.door.y, w: 1.2, h: 2, locked: meta.door.locked } : null,
       checkpoints: meta.checkpoints.slice(),
       spawn: meta.spawn || 1.2,
@@ -852,6 +926,17 @@
     p.inDir = dir;
     if (dir) p.face = dir;
     p.vx = dir * SPEED;
+    // 風: ひとりだと押しもどされる。人と重なっている・箱のかげにいる間は、少しゆっくり歩けるだけ
+    const wd = windOn(world, p, ctx);
+    p.wind = 0;
+    if (wd) {
+      if (wd.shelter) p.vx = dir * SPEED * (1 - (1 - WIND_SLOW) * wd.f);
+      else {
+        const blown = dir > 0 ? -WIND_BACK : dir < 0 ? -WIND_RUN : -WIND_IDLE;
+        p.vx += (blown - p.vx) * wd.f;
+        p.wind = wd.f;
+      }
+    }
     p.coyote = p.ground ? 0.08 : Math.max(0, p.coyote - dt);
     p.jumpBuf = inp.jumpPressed ? 0.12 : Math.max(0, p.jumpBuf - dt);
     const holdKind = ctx.holding ? ctx.holding(p.seat) : null;
@@ -888,6 +973,10 @@
 
     if (world.rope) ropeFix(world, p, ctx, solids);
 
+    // 光のセンサーにふれたら、手前の区間のはじめに戻る（頭の上のブロックで止まった光の下は通れる）
+    for (const bm of world.beams) {
+      if (p.x < bm.x && p.x + PW > bm.x && p.y < beamEnd(world, bm, ctx.players) - 0.05) { respawn(world, p); bm.flash = 0.5; break; }
+    }
     // 落ちたら、手前の区間のはじめに戻る
     if (p.y > H + 1) respawn(world, p);
 
@@ -903,6 +992,34 @@
     p.dx = p.x - x0;
     p.dy = p.y - y0;
     return out;
+  }
+
+  // 風の中にいるか。{ f: 強さ（0〜1。はしは弱い）, shelter: とばされないか }。風の外は null
+  // とばされない人: 人の頭に乗っている人・頭にだれかを乗せている人・箱の左のかげにいる人
+  function windOn(world, p, ctx) {
+    if (!world.winds.length) return null;
+    const cx = p.x + PW / 2;
+    const z = world.winds.find((q) => cx > q.x0 && cx < q.x1);
+    if (!z) return null;
+    const f = Math.max(0, Math.min(1, (cx - z.x0) / WIND_EDGE, (z.x1 - cx) / WIND_EDGE));
+    const stacked = (p.ground && p.ground[0] === 's') || ctx.players.some((q) => q.seat !== p.seat && !q.entered && q.ground === 's' + p.seat);
+    const shaded = ctx.boxes.some((b) => !b.holder && b.x >= p.x + PW - 0.3 && b.x - (p.x + PW) < WIND_SHADOW && p.y + PH > b.y + 0.1 && p.y < b.y + b.h - 0.1);
+    return { f, shelter: stacked || shaded };
+  }
+  // 光のセンサーの光がとどく高さ。光の通り道に箱・運べるブロックがあれば、その上で止まる
+  // （持っているブロックは、持っている人の頭の上にあるものとして見る）
+  function beamEnd(world, bm, players) {
+    let end = bm.y1;
+    for (const b of world.boxes) {
+      let bx = b.x, by = b.y;
+      if (b.holder) {
+        const q = findPlayer(players, b.holder);
+        if (!q || q.entered) continue;
+        bx = q.x + PW / 2 - b.w / 2; by = q.y - b.h - 0.02;
+      }
+      if (bm.x > bx && bm.x < bx + b.w && by < end) end = by;
+    }
+    return end;
   }
 
   function onSpring(world, p) {
@@ -1164,6 +1281,13 @@
       }
     });
 
+    // 玉入れ: はじめのボールをだれかが持ったら、時間をはかりはじめる。時間になったら終わり
+    const tm = world.tama;
+    if (tm) {
+      if (tm.state === 0 && world.items.some((it) => it.kind === 'ball' && it.holder)) tm.state = 1;
+      if (tm.state === 1) { tm.left -= dt; if (tm.left <= 0) { tm.left = 0; tm.state = 2; } }
+    }
+
     // カギ・ボール・ばね
     const holding = {};
     world.items.forEach((it, i) => { if (!it.gone && it.holder) holding[it.holder] = i; });
@@ -1212,19 +1336,23 @@
         else { it.x = it.x0; it.y = it.y0; }
         it.vx = 0; it.vy = 0; it.armed = false;
       }
-      // かご
       // かご: ふちより上から落ちてきたときだけ入る
       if (it.kind === 'ball' && vyBefore > 0) {
         const cx = it.x + ITEM / 2;
         const cy = it.y + ITEM / 2;
         const py = cy - vyBefore * dt;
         for (const h of world.hoops) {
-          if (!h.done && cx > h.x && cx < h.x + h.w && py < h.y && cy >= h.y) {
-            h.done = true;
-            it.hooped = true;
-            it.x = h.x + h.w / 2 - ITEM / 2;
-            it.y = h.y + h.h - ITEM;
+          if (h.done || !(cx > h.x && cx < h.x + h.w && py < h.y && cy >= h.y)) continue;
+          // 玉入れのかご: 数えて、ボールははじめの場所の上からもどす（時間が終わったあとは数えない）
+          if (h.count) {
+            if (tm && tm.state !== 2) { tm.count++; tm.state = 1; }
+            it.x = it.x0; it.y = it.y0 - 2; it.vx = 0; it.vy = 0;
+            break;
           }
+          h.done = true;
+          it.hooped = true;
+          it.x = h.x + h.w / 2 - ITEM / 2;
+          it.y = h.y + h.h - ITEM;
         }
       }
       if (it.hooped) return;
@@ -1257,6 +1385,8 @@
 
     // クリア: いる人がみんなとびらに入った（ルームからいなくなった人 absent は数えない）
     world.clear = players.length === world.n && players.some((q) => !q.absent) && players.every((q) => q.absent || (q.entered && !q.away));
+    // 玉入れは、時間になったら終わり（とびらはない）
+    if (tm) world.clear = tm.state === 2;
   }
 
   function holdingOf(world, seat) {
@@ -1339,7 +1469,7 @@
     return { x, y, face: v[2] < 0 ? -1 : 1, ground: g, inDir: v[4] > 0 ? 1 : v[4] < 0 ? -1 : 0, entered: Number(v[5]) === 1, rx: Number(v[6]) || 0 };
   }
   function snapshot(world) {
-    return {
+    const out = {
       // 運べるブロックは、持ち主と、乗っている所（参加者の画面の「ひろう」に使う。参加者は箱の動きを計算しないため）
       b: world.boxes.map((b) => (b.carry ? [r2(b.x), r2(b.y), b.holder, b.ground || 0] : [r2(b.x), r2(b.y)])),
       p: world.plats.map((p) => [r2(p.x), r2(p.y), p.riders]),
@@ -1352,6 +1482,9 @@
       c: world.clear ? 1 : 0,
       t: world.tog ? 1 : 0,
     };
+    // 玉入れ: [ようす, のこりの秒（切り上げ）, 入った数]
+    if (world.tama) out.m = [world.tama.state, Math.ceil(world.tama.left), world.tama.count];
+    return out;
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   const listOf = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []);
@@ -1370,6 +1503,15 @@
     if (world.door) world.door.locked = w.d === 1;
     world.clear = w.c === 1;
     world.tog = w.t === 1 ? 1 : 0;
+    if (world.tama) {
+      const m = listOf(w.m);
+      if (m.length >= 3) {
+        const st = Math.trunc(num(m[0], 0));
+        world.tama.state = st === 1 || st === 2 ? st : 0;
+        world.tama.left = Math.max(0, Math.min(TAMA_SEC, num(m[1], TAMA_SEC)));
+        world.tama.count = Math.max(0, Math.trunc(num(m[2], 0)));
+      }
+    }
     world.boxes.forEach((b, k) => {
       if (!b.carry) return;
       const v = listOf(bs[k]);
@@ -1404,7 +1546,7 @@
     H, VIEW, PW, PH, ITEM, ROPE_LEN, JUMP_H, GRAV, JUMP_V, SPEED, SPRING_H,
     STAGES, RANDOM_LEN, randomParts, stageParts, buildStage, createWorld, makePlayer, stepPlayer, stepObjects, stepLocal,
     throwItem, pickItem, pickable, pickKind, holdingOf, camLeft, mapSeat, solidTile, respawnX, surfaceY, gateRect, rootOf,
-    encodePlayer, decodePlayer, snapshot, applySnapshot, MIN_PLAYERS: 2, MAX_PLAYERS, ALL_CAP, ropeGroups, ropeLinked, platNeed,
+    encodePlayer, decodePlayer, snapshot, applySnapshot, windOn, beamEnd, TAMA_SEC, WIND_SHADOW, MIN_PLAYERS: 2, MAX_PLAYERS, ALL_CAP, ropeGroups, ropeLinked, platNeed,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.NoriaiEngine = api;

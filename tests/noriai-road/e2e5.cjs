@@ -178,7 +178,8 @@ async function startStage(host, guest) {
     check('1台: オンなら時計', /^タイム 0:0\d$/.test(await L.text(solo, '#timeLine')), await L.text(solo, '#timeLine'));
     check('1台: timer を数える', (await L.stats(solo, 'timer')) === 1);
     await sleep(1100);
-    const inAll = (s) => { const d = s.world.door; s.world.players.forEach((p) => { p.x = d.x + 0.2; p.y = 10 - 0.9; p.vy = 0; p.ground = null; }); return 1; };
+    // おまかせの道はカギつきのことがあるので、とびらは開けておく
+    const inAll = (s) => { const d = s.world.door; d.locked = false; s.world.players.forEach((p) => { p.x = d.x + 0.2; p.y = 10 - 0.9; p.vy = 0; p.ground = null; }); return 1; };
     await st(solo, inAll);
     await L.waitVisible(solo, '#clearTime');
     const s1 = await L.text(solo, '#clearTime');

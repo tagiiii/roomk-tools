@@ -36,7 +36,7 @@ test('どのステージも作れて、スタートの場所が空いている',
       }
       run(w, 30);
       for (const p of w.players) assert(p.ground, `stage ${i} seat ${p.seat} が立てていない`);
-      assert(w.door, 'とびらがある');
+      assert(w.door || st.tama, 'とびらがある（玉入れは、とびらがない）');
     }
   });
 });
@@ -506,10 +506,11 @@ test('10人: 頭の上に積み重なっても、リフトの人数に数える'
 const STAGE = Object.fromEntries(E.STAGES.map((st, i) => [st.name, i]));
 const GROUND = 10 - E.PH;
 
-test('ステージは19こ（さいごは、おまかせの道）', () => {
-  assert.strictEqual(E.STAGES.length, 19);
+test('ステージは22こ（19 は、おまかせの道。20〜22 は風・光のセンサー・玉入れ）', () => {
+  assert.strictEqual(E.STAGES.length, 22);
   for (const name of ['高い台', 'ばねでとぶ', '手分けの道', 'ひもと高い台', 'さいごの道', 'ひもでつながる長い道', 'いちばん長い道', 'しかけブロック', '細い橋', 'つるべの床', '切りかえブロック', '運べるブロック', 'あかりの道', 'おまかせの道']) assert(name in STAGE, name);
-  assert(E.STAGES[E.STAGES.length - 1].random, 'さいごがおまかせの道');
+  assert(E.STAGES[18].random, '19 がおまかせの道');
+  assert.deepStrictEqual(E.STAGES.slice(19).map((st) => st.name), ['風の道', '光のセンサー', '玉入れ']);
 });
 test('むずかしい道（11・12）: これまでのステージで使った区間だけで、前より長い', () => {
   const old = E.STAGES.slice(0, 10);
@@ -1168,5 +1169,208 @@ test('おまかせの道の決まり: 長さ・カギは1つまで・ボール�
       assert(!parts.some(([nm]) => nm === 'start' && parts.indexOf(['start']) > 0));
     }
   }
+});
+
+/* ── 風・光のセンサー・玉入れ（ステージ20〜22。2026-12-16）── */
+const idle = () => [];
+test('風: ひとりだと、歩いても押しもどされて進めない。止まると流され、風の外で止まる', () => {
+  const w = E.createWorld(STAGE['風の道'], 2);
+  const z = w.winds[0];
+  const [a, b] = w.players;
+  place(b, 2, GROUND);
+  place(a, z.x0 + 3, GROUND);
+  run(w, 240, () => [{ r: true }]);
+  assert(a.x + E.PW / 2 < z.x0 + 1.01, '風の入口まで押しもどされる ' + a.x);
+  assert(a.x + E.PW / 2 > z.x0, '入口の少し中でつり合う（境目で行ったり来たりしない）');
+  const x1 = a.x;
+  run(w, 30, () => [{ r: true }]);
+  assert(near(a.x, x1, 0.02), 'つり合ったまま動かない');
+  place(a, z.x0 + 5, GROUND);
+  run(w, 240, idle);
+  assert(a.x + E.PW / 2 <= z.x0 + 0.05, '止まっていると、風の外まで流される ' + a.x);
+  // 跳んでも進めない
+  place(a, z.x0 + 3, GROUND);
+  run(w, 240, (f) => [{ r: true, jump: f % 40 < 20 }]);
+  assert(a.x + E.PW / 2 < z.x0 + 1.5, '跳んでも進めない ' + a.x);
+});
+test('風: 友だちの頭に乗って重なると、上の人も下の人もとばされず、風をぬけられる', () => {
+  const w = E.createWorld(STAGE['風の道'], 2);
+  const z = w.winds[0];
+  const [a, b] = w.players;
+  place(a, z.x0 - 1.5, GROUND);
+  place(b, z.x0 - 1.5, GROUND - E.PH);
+  run(w, 10, idle);
+  assert.strictEqual(b.ground, 's1');
+  run(w, 400, () => [a.x < z.x1 + 1 ? { r: true } : {}]);
+  assert(a.x > z.x1 + 0.5, '下の人が風をぬける ' + a.x);
+  assert.strictEqual(b.ground, 's1', '上の人は乗ったまま');
+  assert(b.x > z.x1, '上の人もいっしょに風をぬける');
+  // 風の中で降りると、流される
+  const w2 = E.createWorld(STAGE['風の道'], 2);
+  const [c, d] = w2.players;
+  place(c, z.x0 + 4, GROUND);
+  place(d, z.x0 + 4, GROUND - E.PH);
+  run(w2, 10, idle);
+  const cx0 = c.x;
+  run(w2, 60, idle);
+  assert(near(c.x, cx0, 0.01), '重なっていれば、止まっていても流されない');
+  run(w2, 40, () => [null, { r: true }]);
+  run(w2, 200, idle);
+  assert(c.x + E.PW / 2 <= z.x0 + 0.05 && d.x + E.PW / 2 <= z.x0 + 0.05, '降りると2人とも流される');
+});
+test('風よけの箱: 箱の左のかげにいる人はとばされない。重い箱は2人で、かげに入って押す。風の先のかべは箱に乗って上がる', () => {
+  const w = E.createWorld(STAGE['風の道'], 3);
+  const o = segOrigin(w, 'windBox');
+  const box = w.boxes.find((b) => near(b.x0, o + 2));
+  const z = w.winds.find((q) => near(q.x0, o + 4.5));
+  const [a, b, c] = w.players;
+  assert.strictEqual(box.need, 2);
+  place(c, o + 0.5, GROUND);
+  // ひとりでは押せない
+  place(a, box.x - E.PW - 0.02, GROUND);
+  place(b, o + 0.5, GROUND);
+  run(w, 120, () => [{ r: true }]);
+  assert(near(box.x, o + 2, 0.01), 'ひとりでは動かない');
+  // 2人で押すと、風の中も進める（かげにいるので、とばされない）
+  place(b, box.x - E.PW - 0.02, GROUND);
+  run(w, 600, () => [{ r: true }, { r: true }]);
+  assert(near(box.x, o + 12, 0.02), '箱がかべの前まで進む ' + box.x);
+  assert(a.x > z.x1 - 1 && b.x > z.x1 - 1, '押した2人も風をぬける');
+  // かげの外の人は、流される
+  place(c, z.x0 + 3, GROUND);
+  run(w, 200, () => [null, null, { r: true }]);
+  assert(c.x + E.PW / 2 < z.x0 + 1.01, 'かげの外の人は進めない ' + c.x);
+  // 箱のかげ（箱の左、3マスまで）に置くと、流されない
+  box.x = z.x0 + 6; box.y = 9;
+  place(c, box.x - E.PW - 1.5, GROUND);
+  run(w, 60, idle);
+  assert(near(c.x, box.x - E.PW - 1.5, 0.05), 'かげの中は流されない');
+  place(c, box.x - E.PW - E.WIND_SHADOW - 0.5, GROUND);
+  run(w, 30, idle);
+  assert(c.x < box.x - E.PW - E.WIND_SHADOW - 1, 'かげより遠いと流される');
+});
+test('光のセンサー: ふれると区間のはじめに戻る。跳んでもこえられない', () => {
+  const w = E.createWorld(STAGE['光のセンサー'], 2);
+  const o = segOrigin(w, 'sensor');
+  const bm = w.beams[0];
+  const [a, b] = w.players;
+  place(b, o - 2, GROUND);
+  place(a, bm.x - 2, GROUND);
+  run(w, 60, () => [{ r: true }]);
+  assert(a.x < bm.x - 2.5 && a.blink > 0, '区間のはじめに戻る ' + a.x);
+  assert(near(a.x, o + 0.6, 1.5), '戻る先は、この区間のはじめ');
+  place(a, bm.x - 2, GROUND);
+  run(w, 60, (f) => [{ r: true, jump: f < 20 }]);
+  assert(a.x < bm.x - 2.5, '跳んでもこえられない');
+  // 友だちの頭の上からでもこえられない（光は天井まで）
+  assert.strictEqual(E.beamEnd(w, bm, w.players), 10);
+});
+test('光のセンサー: ブロックを頭の上に持って光の下に立つと、光が止まり、ほかの人が下を通れる。持っている人も通れる', () => {
+  const w = E.createWorld(STAGE['光のセンサー'], 2);
+  const o = segOrigin(w, 'sensor');
+  const bm = w.beams[0];
+  const blk = w.boxes.find((x) => x.carry && near(x.x0, o + 1.5));
+  const [a, b] = w.players;
+  place(b, o + 0.2, GROUND);
+  place(a, blk.x - E.PW - 0.2, GROUND);
+  run(w, 20, idle);
+  run(w, 3, () => [{ act: true }]);
+  assert.strictEqual(blk.holder, 1, 'ひろう');
+  // 光の下まで歩いて止まる
+  run(w, 300, () => [a.x < bm.x - E.PW / 2 - 0.05 ? { r: true } : {}]);
+  assert(!a.blink, '持っている人は、光にふれても戻らない');
+  assert(E.beamEnd(w, bm, w.players) < 9, '光がブロックで止まる ' + E.beamEnd(w, bm, w.players));
+  // ほかの人が下を通る
+  run(w, 200, () => [null, b.x < bm.x + 1 ? { r: true } : {}]);
+  assert(b.x > bm.x + 0.5 && !b.blink, '下を通れる ' + b.x);
+  // 下で跳ぶと、光にふれる
+  place(b, bm.x - E.PW / 2, GROUND);
+  run(w, 30, (f) => [null, { jump: f < 15 }]);
+  assert(b.x < bm.x - 2, 'ブロックの下で跳ぶと、光にふれて戻る');
+  // 持っている人は、そのまま歩いて通れる
+  run(w, 120, () => [{ r: true }]);
+  assert(a.x > bm.x + 1 && !a.blink, '持っている人も通れる');
+  // 床に置いたブロックは、光を止めても下を通れない（上に乗ると光にふれる）
+  assert.strictEqual(E.holdingOf(w, 1), 'block');
+});
+test('玉入れ: ボールは人数の半分（1〜5こ）。とびらはなく、ひろうと60秒はじまり、時間になったら終わり', () => {
+  for (const [n, balls] of [[2, 1], [3, 1], [4, 2], [7, 3], [10, 5]]) {
+    const w = E.createWorld(STAGE['玉入れ'], n);
+    assert.strictEqual(w.items.filter((it) => it.kind === 'ball').length, balls, n + '人');
+    assert.strictEqual(w.door, null);
+  }
+  const w = E.createWorld(STAGE['玉入れ'], 2);
+  run(w, 120, idle);
+  assert.deepStrictEqual([w.tama.state, w.tama.left, w.tama.count], [0, E.TAMA_SEC, 0], 'ひろうまでは、はじまらない');
+  const ball = w.items.find((it) => it.kind === 'ball');
+  place(w.players[0], ball.x, GROUND);
+  run(w, 5, idle);
+  assert.strictEqual(ball.holder, 1);
+  assert.strictEqual(w.tama.state, 1, 'ひろうと、はじまる');
+  run(w, 60 * 59, idle);
+  assert(!w.clear && w.tama.state === 1, '59秒では終わらない');
+  run(w, 60 * 2, idle);
+  assert(w.clear && w.tama.state === 2 && w.tama.left === 0, '時間になったら終わり');
+});
+test('玉入れ: かごは地面から投げてもとどかず、友だちの頭の上から投げると入る。入ったボールは数えて、はじめの場所にもどる', () => {
+  const w = E.createWorld(STAGE['玉入れ'], 2);
+  const hoop = w.hoops.find((h) => h.count);
+  const ball = w.items.find((it) => it.kind === 'ball');
+  const [a, b] = w.players;
+  const xB = hoop.x - 2.8;
+  // 地面から
+  for (let dx = 0.5; dx <= 4; dx += 0.25) {
+    place(a, hoop.x - dx, GROUND); place(b, 2, GROUND);
+    a.face = 1;
+    ball.holder = 1; ball.cool = {};
+    run(w, 2, idle);
+    run(w, 3, () => [{ act: true }]);
+    run(w, 120, idle);
+    assert.strictEqual(w.tama.count, 0, '地面からは入らない dx=' + dx);
+  }
+  // 頭の上から
+  place(a, 1, GROUND); place(b, xB, GROUND);
+  run(w, 60, idle);
+  ball.holder = 0; ball.cool = {}; place(ball, 6, 9.4);
+  place(a, xB, GROUND - E.PH);
+  run(w, 10, idle);
+  assert.strictEqual(a.ground, 's2');
+  a.face = 1;
+  ball.holder = 1;
+  run(w, 2, idle);
+  run(w, 3, () => [{ act: true }]);
+  run(w, 120, idle);
+  assert.strictEqual(w.tama.count, 1, '頭の上からは入る');
+  assert(!ball.hooped && near(ball.x, ball.x0, 0.3), 'ボールは、はじめの場所にもどる ' + ball.x);
+  // 時間が終わったあとは、数えない
+  w.tama.state = 2;
+  place(a, xB, GROUND - E.PH);
+  run(w, 10, idle);
+  a.face = 1; ball.holder = 1; ball.cool = {};
+  run(w, 2, idle);
+  run(w, 3, () => [{ act: true }]);
+  run(w, 120, idle);
+  assert.strictEqual(w.tama.count, 1, '終わったあとは数えない');
+});
+test('玉入れ: ルームに置く形（ようす・のこりの秒・入った数）', () => {
+  const w = E.createWorld(STAGE['玉入れ'], 4);
+  Object.assign(w.tama, { state: 1, left: 41.3, count: 7 });
+  const snap = JSON.parse(JSON.stringify(E.snapshot(w)));
+  assert.deepStrictEqual(snap.m, [1, 42, 7]);
+  const g = E.createWorld(STAGE['玉入れ'], 4);
+  E.applySnapshot(g, snap, false);
+  assert.deepStrictEqual([g.tama.state, g.tama.left, g.tama.count], [1, 42, 7]);
+  E.applySnapshot(g, { ...snap, m: 'x' }, false);
+  assert.deepStrictEqual([g.tama.state, g.tama.left, g.tama.count], [1, 42, 7], 'こわれた値は読み飛ばす');
+  E.applySnapshot(g, { ...snap, m: [9, -5, -2] }, false);
+  assert.deepStrictEqual([g.tama.state, g.tama.left, g.tama.count], [0, 0, 0], '範囲の外は丸める');
+  // ほかのステージには付けない
+  assert.strictEqual(E.snapshot(E.createWorld(0, 2)).m, undefined);
+});
+test('おまかせの道: 風・風よけの箱・光のセンサーも出る。玉入れは出ない', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 300; seed++) for (const [nm] of E.randomParts(seed, 2)) seen.add(nm);
+  for (const nm of ['wind', 'windBox', 'sensor']) assert(seen.has(nm), nm);
+  assert(!seen.has('tamaire'));
 });
 console.log(`\n${passed} ok`);

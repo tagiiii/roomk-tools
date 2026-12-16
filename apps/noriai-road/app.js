@@ -59,7 +59,12 @@ const STAGE_NOTE = [
   'ブロックを運んで積み、高いかべに上がる階段を作る。',
   'ランプのまわりだけ見える、夜の道。',
   'はじめるたびに、しかけの並びがかわる道。長さをえらべる。',
+  '向かい風の道。友だちの頭に乗って重なると、とばされない。箱のかげでもよけられる。',
+  'ふれると戻る光。ブロックを頭の上に持つ人が、光を止めてみんなを通す。',
+  '60秒で、高いかごにボールを何こ入れられるか。みんなで入れた数を数える。',
 ];
+// 玉入れ（時間になったら終わり。タイムアタックでは、はからない）
+const isTama = (k) => !!E.STAGES[k]?.tama;
 // 1台のパソコンで遊ぶときのキー（1〜4番）
 const KEYSETS = [
   { l: 'ArrowLeft', r: 'ArrowRight', j: 'ArrowUp', a: 'ArrowDown' },
@@ -720,7 +725,7 @@ function newGameFor(room, seats, stage, run, seed) {
   const id = (Number(room.lastGameId) || 0) + 1;
   const made = { id, seats: seats.slice(), uids: seats.map((name) => room.players[name].uid), stage, n: seats.length };
   if (isRandom(stage)) Object.assign(made, { seed: seed || newSeed(), rlen: normSet(room.set).rlen });
-  if (normSet(room.set).timer) {
+  if (normSet(room.set).timer && !isTama(stage)) {
     Object.assign(made, { timer: true, startedAt: serverTimestamp(), runFrom: stage, runMs: 0 });
     if (run && run.from <= stage) Object.assign(made, { runFrom: run.from, runMs: Math.max(0, Math.round(run.ms)) });
   }
@@ -1302,7 +1307,7 @@ function startLocal(stage, run, seed) {
   state.world = E.createWorld(stage, state.local.n, { seed: seed || newSeed(), len: state.local.rlen });
   state.local.stage = stage;
   // タイムアタック（はかるときだけ）。いちばん速いタイムは、この画面を開いている間だけ覚える
-  Object.assign(state.local, { timerRun: state.local.timer, t0: performance.now(), clearMs: null, prevBest: null, runFrom: run ? run.from : stage, runMs: run ? run.ms : 0 });
+  Object.assign(state.local, { timerRun: state.local.timer && !isTama(stage), t0: performance.now(), clearMs: null, prevBest: null, runFrom: run ? run.from : stage, runMs: run ? run.ms : 0 });
   state.camX = E.camLeft(state.world, state.world.players) || 0;
   state.pick = Math.min(state.pick, state.local.n);
   state.hintOpen = stage === 0 || state.hintOpen;
@@ -1476,6 +1481,9 @@ function updateClear() {
     if (!isRandom(w.stage) && (L.prevBest == null || L.clearMs < L.prevBest)) L.best[w.stage] = L.clearMs;
   }
   renderClearTime();
+  // 玉入れは、とびらがなく、時間になったら終わり。みんなで入れた数だけを出す
+  $('clearBig').textContent = w?.tama ? 'おしまい！' : 'クリア！';
+  $('clearSub').textContent = w?.tama ? 'みんなで ' + w.tama.count + ' こ入れたよ。' : 'みんなでとびらに入れたね。';
   $('clearBox').hidden = !clear;
   const canPick = state.mode === 'local' || state.role === 'host';
   $('clearBtns').hidden = !canPick;
@@ -1519,6 +1527,7 @@ function draw() {
   g.translate(-cam * T, 0);
   const x0 = Math.max(0, Math.floor(cam) - 1);
   const x1 = Math.min(w.W - 1, Math.ceil(cam + E.VIEW) + 1);
+  drawWinds(w, T);
   drawTiles(w, x0, x1, T);
   drawBlocks(w, T);
   drawCheckpoints(w, T);
@@ -1532,6 +1541,8 @@ function draw() {
   drawRopes(w, T);
   drawPlayers(w, T);
   drawItems(w, T);
+  drawBeams(w, T);
+  drawTama(w, T);
   g.restore();
   if (w.dark) drawNight(w, T, cam, W, Hc);
   g.save();
@@ -1850,6 +1861,86 @@ function drawHoops(w, T) {
     shape(LINK_SHAPES[h.letter], x + hw / 2, y + h.h * T * 0.55, T * 0.14, LINK_COLORS[h.letter]);
   }
 }
+// 風: 左へ流れる白いすじと、入口・出口の吹き流し（色だけに頼らず「風」の字も出す）
+function drawWinds(w, T) {
+  if (!w.winds.length) return;
+  const t = performance.now() / 1000;
+  for (const z of w.winds) {
+    const len = z.x1 - z.x0;
+    g.fillStyle = 'rgba(120, 170, 200, 0.12)';
+    g.fillRect(z.x0 * T, 0, len * T, 10 * T);
+    g.save();
+    g.strokeStyle = '#7FA6BF';
+    g.lineWidth = Math.max(1.5, T * 0.06);
+    g.lineCap = 'round';
+    for (let k = 0; k < 16; k++) {
+      const y = 0.7 + (k * 2.37) % 8.7;
+      const u = (t * (0.42 + (k % 3) * 0.11) + k * 0.173) % 1;
+      const x = z.x1 - u * len;
+      g.globalAlpha = Math.min(1, u * 5, (1 - u) * 5) * 0.85;
+      g.beginPath(); g.moveTo(x * T, y * T); g.lineTo(Math.min(z.x1, x + 0.7 + (k % 4) * 0.25) * T, y * T); g.stroke();
+    }
+    g.restore();
+    for (const sx of [z.x0, z.x1]) {
+      const px = sx * T, top = 7.3 * T;
+      g.strokeStyle = '#6E5A45';
+      g.lineWidth = Math.max(2, T * 0.07);
+      g.beginPath(); g.moveTo(px, 10 * T); g.lineTo(px, top); g.stroke();
+      // 吹き流し（左へなびく。しまもよう）
+      const wob = Math.sin(t * 7 + sx) * T * 0.07;
+      for (let k = 0; k < 4; k++) {
+        const a = px - k * T * 0.3, b = px - (k + 1) * T * 0.3;
+        const ha = T * (0.26 - k * 0.04), hb = T * (0.26 - (k + 1) * 0.04);
+        const ya = top + T * 0.3 + (k ? wob * k / 3 : 0), yb = top + T * 0.3 + wob * (k + 1) / 3;
+        g.fillStyle = k % 2 ? '#FFFFFF' : '#E4572E';
+        g.beginPath(); g.moveTo(a, ya - ha); g.lineTo(b, yb - hb); g.lineTo(b, yb + hb); g.lineTo(a, ya + ha); g.closePath(); g.fill();
+      }
+      g.fillStyle = 'rgba(255,255,255,0.94)';
+      rr(px - T * 0.36, top - T * 0.62, T * 0.72, T * 0.54, T * 0.16);
+      g.fill();
+      label('風', px, top - T * 0.34, T * 0.34, '#3F5F78');
+    }
+  }
+}
+// 光のセンサー: 天井の明かりから下へのびる光。箱・頭の上のブロックで止まる。ふれた直後は少し太く光る
+function drawBeams(w, T) {
+  for (const bm of w.beams) {
+    if (bm.flash > 0) bm.flash = Math.max(0, bm.flash - DT);
+    const end = E.beamEnd(w, bm, w.players);
+    const x = bm.x * T;
+    const hot = bm.flash > 0;
+    g.fillStyle = '#6E5A45';
+    rr(x - T * 0.32, 0, T * 0.64, T * 0.34, T * 0.08);
+    g.fill();
+    g.fillStyle = '#FFD45C';
+    g.beginPath(); g.arc(x, T * 0.34, T * 0.13, 0, Math.PI * 2); g.fill();
+    g.fillStyle = hot ? 'rgba(255, 190, 60, 0.5)' : 'rgba(255, 205, 80, 0.3)';
+    g.fillRect(x - T * (hot ? 0.3 : 0.17), T * 0.34, T * (hot ? 0.6 : 0.34), (end - 0.34) * T);
+    g.fillStyle = '#FFF3C4';
+    g.fillRect(x - T * 0.045, T * 0.34, T * 0.09, (end - 0.34) * T);
+    // 光がとどいた所のしるし
+    g.fillStyle = 'rgba(255, 220, 110, 0.85)';
+    g.beginPath(); g.ellipse(x, end * T, T * 0.3, T * 0.07, 0, 0, Math.PI * 2); g.fill();
+  }
+}
+// 玉入れ: かごの上に、みんなで入れた数と、のこりの時間
+function drawTama(w, T) {
+  const tm = w.tama;
+  if (!tm) return;
+  const h = w.hoops.find((q) => q.count);
+  if (!h) return;
+  const cx = (h.x + h.w / 2) * T, cy = 2.3 * T;
+  g.fillStyle = 'rgba(255,255,255,0.95)';
+  rr(cx - T * 3.3, cy - T * 1.05, T * 6.6, T * 2.1, T * 0.3);
+  g.fill();
+  g.strokeStyle = '#C9A227';
+  g.lineWidth = Math.max(2, T * 0.07);
+  g.stroke();
+  label('みんなで ' + tm.count + ' こ', cx, cy - T * 0.42, T * 0.62, '#5E3D22');
+  const sec = Math.ceil(tm.left);
+  const sub = tm.state === 0 ? 'ひろうと' + E.TAMA_SEC + '秒スタート' : tm.state === 1 ? 'のこり ' + sec + '秒' : 'おしまい';
+  label(sub, cx, cy + T * 0.5, T * 0.4, '#5C5146');
+}
 function drawPlats(w, T) {
   for (const s of w.seesaws) {
     const L = w.plats[s.left], R = w.plats[s.right];
@@ -1975,6 +2066,11 @@ function drawPlayers(w, T) {
     if (p.blink && Math.floor(now / 90) % 2 === 0) continue;
     const x = p.x * T, y = p.y * T, pw = E.PW * T, ph = E.PH * T;
     const k = p.seat - 1;
+    // 風にとばされている間は、体が左へかたむく
+    const wd = w.winds.length ? E.windOn(w, p, w) : null;
+    const lean = wd && !wd.shelter ? wd.f * 0.28 : 0;
+    g.save();
+    if (lean) { g.translate(x + pw / 2, y + ph); g.transform(1, 0, lean, 1, 0, 0); g.translate(-(x + pw / 2), -(y + ph)); }
     g.fillStyle = 'rgba(0,0,0,0.12)';
     g.beginPath(); g.ellipse(x + pw / 2, y + ph, pw * 0.45, T * 0.06, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = SEAT_COLORS[k];
@@ -1999,6 +2095,7 @@ function drawPlayers(w, T) {
       g.fillStyle = SEAT_DARK[k];
       g.beginPath(); g.moveTo(x + pw / 2, y - T * 0.12); g.lineTo(x + pw / 2 - T * 0.14, y - T * 0.32); g.lineTo(x + pw / 2 + T * 0.14, y - T * 0.32); g.fill();
     }
+    g.restore();
   }
 }
 function drawItems(w, T) {
