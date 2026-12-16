@@ -84,8 +84,13 @@ async function dropFour(c) {
   await dropFour(A);
   room = await roomWhen(code, (r) => Number(r.boards?.['あおい']?.sent) > 0);
   check('P15 2人にねらわれていても、送るのは4段（足さない）', Number(room.boards['あおい'].sent) === 4, room.boards['あおい'].sent);
-  const jam = Object.entries(room.jama || {}).flatMap(([to, v]) => Object.values(v || {}).map((x) => ({ to, ...x }))).filter((x) => x.from === 'あおい');
-  check('P16 送ってきた人（メンター）にだけ届く', jam.length === 1 && jam[0].to === 'メンター' && jam[0].rows === 4, jam);
+  // 届いたじゃまは、受けとった人の画面がすぐ jama/ から消して自分の盤の「来るじゃま」に移す（receiveJama）。
+  // jama/ に残っているかは間に合わないことがあるので、受けとったあとの盤（pending・back）で見る
+  const got = await roomWhen(code, (r) => r.boards?.['メンター']?.back === 'あおい' && Number(r.boards['メンター'].pending) === 4);
+  const jam = Object.entries(got.jama || {}).flatMap(([to, v]) => Object.values(v || {}).map((x) => ({ to, ...x }))).filter((x) => x.from === 'あおい');
+  check('P16 送ってきた人（メンター）にだけ届く', got.boards['メンター'].back === 'あおい' && Number(got.boards['メンター'].pending) === 4
+    && ['はる', 'そら'].every((n) => !Number(got.boards?.[n]?.pending)) && jam.every((x) => x.to === 'メンター'),
+    { boards: Object.fromEntries(['メンター', 'はる', 'そら'].map((n) => [n, { pending: got.boards?.[n]?.pending, back: got.boards?.[n]?.back }])), jam });
   check('P17 盤に選んだ相手（to）を書かない', !room.boards['あおい'].to, room.boards['あおい']);
   check('P18 「人にねらわれて」の一言を出さない', !(await text(A, '#playNote').catch(() => '')).includes('ねらわれ'));
   check('P19 エラーなし', [H, A, B, N].every((c) => c.errors.length === 0), [H, A, B, N].flatMap((c) => c.errors));
