@@ -144,6 +144,9 @@
 .ym-book__item + .ym-book__item { margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--color-border); }
 .ym-book__item > * + * { margin-top: 6px; }
 .ym-book__no { margin: 0; font-weight: 700; color: var(--color-accent); }
+.ym-book__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ym-copyrow { justify-content: flex-end; }
+.ym-copyrow--all { margin: -6px 0 12px; }
 .ym-book .ym-koma { min-height: 60px; border-width: 2px; }
 .ym-book .ym-koma__pic { flex-basis: 60px; border-right-width: 2px; }
 .ym-book .ym-koma__pic .material-symbols-rounded { font-size: 34px; }
