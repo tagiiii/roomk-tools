@@ -470,7 +470,8 @@
         const key = cells.map((c) => c.join(',')).sort().join(';');
         if (seen.has(key)) return;
         seen.add(key);
-        out.push({ kind, rot, x, cells });
+        const shift = x < x0 ? 'L' : 'R';
+        out.push({ kind, rot, x, cells, path: dirs.map((d) => (d > 0 ? 'rotr' : 'rotl')).concat(new Array(Math.abs(x - x0)).fill(shift), 'drop') });
       });
     });
     return out;
@@ -511,11 +512,14 @@
     return w.height * height + w.lines * rows + w.rowT * rowT + w.colT * colT + w.holes * holes + w.wells * wells - over;
   }
 
-  // CPU が置く場所を決める。opts: hold（とっておくを使うか）・miss（いちばんよい所をやめる割合）・spread（まちがえるとき、上から何番目までにするか）・rand。
-  // { hold: とっておくを使うか, rot: 回した数（0〜2 は右に、3 は左に1回）, x: ずらしたあとの x } を返す。置けなければ null
+  // CPU が置く場所を決める。opts: hold（とっておくを使うか）・miss（いちばんよい所をやめる割合）・spread（まちがえるとき、上から何番目までにするか）・rand・
+  // style（打ち方。'flat' = 平らに積む（はじめの値）/ 'four' = 4段ねらい / 'tspin' = T の回し入れ / 'ren' = れんぞく）・
+  // well（あけておく列。'ren' は 0 = 左の4列・それ以外 = 右の4列）・depth（何こ先まで読むか）・pending（来るじゃまの数）。
+  // { hold: とっておくを使うか, path: 動かし方（'rotr'・'rotl'・'L'・'R'・'sd' = 下まで落とす・'drop' = 置く）, rot・x（落とすだけの置き方のとき）} を返す。置けなければ null
   function cpuPlan(g, opts) {
-    const o = Object.assign({ hold: false, miss: 0, spread: 1, rand: Math.random }, opts);
+    const o = Object.assign({ hold: false, miss: 0, spread: 1, rand: Math.random, style: 'flat', well: W - 1, depth: 0, pending: 0 }, opts);
     if (!g.piece || g.over) return null;
+    if (o.style !== 'flat' && CPU_STYLES.includes(o.style)) return planStyle(g, o);
     let list = placementsOf(g, g.piece.kind, g.piece).map((c) => Object.assign(c, { hold: false }));
     if (o.hold && !g.holdUsed) {
       fillQueue(g);
@@ -530,13 +534,345 @@
       const n = Math.min(list.length, Math.max(2, o.spread));
       pick = list[1 + Math.floor(o.rand() * (n - 1))];
     }
-    return { hold: pick.hold, rot: pick.rot, x: pick.x, score: pick.score };
+    return { hold: pick.hold, rot: pick.rot, x: pick.x, score: pick.score, path: pick.path };
+  }
+
+  /* ── CPU の打ち方（2026-12-16 フィードバック「CPU が平積みで消すだけで面白みがない・型を使った攻撃も」）──
+     'flat' のほかは、盤を段ごとのビットにして、つぎのブロックを何こか先まで読んで決める（上位だけ残して読む）。
+     ・four: 1列（well）をあけて積み、I で4段消す
+     ・tspin: あけた列の上に T の回し入れの形（両どなりが1段低い＋片側にひさし）をつくり、T を回し入れて2段消す。4段もねらう
+     ・ren: 4列をあけて残りの6列を高く積み、あけた4列に置いて1段ずつ、れんぞくで消す
+     盤が高い（来るじゃまも足して）ときは、どの打ち方でも平らに積んで消すほうへ切りかえる。
+     落としたあとに回す・ずらす置き方（回し入れ・すべりこみ）も探す */
+  const CPU_STYLES = ['flat', 'four', 'tspin', 'ren'];
+  const N = HB + H;
+  const FULL = (1 << W) - 1;
+  const ROT = {};
+  KINDS.forEach((k) => { let c = SHAPES[k].cells; ROT[k] = []; for (let r = 0; r < 4; r++) { ROT[k].push(c); c = rotateCells(c, SHAPES[k].n); } });
+  const pop = (v) => { let n = 0; while (v) { v &= v - 1; n++; } return n; };
+  const bitRows = (g) => fieldOf(g).map((r) => { let m = 0; for (let x = 0; x < W; x++) if (r[x]) m |= 1 << x; return m; });
+
+  function fitsB(rows, cells, x, y) {
+    for (const [cx, cy] of cells) {
+      const bx = x + cx, by = y + cy;
+      if (bx < 0 || bx >= W || by >= H) return false;
+      if (by >= -HB && (rows[HB + by] >> bx) & 1) return false;
+    }
+    return true;
+  }
+  function rotB(rows, kind, s, dir) {
+    const to = (s.rot + (dir < 0 ? 3 : 1)) % 4;
+    const kicks = kicksFor(kind, s.rot, to);
+    for (let i = 0; i < kicks.length; i++) {
+      const x = s.x + kicks[i][0], y = s.y + kicks[i][1];
+      if (fitsB(rows, ROT[kind][to], x, y)) return { x, y, rot: to, spun: true, kick: i };
+    }
+    return null;
+  }
+  function dropB(rows, cells, x, y) { while (fitsB(rows, cells, x, y + 1)) y++; return y; }
+  // T を回して入れたか（spinOf と同じ見分け方）
+  function spinB(rows, s) {
+    const cx = s.x + 1, cy = s.y + 1;
+    const filled = (x, y) => x < 0 || x >= W || y >= H || (y >= -HB && !!((rows[HB + y] >> x) & 1));
+    const c = [filled(cx - 1, cy - 1), filled(cx + 1, cy - 1), filled(cx + 1, cy + 1), filled(cx - 1, cy + 1)];
+    if (c.filter(Boolean).length < 3) return null;
+    const front = [[0, 1], [1, 2], [2, 3], [3, 0]][s.rot];
+    return (c[front[0]] && c[front[1]]) || s.kick === 4 ? 'spin' : 'mini';
+  }
+
+  // kind のブロックの置き方をならべる。from（いま落ちているブロック）を渡せばそのいまの位置から、渡さなければ出る所から。
+  // はじめに「回す→横へずらす→すとん」の置き方、extra なら、そこから回す・ずらす・また落とす（3手まで）で入る所も足す
+  function placementsB(rows, kind, from, extra) {
+    let s0;
+    if (from) s0 = { x: from.x, y: from.y, rot: from.rot || 0 };
+    else {
+      s0 = { x: Math.floor((W - SHAPES[kind].n) / 2), y: SPAWN_Y, rot: 0 };
+      if (!fitsB(rows, ROT[kind][0], s0.x, s0.y)) return [];
+      for (let i = 0; i < SPAWN_DROP && fitsB(rows, ROT[kind][0], s0.x, s0.y + 1); i++) s0.y++;
+    }
+    const out = [], seen = new Set(), queue = [];
+    const emit = (s, path, spun) => {
+      const spin = spun && kind === 'T' ? spinB(rows, s) : null;
+      const ids = ROT[kind][s.rot].map(([cx, cy]) => (s.y + cy + HB) * W + s.x + cx).sort((a, b) => a - b).join(',');
+      const key = spin ? ids + spin : ids;
+      if (seen.has(key)) return null;
+      seen.add(key);
+      const pl = { kind, x: s.x, y: s.y, r: s.rot, spin, path };
+      out.push(pl);
+      return pl;
+    };
+    const turns = kind === 'O' ? [[]] : [[], [1], [1, 1], [-1]];
+    turns.forEach((dirs, rot) => {
+      let s = s0;
+      for (const d of dirs) { s = rotB(rows, kind, s, d); if (!s) return; }
+      const cells = ROT[kind][s.rot];
+      const head = dirs.map((d) => (d > 0 ? 'rotr' : 'rotl'));
+      const one = (x, shifts) => {
+        const y = dropB(rows, cells, x, s.y);
+        const pl = emit({ x, y, rot: s.rot }, head.concat(shifts, 'drop'), false);
+        if (!pl) return;
+        pl.rot = rot;
+        queue.push({ x, y, rot: s.rot, path: head.concat(shifts, y > s.y ? ['sd'] : []), d: 0 });
+      };
+      one(s.x, []);
+      for (let x = s.x - 1, sh = ['L']; fitsB(rows, cells, x, s.y); x--, sh = sh.concat('L')) one(x, sh);
+      for (let x = s.x + 1, sh = ['R']; fitsB(rows, cells, x, s.y); x++, sh = sh.concat('R')) one(x, sh);
+    });
+    if (!extra) return out;
+    const vis = new Set(queue.map((s) => s.x + ',' + s.y + ',' + s.rot));
+    for (let qi = 0; qi < queue.length && qi < 600; qi++) {
+      const s = queue[qi];
+      if (s.d >= 3) continue;
+      const cells = ROT[kind][s.rot];
+      const nexts = [];
+      if (fitsB(rows, cells, s.x - 1, s.y)) nexts.push([{ x: s.x - 1, y: s.y, rot: s.rot }, 'L']);
+      if (fitsB(rows, cells, s.x + 1, s.y)) nexts.push([{ x: s.x + 1, y: s.y, rot: s.rot }, 'R']);
+      if (kind !== 'O') {
+        const a = rotB(rows, kind, s, 1), b = rotB(rows, kind, s, -1);
+        if (a) nexts.push([a, 'rotr']);
+        if (b) nexts.push([b, 'rotl']);
+      }
+      const y = dropB(rows, cells, s.x, s.y);
+      if (y > s.y) nexts.push([{ x: s.x, y, rot: s.rot }, 'sd']);
+      for (const [n, act] of nexts) {
+        const path = s.path.concat(act);
+        if (!fitsB(rows, ROT[kind][n.rot], n.x, n.y + 1)) emit(n, path.concat('drop'), !!n.spun);
+        const k = n.x + ',' + n.y + ',' + n.rot;
+        if (vis.has(k)) continue;
+        vis.add(k);
+        queue.push({ x: n.x, y: n.y, rot: n.rot, path, d: s.d + 1 });
+      }
+    }
+    return out;
+  }
+
+  // 置いたあとの盤・消した段・送るじゃま（lock・attackOf と同じ数え方。盤は書きかえない）
+  function applyB(rows, pl, st) {
+    const nr = rows.slice();
+    let allAbove = true, lo = 1e9, hi = -1e9;
+    const touched = [];
+    for (const [cx, cy] of ROT[pl.kind][pl.r]) {
+      const by = pl.y + cy;
+      if (by >= 0) allAbove = false;
+      lo = Math.min(lo, by); hi = Math.max(hi, by);
+      if (by >= -HB) { nr[HB + by] |= 1 << (pl.x + cx); touched.push([pl.x + cx, HB + by]); }
+    }
+    let lines = 0, out = nr;
+    for (const [, i] of touched) if (nr[i] === FULL) { lines = 1; break; }
+    if (lines) {
+      out = nr.filter((r) => r !== FULL);
+      lines = N - out.length;
+      while (out.length < N) out.unshift(0);
+    }
+    const remain = lines ? touched.filter(([, i]) => nr[i] !== FULL) : touched;
+    const allClear = lines > 0 && out.every((r) => !r);
+    let combo = -1, b2b = st.b2b, attack = 0;
+    if (lines) {
+      combo = st.combo + 1;
+      const big = lines === 4 || !!pl.spin;
+      const base = pl.spin === 'spin' ? ATTACK_SPIN[lines] : pl.spin === 'mini' ? ATTACK_MINI[lines] : ATTACK_LINES[lines];
+      attack = allClear ? ATTACK_ALL_CLEAR : (base || 0) + (big && st.b2b ? 1 : 0) + ATTACK_COMBO[Math.min(combo, ATTACK_COMBO.length - 1)];
+      b2b = big;
+    }
+    return { rows: out, lines, attack, combo, b2b, remain, landing: H - (lo + hi) / 2 + lines / 2, dead: allAbove && !lines };
+  }
+
+  // 盤のでこぼこ（scorePlacement と同じ数え方）。virt の列はうまっているとみる（あけておく列を、かべのように扱う）
+  function featB(rows, virt) {
+    let top = 0;
+    while (top < N && !rows[top]) top++;
+    let rowT = 0, colT = 0, holes = 0, wells = 0;
+    const lim = (1 << (W + 1)) - 1;
+    for (let i = top; i < N; i++) {
+      const e = ((rows[i] | virt) << 1) | 1 | (1 << (W + 1));
+      rowT += pop((e ^ (e >> 1)) & lim);
+    }
+    const h = new Array(W).fill(0);
+    for (let x = 0; x < W; x++) {
+      const bit = 1 << x;
+      if (virt & bit) {
+        for (let i = top; i < N; i++) if (rows[i] & bit) { h[x] = N - i; break; }
+        continue;
+      }
+      let roof = false, prev = false, well = 0;
+      for (let i = Math.max(0, top - 1); i < N; i++) {
+        const m = rows[i] | (i >= top ? virt : 0);
+        const c = !!(m & bit);
+        if (c !== prev) colT++;
+        prev = c;
+        if (c) { if (!roof) { roof = true; h[x] = N - i; } } else if (roof) holes++;
+        if (!c && (x === 0 || (m >> (x - 1)) & 1) && (x === W - 1 || (m >> (x + 1)) & 1)) { well++; wells += well; } else well = 0;
+      }
+      if (!prev) colT++;
+    }
+    return { rowT, colT, holes, wells, h, top };
+  }
+  const featScore = (f) => CPU_WEIGHT.rowT * f.rowT + CPU_WEIGHT.colT * f.colT + CPU_WEIGHT.holes * f.holes + CPU_WEIGHT.wells * f.wells;
+
+  // T の回し入れの形を見る（あけた列 c の上）。c の両どなりのいちばん上が同じ段（yb）にあり、その上の段（y）は3マスあいている。
+  // 片側の y の1つ上にひさしがあれば stage 2（T を回し入れられる）、なければ stage 1。miss は、その2段でほかにあいているマスの数
+  function tSlot(rows, h, c) {
+    let best = null;
+    for (const s of [c - 1, c + 1]) {
+      const o = c * 2 - s;
+      if (!h[s]) continue;
+      const iyb = N - h[s], iy = iyb - 1;
+      if (iy < 2 || h[c] >= h[s]) continue;
+      if (!((rows[iyb] >> o) & 1) || (rows[iy] & (7 << (c - 1)))) continue;
+      const stage = (rows[iy - 1] >> o) & 1 ? 2 : h[o] === h[s] ? 1 : 0;
+      if (!stage) continue;
+      const miss = pop(~rows[iyb] & FULL & ~(1 << c)) + pop(~rows[iy] & FULL & ~(7 << (c - 1)));
+      if (!best || stage * 10 - miss > best.stage * 10 - best.miss) best = { stage, miss, iy, iyb };
+    }
+    return best;
+  }
+
+  // 4列あけ（れんぞく）の様子。floor = あけた4列がぜんぶうまっている、いちばん上の段（なければ盤の底）。
+  // stack = その上で、残りの6列がうまっている段の数。res = あけた4列に入っているマスの数。cover = あけた4列で、上がふさがったあき
+  function renInfo(rows, virt) {
+    let floor = N;
+    for (let i = 0; i < N; i++) if ((rows[i] & virt) === virt) { floor = i; break; }
+    let stack = 0, res = 0, cover = 0, roof = 0;
+    for (let i = 0; i < floor; i++) {
+      if (!rows[i]) continue;
+      if ((rows[i] | virt) === FULL) stack++;
+      const w = rows[i] & virt;
+      res += pop(w);
+      cover += pop(roof & ~w & virt);
+      roof |= w;
+    }
+    return { floor, stack, res, cover };
+  }
+
+  const REN_START = 8;   // れんぞくをはじめる、積んだ段の数
+  const CPU_BEAM = 8;    // 先を読むとき、残す数
+
+  function planStyle(g, o) {
+    const rows = bitRows(g);
+    fillQueue(g);
+    const q = g.queue.map((s) => s.kind);
+    const f0 = featB(rows, 0);
+    const maxH = N - f0.top;
+    // 打ち方ごとの見方。盤が高いときは 'safe'（平らに積んで消す）
+    const ctx = { mode: o.style, virt: 0, well: 0 };
+    if (o.style === 'ren') {
+      ctx.virt = o.well === 0 ? 15 : 15 << (W - 4);
+      const info = renInfo(rows, ctx.virt);
+      ctx.mode = info.stack >= REN_START || (g.combo >= 0 && info.stack >= 1) ? 'combo' : 'build';
+      if (maxH + o.pending >= 16) ctx.mode = 'safe';
+    } else {
+      ctx.well = o.style === 'tspin' ? Math.max(1, Math.min(W - 2, o.well)) : Math.max(0, Math.min(W - 1, o.well));
+      ctx.virt = 1 << ctx.well;
+      if (maxH + o.pending >= 13) ctx.mode = 'safe';
+    }
+    if (ctx.mode === 'safe') ctx.virt = 0;
+
+    const board = (r) => {
+      let rr = r, s = 0;
+      if (ctx.mode === 'tspin') {
+        const f = featB(r, ctx.virt);
+        const t = tSlot(r, f.h, ctx.well);
+        if (t && t.miss <= 2) {
+          // 回し入れたあとの盤で見る（形をつくるための、ひさし・段差を悪く数えない）
+          rr = r.slice();
+          rr[t.iy] |= 7 << (ctx.well - 1);
+          rr[t.iyb] |= 1 << ctx.well;
+          if (t.miss === 0) { rr.splice(t.iy, 2); rr.unshift(0, 0); }
+          s += t.stage === 2 ? (t.miss ? 16 : 30) : (t.miss ? 4 : 9);
+        }
+      }
+      const f = featB(rr, ctx.virt);
+      s += featScore(f);
+      if (f.top < HB) s -= 1000; // 見えない段にはみ出す
+      if (ctx.mode === 'four' || ctx.mode === 'tspin') {
+        // あけた列に入ってしまったマス（下にあきがあるもの）
+        const bit = ctx.virt;
+        let low = -1;
+        for (let i = N - 1; i >= f.top; i--) if (!(rr[i] & bit)) { low = i; break; }
+        for (let i = f.top; i < low; i++) if (rr[i] & bit) s -= 40;
+      } else if (ctx.mode === 'build' || ctx.mode === 'combo') {
+        const info = renInfo(rr, ctx.virt);
+        s -= 12 * info.cover;
+        if (ctx.mode === 'combo') s -= 8 * Math.abs(info.res - 3);
+        else s -= 10 * info.res;
+      }
+      return s;
+    };
+    const action = (pl, res, before) => {
+      let s = CPU_WEIGHT.height * res.landing;
+      if (ctx.mode === 'safe') return s + CPU_WEIGHT.lines * res.lines + 2 * res.attack;
+      s += 8 * res.attack;
+      if (ctx.mode === 'four' || ctx.mode === 'tspin') {
+        if (res.lines && res.lines < 4 && !pl.spin) s -= 12 * res.lines; // 4段・回し入れのほかの消し方は、ひかえる
+        if (ctx.mode === 'tspin' && pl.kind === 'T' && !pl.spin) s -= 6;
+        s -= 30 * res.remain.filter(([x]) => (ctx.virt >> x) & 1).length; // あけた列に残るマス
+      } else if (ctx.mode === 'build') {
+        s -= 60 * (res.remain.filter(([x]) => (ctx.virt >> x) & 1).length + res.lines); // 積むあいだは、あけた4列に置かない・消さない
+      } else if (ctx.mode === 'combo') {
+        if (res.lines) s += 25;
+        else s -= before.combo >= 0 ? 30 : 4;
+        s -= 12 * res.remain.filter(([x]) => !((ctx.virt >> x) & 1)).length;
+      }
+      return s;
+    };
+
+    // 根（いまのブロック・とっておくを使うなら、とっておいた／つぎのブロックも）
+    let level = [];
+    const st0 = { combo: g.combo, b2b: g.b2b };
+    const expand = (list, base, kind, from, hold, holdKind, qi, extra, root) => {
+      const pls = placementsB(base.rows, kind, from, extra);
+      pls.forEach((pl) => {
+        const res = applyB(base.rows, pl, base);
+        if (res.dead) return;
+        const acc = base.acc + action(pl, res, base);
+        list.push({ rows: res.rows, combo: res.combo, b2b: res.b2b, holdKind, qi, acc, val: acc + board(res.rows), root: root || { pl, hold } });
+      });
+      return pls.length;
+    };
+    const base0 = Object.assign({ rows, acc: 0 }, st0);
+    expand(level, base0, g.piece.kind, { x: g.piece.x, y: g.piece.y, rot: g.piece.rot || 0 }, false, g.hold ? g.hold.kind : null, 0, true);
+    if (o.hold && !g.holdUsed) {
+      if (g.hold) { if (g.hold.kind !== g.piece.kind) expand(level, base0, g.hold.kind, null, true, g.piece.kind, 0, true); }
+      else if (q[0] !== g.piece.kind) expand(level, base0, q[0], null, true, g.piece.kind, 1, true);
+    }
+    if (!level.length) {
+      // どこに置いても、いっぱい。置ける所があれば、そこへ
+      const any = placementsB(rows, g.piece.kind, { x: g.piece.x, y: g.piece.y, rot: g.piece.rot || 0 }, false)[0];
+      return any ? { hold: false, rot: any.rot, x: any.x, path: any.path, score: -1e9 } : null;
+    }
+    level.forEach((n) => { n.root.val = n.val; });
+    const roots = level.map((n) => n.root);
+    const deepT = ctx.mode === 'tspin';
+    for (let d = 0; d < o.depth; d++) {
+      level.sort((a, b) => b.val - a.val);
+      const next = [];
+      level.slice(0, CPU_BEAM).forEach((n) => {
+        const a = q[n.qi];
+        if (!a) return;
+        let any = expand(next, n, a, null, false, n.holdKind, n.qi + 1, deepT && a === 'T', n.root);
+        if (o.hold) {
+          if (n.holdKind) { if (n.holdKind !== a) any += expand(next, n, n.holdKind, null, false, a, n.qi + 1, deepT && n.holdKind === 'T', n.root); }
+          else if (q[n.qi + 1] && q[n.qi + 1] !== a) any += expand(next, n, q[n.qi + 1], null, false, a, n.qi + 2, deepT && q[n.qi + 1] === 'T', n.root);
+        }
+      });
+      if (!next.length) break;
+      roots.forEach((r) => { r.val = -1e9; });
+      next.forEach((n) => { if (n.val > n.root.val) n.root.val = n.val; });
+      level = next;
+    }
+    const ranked = roots.filter((r) => r.val > -1e9).sort((a, b) => b.val - a.val);
+    let pick = ranked[0] || roots[0];
+    if (ranked.length > 1 && o.miss > 0 && o.rand() < o.miss) {
+      const n = Math.min(ranked.length, Math.max(2, o.spread));
+      pick = ranked[1 + Math.floor(o.rand() * (n - 1))];
+    }
+    return { hold: pick.hold, rot: pick.pl.rot, x: pick.pl.x, path: pick.pl.path, score: pick.val, mode: ctx.mode };
   }
 
   return {
     W, H, HB, SHAPES, KINDS, kicksFor,
     rng, makeBag, newPiece, emptyBoard, emptyHidden, fits,
     createGame, spawn, move, rotate, dropY, lock, hardDrop, addGarbage, garbageGaps, hold, spinOf, attackOf,
-    packBoard, unpackBoard, packHidden, unpackHidden, cellsOf, restoreGame, cpuPlan,
+    packBoard, unpackBoard, packHidden, unpackHidden, cellsOf, restoreGame, cpuPlan, CPU_STYLES,
   };
 });

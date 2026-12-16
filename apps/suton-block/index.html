@@ -9,13 +9,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
   <!-- index.html と app.js・engine.js・style.css はセットで変わるので、変えたら ?v= をそろえて上げる -->
-  <link rel="stylesheet" href="style.css?v=20261215b">
+  <link rel="stylesheet" href="style.css?v=20261216">
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
   <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
-  <script src="engine.js?v=20261215b"></script>
+  <script src="engine.js?v=20261216"></script>
 </head>
 <body data-genre="puzzle">
 
@@ -60,6 +60,17 @@
           <label class="sb-seg__opt"><input type="radio" name="soloCpu" value="normal"><span>ふつう</span></label>
           <label class="sb-seg__opt"><input type="radio" name="soloCpu" value="strong"><span>つよい</span></label>
         </div>
+      </fieldset>
+      <fieldset class="sb-fieldset mt-md" id="soloCpuStyleSet" hidden>
+        <legend class="sb-legend">CPUの打ち方</legend>
+        <div class="sb-seg sb-seg--3">
+          <label class="sb-seg__opt"><input type="radio" name="soloCpuStyle" value="flat" checked><span>平積み</span></label>
+          <label class="sb-seg__opt"><input type="radio" name="soloCpuStyle" value="four"><span>4段ねらい</span></label>
+          <label class="sb-seg__opt"><input type="radio" name="soloCpuStyle" value="tspin"><span>回し入れ</span></label>
+          <label class="sb-seg__opt"><input type="radio" name="soloCpuStyle" value="ren"><span>れんぞく</span></label>
+          <label class="sb-seg__opt"><input type="radio" name="soloCpuStyle" value="any"><span>おまかせ</span></label>
+        </div>
+        <p class="sb-note sb-note--tight" id="soloCpuStyleNote"></p>
       </fieldset>
       <fieldset class="sb-fieldset mt-md">
         <legend class="sb-legend">落ちる速さ</legend>
@@ -392,7 +403,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=20261215b"></script>
+  <script type="module" src="app.js?v=20261216"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
   <script src="../shared/js/howto.js"></script>
@@ -418,6 +429,7 @@
           'ひとりであそぶときは、上の「とめる」（キーボードなら P）でとめられる。「つづける」で、とめたところから続く',
           'ひとりであそぶの「40段タイム」は、40段消すまでの時間をはかる',
           'ひとりであそぶの「CPUと対戦」は、CPUと1対1で対戦する（強さは、よわい・ふつう・つよい）。じゃまの送り方はルームの「対戦」と同じで、盤がいっぱいになったほうがここまで',
+          '「CPUの打ち方」で、CPU の積み方を選べる（はじめは「平積み」）。「4段ねらい」は1列をあけて4段いっしょに消す・「回し入れ」は T を回し入れて消す・「れんぞく」は4列をあけてつづけて消す・「おまかせ」はこの3つからそのつど選ぶ。平積みより多くじゃまが来る',
         ] },
         { heading: 'ブロックの出かた', items: [
           '7種類のブロックが1回ずつ、混ざって出る。7つ出たら、また7種類を混ぜなおす（切れ目では、同じ形が2つ続くこともある）',

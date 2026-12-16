@@ -9,7 +9,30 @@ const grabCpu = (c) => c.page.evaluate(() => {
   if (E.__grab) return;
   E.__grab = true;
   const orig = E.cpuPlan;
-  E.cpuPlan = (g, o) => { window.__cpuG = g; window.__cpuOpts = o; return orig(g, o); };
+  E.cpuPlan = (g, o) => {
+    window.__cpuG = g; window.__cpuOpts = o;
+    // __cpuPrep があれば、置く所を決める前に CPU の盤を型ができた形にする（'four' = 4段そろう・'tspin' = T の回し入れの形）
+    const prep = window.__cpuPrep;
+    if (prep) {
+      window.__cpuPrep = null;
+      const c = o.well;
+      g.board = E.emptyBoard();
+      g.hidden = E.emptyHidden();
+      for (let x = 0; x < E.W; x++) {
+        if (prep === 'four') { if (x !== c) for (let y = E.H - 4; y < E.H; y++) g.board[y][x] = 'jama'; continue; }
+        if (x !== c) g.board[E.H - 1][x] = 'jama';
+        if (x < c - 1 || x > c + 1) g.board[E.H - 2][x] = 'jama';
+        if (x === c + 1 || x === c + 2) g.board[E.H - 3][x] = 'jama'; // ひさし
+      }
+      if (prep === 'four') g.board[E.H - 5][5] = 'jama'; // 全部は消えないように、1マス残す
+      g.piece = E.newPiece({ kind: prep === 'four' ? 'I' : 'T' });
+      g.piece.y = -2;
+      E.move(g, 0, 1); E.move(g, 0, 1);
+    }
+    const plan = orig(g, o);
+    window.__cpuPlan = plan;
+    return plan;
+  };
 });
 // 3・2・1 が出て、消えるまで待つ（出る前に「消えている」と見ないように）
 async function waitCountdown(P) {
@@ -18,11 +41,12 @@ async function waitCountdown(P) {
 }
 const cpuPieces = (c) => c.page.evaluate(() => (window.__cpuG ? window.__cpuG.pieces : -1));
 
-async function startCpu(P, level) {
+async function startCpu(P, level, style = 'flat') {
   await P.page.click('#btnGoSolo');
   await waitScreen(P, 'solo');
   await P.page.click('label:has(input[name="soloMode"][value="cpu"])');
   await P.page.click('label:has(input[name="soloCpu"][value="' + level + '"])');
+  await P.page.click('label:has(input[name="soloCpuStyle"][value="' + style + '"])');
   await grabCpu(P);
   await P.page.click('#btnSoloStart');
   await waitScreen(P, 'play');
@@ -52,7 +76,7 @@ async function startCpu(P, level) {
   check('C6 広い画面では、右に CPU の盤（名前と強さ）', await visible(P, '#others [data-name="CPU"] canvas') && (await text(P, '#others [data-name="CPU"] .sb-mini__name')) === 'CPU（ふつう）');
   await waitCountdown(P);
   const opts = await P.page.evaluate(() => window.__cpuOpts);
-  check('C7 ふつうは、とっておくを使わず、ときどき1番でない所に置く', opts && opts.hold === false && opts.miss > 0, opts);
+  check('C7 ふつうは、とっておくを使わず、ときどき1番でない所に置く（打ち方は平積み）', opts && opts.hold === false && opts.miss > 0 && opts.style === 'flat', opts);
   check('C8 CPU がブロックを置いていく（ふつうは1つ0.9秒ほど）', await waitFor(async () => (await cpuPieces(P)) >= 3, 6000), await cpuPieces(P));
   await P.page.click('#btnPause');
   await sleep(200);
@@ -122,6 +146,86 @@ async function startCpu(P, level) {
   const quit = await text(P, '#resultBody');
   check('C22 とちゅうで「おわる」と、勝ち負けは出さず送りあったじゃま', !quit.includes('勝ち') && quit.includes('送ったじゃま') && quit.includes('CPU（つよい）が送ったじゃま'), quit);
 
+  // ── CPU の打ち方（2026-12-16）: 4段ねらい・回し入れ・れんぞく・おまかせ ──
+  const TECH = '#others [data-name="CPU"] .sb-mini__tech';
+  await P.page.click('#btnResultTop');
+  await waitScreen(P, 'top');
+  await P.page.click('#btnGoSolo');
+  await waitScreen(P, 'solo');
+  await P.page.click('label:has(input[name="soloMode"][value="free"])');
+  check('S1 「いつもの」では CPU の打ち方を出さない', !(await visible(P, '#soloCpuStyleSet')));
+  await P.page.click('label:has(input[name="soloMode"][value="cpu"])');
+  check('S2 CPUと対戦で「CPUの打ち方」（平積み・4段ねらい・回し入れ・れんぞく・おまかせ）を出す',
+    await visible(P, '#soloCpuStyleSet')
+    && (await P.page.$$eval('input[name="soloCpuStyle"]', (els) => els.map((e) => e.value).join(','))) === 'flat,four,tspin,ren,any'
+    && (await P.page.$$eval('#soloCpuStyleSet .sb-seg__opt span', (els) => els.map((e) => e.textContent).join(','))) === '平積み,4段ねらい,回し入れ,れんぞく,おまかせ');
+  await P.page.click('label:has(input[name="soloCpuStyle"][value="flat"])');
+  const noteFlat = await text(P, '#soloCpuStyleNote');
+  await P.page.click('label:has(input[name="soloCpuStyle"][value="four"])');
+  const noteFour = await text(P, '#soloCpuStyleNote');
+  check('S3 選んだ打ち方の説明を出す', noteFlat.includes('平らに積んで') && noteFour.includes('4段いっしょに消す'), { noteFlat, noteFour });
+  await P.page.click('#btnSoloBack');
+  await waitScreen(P, 'top');
+
+  // 4段ねらい（つよい）: 4段そろう形で I を受けると、4段消して送ってくる
+  await startCpu(P, 'strong', 'four');
+  await waitCountdown(P);
+  await waitFor(async () => (await cpuPieces(P)) >= 1, 6000);
+  const fo = await P.page.evaluate(() => window.__cpuOpts);
+  check('S4 4段ねらい: cpuPlan に打ち方・あけておく列・先読み・来るじゃまを渡す', fo && fo.style === 'four' && [0, 9].includes(fo.well) && fo.hold === true && fo.depth === 2 && fo.pending === 0, fo);
+  check('S5 はじめは、CPU の盤の下に一言を出さない', (await text(P, TECH)) === '');
+  await P.page.evaluate(() => { window.__cpuPrep = 'four'; });
+  check('S6 4段いっしょに消すと、CPU の盤の下に「4段すとん！」', await waitFor(async () => (await text(P, TECH)).includes('4段すとん！'), 4000), await text(P, TECH));
+  check('S7 4段ぶんのじゃまが来る', await waitFor(async () => (await text(P, '#playJama')) === '4段', 2000) && (await text(P, '#others [data-name="CPU"] .sb-mini__lines')).includes('送った4段'), await text(P, '#playJama'));
+  check('S8 一言は、しばらくで消える', await waitFor(async () => (await text(P, TECH)) === '', 5000), await text(P, TECH));
+  check('S9 一言の欄を足しても、CPU の欄は盤より下へのびず、横にもはみ出さない', (await overflow(P)) <= 0
+    && await P.page.evaluate(() => document.querySelector('#others [data-name="CPU"]').getBoundingClientRect().bottom <= document.getElementById('board').getBoundingClientRect().bottom));
+  await L.shot?.(P, 'cpu-style-four');
+  await P.page.click('#btnPlayEnd');
+  await waitScreen(P, 'result');
+  const fq = await text(P, '#resultBody');
+  check('S10 結果の CPU の名前に打ち方', fq.includes('CPU（つよい・4段ねらい）が送ったじゃま 4段'), fq);
+
+  // 回し入れ（ふつう）: 型を使う打ち方は、とっておくを使う。形ができた盤で T を受けると、落としてから回し入れる
+  await P.page.click('#btnResultTop');
+  await waitScreen(P, 'top');
+  await startCpu(P, 'normal', 'tspin');
+  await waitCountdown(P);
+  await waitFor(async () => (await cpuPieces(P)) >= 1, 6000);
+  const to = await P.page.evaluate(() => window.__cpuOpts);
+  check('S11 回し入れ: ふつうでも、とっておくを使う・あけておく列は中ほど', to && to.style === 'tspin' && [2, 3, 6, 7].includes(to.well) && to.hold === true && to.miss > 0, to);
+  await P.page.evaluate(() => { window.__cpuPrep = 'tspin'; window.__cpuOpts = null; });
+  // まちがえる割合があるので、1番の所に置かせる
+  await P.page.evaluate(() => { const r = Math.random; window.__rand = r; Math.random = () => 0.99; });
+  check('S12 T を回し入れて消すと「回し入れ！」', await waitFor(async () => (await text(P, TECH)).includes('回し入れ！'), 5000), await text(P, TECH));
+  await P.page.evaluate(() => { Math.random = window.__rand; });
+  check('S13 回し入れの2段で、4段ぶんのじゃまが来る', await waitFor(async () => (await text(P, '#playJama')) === '4段', 2000), await text(P, '#playJama'));
+  await P.page.click('#btnPlayEnd');
+  await waitScreen(P, 'result');
+
+  // れんぞく・おまかせ
+  await P.page.click('#btnResultTop');
+  await waitScreen(P, 'top');
+  await startCpu(P, 'weak', 'ren');
+  await waitCountdown(P);
+  await waitFor(async () => (await cpuPieces(P)) >= 1, 8000);
+  const ro = await P.page.evaluate(() => window.__cpuOpts);
+  check('S14 れんぞく: 左か右の4列をあける・よわいは先を1こ読む', ro && ro.style === 'ren' && [0, 9].includes(ro.well) && ro.depth === 1 && ro.hold === true, ro);
+  check('S15 よわいでも CPU が置いていく（動かし方の通りに）', await waitFor(async () => (await cpuPieces(P)) >= 3, 8000), await cpuPieces(P));
+  await P.page.click('#btnPlayEnd');
+  await waitScreen(P, 'result');
+  check('S16 結果に「CPU（よわい・れんぞく）」', (await text(P, '#resultBody')).includes('CPU（よわい・れんぞく）が送ったじゃま'));
+  await P.page.click('#btnResultTop');
+  await waitScreen(P, 'top');
+  await startCpu(P, 'strong', 'any');
+  await waitFor(async () => (await cpuPieces(P)) >= 1, 8000);
+  const ao = await P.page.evaluate(() => window.__cpuOpts);
+  check('S17 おまかせ: 型を使う3つのどれか', ao && ['four', 'tspin', 'ren'].includes(ao.style), ao);
+  check('S18 あそんでいる間の CPU の名前は強さだけ', (await text(P, '#others [data-name="CPU"] .sb-mini__name')) === 'CPU（つよい）');
+  await P.page.click('#btnPlayEnd');
+  await waitScreen(P, 'result');
+  check('S19 おまかせの結果に、選ばれた打ち方', /CPU（つよい・(4段ねらい|回し入れ|れんぞく)）/.test(await text(P, '#resultBody')), await text(P, '#resultBody'));
+
   // ── ほかのあそびかたにもどすと、CPU の盤は出さない ──
   await P.page.click('#btnResultTop');
   await waitScreen(P, 'top');
@@ -142,8 +246,11 @@ async function startCpu(P, level) {
   await P.page.click('#btnGoSolo');
   await P.page.click('label:has(input[name="soloMode"][value="cpu"])');
   await P.page.click('label:has(input[name="soloCpu"][value="weak"])');
+  await P.page.click('label:has(input[name="soloCpuStyle"][value="any"])');
   await sleep(200);
-  check('C25 375px の設定画面ではみ出さない', (await overflow(P)) <= 0);
+  check('C25 375px の設定画面ではみ出さない（CPUの打ち方の5つも）', (await overflow(P)) <= 0
+    && await P.page.$$eval('#soloCpuStyleSet .sb-seg__opt span', (els) => els.every((e) => e.scrollWidth <= e.clientWidth)));
+  await L.shot?.(P, 'cpu-style-375');
   await P.page.click('#btnSoloStart');
   await waitScreen(P, 'play');
   await sleep(400);

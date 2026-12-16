@@ -664,6 +664,109 @@ t('CPU: じゃまで上へ押し上げられたブロックも、いまの位置
 });
 t('CPU: まちがえる割合が1なら、いちばんよい所には置かない', () => {
   const g = E.createGame({ seed: 9, onFull: 'end' });
+
+// ── CPU の打ち方（2026-12-16）: 4段ねらい・回し入れ・れんぞく ──
+// 決めた動かし方（path）の通りに動かして置く。動かせない手があれば落ちる
+function playPath(g, plan) {
+  if (plan.hold) assert.ok(E.hold(g));
+  let res = null;
+  plan.path.forEach((a, i) => {
+    if (a === 'rotr') assert.ok(E.rotate(g, 1), 'rotr');
+    else if (a === 'rotl') assert.ok(E.rotate(g, -1), 'rotl');
+    else if (a === 'L') assert.ok(E.move(g, -1, 0), 'L');
+    else if (a === 'R') assert.ok(E.move(g, 1, 0), 'R');
+    else if (a === 'sd') while (E.move(g, 0, 1));
+    else { assert.ok(a === 'drop' && i === plan.path.length - 1, a); res = E.hardDrop(g); }
+  });
+  return res;
+}
+function runStyle(opts, seed, n) {
+  const g = E.createGame({ seed, onFull: 'end' });
+  const st = { four: 0, tsd: 0, combo: 0, atk: 0 };
+  for (let i = 0; i < n; i++) {
+    const res = playPath(g, E.cpuPlan(g, opts));
+    assert.ok(!g.over, 'いっぱいになった: ' + i);
+    if (res.lines === 4) st.four++;
+    if (res.spin === 'spin' && res.lines === 2) st.tsd++;
+    st.combo = Math.max(st.combo, res.combo);
+    st.atk += res.attack;
+  }
+  return st;
+}
+t('CPU: 平積みの置き方も、動かし方（path）の通りに置ける', () => {
+  const g = E.createGame({ seed: 3, onFull: 'end' });
+  for (let i = 0; i < 100; i++) {
+    playPath(g, E.cpuPlan(g, { hold: true }));
+    assert.ok(!g.over);
+  }
+  assert.deepStrictEqual(E.CPU_STYLES, ['flat', 'four', 'tspin', 'ren']);
+});
+t('CPU: 4段ねらいは、1列をあけて積み、4段いっしょに消す', () => {
+  for (const well of [0, 9]) {
+    const st = runStyle({ style: 'four', well, depth: 2, hold: true }, 5, 200);
+    assert.ok(st.four >= 12, JSON.stringify(st));
+  }
+  // 先を1こだけ読む・ときどきまちがえる（よわい）でも、いっぱいにならずに4段を消す
+  const weak = runStyle({ style: 'four', well: 9, depth: 1, hold: true, miss: 0.3, spread: 3, rand: E.rng(1) }, 5, 200);
+  assert.ok(weak.four >= 4, JSON.stringify(weak));
+});
+t('CPU: 回し入れは、形ができた盤で T を受けると、回し入れて2段消す', () => {
+  const g = E.createGame({ seed: 1, onFull: 'end' });
+  g.board = E.emptyBoard();
+  // あけた列 x=6。下の段は x=6 だけ、その上の段は x=5〜7 があき、x=7 の上（x=7・8）にひさし
+  for (let x = 0; x < E.W; x++) { if (x !== 6) g.board[E.H - 1][x] = 'jama'; if (x < 5 || x > 7) g.board[E.H - 2][x] = 'jama'; }
+  g.board[E.H - 3][7] = 'jama'; g.board[E.H - 3][8] = 'jama';
+  g.piece = E.newPiece({ kind: 'T' }); g.piece.y = -2;
+  E.move(g, 0, 1); E.move(g, 0, 1);
+  const plan = E.cpuPlan(g, { style: 'tspin', well: 6, depth: 1, hold: true });
+  assert.ok(plan.path.includes('sd') && /^rot/.test(plan.path[plan.path.length - 2]), plan.path.join(' '));
+  const res = playPath(g, plan);
+  assert.ok(res.spin === 'spin' && res.lines === 2 && res.attack === 4, JSON.stringify(res));
+});
+t('CPU: 回し入れは、自分で形をつくって回し入れる（4段もねらう）', () => {
+  for (const well of [2, 3, 6, 7]) {
+    const st = runStyle({ style: 'tspin', well, depth: 2, hold: true }, 5, 300);
+    assert.ok(st.tsd >= 5 && st.four >= 5, well + ' ' + JSON.stringify(st));
+  }
+});
+t('CPU: れんぞくは、4列をあけて積み、つづけて消す', () => {
+  for (const well of [0, 9]) {
+    const g = E.createGame({ seed: 5, onFull: 'end' });
+    // 積むあいだ（8段そろうまで）は、あけた4列に置かない・消さない
+    for (let i = 0; i < 10; i++) {
+      const plan = E.cpuPlan(g, { style: 'ren', well, depth: 2, hold: true });
+      assert.strictEqual(plan.mode, 'build');
+      assert.strictEqual(playPath(g, plan).lines, 0);
+    }
+    const cols = well === 0 ? [0, 1, 2, 3] : [6, 7, 8, 9];
+    assert.ok(g.board.every((r) => cols.every((x) => !r[x])), 'あけた4列に置いた');
+    const st = runStyle({ style: 'ren', well, depth: 2, hold: true }, 5, 300);
+    assert.ok(st.combo >= 6, JSON.stringify(st));
+  }
+});
+t('CPU: 盤が高い・来るじゃまが多いときは、どの打ち方も平らに積んで消すほうへ切りかえる', () => {
+  for (const style of ['four', 'tspin', 'ren']) {
+    const g = E.createGame({ seed: 2, onFull: 'end' });
+    assert.notStrictEqual(E.cpuPlan(g, { style, well: 6, depth: 1 }).mode, 'safe');
+    assert.strictEqual(E.cpuPlan(g, { style, well: 6, depth: 1, pending: 17 }).mode, 'safe');
+    E.addGarbage(g, 16, 4);
+    const plan = E.cpuPlan(g, { style, well: 6, depth: 1 });
+    assert.strictEqual(plan.mode, 'safe');
+    playPath(g, plan);
+  }
+  // じゃまを入れつづけても、決めた動かし方の通りに置ける
+  for (const style of ['four', 'tspin', 'ren']) {
+    const g = E.createGame({ seed: 8, onFull: 'end' });
+    const rand = E.rng(8);
+    for (let i = 0; i < 300 && !g.over; i++) {
+      const res = playPath(g, E.cpuPlan(g, { style, well: style === 'tspin' ? 3 : 9, depth: 2, hold: true }));
+      if (i % 10 === 9 && !res.lines && !g.over) E.addGarbage(g, 2, E.garbageGaps(2, rand));
+    }
+  }
+  // 知らない打ち方は平積み
+  const g = E.createGame({ seed: 9, onFull: 'end' });
+  assert.deepStrictEqual(E.cpuPlan(g, { style: 'へん' }), E.cpuPlan(g, {}));
+});
   const best = E.cpuPlan(g, {});
   const miss = E.cpuPlan(g, { miss: 1, spread: 3, rand: () => 0 });
   assert.ok(miss.score <= best.score && (miss.x !== best.x || miss.rot !== best.rot));
