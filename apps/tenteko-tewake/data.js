@@ -4,7 +4,7 @@
                items[]: { k, n, i }（人から借りる道具・材料。i は Material Symbols Rounded）,
                cats[]: { name, dishes[]: { id, n, i, tip, steps[] } } }
    steps[] の形:
-     { k: 'tap',  l }                              … 押すだけ
+     { k: 'tap',  l, n?, hold? }                   … 押すだけ。n があれば n 回押す（とぐ・まぜる など）。hold があれば押しつづける（水を入れる・しぼる など。短く何回か押しても進む）
      { k: 'use',  l, item, miss }                  … item を使う。持っていなければ人にたのむ。なしで進むと miss の名前になる
      { k: 'time', l, stop, early, late }           … ゲージが進む。ちょうどいい所で stop を押す。早いと early、おそいと late
      { k: 'pick', l, opts: [正しいほう, ちがうほう], bad } … 2つから選ぶ（画面ではならびをまぜる）。ちがうほうは bad
@@ -31,15 +31,15 @@
       cats: [
         { name: '主食', dishes: [
           { id: 'gohan', n: 'ごはん', i: 'rice_bowl', tip: '炊けたら、しゃもじで底からまぜるとふっくらする', steps: [
-            { k: 'tap', l: '米をとぐ' },
-            { k: 'tap', l: '水を目もりまで入れる' },
+            { k: 'tap', l: '米をとぐ', n: 3 },
+            { k: 'tap', l: '水を目もりまで入れる', hold: true },
             { k: 'time', l: '炊く', stop: 'ふたをあける', early: 'しんの残ったごはん', late: 'おこげだらけのごはん' },
-            { k: 'tap', l: 'しゃもじでまぜる' },
+            { k: 'tap', l: 'しゃもじでまぜる', n: 3 },
           ] },
           { id: 'onigiri', n: 'おにぎり', i: 'rice_bowl', tip: '手をぬらして塩をつけると、ごはんがくっつきにくい', steps: [
             { k: 'tap', l: '手を水でぬらす' },
             { k: 'pick', l: '手につけるのは？', opts: ['塩', 'さとう'], bad: 'あまいおにぎり' },
-            { k: 'tap', l: 'ごはんをにぎる' },
+            { k: 'tap', l: 'ごはんをにぎる', n: 3 },
             { k: 'use', l: 'のりをまく', item: 'nori', miss: 'のりなしおにぎり' },
           ] },
           { id: 'toast', n: 'トースト', i: 'breakfast_dining', tip: '焼きたてにぬると、バターがよくとける', steps: [
@@ -68,7 +68,7 @@
         { name: 'おかず', dishes: [
           { id: 'tamagoyaki', n: '卵焼き', i: 'egg_alt', tip: '油をひいてから焼くと、フライパンにくっつかない', steps: [
             { k: 'use', l: '卵を割る', item: 'tamago', miss: '卵のない卵焼き' },
-            { k: 'tap', l: 'よくまぜる' },
+            { k: 'tap', l: 'よくまぜる', n: 3 },
             { k: 'use', l: 'フライパンに油をひく', item: 'abura', miss: 'こびりついた卵焼き' },
             { k: 'time', l: '焼いてまく', stop: '火を止める', early: 'とろとろ卵焼き', late: 'まっくろ卵焼き' },
           ] },
@@ -89,19 +89,19 @@
         ] },
         { name: '副菜', dishes: [
           { id: 'salad', n: 'サラダ', i: 'nutrition', tip: '洗ったあと水気を切ると、味がうすまらない', steps: [
-            { k: 'tap', l: '野菜を洗う' },
-            { k: 'tap', l: '水気を切る' },
+            { k: 'tap', l: '野菜を洗う', n: 3 },
+            { k: 'tap', l: '水気を切る', hold: true },
             { k: 'use', l: 'トマトを切る', item: 'houchou', miss: 'トマトまるごとサラダ' },
             { k: 'use', l: 'ドレッシングをかける', item: 'dressing', miss: 'そのままの野菜' },
           ] },
           { id: 'ohitashi', n: 'おひたし', i: 'grass', tip: 'ゆでたらすぐ水にとると、色がきれいにのこる', steps: [
             { k: 'time', l: 'ほうれん草をゆでる', stop: '水にとる', early: 'かたいほうれん草', late: 'くたくたほうれん草' },
-            { k: 'tap', l: '水気をしぼる' },
+            { k: 'tap', l: '水気をしぼる', hold: true },
             { k: 'use', l: '食べやすく切る', item: 'houchou', miss: '長いままのおひたし' },
             { k: 'use', l: 'しょうゆをかける', item: 'shoyu', miss: '味なしおひたし' },
           ] },
           { id: 'hiyayakko', n: '冷ややっこ', i: 'square', tip: 'とうふは水を切ってからもると、味がぼやけない', steps: [
-            { k: 'tap', l: 'とうふの水を切る' },
+            { k: 'tap', l: 'とうふの水を切る', hold: true },
             { k: 'use', l: 'ねぎを切ってのせる', item: 'houchou', miss: 'ねぎなしやっこ' },
             { k: 'use', l: 'しょうゆをかける', item: 'shoyu', miss: 'まっ白やっこ' },
           ] },
@@ -148,7 +148,7 @@
           { id: 'towel', n: 'タオル', i: 'dry_cleaning', tip: '干す前にパンパンとふると、ふんわり乾く', steps: [
             { k: 'use', l: '洗剤を入れる', item: 'senzai', miss: '水洗いだけのタオル' },
             { k: 'time', l: '洗濯機を回す', stop: 'とり出す', early: 'あわだらけのタオル', late: 'しわしわタオル' },
-            { k: 'tap', l: 'パンパンとふる' },
+            { k: 'tap', l: 'パンパンとふる', n: 3 },
             { k: 'use', l: '洗濯ばさみでとめる', item: 'pinch', miss: '風でとんだタオル' },
           ] },
           { id: 'kutsushita', n: 'くつ下', i: 'steps', tip: '左右をそろえて干すと、しまうときにさがさない', steps: [
@@ -160,7 +160,7 @@
           { id: 'hankachi', n: 'ハンカチ', i: 'crop_square', tip: 'ぬれているうちにしわをのばすと、アイロンが楽になる', steps: [
             { k: 'use', l: '洗剤を入れる', item: 'senzai', miss: '水洗いだけのハンカチ' },
             { k: 'time', l: '洗濯機を回す', stop: 'とり出す', early: 'あわだらけのハンカチ', late: 'しわしわハンカチ' },
-            { k: 'tap', l: 'しわをのばす' },
+            { k: 'tap', l: 'しわをのばす', hold: true },
             { k: 'use', l: '洗濯ばさみで干す', item: 'pinch', miss: 'とんでいったハンカチ' },
           ] },
         ] },
@@ -187,12 +187,12 @@
           { id: 'sneaker', n: 'スニーカー', i: 'hiking', tip: 'くつは風通しのいい日かげで、立てかけて干す', steps: [
             { k: 'tap', l: 'ひもを外す' },
             { k: 'use', l: 'ブラシでこする', item: 'brush', miss: 'どろつきスニーカー' },
-            { k: 'tap', l: 'よくすすぐ' },
+            { k: 'tap', l: 'よくすすぐ', n: 3 },
             { k: 'pick', l: 'どこで乾かす？', opts: ['風の通る日かげ', 'ストーブのすぐ前'], bad: '形がゆがんだスニーカー' },
           ] },
           { id: 'tatamu', n: 'かわいた服', i: 'dry_cleaning', tip: '乾いたらその日のうちにとりこむと、しめらない', steps: [
             { k: 'time', l: '乾くのを待つ', stop: 'とりこむ', early: '生がわきの服', late: '夜つゆでしめった服' },
-            { k: 'tap', l: 'たたむ' },
+            { k: 'tap', l: 'たたむ', n: 3 },
             { k: 'tap', l: '引き出しにしまう' },
           ] },
           { id: 'sheets', n: 'シーツ', i: 'bed', tip: '大きいものは、洗濯ばさみで何か所もとめる', steps: [
@@ -228,7 +228,7 @@
           ] },
           { id: 'bentoonigiri', n: 'おにぎり', i: 'rice_bowl', tip: 'のりは食べる直前にまくと、パリッとしたまま', steps: [
             { k: 'pick', l: '手につけるのは？', opts: ['塩', 'さとう'], bad: 'あまいおにぎり' },
-            { k: 'tap', l: 'ごはんをにぎる' },
+            { k: 'tap', l: 'ごはんをにぎる', n: 3 },
             { k: 'use', l: 'のりを別にそえる', item: 'nori', miss: 'のりなしおにぎり' },
           ] },
           { id: 'noriben', n: 'のりべん', i: 'rice_bowl', tip: 'のりはちぎってのせると、かみ切りやすい', steps: [
@@ -240,12 +240,12 @@
         { name: 'おかず', dishes: [
           { id: 'karaage', n: 'からあげ', i: 'set_meal', tip: 'おかずはさましてからつめる', steps: [
             { k: 'time', l: 'レンジであたためる', stop: 'とり出す', early: 'つめたいままのからあげ', late: 'カチカチからあげ' },
-            { k: 'tap', l: 'さます' },
+            { k: 'tap', l: 'さます', hold: true },
             { k: 'use', l: 'おかずカップに入れる', item: 'cup', miss: '味がうつったからあげ' },
           ] },
           { id: 'bentotamago', n: '卵焼き', i: 'egg_alt', tip: 'しきりを入れると、となりのおかずに味がうつらない', steps: [
             { k: 'time', l: '焼く', stop: '火を止める', early: 'とろとろ卵焼き', late: 'まっくろ卵焼き' },
-            { k: 'tap', l: '切ってさます' },
+            { k: 'tap', l: '切ってさます', hold: true },
             { k: 'use', l: 'しきりを入れてつめる', item: 'shikiri', miss: 'となりとくっついた卵焼き' },
           ] },
           { id: 'bentowiener', n: 'ウインナー', i: 'kebab_dining', tip: 'ピックをさすと、はしがなくても食べやすい', steps: [
@@ -259,8 +259,8 @@
         ] },
         { name: '野菜・くだもの', dishes: [
           { id: 'minitomato', n: 'ミニトマト', i: 'nutrition', tip: 'へたを取って水気をふくと、いたみにくい', steps: [
-            { k: 'tap', l: '洗う' },
-            { k: 'tap', l: 'へたを取る' },
+            { k: 'tap', l: '洗う', n: 3 },
+            { k: 'tap', l: 'へたを取る', n: 3 },
             { k: 'use', l: '水気をふく', item: 'paper', miss: 'びしょびしょトマト' },
           ] },
           { id: 'broccoli', n: 'ブロッコリー', i: 'park', tip: 'ゆでた野菜は、水気をしっかり切ってからつめる', steps: [
@@ -282,7 +282,7 @@
             { k: 'tap', l: '包む' },
           ] },
           { id: 'suitou', n: 'すいとう', i: 'water_bottle', tip: 'すいとうは、ふたをしめてから立てて入れる', steps: [
-            { k: 'tap', l: 'お茶を入れる' },
+            { k: 'tap', l: 'お茶を入れる', hold: true },
             { k: 'pick', l: 'ふたは？', opts: ['しっかりしめる', 'のせるだけ'], bad: 'お茶がもれたすいとう' },
             { k: 'tap', l: 'かばんに立てて入れる' },
           ] },
@@ -334,9 +334,9 @@
             { k: 'use', l: 'ぞうきんでふく', item: 'zoukin', miss: 'うっすら白いたな' },
           ] },
           { id: 'mado', n: 'まど', i: 'window', tip: '水ぶきのあとにからぶきすると、すじがのこらない', steps: [
-            { k: 'tap', l: '水をふきつける' },
+            { k: 'tap', l: '水をふきつける', hold: true },
             { k: 'use', l: 'ぞうきんでふく', item: 'zoukin', miss: '水てきだらけのまど' },
-            { k: 'tap', l: 'からぶきする' },
+            { k: 'tap', l: 'からぶきする', n: 3 },
           ] },
           { id: 'tsukue', n: 'つくえ', i: 'table_restaurant', tip: '使ったものは、もとの場所にもどす', steps: [
             { k: 'tap', l: '物をどかす' },
@@ -349,7 +349,7 @@
             { k: 'use', l: '洗剤をつける', item: 'senzai', miss: 'ぬめりののこった流し' },
             { k: 'time', l: 'なじませる', stop: 'こすりはじめる', early: 'よごれがのこった流し', late: 'あわがかわいた流し' },
             { k: 'use', l: 'スポンジでこする', item: 'sponge', miss: 'あわだけのった流し' },
-            { k: 'tap', l: '水で流す' },
+            { k: 'tap', l: '水で流す', hold: true },
           ] },
           { id: 'ofuro', n: 'おふろ', i: 'bathtub', tip: 'そうじのあとにかんきすると、カビが生えにくい', steps: [
             { k: 'use', l: '洗剤をつける', item: 'senzai', miss: 'お湯で流しただけのおふろ' },
@@ -367,15 +367,15 @@
           { id: 'moerugomi', n: 'もえるごみ', i: 'delete', tip: '口をしっかりしばると、においがもれない', steps: [
             { k: 'use', l: 'ごみぶくろを用意する', item: 'fukuro', miss: 'ちらばったごみ' },
             { k: 'tap', l: 'ごみを集める' },
-            { k: 'tap', l: '口をしばる' },
+            { k: 'tap', l: '口をしばる', hold: true },
           ] },
           { id: 'petbottle', n: 'ペットボトル', i: 'recycling', tip: 'キャップとラベルを外して、すすいでから出す', steps: [
             { k: 'tap', l: 'キャップとラベルを外す' },
-            { k: 'tap', l: '中をすすぐ' },
+            { k: 'tap', l: '中をすすぐ', n: 3 },
             { k: 'pick', l: 'どのふくろへ？', opts: ['ペットボトルのふくろ', 'もえるごみのふくろ'], bad: 'ペットボトルがまざったごみぶくろ' },
           ] },
           { id: 'akikan', n: '空きかん', i: 'recycling', tip: '空きかんは、中をすすいでから出す', steps: [
-            { k: 'tap', l: '中をすすぐ' },
+            { k: 'tap', l: '中をすすぐ', n: 3 },
             { k: 'pick', l: 'どのふくろへ？', opts: ['かんのふくろ', 'びんのふくろ'], bad: 'かんとびんがまざったふくろ' },
             { k: 'use', l: 'ふくろの口をしばる', item: 'fukuro', miss: 'ころがっていく空きかん' },
           ] },

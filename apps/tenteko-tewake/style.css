@@ -174,9 +174,6 @@
 .tw-wrap.is-watch .tw-doneitem__title { font-size: 1.5rem; }
 .tw-wrap.is-watch .tw-doneitem__say { font-size: 1.1rem; }
 .tw-wrap.is-watch .tw-part { font-size: 1rem; }
-.tw-wrap.is-watch .tw-part__pic { width: 60px; height: 60px; }
-.tw-wrap.is-watch .tw-part__mark { left: 48px; }
-.tw-wrap.is-watch .tw-doneitem__pic { width: 60px; height: 60px; }
 .tw-hostops { margin: 0; }
 
 /* おしまい */
@@ -287,10 +284,6 @@
 .tw-gauge.is-zone { box-shadow: 0 0 0 3px #BFE6CF; }
 .tw-gauge.is-zone .tw-gauge__zone { background: #9FDDB8; }
 /* 道具: もっていない（たのむ）・まっている・届いた */
-.tw-slot__msg--need .material-symbols-rounded, .tw-slot__msg--wait .material-symbols-rounded, .tw-slot__msg--got .material-symbols-rounded { font-size: 28px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
-.tw-slot__msg--need .material-symbols-rounded { border: 2px dashed var(--color-accent); color: var(--color-accent); }
-.tw-slot__msg--wait .material-symbols-rounded { border: 2px dashed var(--color-border); color: var(--color-muted); animation: tw-busy 1.6s ease-in-out infinite; }
-.tw-slot__msg--got .material-symbols-rounded { background: #BFE6CF; animation: tw-pop2 .45s ease-out both; }
 .tw-act:active { transform: scale(.97); }
 /* 仕上がった札 */
 .tw-slot--ok .tw-slot__head, .tw-slot--odd .tw-slot__head { flex-direction: column; text-align: center; }
@@ -318,6 +311,46 @@
 .tw-screen.active .tw-total__num b { display: inline-block; animation: tw-bump .6s ease-out .1s both; }
 .tw-screen.active .tw-zukan__item { animation: tw-pop2 .45s ease-out both; }
 
+/* 道具・材料の絵 */
+.tw-itempic { width: 44px; height: 44px; border-radius: 12px; flex: none; background: var(--color-surface); }
+.tw-itempic .tw-pic__icon { font-size: 26px; }
+.tw-chip { background: var(--g-pale); border-radius: 16px; padding: 4px 14px 4px 4px; gap: 8px; }
+.tw-ask__text .tw-itempic { width: 52px; height: 52px; margin-right: 4px; }
+.tw-slot__msg .tw-itempic { width: 56px; height: 56px; }
+.tw-slot__msg--need .tw-itempic { outline: 2px dashed var(--color-accent); outline-offset: 2px; }
+.tw-slot__msg--wait .tw-itempic { outline: 2px dashed var(--color-border); outline-offset: 2px; opacity: .6; animation: tw-busy 1.6s ease-in-out infinite; }
+.tw-slot__msg--got .tw-itempic { outline: 3px solid var(--color-success); animation: tw-pop2 .45s ease-out both; }
+.tw-fly.tw-itempic { width: 56px; height: 56px; box-shadow: var(--shadow-soft); }
+/* 押し方: n 回押す（丸がうまる）・押しつづける（帯がのびる） */
+.tw-act--multi { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.tw-act__pips { display: inline-flex; gap: 5px; }
+.tw-act__pips i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box; }
+.tw-act__pips i.is-on { background: #fff; }
+.tw-act--hold { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tw-act__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255, 255, 255, .32); transition: width .1s linear; }
+.tw-act__label, .tw-act__hint { position: relative; }
+.tw-act__hint { font-family: var(--font-base); font-size: 12px; font-weight: 500; opacity: .9; }
+/* ありがとう */
+.tw-act--thanks { min-height: 48px; font-size: 1rem; background: var(--color-surface); color: var(--color-success); border: 2px solid var(--color-success); }
+.tw-slot__thanked { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--color-success); font-weight: 700; min-height: 48px; }
+.tw-thanks { margin-top: 10px; }
+.tw-thanks__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.tw-thanks__item { display: inline-flex; align-items: center; gap: 6px; background: #E3F4EA; border: 2px solid var(--color-success); border-radius: 999px; padding: 6px 16px 6px 10px; font-size: 1.05rem; animation: tw-pop2 .45s ease-out both; }
+.tw-thanks__item .material-symbols-rounded { color: var(--color-success); font-size: 26px; }
+/* 札の進み: 絵のまわりの輪が、終わった手順のぶんだけうまる */
+.tw-slot__art { padding: 5px; box-sizing: border-box; border-radius: 22px; background: conic-gradient(var(--color-success) calc(var(--prog, 0) * 1turn), var(--color-primary-soft) 0); }
+.tw-slot--odd .tw-slot__art { background: var(--color-accent); }
+/* 進行だけのホスト（みんなに見せる）: できあがりを大きくならべる */
+.tw-wrap.is-watch .tw-news__pic { width: 96px; height: 96px; border-radius: 18px; }
+.tw-wrap.is-watch .tw-news__title { font-size: 1.8rem; }
+.tw-wrap.is-watch .tw-part { flex-direction: column; padding: 6px 8px 8px; gap: 4px; text-align: center; max-width: 150px; }
+.tw-wrap.is-watch .tw-part__pic { width: 96px; height: 96px; border-radius: 16px; }
+.tw-wrap.is-watch .tw-part__mark { left: auto; right: -6px; top: -8px; font-size: 30px; }
+.tw-wrap.is-watch .tw-order__parts { gap: 10px; }
+.tw-wrap.is-watch .tw-doneitem__items { gap: 10px 16px; }
+.tw-wrap.is-watch .tw-doneitem__item { flex-direction: column; text-align: center; font-size: 1rem; max-width: 120px; }
+.tw-wrap.is-watch .tw-doneitem__pic { width: 88px; height: 88px; border-radius: 16px; }
+
 @keyframes tw-enter { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes tw-slide { from { transform: translateX(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes tw-bump { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
@@ -338,7 +371,7 @@
   .tw-news__pic { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tw-news, .tw-slot, .tw-slot *, .tw-part, .tw-part *, .tw-news *, .tw-ask, .tw-ready *, .tw-hud *, .tw-total *, .tw-zukan__item, .tw-step { animation: none !important; }
-  .tw-gauge__fill, .tw-hud__bar i, .tw-pic__img, .tw-themebtn { transition: none !important; }
+  .tw-thanks__item, .tw-news, .tw-slot, .tw-slot *, .tw-part, .tw-part *, .tw-news *, .tw-ask, .tw-ready *, .tw-hud *, .tw-total *, .tw-zukan__item, .tw-step { animation: none !important; }
+  .tw-act__fill, .tw-gauge__fill, .tw-hud__bar i, .tw-pic__img, .tw-themebtn { transition: none !important; }
   .tw-bubble, .tw-news__fx, .tw-spark { display: none !important; }
 }

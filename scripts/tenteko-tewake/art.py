@@ -33,6 +33,7 @@ SIZE = 240
 COLORS = {
     'broccoli': ('#3E9B4F', '#9CCC65'),
     'ohitashi': ('#2E7D32', '#8BC34A'),
+    'item-bento-shikiri': ('#2E7D32', '#8BC34A'),
 }
 
 

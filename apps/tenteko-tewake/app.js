@@ -17,6 +17,9 @@ const ORPHAN_TTL_MS = 2 * 60 * 1000;
 const MAX_GUESTS = 9;   // ホストと合わせて10人
 const STATUS = { WAITING: 'waiting', PLAY: 'play', RESULT: 'result' };
 const READY_MS = 4000;      // 「はじめる」から動きだすまで
+const HOLD_MS = 900;        // 押しつづける手順にかかる時間
+const HOLD_CLICK = 0.34;    // 押しつづけるかわりに、短く押したときに進む量（3回で終わる）
+const THANKS_MS = 5000;     // 「ありがとう」を出しておく時間
 const FLASH_MS = 1600;      // 仕上がった札を見せておく時間
 const NEWS_MS = 6000;       // 「そろった」の知らせを出しておく時間
 const TICK_MS = 100;
@@ -35,7 +38,7 @@ const icon = (name, cls) => {
   return s;
 };
 // 絵（apps/tenteko-tewake/art/{名前}.webp）。読めないときは、下のアイコンがそのまま出る
-const ART_V = '20261216b';
+const ART_V = '20261216c';
 const artLoaded = new Set();
 function pic(name, iconName, cls) {
   const box = el('span', 'tw-pic' + (cls ? ' ' + cls : ''));
@@ -65,6 +68,8 @@ function dishPic(dish, code, cls) {
   }
   return box;
 }
+// 道具・材料の絵（art/item-{題材}-{道具}.webp）
+const itemPic = (theme, it, cls) => pic(`item-${theme.id}-${it.k}`, it.i, 'tw-itempic' + (cls ? ' ' + cls : ''));
 // 同じ入れ物の絵を、名前が変わったときだけ入れかえる
 function setPic(box, name, iconName, cls) {
   if (box.dataset.name === name) return;
@@ -80,11 +85,11 @@ function replay(node, cls) {
   node.classList.add(cls);
 }
 // わたしたものが、ふわっと飛んでいく
-function flyIcon(from, name) {
+function flyNode(from, s) {
   if (REDUCED.matches || !from.animate) return;
   const r = from.getBoundingClientRect();
-  const s = icon(name, 'tw-fly');
-  s.style.left = `${r.left + r.width / 2 - 22}px`;
+  s.classList.add('tw-fly');
+  s.style.left = `${r.left + r.width / 2 - 28}px`;
   s.style.top = `${r.top}px`;
   document.body.appendChild(s);
   const done = () => s.remove();
@@ -665,6 +670,9 @@ function advance(i) {
   const slot = P.slots[i];
   slot.step += 1;
   slot.heatStart = null;
+  slot.taps = 0;
+  slot.holdAcc = 0;
+  slot.holdFrom = null;
   if (slot.step >= slot.info.dish.steps.length) finishSlot(i);
   else drawSlot(i);
 }
@@ -686,10 +694,33 @@ function act(i, kind, arg) {
   if (kind === 'next') { P.slots[i] = null; drawSlot(i); fillSlots(); return; }
   if (slot.result || phaseOf(room) !== 'go') return;
   const step = stepOfSlot(slot);
-  if (kind === 'tap' && step.k === 'tap') { advance(i); return; }
+  if (kind === 'tap' && step.k === 'tap') {
+    if (step.hold) {
+      // 押しつづけるかわりに短く押しても、少しずつ進む（キーボード・スイッチでも終えられる）
+      slot.holdAcc = (slot.holdAcc || 0) + HOLD_CLICK;
+      if (holdOf(slot) >= 1) advance(i); else updateHold(i);
+      return;
+    }
+    if (step.n) {
+      slot.taps = (slot.taps || 0) + 1;
+      if (slot.taps >= step.n) advance(i); else drawSlot(i);
+      return;
+    }
+    advance(i);
+    return;
+  }
   if (step.k === 'use') {
     const st = useState(room, slot);
     if (kind === 'use' && (st === 'own' || st === 'got')) { removeAsk(slot, slot.step); advance(i); return; }
+    if (kind === 'thanks' && st === 'got') {
+      const entry = playOf(room).asks?.[askKey(slot.t, slot.step)];
+      if (!entry || entry.ok !== true || !entry.to || slot.thanked?.[slot.step]) return;
+      slot.thanked = { ...(slot.thanked || {}), [slot.step]: true };
+      state.roomRef.child(`play/thanks/${askKey(slot.t, slot.step)}`).set({ from: state.nickname, to: entry.to, item: step.item, at: now() })
+        .catch((error) => console.warn('[tenteko-tewake] thanks failed', error));
+      drawSlot(i);
+      return;
+    }
     if (kind === 'ask' && st === 'ask') {
       const holder = holderOf(room, step.item);
       slot.asks[slot.step] = { at: now() };
@@ -713,6 +744,46 @@ function act(i, kind, arg) {
     if (arg !== 0) slot.flaws.push('p' + slot.step);
     advance(i);
   }
+}
+// 押しつづける手順の進み（0〜1）
+function holdOf(slot) {
+  return (slot.holdAcc || 0) + (slot.holdFrom ? (Date.now() - slot.holdFrom) / HOLD_MS : 0);
+}
+function updateHold(i) {
+  const slot = P.slots[i];
+  if (!slot) return;
+  const fill = $('slot' + i).querySelector('.tw-act__fill');
+  if (fill) fill.style.width = `${Math.min(100, holdOf(slot) * 100)}%`;
+}
+// 押すだけの手順のボタン（1回・n 回・押しつづける）
+function tapButton(i, slot, step) {
+  if (step.hold) {
+    const b = el('button', 'tw-act tw-act--hold');
+    b.type = 'button';
+    b.dataset.kind = 'tap';
+    b.append(el('i', 'tw-act__fill'), el('span', 'tw-act__label', step.l), el('small', 'tw-act__hint', '押しつづける'));
+    const stop = () => { if (slot.holdFrom) { slot.holdAcc = holdOf(slot); slot.holdFrom = null; } };
+    b.addEventListener('pointerdown', (event) => {
+      if (b.disabled || event.button > 0) return;
+      slot.holdFrom = Date.now();
+      slot.heldLong = false;
+      try { b.setPointerCapture(event.pointerId); } catch { /* なくても動く */ }
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((name) => b.addEventListener(name, () => { slot.heldLong = !!slot.holdFrom && Date.now() - slot.holdFrom > 250; stop(); }));
+    b.addEventListener('contextmenu', (event) => event.preventDefault());
+    // 長く押したあとに指をはなしたときの click では、足さない（押していた時間ぶんはもう数えてある）
+    b.addEventListener('click', () => { if (slot.heldLong) { slot.heldLong = false; return; } act(i, 'tap'); });
+    return b;
+  }
+  const b = actButton(i, 'tap', step.l);
+  if (step.n) {
+    b.classList.add('tw-act--multi');
+    const pips = el('span', 'tw-act__pips');
+    pips.setAttribute('aria-label', `${step.n}回のうち${slot.taps || 0}回`);
+    for (let k = 0; k < step.n; k += 1) pips.appendChild(el('i', k < (slot.taps || 0) ? 'is-on' : null));
+    b.appendChild(pips);
+  }
+  return b;
 }
 // たのまれたものをわたす
 async function giveAsk(key) {
@@ -839,7 +910,7 @@ function drawShelf(room) {
   ul.dataset.sig = sig;
   ul.textContent = '';
   if (!mine.length) { ul.appendChild(el('li', 'tw-shelf__none', 'いまは持っていないよ。足りないものは、持っている人にたのもう')); return; }
-  mine.forEach((it) => { const li = el('li', 'tw-chip'); li.append(icon(it.i), el('span', null, it.n)); ul.appendChild(li); });
+  mine.forEach((it) => { const li = el('li', 'tw-chip'); li.append(itemPic(theme, it), el('span', null, it.n)); ul.appendChild(li); });
 }
 
 function incomingAsks(room) {
@@ -848,6 +919,25 @@ function incomingAsks(room) {
   return Object.entries(asks)
     .filter(([, a]) => a && a.to === state.nickname && a.ok !== true && a.from && room.players?.[a.from] && t - (a.at || 0) < Engine.ASK_AUTO_MS)
     .sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+}
+// 届いた「ありがとう」（わたした人の画面に、少しのあいだ出す）
+function drawThanks(room) {
+  const t = now();
+  const list = Object.entries(playOf(room).thanks || {})
+    .filter(([, a]) => a && a.to === state.nickname && a.from && t - (a.at || 0) < THANKS_MS)
+    .sort((a, b) => (a[1].at || 0) - (b[1].at || 0))
+    .slice(-3); // 札の下（たなの中）に、新しいものを3つまで。札の位置は動かさない
+  const sig = list.map(([k]) => k).join(',');
+  const ul = $('thanksList');
+  $('thanksBox').hidden = !list.length;
+  if (ul.dataset.sig === sig) return;
+  ul.dataset.sig = sig;
+  ul.textContent = '';
+  list.forEach(([, a]) => {
+    const li = el('li', 'tw-thanks__item');
+    li.append(icon('sentiment_very_satisfied'), el('b', null, String(a.from).slice(0, 8)), el('span', null, '「ありがとう」'));
+    ul.appendChild(li);
+  });
 }
 function drawAsks(room) {
   const list = phaseOf(room) === 'go' ? incomingAsks(room) : [];
@@ -863,11 +953,11 @@ function drawAsks(room) {
     if (!it) return;
     const li = el('li', 'tw-ask');
     const text = el('span', 'tw-ask__text');
-    text.append(icon(it.i), el('b', null, String(a.from).slice(0, 8)), el('span', null, `が「${it.n}」をください`));
+    text.append(itemPic(theme, it), el('b', null, String(a.from).slice(0, 8)), el('span', null, `が「${it.n}」をください`));
     const b = el('button', 'btn btn-primary tw-ask__btn', 'わたす');
     b.type = 'button';
     b.dataset.key = key;
-    b.addEventListener('click', () => { b.disabled = true; flyIcon(b, it.i); giveAsk(key); });
+    b.addEventListener('click', () => { b.disabled = true; flyNode(b, itemPic(theme, it)); giveAsk(key); });
     li.append(text, b);
     ul.appendChild(li);
   });
@@ -888,7 +978,12 @@ function drawSlot(i) {
   else if (slot.result) sig = `done|${slot.t}`;
   else {
     const step = stepOfSlot(slot);
-    const extra = step.k === 'use' ? useState(room, slot) : step.k === 'time' ? (slot.heatStart == null ? 'idle' : 'run') : '';
+    let extra = '';
+    if (step.k === 'use') {
+      extra = useState(room, slot);
+      if (extra === 'got') extra += (playOf(room).asks?.[askKey(slot.t, slot.step)]?.ok === true ? 'p' : '') + (slot.thanked?.[slot.step] ? 't' : '');
+    } else if (step.k === 'time') extra = slot.heatStart == null ? 'idle' : 'run';
+    else if (step.k === 'tap' && step.n) extra = 'n' + (slot.taps || 0);
     sig = `${slot.t}|${slot.step}|${extra}|${phase}`;
   }
   if (box.dataset.sig === sig) return;
@@ -912,6 +1007,7 @@ function drawSlot(i) {
   const artBox = el('span', 'tw-slot__art');
   const art = dishPic(dish, slot.result ? (Engine.makeCode(slot.flaws) || CLEAN) : null, 'tw-slot__pic');
   if (stepped && !slot.result) art.classList.add('is-bump');
+  artBox.style.setProperty('--prog', String(slot.result ? 1 : slot.step / dish.steps.length));
   artBox.appendChild(art);
   for (let k = 0; k < 3; k += 1) artBox.appendChild(el('i', 'tw-bubble'));
   if (slot.result) for (let k = 0; k < 6; k += 1) artBox.appendChild(el('i', 'tw-spark'));
@@ -936,7 +1032,7 @@ function drawSlot(i) {
   const ol = el('ol', 'tw-steps');
   dish.steps.forEach((s, k) => {
     const li = el('li', 'tw-step' + (k < slot.step ? ' is-past' : k === slot.step ? ' is-now' : ''));
-    const kind = s.k === 'use' ? (Engine.itemOf(theme, s.item)?.i || 'handshake') : s.k === 'time' ? 'timer' : s.k === 'pick' ? 'alt_route' : 'touch_app';
+    const kind = s.k === 'tap' && s.hold ? 'pan_tool' : s.k === 'tap' && s.n ? 'ads_click' : s.k === 'use' ? (Engine.itemOf(theme, s.item)?.i || 'handshake') : s.k === 'time' ? 'timer' : s.k === 'pick' ? 'alt_route' : 'touch_app';
     li.append(el('span', 'tw-step__text', stepLine(s)), icon(kind, 'tw-step__kind'));
     if (k === slot.step && stepped) li.classList.add('is-new');
     if (k < slot.step && slot.flaws.some((f) => Number(f.slice(1)) === k)) li.classList.add('is-odd');
@@ -949,19 +1045,25 @@ function drawSlot(i) {
   const step = stepOfSlot(slot);
   const locked = phase !== 'go';
   if (step.k === 'tap') {
-    zone.appendChild(actButton(i, 'tap', step.l));
+    zone.appendChild(tapButton(i, slot, step));
+    if (step.n && slot.taps) art.classList.add('is-bump');
   } else if (step.k === 'use') {
     const st = useState(room, slot);
     const it = Engine.itemOf(theme, step.item);
     if (st === 'own' || st === 'got') {
-      if (st === 'got') { const p = el('p', 'tw-slot__msg tw-slot__msg--got'); p.append(icon(it.i), el('span', null, `「${it.n}」が届いたよ`)); zone.appendChild(p); }
+      if (st === 'got') { const p = el('p', 'tw-slot__msg tw-slot__msg--got'); p.append(itemPic(theme, it), el('span', null, `「${it.n}」が届いたよ`)); zone.appendChild(p); }
       zone.appendChild(actButton(i, 'use', step.l));
+      // 人がわたしてくれたときだけ、ひとこと返せる（ひとりでに届いたときは出さない）
+      if (st === 'got' && playOf(room).asks?.[askKey(slot.t, slot.step)]?.ok === true) {
+        if (slot.thanked?.[slot.step]) { const q = el('p', 'tw-slot__thanked'); q.append(icon('sentiment_very_satisfied'), el('span', null, '「ありがとう」を送ったよ')); zone.appendChild(q); }
+        else zone.appendChild(actButton(i, 'thanks', '「ありがとう」を送る', 'tw-act--thanks'));
+      }
     } else if (st === 'ask') {
       const holder = holderOf(room, step.item);
-      const p = el('p', 'tw-slot__msg tw-slot__msg--need'); p.append(icon(it.i), el('span', null, `「${it.n}」は ${holder} が持っているよ`)); zone.appendChild(p);
+      const p = el('p', 'tw-slot__msg tw-slot__msg--need'); p.append(itemPic(theme, it), el('span', null, `「${it.n}」は ${holder} が持っているよ`)); zone.appendChild(p);
       zone.appendChild(actButton(i, 'ask', `「${it.n}」をたのむ`, 'tw-act--ask'));
     } else {
-      const p = el('p', 'tw-slot__msg tw-slot__msg--wait'); p.append(icon(it.i), el('span', null, `「${it.n}」をたのんだよ。届くまで、もう1つの札を進めよう`)); zone.appendChild(p);
+      const p = el('p', 'tw-slot__msg tw-slot__msg--wait'); p.append(itemPic(theme, it), el('span', null, `「${it.n}」をたのんだよ。届くまで、もう1つの札を進めよう`)); zone.appendChild(p);
       zone.appendChild(actButton(i, 'skip', 'なしで進む', 'tw-act--quiet'));
     }
   } else if (step.k === 'time') {
@@ -1128,6 +1230,7 @@ function tick() {
   }
   if (!canPlay(room)) return;
   drawAsks(room);
+  drawThanks(room);
   for (let i = 0; i < SLOT_COUNT; i += 1) {
     const slot = P.slots[i];
     if (!slot) continue;
@@ -1139,8 +1242,10 @@ function tick() {
       advance(i);
       continue;
     }
+    if (phase === 'go' && slot.holdFrom && holdOf(slot) >= 1) { advance(i); continue; }
     drawSlot(i);
     updateGauge(i);
+    updateHold(i);
   }
   if (phase === 'go') fillSlots();
 }

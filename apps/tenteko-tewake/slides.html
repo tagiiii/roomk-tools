@@ -74,6 +74,10 @@
   .row{ display:flex; gap:18px; align-items:flex-start; background:var(--white); border:1.5px solid var(--line); border-radius:16px; padding:20px 24px; }
   .row__ic{ flex:none; width:48px; height:48px; border-radius:12px; background:var(--acc-tint); color:var(--acc); display:flex; align-items:center; justify-content:center; }
   .row__ic .material-symbols-rounded{ font-size:28px; }
+  .row__ic--pic{ width:72px; height:72px; border-radius:16px; overflow:hidden; background:var(--white); }
+  .row__ic--pic img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .row__ic--burnt img{ filter:sepia(.7) brightness(.45) contrast(1.15); }
+  .row__ic--none img{ filter:grayscale(1) opacity(.7); }
   .row__t{ font-size:25px; font-weight:900; color:var(--ink); line-height:1.4; }
   .row__d{ font-size:20px; color:var(--ink-soft); margin-top:3px; line-height:1.5; }
 
@@ -248,7 +252,7 @@ const SLIDES = [
   { noteId:'summary', type:'content', accent:'teal', section:'あそびについて', sectionEn:'summary', num:'1',
     headline:'題材を1つ選んで、<span class="hl">手分けして</span>仕上げよう',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">restaurant</span></div><div><div class="row__t">ごはん・せんたく・おべんとう・そうじ</div><div class="row__d">ホストが、この4つから題材を1つ選ぶ</div></div></div>
+      <div class="row"><div class="row__ic row__ic--pic"><img src="art/theme-gohan.webp" alt="" width="72" height="72" decoding="async" /></div><div><div class="row__t">ごはん・せんたく・おべんとう・そうじ</div><div class="row__d">ホストが、この4つから題材を1つ選ぶ。品には絵がついている</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">done_all</span></div><div><div class="row__t">みんなの品がそろうと、1つ完成</div><div class="row__d">ごはんなら、主食・汁もの・おかず・副菜で「献立」が1つ</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">schedule</span></div><div><div class="row__t">時間のうちに、いくつできるかな</div><div class="row__d">1回2〜5分。勝ち負けはなくて、みんなで数をのばす</div></div></div>
     </div>`,
@@ -264,23 +268,23 @@ const SLIDES = [
   { noteId:'ticket', type:'content', accent:'teal', section:'札を進める', sectionEn:'tickets', num:'3',
     headline:'札の手順を、<span class="hl">上から順に</span>ボタンで進める',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">receipt_long</span></div><div><div class="row__t">作業台が2つ。それぞれに札が1まい来る</div><div class="row__d">札には、品の名前と手順が書いてある</div></div></div>
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">手順のボタンを押すと、つぎの手順へ</div><div class="row__d">「米をとぐ」「水気を切る」など、ほんとうの順番どおり</div></div></div>
+      <div class="row"><div class="row__ic row__ic--pic"><img src="art/onigiri.webp" alt="" width="72" height="72" decoding="async" /></div><div><div class="row__t">作業台が2つ。それぞれに札が1まい来る</div><div class="row__d">札には、品の名前と手順が書いてある</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">touch_app</span></div><div><div class="row__t">手順のボタンを押すと、つぎの手順へ</div><div class="row__d">「米をとぐ」は3回押す、「水を入れる」は押しつづける、など</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">fast_forward</span></div><div><div class="row__t">仕上がったら、すぐにつぎの札が来る</div><div class="row__d">みんなが同時に進めるので、順番待ちはないよ</div></div></div>
     </div>`,
-    note:'遊ぶ画面には、作業台が2つあります。それぞれに札が1まい来るよ。\n札には、品の名前と手順が書いてあります。手順のボタンを押すと、つぎの手順へ進む。\n1まい仕上がったら、すぐにつぎの札が来ます。みんなが同時に進めるので、順番待ちはありません。\n札の下には、ほんとうの家事で役に立つコツも出ているよ。' },
+    note:'遊ぶ画面には、作業台が2つあります。それぞれに札が1まい来るよ。\n札には、品の名前と手順が書いてあります。手順のボタンを押すと、つぎの手順へ進む。\nボタンに丸が3つあるときは3回押す。「押しつづける」と書いてあるときは、帯がのびきるまで押しつづけてね（短く何回か押しても進むよ）。\n1まい仕上がったら、すぐにつぎの札が来ます。みんなが同時に進めるので、順番待ちはありません。\n札の下には、ほんとうの家事で役に立つコツも出ているよ。' },
   { noteId:'ask', type:'content', accent:'coral', section:'たのむ・わたす', sectionEn:'ask & give', num:'4',
     headline:'足りない道具は、<span class="hl">持っている人にたのむ</span>',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">handshake</span></div><div><div class="row__t">自分のたなにないものは「たのむ」</div><div class="row__d">包丁やみそなど、道具と材料は持ち主が決まっている</div></div></div>
+      <div class="row"><div class="row__ic row__ic--pic"><img src="art/item-gohan-houchou.webp" alt="" width="72" height="72" decoding="async" /></div><div><div class="row__t">自分のたなにないものは「たのむ」</div><div class="row__d">包丁やみそなど、道具と材料は持ち主が決まっている</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">volunteer_activism</span></div><div><div class="row__t">たのまれたら「わたす」</div><div class="row__d">画面の上に「○○が「包丁」をください」と出る</div></div></div>
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">swap_horiz</span></div><div><div class="row__t">届くまでは、もう1つの札を進めよう</div><div class="row__d">「なしで進む」で、待たずに進むこともできる</div></div></div>
+      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">swap_horiz</span></div><div><div class="row__t">届くまでは、もう1つの札を進めよう</div><div class="row__d">届いたら、ひとこと「ありがとう」を送れる</div></div></div>
     </div>`,
-    note:'道具や材料は、持ち主が決まっています。自分が持っているものは「自分のたな」に出ているよ。\n自分のたなにないものが要るときは「たのむ」を押す。持っている人の画面に知らせが出ます。\nたのまれた人は「わたす」を押してね。\n届くまでのあいだは、もう1つの作業台の札を進めよう。「なしで進む」で、待たずに進むこともできるよ。' },
+    note:'道具や材料は、持ち主が決まっています。自分が持っているものは「自分のたな」に出ているよ。\n自分のたなにないものが要るときは「たのむ」を押す。持っている人の画面に知らせが出ます。\nたのまれた人は「わたす」を押してね。\n届くまでのあいだは、もう1つの作業台の札を進めよう。「なしで進む」で、待たずに進むこともできるよ。\nわたしてもらったら、「ありがとう」を送るボタンも出るよ。' },
   { noteId:'gauge', type:'content', accent:'blue', section:'ゲージ', sectionEn:'timing', num:'5',
     headline:'「焼く」「洗う」は、<span class="hl">色の変わった所</span>で止める',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">local_fire_department</span></div><div><div class="row__t">押すと、ゲージが進みはじめる</div><div class="row__d">焼く・煮る・洗濯機を回す、などの手順</div></div></div>
+      <div class="row"><div class="row__ic row__ic--pic"><img src="art/tamagoyaki.webp" alt="" width="72" height="72" decoding="async" /></div><div><div class="row__t">押すと、ゲージが進みはじめる</div><div class="row__d">焼く・煮る・洗濯機を回す、など。絵の色あいも変わっていく</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">pan_tool</span></div><div><div class="row__t">「ここ」の所で、止めるボタンを押す</div><div class="row__d">進んでいるあいだに、もう1つの札を進めてもいい</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">rule</span></div><div><div class="row__t">2つから選ぶ手順は、合うほうを選ぶ</div><div class="row__d">まよったら、札の下のコツを読もう</div></div></div>
     </div>`,
@@ -288,8 +292,8 @@ const SLIDES = [
   { noteId:'odd', type:'content', accent:'coral', section:'めずらしいできあがり', sectionEn:'surprise', num:'6',
     headline:'うまくいかなくても、<span class="hl">変なできあがり</span>になるだけ',
     body:`<div class="rows">
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">auto_awesome</span></div><div><div class="row__t">焼きすぎたら「まっくろ卵焼き」</div><div class="row__d">早すぎたら「とろとろ卵焼き」。それでも1品として完成する</div></div></div>
-      <div class="row"><div class="row__ic"><span class="material-symbols-rounded">psychology_alt</span></div><div><div class="row__t">みそを入れずに進むと「具入りのお湯」</div><div class="row__d">どんなできあがりになるかは、やってみてのお楽しみ</div></div></div>
+      <div class="row"><div class="row__ic row__ic--pic row__ic--burnt"><img src="art/tamagoyaki.webp" alt="" width="72" height="72" decoding="async" /></div><div><div class="row__t">焼きすぎたら「まっくろ卵焼き」</div><div class="row__d">早すぎたら「とろとろ卵焼き」。それでも1品として完成する</div></div></div>
+      <div class="row"><div class="row__ic row__ic--pic row__ic--none"><img src="art/misoshiru.webp" alt="" width="72" height="72" decoding="async" /></div><div><div class="row__t">みそを入れずに進むと「具入りのお湯」</div><div class="row__d">どんなできあがりになるかは、やってみてのお楽しみ</div></div></div>
       <div class="row"><div class="row__ic"><span class="material-symbols-rounded">collections_bookmark</span></div><div><div class="row__t">おしまいの画面に、めずらしいできあがりが出る</div><div class="row__d">はじめて見つけたものには「はじめて」の印がつく</div></div></div>
     </div>`,
     note:'うまくいかなくても大丈夫。ちょっと変なできあがりになるだけです。\nたとえば、卵焼きを焼きすぎたら「まっくろ卵焼き」。早すぎたら「とろとろ卵焼き」。それでも1品として完成するよ。\nおしまいの画面には、見つけた「めずらしいできあがり」がならびます。はじめて見つけたものには「はじめて」の印がつくよ。' },
