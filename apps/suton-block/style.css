@@ -162,6 +162,7 @@ html.sb-playing .howto-fab, html.sb-playing .howto-feedback-fab { display: none;
 .sb-mini canvas { display: block; margin: 4px auto 0; border-radius: 4px; }
 .sb-mini__name { font-size: 12px; font-weight: 700; color: var(--color-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-mini__lines { font-size: 12px; color: var(--color-muted); }
+.sb-mini__tech { min-height: 34px; margin-top: 4px; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--color-primary); }
 .sb-mini.is-off { opacity: 0.55; }
 /* じゃまを送る相手を選ぶ（ほかの人の盤・一覧を押す）。送る相手は枠の色と「送る」の印 */
 .sb-otherscol { display: flex; flex-direction: column; gap: 4px; }
