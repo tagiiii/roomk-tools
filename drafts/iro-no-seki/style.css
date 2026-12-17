@@ -30,6 +30,8 @@
 .is-c-what { --c: var(--is-what); --c-bg: var(--is-what-bg); --c-ink: var(--is-what-ink); }
 .is-c-how  { --c: var(--is-how);  --c-bg: var(--is-how-bg);  --c-ink: var(--is-how-ink); }
 .is-c-when { --c: var(--is-when); --c-bg: var(--is-when-bg); --c-ink: var(--is-when-ink); }
+/* かざりのことば（席の外）。色の席ではないので、地の色と点線 */
+.is-c-deco { --c: var(--color-border); --c-bg: var(--color-surface); --c-ink: var(--color-muted); }
 
 .is-seat-legend { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-bottom: var(--space-lg); }
 .is-chip {
@@ -58,6 +60,7 @@
 }
 .is-menu__item:hover { border-color: var(--color-primary); background: var(--color-primary-soft); }
 .is-menu__item > .material-symbols-rounded { font-size: 32px; color: var(--color-primary); }
+.is-menu__item[hidden] { display: none; }
 .is-menu__item strong { display: block; font-size: 18px; }
 .is-menu__item small { display: block; color: var(--color-muted); font-size: 14px; margin-top: 2px; }
 .is-check { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 44px; cursor: pointer; }
@@ -127,7 +130,7 @@
 .is-meaning__note { display: block; font-size: 15px; color: var(--color-muted); margin-top: 2px; }
 
 /* へんてこ文 */
-.is-hk { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-md); }
+.is-hk { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: var(--space-md); }
 .is-hk__seat {
   display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); padding: var(--space-md);
   background: var(--c-bg); border: 3px solid var(--c); border-radius: var(--radius-box);
@@ -243,6 +246,42 @@
   .is-star { display: none; }
 }
 
+/* 見つける（段階2から）: 文のまとまりに、色のふだを置く */
+.is-find { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: var(--space-sm); }
+.is-chunk {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 96px; padding: 8px 12px 10px;
+  border: 3px dashed var(--color-border); border-radius: var(--radius-card); background: var(--color-surface);
+}
+.is-chunk--on { border-style: solid; border-color: var(--c); background: var(--c-bg); }
+.is-chunk--deco { border-style: dashed; background: transparent; }
+.is-chunk.is-target { box-shadow: 0 0 0 4px var(--color-accent-soft), 0 0 0 7px var(--color-accent); }
+.is-chunk:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+.is-chunk__slot { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.is-chunk__en { font-size: 30px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.is-chunk--on .is-chunk__en { color: var(--c-ink); }
+.is-chunk--deco .is-chunk__en { color: var(--color-muted); }
+.is-chunk__ja { color: var(--color-muted); }
+.is-chunk__deco { font-size: 14px; font-weight: 700; color: var(--color-muted); padding: 4px 10px; border: 2px dashed var(--color-border); border-radius: var(--radius-full); }
+.is-chunk__role { font-size: 15px; font-weight: 700; color: var(--c-ink); padding: 4px 12px; border: 2px solid var(--c); border-radius: var(--radius-full); background: var(--color-surface); }
+.is-token {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 4px 14px;
+  border: 3px solid var(--c); border-radius: var(--radius-full); background: var(--c-bg); color: var(--c-ink);
+  font: inherit; font-size: 17px; font-weight: 700; cursor: grab; user-select: none; touch-action: none; transition: transform 0.12s;
+}
+.is-token .material-symbols-rounded { font-size: 20px; }
+.is-token.is-selected { transform: translateY(-4px); outline: 4px solid var(--color-accent); outline-offset: 3px; }
+.is-token.is-dragging { opacity: 0.35; cursor: grabbing; }
+.is-token:disabled { cursor: default; opacity: 1; }
+.is-tray--find { margin-top: var(--space-md); min-height: 80px; align-items: center; }
+.is-find-note { text-align: center; color: var(--color-muted); font-size: 15px; margin: var(--space-sm) 0 0; }
+.is-done:not(.is-timeup) .is-chunk--on {
+  animation: is-hop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-done .is-chunk--on { animation: none; }
+}
+
 /* 2台でつなぐ */
 body[data-role="guest"] [data-host-only] { display: none !important; }
 body:not([data-role="guest"]) [data-guest-only] { display: none !important; }
@@ -293,6 +332,9 @@ body:not([data-role="guest"]) [data-guest-only] { display: none !important; }
   .is-row .is-card__ja { font-size: 12px; }
   .is-meaning { font-size: 17px; }
   .is-jachip { font-size: 18px; padding: 4px 10px; }
+  .is-chunk { min-width: 0; padding: 6px 8px 8px; }
+  .is-chunk__en { font-size: 20px; white-space: normal; }
+  .is-token { font-size: 15px; padding: 2px 10px; }
   .is-seatrow { gap: 6px; }
   .is-seat { min-height: 76px; padding: 2px; }
   .is-seat > .is-card { min-height: 68px; padding: 18px 2px 6px; }

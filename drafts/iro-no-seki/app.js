@@ -1,4 +1,4 @@
-// いろの席（試作）— 段階1・画面共有モードと2台モード
+// いろの席（試作）— 段階1・2、画面共有モードと2台モード
 // 遊びの状態 G は game.js の reduce でだけ変える。2台モードでは net.js が G をそろえる。
 // DOM には textContent だけで文字を入れる（innerHTML を使わない）
 'use strict';
@@ -8,7 +8,6 @@
   const Game = window.IroGame;
   const Net = window.IroNet;
   const $ = (id) => document.getElementById(id);
-  const SEAT_ORDER = Game.SEAT_ORDER;
 
   // ── 小道具 ──
   function el(tag, cls, text) {
@@ -174,9 +173,9 @@
   }
 
   // ── 描く ──
-  const SCREENS = { top: 'screen-top', sort: 'screen-sort', order: 'screen-order', henteko: 'screen-henteko' };
+  const SCREENS = { top: 'screen-top', sort: 'screen-sort', order: 'screen-order', find: 'screen-find', henteko: 'screen-henteko' };
   let shownScreen = '';
-  const drawn = { sort: '', order: '', henteko: '' }; // 描いた状態。同じなら描き直さない（動きを止めないため）
+  const drawn = { sort: '', order: '', find: '', henteko: '' }; // 描いた状態。同じなら描き直さない（動きを止めないため）
 
   function render(prev) {
     if (dragging) {
@@ -195,8 +194,10 @@
     $('optJa').checked = G.optJa;
     document.body.classList.toggle('is-hide-ja', !G.optJa);
     renderConnect();
+    renderTop();
     if (G.screen === 'sort') renderSort();
     if (G.screen === 'order') renderOrder(prev);
+    if (G.screen === 'find') renderFind(prev);
     if (G.screen === 'henteko') renderHenteko();
   }
 
@@ -204,6 +205,43 @@
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => dispatch(Game.act.go(G, b.dataset.go))));
   document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => dispatch(Game.act.go(G, 'top'))));
   $('optJa').addEventListener('change', () => dispatch(Game.act.ja($('optJa').checked)));
+  document.querySelectorAll('#stageSeg [data-stage]').forEach((b) => b.addEventListener('click', () => dispatch(Game.act.stage(Number(b.dataset.stage)))));
+
+  // 段階のボタン・段階で変わる入口（見つけるは段階2から・しわけ箱の箱の名前）
+  function renderTop() {
+    document.querySelectorAll('#stageSeg [data-stage]').forEach((b) => {
+      const on = Number(b.dataset.stage) === G.stage;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    $('menuFind').hidden = G.stage < 2;
+    const kinds = Game.stageOf(G.stage).boxes.map((k) => D.SEATS[k].kind);
+    $('sortDesc').textContent = 'ことばを「' + kinds.join('・') + '」の箱に分ける';
+  }
+
+  // 星をはじけさせる（正解したとき。ならべる・見つける）
+  const STAR_COLORS = ['var(--is-who)', 'var(--is-do)', 'var(--is-what)', 'var(--is-how)'];
+  function burstStars(box) {
+    for (let k = 0; k < 18; k++) {
+      const ang = (Math.PI * 2 * k) / 18 + Math.random() * 0.3;
+      const rad = 90 + Math.random() * 90;
+      const star = icon(k % 3 === 0 ? 'favorite' : 'star', 'is-star');
+      star.style.setProperty('--dx', Math.round(Math.cos(ang) * rad * 1.6) + 'px');
+      star.style.setProperty('--dy', Math.round(Math.sin(ang) * rad) + 'px');
+      star.style.setProperty('--d', Math.round(Math.random() * 120) + 'ms');
+      star.style.color = STAR_COLORS[k % STAR_COLORS.length];
+      box.appendChild(star);
+    }
+  }
+
+  // むずかしさのボタン（ならべる・見つける）
+  function paintLevel() {
+    document.querySelectorAll('.is-levelseg [data-level]').forEach((b) => {
+      const on = b.dataset.level === G.level;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
 
   // ── しわけ箱 ──
   function renderSort() {
@@ -211,9 +249,10 @@
     const key = JSON.stringify([s, G.optJa, selected]);
     if (key === drawn.sort) return;
     drawn.sort = key;
+    const list = Game.stageOf(s.stage).sortWords;
 
     const makeCard = (w) => {
-      const word = D.SORT_WORDS[w];
+      const word = list[w];
       const c = cardEl(word.en, word.ja, s.ok[w] ? word.seat : null);
       if (s.ok[w]) c.classList.add('is-ok');
       const isSel = selected && selected.scr === 'sort' && selected.id === w;
@@ -236,7 +275,7 @@
 
     const boxes = $('sortBoxes');
     boxes.textContent = '';
-    ['who', 'do', 'what', 'how'].forEach((seat) => {
+    Game.stageOf(s.stage).boxes.forEach((seat) => {
       const info = D.SEATS[seat];
       const box = el('div', 'is-box is-c-' + seat);
       box.dataset.drop = seat;
@@ -255,7 +294,7 @@
   }
   keyTarget($('sortTray'), (w) => dispatch(Game.act.sortMove(G, w, '')));
   $('btnSortCheck').addEventListener('click', () => dispatch(Game.act.sortCheck(G)));
-  $('btnSortReset').addEventListener('click', () => dispatch(Game.act.sortNew()));
+  $('btnSortReset').addEventListener('click', () => dispatch(Game.act.sortNew(G)));
 
   // ── ならべる ──
   const NOTES = {
@@ -263,7 +302,6 @@
     normal: '色なし。まぎれカードが1枚まざる。ときどき「いつ・どこ」つきの長い文。',
     hard: '色なし・カードの日本語なし・席は番号だけ。まぎれカード2枚。長い文。制限時間60秒。',
   };
-  const STAR_COLORS = ['var(--is-who)', 'var(--is-do)', 'var(--is-what)', 'var(--is-how)'];
   const jaWord = (o, r) => o.words[r].ja + (r === 'who' ? 'が' : r === 'what' ? 'を' : '');
   const jaRoles = (o) => (o.words.when ? ['who', 'when', 'what', 'do'] : ['who', 'what', 'do']);
 
@@ -280,11 +318,7 @@
     scr.classList.toggle('is-timeup', o.timedOut);
     scr.classList.toggle('is-nocolor', !lv.color);
     scr.classList.toggle('is-noja', !lv.ja);
-    document.querySelectorAll('#levelSeg [data-level]').forEach((b) => {
-      const on = b.dataset.level === G.level;
-      b.classList.toggle('is-on', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
+    paintLevel();
     $('levelNote').textContent = NOTES[G.level];
 
     const ja = $('orderJa');
@@ -352,18 +386,7 @@
       burst.textContent = '';
       if (justDone) {
         $('orderLive').textContent = (o.timedOut ? '時間になった。' : 'できた！ ') + sentence;
-        if (!o.timedOut) {
-          for (let k = 0; k < 18; k++) {
-            const ang = (Math.PI * 2 * k) / 18 + Math.random() * 0.3;
-            const rad = 90 + Math.random() * 90;
-            const star = icon(k % 3 === 0 ? 'favorite' : 'star', 'is-star');
-            star.style.setProperty('--dx', Math.round(Math.cos(ang) * rad * 1.6) + 'px');
-            star.style.setProperty('--dy', Math.round(Math.sin(ang) * rad) + 'px');
-            star.style.setProperty('--d', Math.round(Math.random() * 120) + 'ms');
-            star.style.color = STAR_COLORS[k % STAR_COLORS.length];
-            burst.appendChild(star);
-          }
-        }
+        if (!o.timedOut) burstStars(burst);
         if (prev) btn.focus({ preventScroll: true });
       }
     } else {
@@ -371,26 +394,158 @@
     }
   }
   keyTarget($('orderTray'), (n) => dispatch(Game.act.orderMove(G, n, 'tray')));
-  document.querySelectorAll('#levelSeg [data-level]').forEach((b) => b.addEventListener('click', () => dispatch(Game.act.level(G, b.dataset.level))));
+  document.querySelectorAll('.is-levelseg [data-level]').forEach((b) => b.addEventListener('click', () => dispatch(Game.act.level(G, b.dataset.level))));
   $('btnOrderNext').addEventListener('click', () => dispatch(Game.act.orderNew(G)));
 
   // 制限時間。残りは deadline から各画面で数える。0 になったらメンターの画面が「時間切れ」を送る
   // canTimeUp: 時間切れを送ってよいか（描いている途中では送らない。送ると描き直しが入れ子になる）
+  const TIMED = { order: { timeUp: 'orderTimeUp' }, find: { timeUp: 'findTimeUp' } };
   function paintTimer(canTimeUp) {
-    const o = G.order;
-    const show = G.screen === 'order' && o.deadline > 0 && !o.done;
-    $('orderTimer').hidden = !show;
-    if (!show) return;
-    const total = Game.LEVELS[o.level].time * 1000;
-    const left = Math.max(0, o.deadline - Date.now());
-    $('orderTimerFill').style.width = (left / total) * 100 + '%';
-    $('orderTimerText').textContent = 'のこり ' + Math.ceil(left / 1000) + '秒';
-    if (canTimeUp && left <= 0 && Net.role !== 'guest' && !dragging) dispatch(Game.act.orderTimeUp(G));
+    Object.keys(TIMED).forEach((scr) => {
+      const o = G[scr];
+      const show = G.screen === scr && o.deadline > 0 && !o.done;
+      $(scr + 'Timer').hidden = !show;
+      if (!show) return;
+      const total = Game.LEVELS[o.level].time * 1000;
+      const left = Math.max(0, o.deadline - Date.now());
+      $(scr + 'TimerFill').style.width = (left / total) * 100 + '%';
+      $(scr + 'TimerText').textContent = 'のこり ' + Math.ceil(left / 1000) + '秒';
+      if (canTimeUp && left <= 0 && Net.role !== 'guest' && !dragging) dispatch(Game.act[TIMED[scr].timeUp](G));
+    });
   }
-  setInterval(() => { if (G.screen === 'order') paintTimer(true); }, 250);
+  setInterval(() => { if (TIMED[G.screen]) paintTimer(true); }, 250);
+
+  // ── 見つける（段階2から）──
+  // 長い文のまとまり（chunks）に、色のふだ（だれが・どうする・なにを）を置く。かざりのことばには何も置かない
+  const FIND_NOTES = {
+    easy: '日本語の文に色がつく。青と赤のふだを置く。かざりのことばは文の後ろ。',
+    normal: '色なし。緑の「なにを」のふだも置く。かざりのことばは文の前か後ろ。',
+    hard: '日本語の文なし・ことばの日本語なし。かざりのことばが前と後ろに1つずつ。制限時間60秒。',
+  };
+  const findJaOrder = (f) => {
+    const decos = f.chunks.filter((c) => c.role === 'deco');
+    const front = f.front ? [decos[0]] : [];
+    const back = f.front ? decos.slice(1) : decos;
+    const core = (r) => f.chunks.find((c) => c.role === r);
+    return [].concat(front, [core('who')], back, [core('what'), core('do')]);
+  };
+  const findJaWord = (c) => c.ja + (c.role === 'who' ? 'が' : c.role === 'what' ? 'を' : '');
+  function findChunkText(f, k) {
+    let t = f.chunks[k].en;
+    if (k === 0) t = capitalize(t);
+    if (k === 0 && f.front) t += ',';
+    if (k === f.chunks.length - 1) t += '.';
+    return t;
+  }
+
+  function renderFind(prev) {
+    const f = G.find;
+    const lv = Game.LEVELS[G.level];
+    paintTimer(false);
+    const key = JSON.stringify([f, G.level, G.optJa, selected, Net.role]);
+    if (key === drawn.find) return;
+    drawn.find = key;
+
+    const scr = $('screen-find');
+    scr.classList.toggle('is-done', f.done);
+    scr.classList.toggle('is-timeup', f.timedOut);
+    scr.classList.toggle('is-nocolor', !lv.color);
+    scr.classList.toggle('is-noja', !lv.ja);
+    paintLevel();
+    $('findLevelNote').textContent = FIND_NOTES[G.level];
+
+    $('findJaBlock').hidden = !lv.jaLine;
+    const ja = $('findJa');
+    ja.textContent = '';
+    findJaOrder(f).forEach((c) => ja.appendChild(el('span', 'is-jachip is-c-' + c.role, findJaWord(c))));
+
+    const names = f.cards.map((c) => '「' + D.SEATS[c.role].label + '」');
+    $('findAsk').textContent = names.join('と') + 'のふだを、英語の文に置こう';
+
+    const makeToken = (n) => {
+      const c = f.cards[n];
+      const t = el('button', 'is-token is-c-' + c.role);
+      t.type = 'button';
+      t.appendChild(icon(D.SEATS[c.role].icon));
+      t.appendChild(el('span', null, D.SEATS[c.role].label));
+      if (f.done) {
+        t.disabled = true;
+        return t;
+      }
+      const isSel = selected && selected.scr === 'find' && selected.id === n;
+      if (isSel) t.classList.add('is-selected');
+      t.setAttribute('aria-pressed', String(!!isSel));
+      attachPointer(t, {
+        onTap: () => {
+          selected = isSel ? null : { scr: 'find', id: n };
+          drawn.find = '';
+          renderFind(null);
+        },
+        onDrop: (d) => dispatch(Game.act.findMove(G, n, d.dataset.drop === 'tray' ? 'tray' : Number(d.dataset.drop.split(':')[1]))),
+        accept: (d) => !!d.closest('#screen-find'),
+      });
+      return t;
+    };
+
+    const row = $('findChunks');
+    row.textContent = '';
+    f.chunks.forEach((c, k) => {
+      const n = f.seats[k];
+      // 置いたふだの色で囲む。できたら、ふだのないまとまりも役の色にする（かざりは灰色の点線）
+      const colorRole = n >= 0 ? f.cards[n].role : f.done && c.role !== 'deco' ? c.role : '';
+      const chunk = el('div', 'is-chunk' + (colorRole ? ' is-c-' + colorRole + ' is-chunk--on' : '') + (f.done && c.role === 'deco' ? ' is-chunk--deco' : ''));
+      chunk.style.setProperty('--i', String(k));
+      chunk.dataset.drop = 'seat:' + k;
+      chunk.setAttribute('aria-label', (k + 1) + '番目のまとまり ' + findChunkText(f, k));
+      const slot = el('div', 'is-chunk__slot');
+      if (n >= 0) slot.appendChild(makeToken(n));
+      else if (f.done && c.role === 'deco') slot.appendChild(el('span', 'is-chunk__deco', 'かざり'));
+      else if (f.done) slot.appendChild(el('span', 'is-chunk__role is-c-' + c.role, D.SEATS[c.role].label));
+      chunk.appendChild(slot);
+      chunk.appendChild(el('span', 'is-chunk__en', findChunkText(f, k)));
+      chunk.appendChild(el('span', 'is-card__ja is-chunk__ja', c.ja));
+      if (!f.done) keyTarget(chunk, (t) => dispatch(Game.act.findMove(G, t, k)));
+      row.appendChild(chunk);
+    });
+
+    const tr = $('findTray');
+    tr.textContent = '';
+    f.tray.forEach((n) => tr.appendChild(makeToken(n)));
+    if (!f.tray.length && !f.done) tr.appendChild(el('p', 'is-note', 'ふだを全部置いた。ちがうところがあれば、ふだを動かしてみよう。'));
+    tr.hidden = f.done;
+
+    $('findClear').hidden = !f.done;
+    const btn = $('btnFindNext');
+    btn.textContent = f.done ? 'つぎの文' : 'ほかの文にする';
+    btn.className = 'btn ' + (f.done ? 'btn-primary btn-lg' : 'btn-secondary');
+
+    if (f.done) {
+      const sentence = f.chunks.map((_, k) => findChunkText(f, k)).join(' ');
+      $('findMeaning').textContent = findJaOrder(f).map(findJaWord).join(' ');
+      $('findNote').textContent = 'かざりのことば（' + f.chunks.filter((c) => c.role === 'deco').map((c) => c.en).join('・') + '）は席の外。文の前にも後ろにも来る。';
+      const title = $('findClearTitle');
+      title.textContent = '';
+      title.appendChild(icon(f.timedOut ? 'hourglass_bottom' : 'celebration'));
+      title.appendChild(document.createTextNode(f.timedOut ? '時間になった。ここだよ' : 'できた！'));
+      const justDone = !prev || !(prev.find.seq === f.seq && prev.find.done);
+      const burst = $('findBurst');
+      burst.textContent = '';
+      if (justDone) {
+        $('findLive').textContent = (f.timedOut ? '時間になった。' : 'できた！ ') + sentence;
+        if (!f.timedOut) burstStars(burst);
+        if (prev) btn.focus({ preventScroll: true });
+      }
+    } else {
+      $('findLive').textContent = '';
+    }
+  }
+  keyTarget($('findTray'), (n) => dispatch(Game.act.findMove(G, n, 'tray')));
+  $('btnFindNext').addEventListener('click', () => dispatch(Game.act.findNew(G)));
 
   // ── へんてこ文 ──
-  const HK_LISTS = { who: D.SUBJECTS, do: D.VERBS, what: D.OBJECTS };
+  const hkLists = (h) => Game.listOf(h.stage);
+  // 日本語の順: だれが（いつ・どこ）なにを どうする
+  const HK_JA = ['who', 'when', 'what', 'do'];
   let pickerSeat = null;
   let returnFocus = null;
 
@@ -400,9 +555,12 @@
     if (key === drawn.henteko) return;
     drawn.henteko = key;
 
+    const lists = hkLists(h);
+    $('hkHowto').textContent = '席ごとに「選ぶ」か「おまかせ」でカードを伏せて置く。' + h.seats.length + 'つそろったら「めくる」。';
     const wrap = $('hkSeats');
     wrap.textContent = '';
-    SEAT_ORDER.forEach((seat) => {
+    wrap.style.setProperty('--n', String(h.seats.length));
+    h.seats.forEach((seat) => {
       const info = D.SEATS[seat];
       const box = el('div', 'is-hk__seat is-c-' + seat);
       const label = el('div', 'is-hk__label');
@@ -418,7 +576,7 @@
         f.appendChild(el('span', null, '伏せてある'));
         slot.appendChild(f);
       } else {
-        const w = HK_LISTS[seat][idx];
+        const w = lists[seat][idx];
         slot.appendChild(cardEl(w.en, w.ja, seat, 'div'));
       }
       box.appendChild(slot);
@@ -430,7 +588,7 @@
         bPick.addEventListener('click', () => openPicker(seat, bPick));
         const bAuto = el('button', 'btn btn-secondary btn-sm', 'おまかせ');
         bAuto.type = 'button';
-        bAuto.addEventListener('click', () => dispatch(Game.act.hkSet(G, seat, Math.floor(Math.random() * HK_LISTS[seat].length))));
+        bAuto.addEventListener('click', () => dispatch(Game.act.hkSet(G, seat, Math.floor(Math.random() * lists[seat].length))));
         btns.appendChild(bPick);
         btns.appendChild(bAuto);
         box.appendChild(btns);
@@ -438,13 +596,14 @@
       wrap.appendChild(box);
     });
 
-    const ready = SEAT_ORDER.every((s) => h.picks[s] >= 0);
+    const ready = h.seats.every((s) => h.picks[s] >= 0);
     $('btnHkReveal').disabled = !ready || h.revealed;
     $('hkResult').hidden = !h.revealed;
     if (h.revealed) {
-      const w = (s) => HK_LISTS[s][h.picks[s]];
-      $('hkSentence').textContent = englishSentence(SEAT_ORDER.map((s) => w(s).en));
-      $('hkMeaning').textContent = w('who').ja + 'が ' + w('what').ja + 'を ' + w('do').ja;
+      const w = (s) => lists[s][h.picks[s]];
+      $('hkSentence').textContent = englishSentence(h.seats.map((s) => w(s).en));
+      $('hkMeaning').textContent = HK_JA.filter((s) => h.seats.includes(s))
+        .map((s) => w(s).ja + (s === 'who' ? 'が' : s === 'what' ? 'を' : '')).join(' ');
     }
   }
 
@@ -454,7 +613,7 @@
     $('hkPickerTitle').textContent = '「' + D.SEATS[seat].label + '」の席に置くカード';
     const grid = $('hkPickerGrid');
     grid.textContent = '';
-    HK_LISTS[seat].forEach((w, idx) => {
+    hkLists(G.hk)[seat].forEach((w, idx) => {
       const c = cardEl(w.en, w.ja, seat);
       c.addEventListener('click', () => {
         closePicker();
@@ -477,7 +636,7 @@
   $('hkPicker').addEventListener('click', (e) => { if (e.target === $('hkPicker')) closePicker(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pickerSeat) closePicker(); });
   $('btnHkReveal').addEventListener('click', () => dispatch(Game.act.hkReveal(G)));
-  $('btnHkAgain').addEventListener('click', () => dispatch(Game.act.hkNew()));
+  $('btnHkAgain').addEventListener('click', () => dispatch(Game.act.hkNew(G)));
 
   // ── 2台でつなぐ ──
   let joinOpen = false;
@@ -587,8 +746,13 @@
   const saved = loadSaved();
   if (qRoom === null && saved && saved.role === 'host' && saved.G) {
     // メンター: 同じコードでルームを開きなおし、遊びの続きから
-    G = Game.normalize(saved.G);
-    if (!Net.host(saved.code).ok) save();
+    try {
+      G = Game.normalize(saved.G);
+      if (!Net.host(saved.code).ok) save();
+    } catch (_) {
+      G = Game.initial(); // 記録が読めなければ、はじめから
+      save();
+    }
   } else if (qRoom === null && saved && saved.role === 'guest') {
     // こども: 同じルームへ入りなおす。入れなければ記録を消してトップのまま
     Net.join(saved.code).then((r) => {
