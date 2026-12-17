@@ -28,6 +28,7 @@
 .is-c-who  { --c: var(--is-who);  --c-bg: var(--is-who-bg);  --c-ink: var(--is-who-ink); }
 .is-c-do   { --c: var(--is-do);   --c-bg: var(--is-do-bg);   --c-ink: var(--is-do-ink); }
 .is-c-what { --c: var(--is-what); --c-bg: var(--is-what-bg); --c-ink: var(--is-what-ink); }
+.is-c-be   { --c: var(--is-do);   --c-bg: var(--is-do-bg);   --c-ink: var(--is-do-ink); }
 .is-c-how  { --c: var(--is-how);  --c-bg: var(--is-how-bg);  --c-ink: var(--is-how-ink); }
 .is-c-when { --c: var(--is-when); --c-bg: var(--is-when-bg); --c-ink: var(--is-when-ink); }
 /* かざりのことば（席の外）。色の席ではないので、地の色と点線 */
@@ -98,7 +99,7 @@
 }
 .is-tray .is-card { min-width: 100px; min-height: 70px; padding-top: 20px; }
 .is-tray .is-card__en { font-size: 24px; }
-.is-boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-md); margin-top: var(--space-lg); }
+.is-boxes { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: var(--space-md); margin-top: var(--space-lg); }
 .is-box {
   display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); min-height: 220px; padding: var(--space-md);
   background: var(--c-bg); border: 3px solid var(--c); border-radius: var(--radius-box); cursor: pointer;
@@ -348,3 +349,7 @@ body:not([data-role="guest"]) [data-guest-only] { display: none !important; }
   .is-sentence--big { font-size: 26px; }
   .is-hk { grid-template-columns: 1fr; }
 }
+
+/* へんてこ文の ＝ の席（選ばない。だれがで決まる） */
+.is-hk__auto { display: flex; align-items: center; justify-content: center; min-height: 72px; padding: var(--space-sm);
+  border: 3px dashed var(--c); border-radius: var(--radius-md); color: var(--c-ink); font-size: 15px; text-align: center; }

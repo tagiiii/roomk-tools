@@ -250,6 +250,7 @@
     if (key === drawn.sort) return;
     drawn.sort = key;
     const list = Game.stageOf(s.stage).sortWords;
+    $('sortBoxes').style.setProperty('--n', String(Game.stageOf(s.stage).boxes.length));
 
     const makeCard = (w) => {
       const word = list[w];
@@ -302,8 +303,16 @@
     normal: '色なし。まぎれカードが1枚まざる。ときどき「いつ・どこ」つきの長い文。',
     hard: '色なし・カードの日本語なし・席は番号だけ。まぎれカード2枚。長い文。制限時間60秒。',
   };
-  const jaWord = (o, r) => o.words[r].ja + (r === 'who' ? 'が' : r === 'what' ? 'を' : '');
-  const jaRoles = (o) => (o.words.when ? ['who', 'when', 'what', 'do'] : ['who', 'what', 'do']);
+  // 日本語。動きの文は「だれが（いつ・どこ）なにを どうする」、be の文は「だれは（いつ・どこ）どんな」。
+  // be の ＝ にあたる日本語はないので、色のふだだけ「＝」で出し、意味の文には入れない
+  const particle = (r, kind) => (r === 'who' ? (kind === 'be' ? 'は' : 'が') : r === 'what' ? 'を' : '');
+  const jaOf = (w, r, kind) => (r === 'be' ? '＝' : w.ja + particle(r, kind));
+  const jaRoleOrder = (kind, hasWhen) => (kind === 'be' ? ['who'].concat(hasWhen ? ['when'] : [], ['be', 'how'])
+    : ['who'].concat(hasWhen ? ['when'] : [], ['what', 'do']));
+  const meaningOf = (pairs) => pairs.filter(([, r]) => r !== 'be').map(([w, r, kind]) => jaOf(w, r, kind)).join(' ');
+  const BE_NOTE = 'am・are・is は「＝」。日本語にはないことば。I は am、1人・1つは is、ほかは are。';
+  const jaWord = (o, r) => jaOf(o.words[r], r, o.kind);
+  const jaRoles = (o) => jaRoleOrder(o.kind, !!o.words.when);
 
   function renderOrder(prev) {
     const o = G.order;
@@ -375,7 +384,9 @@
     if (o.done) {
       const sentence = englishSentence(o.roles.map((r) => o.words[r].en));
       $('orderSentence').textContent = sentence;
-      $('orderMeaning').textContent = jaRoles(o).map((r) => jaWord(o, r)).join(' ');
+      $('orderMeaning').textContent = meaningOf(jaRoles(o).map((r) => [o.words[r], r, o.kind]));
+      $('orderNote').hidden = o.kind !== 'be';
+      $('orderNote').textContent = o.kind === 'be' ? BE_NOTE : '';
       const title = $('orderClearTitle');
       title.textContent = '';
       title.appendChild(icon(o.timedOut ? 'hourglass_bottom' : 'celebration'));
@@ -420,6 +431,7 @@
   const FIND_NOTES = {
     easy: '日本語の文に色がつく。青と赤のふだを置く。かざりのことばは文の後ろ。',
     normal: '色なし。緑の「なにを」のふだも置く。かざりのことばは文の前か後ろ。',
+    normal3: '色なし。3つめのふだ（緑の「なにを」か黄の「どんな」）も置く。かざりのことばは文の前か後ろ。',
     hard: '日本語の文なし・ことばの日本語なし。かざりのことばが前と後ろに1つずつ。制限時間60秒。',
   };
   const findJaOrder = (f) => {
@@ -427,9 +439,9 @@
     const front = f.front ? [decos[0]] : [];
     const back = f.front ? decos.slice(1) : decos;
     const core = (r) => f.chunks.find((c) => c.role === r);
-    return [].concat(front, [core('who')], back, [core('what'), core('do')]);
+    return [].concat(front, [core('who')], back, (f.kind === 'be' ? ['be', 'how'] : ['what', 'do']).map(core));
   };
-  const findJaWord = (c) => c.ja + (c.role === 'who' ? 'が' : c.role === 'what' ? 'を' : '');
+  const findJaWord = (c, f) => jaOf(c, c.role, f.kind);
   function findChunkText(f, k) {
     let t = f.chunks[k].en;
     if (k === 0) t = capitalize(t);
@@ -452,12 +464,12 @@
     scr.classList.toggle('is-nocolor', !lv.color);
     scr.classList.toggle('is-noja', !lv.ja);
     paintLevel();
-    $('findLevelNote').textContent = FIND_NOTES[G.level];
+    $('findLevelNote').textContent = (G.stage >= 3 && FIND_NOTES[G.level + '3']) || FIND_NOTES[G.level];
 
     $('findJaBlock').hidden = !lv.jaLine;
     const ja = $('findJa');
     ja.textContent = '';
-    findJaOrder(f).forEach((c) => ja.appendChild(el('span', 'is-jachip is-c-' + c.role, findJaWord(c))));
+    findJaOrder(f).forEach((c) => ja.appendChild(el('span', 'is-jachip is-c-' + c.role, findJaWord(c, f))));
 
     const names = f.cards.map((c) => '「' + D.SEATS[c.role].label + '」');
     $('findAsk').textContent = names.join('と') + 'のふだを、英語の文に置こう';
@@ -521,8 +533,9 @@
 
     if (f.done) {
       const sentence = f.chunks.map((_, k) => findChunkText(f, k)).join(' ');
-      $('findMeaning').textContent = findJaOrder(f).map(findJaWord).join(' ');
-      $('findNote').textContent = 'かざりのことば（' + f.chunks.filter((c) => c.role === 'deco').map((c) => c.en).join('・') + '）は席の外。文の前にも後ろにも来る。';
+      $('findMeaning').textContent = meaningOf(findJaOrder(f).map((c) => [c, c.role, f.kind]));
+      $('findNote').textContent = (f.kind === 'be' ? BE_NOTE + ' ' : '')
+        + 'かざりのことば（' + f.chunks.filter((c) => c.role === 'deco').map((c) => c.en).join('・') + '）は席の外。文の前にも後ろにも来る。';
       const title = $('findClearTitle');
       title.textContent = '';
       title.appendChild(icon(f.timedOut ? 'hourglass_bottom' : 'celebration'));
@@ -543,9 +556,11 @@
   $('btnFindNext').addEventListener('click', () => dispatch(Game.act.findNew(G)));
 
   // ── へんてこ文 ──
-  const hkLists = (h) => Game.listOf(h.stage);
-  // 日本語の順: だれが（いつ・どこ）なにを どうする
-  const HK_JA = ['who', 'when', 'what', 'do'];
+  const hkLists = (h) => Game.hkLists(h);
+  // be の文の ＝ は、だれがの席に置いたカードで決まる（I→am、1人・1つ→is、ほか→are）
+  const hkBe = (h) => (h.picks.who >= 0 ? { en: D.beFor(hkLists(h).who[h.picks.who]), ja: '＝' } : null);
+  // 席の並び（英語の順）。be の文は だれが の後ろに ＝ の席が入る（自動で決まるので選ばない）
+  const hkOrder = (h) => (h.frame === 'be' ? ['who', 'be'].concat(h.seats.filter((s) => s !== 'who')) : h.seats);
   let pickerSeat = null;
   let returnFocus = null;
 
@@ -559,14 +574,25 @@
     $('hkHowto').textContent = '席ごとに「選ぶ」か「おまかせ」でカードを伏せて置く。' + h.seats.length + 'つそろったら「めくる」。';
     const wrap = $('hkSeats');
     wrap.textContent = '';
-    wrap.style.setProperty('--n', String(h.seats.length));
-    h.seats.forEach((seat) => {
+    const order = hkOrder(h);
+    wrap.style.setProperty('--n', String(order.length));
+    order.forEach((seat) => {
       const info = D.SEATS[seat];
       const box = el('div', 'is-hk__seat is-c-' + seat);
       const label = el('div', 'is-hk__label');
       label.appendChild(icon(info.icon));
       label.appendChild(el('span', null, info.label));
       box.appendChild(label);
+      if (seat === 'be') {
+        // ＝ の席: だれがが決まるまでは空き。めくったら am / are / is が出る
+        const slot = el('div', 'is-hk__slot');
+        const be = hkBe(h);
+        if (h.revealed && be) slot.appendChild(cardEl(be.en, '', 'be', 'div'));
+        else slot.appendChild(el('div', 'is-hk__auto', 'だれがで決まる'));
+        box.appendChild(slot);
+        wrap.appendChild(box);
+        return;
+      }
 
       const slot = el('div', 'is-hk__slot');
       const idx = h.picks[seat];
@@ -601,9 +627,13 @@
     $('hkResult').hidden = !h.revealed;
     if (h.revealed) {
       const w = (s) => lists[s][h.picks[s]];
-      $('hkSentence').textContent = englishSentence(h.seats.map((s) => w(s).en));
-      $('hkMeaning').textContent = HK_JA.filter((s) => h.seats.includes(s))
-        .map((s) => w(s).ja + (s === 'who' ? 'が' : s === 'what' ? 'を' : '')).join(' ');
+      const word = (s) => (s === 'be' ? hkBe(h) : w(s));
+      const kind = h.frame === 'be' ? 'be' : 'do';
+      $('hkSentence').textContent = englishSentence(order.map((s) => word(s).en));
+      $('hkMeaning').textContent = meaningOf(jaRoleOrder(kind, h.seats.includes('when')).filter((s) => order.includes(s))
+        .map((s) => [word(s), s, kind]));
+      $('hkNote').hidden = kind !== 'be';
+      $('hkNote').textContent = kind === 'be' ? BE_NOTE : '';
     }
   }
 

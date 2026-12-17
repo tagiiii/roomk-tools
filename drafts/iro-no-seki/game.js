@@ -20,7 +20,12 @@ window.IroGame = (() => {
     hard:   { color: false, ja: false, seatName: false, decoys: 2, longRate: 1,   time: 60, findRoles: ['who', 'do', 'what'], findDecos: 2, jaLine: false },
   };
   const stageOf = (n) => D.STAGES[n] || D.STAGES[1];
-  const listOf = (stage) => ({ who: stageOf(stage).subjects, do: D.VERBS, what: D.OBJECTS, when: D.EXTRAS });
+  const listOf = (stage) => ({ who: stageOf(stage).subjects, do: D.VERBS, what: D.OBJECTS, when: D.EXTRAS, be: D.BE, how: D.HOWS });
+  // be の文（段階3から）: だれが ＝ どんな。「だれが」には1人・1つ（is）も出る
+  const BE_LISTS = { who: D.BE_SUBJECTS, be: D.BE, how: D.HOWS, when: D.EXTRAS };
+  // 文の形。do=だれが どうする なにを / be=だれが ＝ どんな
+  const FRAMES = { do: ['who', 'do', 'what'], be: ['who', 'be', 'how'] };
+  const isBeTurn = (stage) => Math.random() < (stageOf(stage).beRate || 0);
 
   const shuffle = (arr) => {
     const a = arr.slice();
@@ -32,11 +37,24 @@ window.IroGame = (() => {
   };
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const newSeq = () => Math.random().toString(36).slice(2, 10);
-  const otherBase = (prev) => {
+  const otherBase = (prev, list = D.BASE_SENTENCES) => {
     let b;
-    do { b = Math.floor(Math.random() * D.BASE_SENTENCES.length); } while (b === prev && D.BASE_SENTENCES.length > 1);
+    do { b = Math.floor(Math.random() * list.length); } while (b === prev && list.length > 1);
     return b;
   };
+
+  // 文の中身を決める。kind=do なら動きの文、be なら be の文。baseIndex はもとの文の番号（同じ文が続かないように）
+  function pickCore(kind, prevBase, stage) {
+    if (kind === 'be') {
+      const baseIndex = otherBase(prevBase, D.BE_SENTENCES);
+      const [s, h] = D.BE_SENTENCES[baseIndex];
+      const who = D.find(D.BE_SUBJECTS, s);
+      return { baseIndex, words: { who, be: { en: D.beFor(who), ja: '＝' }, how: D.find(D.HOWS, h) } };
+    }
+    const baseIndex = otherBase(prevBase);
+    const [s, v, o] = D.BASE_SENTENCES[baseIndex];
+    return { baseIndex, words: { who: subjectFor(stage, s), do: D.find(D.VERBS, v), what: D.find(D.OBJECTS, o) } };
+  }
 
   // ── 新しい問題を作る（action を作る側で呼ぶ）──
   function newSort(stage) {
@@ -59,29 +77,31 @@ window.IroGame = (() => {
 
   function newOrder(level, prevBase, stage) {
     const lv = LEVELS[level];
-    const baseIndex = otherBase(prevBase);
-    const [s, v, o] = D.BASE_SENTENCES[baseIndex];
-    const words = { who: subjectFor(stage, s), do: D.find(D.VERBS, v), what: D.find(D.OBJECTS, o) };
-    const roles = SEAT_ORDER.slice();
+    const kind = isBeTurn(stage) ? 'be' : 'do';
+    const { baseIndex, words } = pickCore(kind, prevBase, stage);
+    const roles = FRAMES[kind].slice();
     if (Math.random() < lv.longRate) {
       words.when = pick(D.EXTRAS);
       roles.push('when');
     }
     const cards = roles.map((r) => ({ en: words[r].en, ja: words[r].ja, role: r, colorRole: r }));
-    // まぎれカード: 文に使わない単語を、なるべくちがう種類から選ぶ
+    // まぎれカード: 文に使わない単語を、なるべくちがう種類から選ぶ。
+    // 段階3からは、1枚目を be にする（be の文ではちがう形、動きの文では「I am eat」になる形）
     const used = new Set(cards.map((c) => c.en));
-    const kinds = shuffle(['who', 'do', 'what', 'when']);
-    const lists = listOf(stage);
+    const lists = kind === 'be' ? BE_LISTS : listOf(stage);
+    const kinds = stage >= 3 ? ['be'].concat(shuffle(kind === 'be' ? ['who', 'how', 'when'] : ['who', 'do', 'what', 'when']))
+      : shuffle(['who', 'do', 'what', 'when']);
     for (let k = 0; k < lv.decoys; k++) {
-      const kind = kinds[k % kinds.length];
-      const w = pick(lists[kind].filter((x) => !used.has(x.en)));
+      const dk = kinds[k % kinds.length];
+      const w = dk === 'be' && kind === 'do' ? { en: D.beFor(words.who), ja: '＝' } : pick(lists[dk].filter((x) => !used.has(x.en)));
       used.add(w.en);
-      cards.push({ en: w.en, ja: w.ja, role: 'decoy', colorRole: kind });
+      cards.push({ en: w.en, ja: w.ja, role: 'decoy', colorRole: dk });
     }
     return {
       seq: newSeq(),
       level,
       stage,
+      kind,
       baseIndex,
       roles,
       words,
@@ -98,13 +118,9 @@ window.IroGame = (() => {
   // 文のまとまり（chunks）が席、ふだ（cards）がカード。ならべると同じ動かし方（seats / tray）にする
   function newFind(level, prevBase, stage) {
     const lv = LEVELS[level];
-    const baseIndex = otherBase(prevBase);
-    const [s, v, o] = D.BASE_SENTENCES[baseIndex];
-    const core = [
-      { en: subjectFor(Math.max(stage, 2), s), role: 'who' },
-      { en: D.find(D.VERBS, v), role: 'do' },
-      { en: D.find(D.OBJECTS, o), role: 'what' },
-    ].map((c) => ({ en: c.en.en, ja: c.en.ja, role: c.role }));
+    const kind = isBeTurn(stage) ? 'be' : 'do';
+    const { baseIndex, words } = pickCore(kind, prevBase, Math.max(stage, 2));
+    const core = FRAMES[kind].map((r) => ({ en: words[r].en, ja: words[r].ja, role: r }));
     // かざりのことば: 1つなら前か後ろ、2つなら「いつ」を前・「どこ」を後ろ
     let front = null;
     let back = null;
@@ -118,11 +134,14 @@ window.IroGame = (() => {
     }
     const deco = (w) => ({ en: w.en, ja: w.ja, role: 'deco' });
     const chunks = [].concat(front ? [deco(front)] : [], core, back ? [deco(back)] : []);
-    const cards = lv.findRoles.map((r) => ({ role: r }));
+    // ふだ: do の文は だれが・どうする（・なにを）、be の文は だれが・＝（・どんな）
+    const swap = { do: kind === 'be' ? 'be' : 'do', what: kind === 'be' ? 'how' : 'what', who: 'who' };
+    const cards = lv.findRoles.map((r) => ({ role: swap[r] }));
     return {
       seq: newSeq(),
       level,
       stage,
+      kind,
       baseIndex,
       chunks,
       front: !!front,
@@ -135,12 +154,15 @@ window.IroGame = (() => {
     };
   }
 
+  // へんてこ文。段階3からは半分くらい be の文（だれが・どんな・いつどこ を選び、＝ は だれが に合わせて自動で決まる）
   function newHk(stage) {
-    const seats = stageOf(stage).hkSeats;
+    const frame = isBeTurn(stage) ? 'be' : 'do';
+    const seats = frame === 'be' ? ['who', 'how', 'when'] : stageOf(stage).hkSeats;
     const picks = {};
     seats.forEach((s) => { picks[s] = -1; });
-    return { seq: newSeq(), stage, seats: seats.slice(), picks, revealed: false };
+    return { seq: newSeq(), stage, frame, seats: seats.slice(), picks, revealed: false };
   }
+  const hkLists = (h) => (h.frame === 'be' ? BE_LISTS : listOf(h.stage));
 
   function initial() {
     return {
@@ -347,5 +369,5 @@ window.IroGame = (() => {
     return G;
   }
 
-  return { SEAT_ORDER, LEVELS, STAGE_IDS, stageOf, listOf, initial, normalize, reduce, act, shuffle, pick };
+  return { SEAT_ORDER, FRAMES, LEVELS, STAGE_IDS, stageOf, listOf, hkLists, initial, normalize, reduce, act, shuffle, pick };
 })();
