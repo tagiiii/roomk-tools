@@ -1,22 +1,16 @@
-// いろの席（試作）— 段階1・画面共有モード
+// いろの席（試作）— 段階1・画面共有モードと2台モード
+// 遊びの状態 G は game.js の reduce でだけ変える。2台モードでは net.js が G をそろえる。
 // DOM には textContent だけで文字を入れる（innerHTML を使わない）
 'use strict';
 
 (() => {
   const D = window.IroData;
+  const Game = window.IroGame;
+  const Net = window.IroNet;
   const $ = (id) => document.getElementById(id);
-  const SEAT_ORDER = ['who', 'do', 'what'];
+  const SEAT_ORDER = Game.SEAT_ORDER;
 
-  const shuffle = (arr) => {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-  };
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-
+  // ── 小道具 ──
   function el(tag, cls, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -28,7 +22,6 @@
     s.setAttribute('aria-hidden', 'true');
     return s;
   }
-
   // カード。seat を渡すと色と印がつく。seat なしは色のないカード
   function cardEl(main, sub, seat, tag = 'button') {
     const c = el(tag, 'is-card ' + (seat ? 'is-c-' + seat : 'is-card--plain'));
@@ -38,17 +31,59 @@
     if (sub) c.appendChild(el('span', 'is-card__ja', sub));
     return c;
   }
+  const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const englishSentence = (words) => capitalize(words.join(' ')) + '.';
 
-  function capitalize(s) {
-    return s.charAt(0).toUpperCase() + s.slice(1);
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
   }
-  function englishSentence(words) {
-    return capitalize(words.join(' ')) + '.';
+
+  // ── 遊びの状態 ──
+  let G = Game.initial();
+  let pendingRender = false;
+  let dragging = false;
+
+  // 操作を1つ行う。こどもの画面ではメンターの画面へ送り、届いた状態で描き直す
+  function dispatch(a) {
+    if (Net.role === 'guest') {
+      Net.sendAction(a);
+      return;
+    }
+    apply(Game.reduce(G, a));
+  }
+  function apply(next) {
+    const prev = G;
+    G = next;
+    if (Net.role === 'host') Net.publish(G);
+    save();
+    render(prev);
+  }
+
+  // 再接続用の記録（sessionStorage）。メンターはルームのコードと遊びの状態、こどもはコードだけ
+  const SAVE_KEY = 'iro-no-seki:room';
+  function save() {
+    try {
+      const st = Net.status();
+      if (st.role === 'solo') sessionStorage.removeItem(SAVE_KEY);
+      else sessionStorage.setItem(SAVE_KEY, JSON.stringify({ role: st.role, code: st.code, G: st.role === 'host' ? G : undefined }));
+    } catch (_) { /* 記録できなくても遊べる */ }
+  }
+  function loadSaved() {
+    try {
+      return JSON.parse(sessionStorage.getItem(SAVE_KEY) || 'null');
+    } catch (_) {
+      return null;
+    }
   }
 
   // ── 押す・動かすの共通処理 ──
   // カードはドラッグして離すと onDrop(落とした先の [data-drop] 要素)。
-  // マウス・指で押しただけでは何もしない。キーボード（Enter・Space）だけ onTap で選んで入れかえられる
+  // マウス・指で押しただけでは何もしない。キーボード（Enter・Space）だけ onTap で選べる
   function attachPointer(target, { onTap, onDrop, accept = () => true }) {
     let start = null;
     let ghost = null;
@@ -83,6 +118,7 @@
         ghost.dataset.oy = String(start.y - r.top);
         document.body.appendChild(ghost);
         target.classList.add('is-dragging');
+        dragging = true;
       }
       ghost.style.left = e.clientX - Number(ghost.dataset.ox) + 'px';
       ghost.style.top = e.clientY - Number(ghost.dataset.oy) + 'px';
@@ -95,16 +131,18 @@
     });
     const end = (e, cancelled) => {
       if (!start || e.pointerId !== start.id) return;
-      if (ghost) {
-        ghost.remove();
-        ghost = null;
-        target.classList.remove('is-dragging');
-        suppressClick = true;
-        const d = cancelled ? null : dropAt(e.clientX, e.clientY);
-        clearOver();
-        if (d) onDrop(d);
-      }
       start = null;
+      if (!ghost) return;
+      ghost.remove();
+      ghost = null;
+      target.classList.remove('is-dragging');
+      suppressClick = true;
+      const d = cancelled ? null : dropAt(e.clientX, e.clientY);
+      clearOver();
+      dragging = false;
+      if (d) onDrop(d);
+      // 運んでいるあいだに相手の操作が届いていたら、ここで描き直す
+      if (pendingRender) render(null);
     };
     target.addEventListener('pointerup', (e) => end(e, false));
     target.addEventListener('pointercancel', (e) => end(e, true));
@@ -117,489 +155,462 @@
     });
   }
 
-  // ── 画面の切りかえ ──
-  const screens = { top: 'screen-top', sort: 'screen-sort', order: 'screen-order', henteko: 'screen-henteko' };
-  function show(name) {
-    Object.values(screens).forEach((id) => $(id).classList.remove('active'));
-    $(screens[name]).classList.add('active');
-    window.scrollTo(0, 0);
-    if (name === 'sort') Sort.reset();
-    if (name === 'order') Order.next();
-    else Order.stop();
-    if (name === 'henteko') Henteko.reset();
+  // キーボード: カードを選んでから、箱・席・置き場で Enter
+  let selected = null; // { scr, id }
+  function keyTarget(node, onEnter) {
+    node.tabIndex = 0;
+    node.addEventListener('keydown', (e) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== node || !selected) return;
+      e.preventDefault();
+      // 置いたあとは描き直しでこの要素が消えるので、先に画面と行き先を控える
+      const id = selected.id;
+      const scr = node.closest('.is-screen');
+      const key = node.dataset.drop;
+      selected = null;
+      onEnter(id);
+      const again = key && scr ? scr.querySelector('[data-drop="' + key + '"]') : null;
+      if (again) again.focus();
+    });
   }
-  document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
-  document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => show('top')));
 
-  const optJa = $('optJa');
-  const applyJa = () => document.body.classList.toggle('is-hide-ja', !optJa.checked);
-  optJa.addEventListener('change', applyJa);
-  applyJa();
+  // ── 描く ──
+  const SCREENS = { top: 'screen-top', sort: 'screen-sort', order: 'screen-order', henteko: 'screen-henteko' };
+  let shownScreen = '';
+  const drawn = { sort: '', order: '', henteko: '' }; // 描いた状態。同じなら描き直さない（動きを止めないため）
+
+  function render(prev) {
+    if (dragging) {
+      pendingRender = true;
+      return;
+    }
+    pendingRender = false;
+    if (G.screen !== shownScreen) {
+      Object.values(SCREENS).forEach((id) => $(id).classList.remove('active'));
+      $(SCREENS[G.screen]).classList.add('active');
+      if (shownScreen) window.scrollTo(0, 0);
+      shownScreen = G.screen;
+      selected = null;
+      closePicker();
+    }
+    $('optJa').checked = G.optJa;
+    document.body.classList.toggle('is-hide-ja', !G.optJa);
+    renderConnect();
+    if (G.screen === 'sort') renderSort();
+    if (G.screen === 'order') renderOrder(prev);
+    if (G.screen === 'henteko') renderHenteko();
+  }
+
+  // ── トップ ──
+  document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => dispatch(Game.act.go(G, b.dataset.go))));
+  document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => dispatch(Game.act.go(G, 'top'))));
+  $('optJa').addEventListener('change', () => dispatch(Game.act.ja($('optJa').checked)));
 
   // ── しわけ箱 ──
-  const Sort = (() => {
-    const BOX_ORDER = ['who', 'do', 'what', 'how'];
-    let words = [];
-    let placed = {}; // index -> seat | null
-    let ok = new Set();
-    let selected = null;
+  function renderSort() {
+    const s = G.sort;
+    const key = JSON.stringify([s, G.optJa, selected]);
+    if (key === drawn.sort) return;
+    drawn.sort = key;
 
-    function reset() {
-      words = shuffle(D.SORT_WORDS);
-      placed = {};
-      words.forEach((_, i) => { placed[i] = null; });
-      ok = new Set();
-      selected = null;
-      $('sortMsg').textContent = '';
-      render();
-    }
-
-    function moveTo(i, seat) {
-      placed[i] = seat;
-      ok.delete(i);
-      selected = null;
-      $('sortMsg').textContent = '';
-      render();
-    }
-
-    function makeCard(i) {
-      const w = words[i];
-      const seat = ok.has(i) ? w.seat : null;
-      const c = cardEl(w.en, w.ja, seat);
-      if (ok.has(i)) c.classList.add('is-ok');
-      if (selected === i) c.classList.add('is-selected');
-      c.setAttribute('aria-pressed', String(selected === i));
+    const makeCard = (w) => {
+      const word = D.SORT_WORDS[w];
+      const c = cardEl(word.en, word.ja, s.ok[w] ? word.seat : null);
+      if (s.ok[w]) c.classList.add('is-ok');
+      const isSel = selected && selected.scr === 'sort' && selected.id === w;
+      if (isSel) c.classList.add('is-selected');
+      c.setAttribute('aria-pressed', String(!!isSel));
       attachPointer(c, {
         onTap: () => {
-          selected = selected === i ? null : i;
-          render();
+          selected = isSel ? null : { scr: 'sort', id: w };
+          renderSort();
         },
-        onDrop: (d) => moveTo(i, d.dataset.drop === 'tray' ? null : d.dataset.drop),
+        onDrop: (d) => dispatch(Game.act.sortMove(G, w, d.dataset.drop === 'tray' ? '' : d.dataset.drop)),
       });
       return c;
-    }
-
-    function render() {
-      const tray = $('sortTray');
-      tray.textContent = '';
-      words.forEach((_, i) => { if (placed[i] === null) tray.appendChild(makeCard(i)); });
-      if (!tray.children.length) tray.appendChild(el('p', 'is-note', 'ぜんぶ箱に入った。「たしかめる」を押してみよう。'));
-
-      const boxes = $('sortBoxes');
-      boxes.textContent = '';
-      BOX_ORDER.forEach((seat) => {
-        const s = D.SEATS[seat];
-        const box = el('div', 'is-box is-c-' + seat);
-        box.dataset.drop = seat;
-        const head = el('div', 'is-box__head');
-        head.appendChild(icon(s.icon));
-        head.appendChild(el('span', null, s.kind));
-        head.appendChild(el('small', null, '「' + s.label + '」の席'));
-        box.appendChild(head);
-        words.forEach((_, i) => { if (placed[i] === seat) box.appendChild(makeCard(i)); });
-        // キーボードでは、カードを選んでから箱で Enter を押して入れる
-        box.tabIndex = 0;
-        box.setAttribute('role', 'button');
-        box.setAttribute('aria-label', s.kind + 'の箱');
-        box.addEventListener('keydown', (e) => {
-          if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== box || selected === null) return;
-          e.preventDefault();
-          moveTo(selected, seat);
-          $('sortBoxes').querySelector('[data-drop="' + seat + '"]').focus(); // 描き直した箱に戻す
-        });
-        boxes.appendChild(box);
-      });
-    }
-
-    $('sortTray').tabIndex = 0;
-    $('sortTray').addEventListener('keydown', (e) => {
-      if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== $('sortTray') || selected === null) return;
-      e.preventDefault();
-      moveTo(selected, null);
-      $('sortTray').focus();
-    });
-
-    $('btnSortCheck').addEventListener('click', () => {
-      let back = 0;
-      let good = 0;
-      words.forEach((w, i) => {
-        if (placed[i] === null) return;
-        if (placed[i] === w.seat) {
-          ok.add(i);
-          good++;
-        } else {
-          placed[i] = null;
-          back++;
-        }
-      });
-      selected = null;
-      render();
-      const msg = [];
-      if (good) msg.push(good + '枚が箱の色になった。');
-      if (back) msg.push(back + '枚がもどってきた。ほかの箱かもしれない。');
-      $('sortMsg').textContent = msg.join(' ') || 'まだ箱にカードがない。';
-    });
-    $('btnSortReset').addEventListener('click', reset);
-
-    return { reset };
-  })();
-
-  // ── ならべる（正解あり・むずかしさ3段階）──
-  const Order = (() => {
-    // むずかしさごとの中身。color=カードの色 / ja=カードの小さい日本語 / seatName=席の名前
-    // decoys=まぎれカードの枚数 / longRate=長い文（いつ・どこ つき）が出る割合 / time=制限時間（秒・0はなし）
-    const LEVELS = {
-      easy:   { color: true,  ja: true,  seatName: true,  decoys: 0, longRate: 0,   time: 0 },
-      normal: { color: false, ja: true,  seatName: true,  decoys: 1, longRate: 0.5, time: 0 },
-      hard:   { color: false, ja: false, seatName: false, decoys: 2, longRate: 1,   time: 60 },
     };
-    const NOTES = {
-      easy: 'カードと席に色がつく。使うカードだけが出る。',
-      normal: '色なし。まぎれカードが1枚まざる。ときどき「いつ・どこ」つきの長い文。',
-      hard: '色なし・カードの日本語なし・席は番号だけ。まぎれカード2枚。長い文。制限時間60秒。',
-    };
-    const STAR_COLORS = ['var(--is-who)', 'var(--is-do)', 'var(--is-what)', 'var(--is-how)'];
-    const LIST_OF = { who: D.SUBJECTS, do: D.VERBS, what: D.OBJECTS, when: D.EXTRAS };
 
-    let levelKey = 'easy';
-    let baseIndex = -1;
-    let roles = [];   // 席の役割の並び（正解の順）
-    let words = {};   // 役割 → 単語
-    let cards = [];   // { en, ja, role, colorRole }
-    let seats = [];   // 席ごとのカード番号 or null
-    let tray = [];    // 置き場のカード番号
-    let done = false;
-    let timedOut = false;
-    let selected = null; // キーボードで選んだカード番号
-    let timer = null;
-    let timeLeft = 0;
+    const tray = $('sortTray');
+    tray.textContent = '';
+    s.words.forEach((w) => { if (!s.placed[w]) tray.appendChild(makeCard(w)); });
+    if (!tray.children.length) tray.appendChild(el('p', 'is-note', 'ぜんぶ箱に入った。「たしかめる」を押してみよう。'));
 
-    const level = () => LEVELS[levelKey];
+    const boxes = $('sortBoxes');
+    boxes.textContent = '';
+    ['who', 'do', 'what', 'how'].forEach((seat) => {
+      const info = D.SEATS[seat];
+      const box = el('div', 'is-box is-c-' + seat);
+      box.dataset.drop = seat;
+      box.setAttribute('role', 'button');
+      box.setAttribute('aria-label', info.kind + 'の箱');
+      const head = el('div', 'is-box__head');
+      head.appendChild(icon(info.icon));
+      head.appendChild(el('span', null, info.kind));
+      head.appendChild(el('small', null, '「' + info.label + '」の席'));
+      box.appendChild(head);
+      s.words.forEach((w) => { if (s.placed[w] === seat) box.appendChild(makeCard(w)); });
+      keyTarget(box, (w) => dispatch(Game.act.sortMove(G, w, seat)));
+      boxes.appendChild(box);
+    });
+    $('sortMsg').textContent = s.msg;
+  }
+  keyTarget($('sortTray'), (w) => dispatch(Game.act.sortMove(G, w, '')));
+  $('btnSortCheck').addEventListener('click', () => dispatch(Game.act.sortCheck(G)));
+  $('btnSortReset').addEventListener('click', () => dispatch(Game.act.sortNew()));
 
-    function next() {
-      stop();
-      const lv = level();
-      let i;
-      do { i = Math.floor(Math.random() * D.BASE_SENTENCES.length); } while (i === baseIndex && D.BASE_SENTENCES.length > 1);
-      baseIndex = i;
-      const [s, v, o] = D.BASE_SENTENCES[i];
-      words = { who: D.find(D.SUBJECTS, s), do: D.find(D.VERBS, v), what: D.find(D.OBJECTS, o) };
-      roles = ['who', 'do', 'what'];
-      if (Math.random() < lv.longRate) {
-        words.when = pick(D.EXTRAS);
-        roles.push('when');
-      }
+  // ── ならべる ──
+  const NOTES = {
+    easy: 'カードと席に色がつく。使うカードだけが出る。',
+    normal: '色なし。まぎれカードが1枚まざる。ときどき「いつ・どこ」つきの長い文。',
+    hard: '色なし・カードの日本語なし・席は番号だけ。まぎれカード2枚。長い文。制限時間60秒。',
+  };
+  const STAR_COLORS = ['var(--is-who)', 'var(--is-do)', 'var(--is-what)', 'var(--is-how)'];
+  const jaWord = (o, r) => o.words[r].ja + (r === 'who' ? 'が' : r === 'what' ? 'を' : '');
+  const jaRoles = (o) => (o.words.when ? ['who', 'when', 'what', 'do'] : ['who', 'what', 'do']);
 
-      cards = roles.map((r) => ({ en: words[r].en, ja: words[r].ja, role: r, colorRole: r }));
-      // まぎれカード: 文に使わない単語を、ちがう種類からなるべく選ぶ
-      const used = new Set(cards.map((c) => c.en));
-      const kinds = shuffle(['who', 'do', 'what', 'when']);
-      for (let k = 0; k < lv.decoys; k++) {
-        const kind = kinds[k % kinds.length];
-        const cands = LIST_OF[kind].filter((w) => !used.has(w.en));
-        const w = pick(cands);
-        used.add(w.en);
-        cards.push({ en: w.en, ja: w.ja, role: 'decoy', colorRole: kind });
-      }
+  function renderOrder(prev) {
+    const o = G.order;
+    const lv = Game.LEVELS[G.level];
+    paintTimer(false);
+    const key = JSON.stringify([o, G.level, G.optJa, selected, Net.role]);
+    if (key === drawn.order) return;
+    drawn.order = key;
 
-      seats = roles.map(() => null);
-      tray = shuffle(cards.map((_, n) => n));
-      done = false;
-      timedOut = false;
-      selected = null;
-      $('orderLive').textContent = '';
-      render();
-      if (lv.time) startTimer(lv.time);
-    }
-
-    // ── 制限時間 ──
-    function startTimer(sec) {
-      timeLeft = sec;
-      const total = sec;
-      $('orderTimer').hidden = false;
-      const paint = () => {
-        $('orderTimerFill').style.width = (timeLeft / total) * 100 + '%';
-        $('orderTimerText').textContent = 'のこり ' + Math.ceil(timeLeft) + '秒';
-      };
-      paint();
-      timer = setInterval(() => {
-        timeLeft = Math.max(0, timeLeft - 0.25);
-        paint();
-        if (timeLeft <= 0) timeUp();
-      }, 250);
-    }
-    function stop() {
-      if (timer) clearInterval(timer);
-      timer = null;
-      $('orderTimer').hidden = true;
-    }
-    function timeUp() {
-      stop();
-      // ×は出さない。正しい順に置いて見せる
-      seats = roles.map((r) => cards.findIndex((c) => c.role === r));
-      tray = cards.map((_, n) => n).filter((n) => !seats.includes(n));
-      timedOut = true;
-      finish();
-    }
-
-    // ── カードを動かす ──
-    function locate(n) {
-      const si = seats.indexOf(n);
-      return si >= 0 ? { seat: si } : { tray: tray.indexOf(n) };
-    }
-    function moveTo(n, target) {
-      if (done) return;
-      const from = locate(n);
-      if (target === 'tray') {
-        if (from.seat === undefined) return;
-        seats[from.seat] = null;
-        tray.push(n);
-      } else {
-        const j = target;
-        const other = seats[j];
-        if (from.seat === j) return;
-        seats[j] = n;
-        if (from.seat !== undefined) {
-          seats[from.seat] = other; // 席どうしは入れかえ
-        } else {
-          tray.splice(from.tray, 1, ...(other !== null ? [other] : [])); // 席にいたカードは置き場へ
-        }
-      }
-      selected = null;
-      const correct = roles.every((r, k) => seats[k] !== null && cards[seats[k]].role === r);
-      if (correct) {
-        stop();
-        finish();
-      } else render();
-    }
-
-    function makeCard(n, inSeat) {
-      const c = cards[n];
-      const el2 = cardEl(c.en, c.ja, c.colorRole);
-      if (inSeat !== undefined) el2.style.setProperty('--i', String(inSeat));
-      if (done) {
-        el2.disabled = true;
-        return el2;
-      }
-      const isSel = selected === n;
-      if (isSel) el2.classList.add('is-selected');
-      el2.setAttribute('aria-pressed', String(isSel));
-      attachPointer(el2, {
-        onTap: () => {
-          selected = isSel ? null : n;
-          render();
-        },
-        onDrop: (d) => moveTo(n, d.dataset.drop === 'tray' ? 'tray' : Number(d.dataset.drop.split(':')[1])),
-      });
-      return el2;
-    }
-
-    // キーボード: カードを選んでから、席・置き場で Enter
-    function keyTarget(node, target, focusSel) {
-      node.tabIndex = 0;
-      node.addEventListener('keydown', (e) => {
-        if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== node || selected === null || done) return;
-        e.preventDefault();
-        moveTo(selected, target);
-        const again = document.querySelector(focusSel);
-        if (again) again.focus();
-      });
-    }
-
-    function render() {
-      const lv = level();
-      const scr = $('screen-order');
-      scr.classList.toggle('is-done', done);
-      scr.classList.toggle('is-nocolor', !lv.color);
-      scr.classList.toggle('is-noja', !lv.ja);
-      keyTarget($('orderTray'), 'tray', '#orderTray'); // 置き場は描き直さないので一度だけ
-
+    const scr = $('screen-order');
+    scr.classList.toggle('is-done', o.done);
+    scr.classList.toggle('is-timeup', o.timedOut);
+    scr.classList.toggle('is-nocolor', !lv.color);
+    scr.classList.toggle('is-noja', !lv.ja);
     document.querySelectorAll('#levelSeg [data-level]').forEach((b) => {
-        const on = b.dataset.level === levelKey;
-        b.classList.toggle('is-on', on);
-        b.setAttribute('aria-pressed', String(on));
+      const on = b.dataset.level === G.level;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    $('levelNote').textContent = NOTES[G.level];
+
+    const ja = $('orderJa');
+    ja.textContent = '';
+    jaRoles(o).forEach((r) => ja.appendChild(el('span', 'is-jachip is-c-' + r, jaWord(o, r))));
+
+    const makeCard = (n, seatIdx) => {
+      const c = o.cards[n];
+      const node = cardEl(c.en, c.ja, c.colorRole);
+      if (seatIdx !== undefined) node.style.setProperty('--i', String(seatIdx));
+      if (o.done) {
+        node.disabled = true;
+        return node;
+      }
+      const isSel = selected && selected.scr === 'order' && selected.id === n;
+      if (isSel) node.classList.add('is-selected');
+      node.setAttribute('aria-pressed', String(!!isSel));
+      attachPointer(node, {
+        onTap: () => {
+          selected = isSel ? null : { scr: 'order', id: n };
+          drawn.order = '';
+          renderOrder(null);
+        },
+        onDrop: (d) => dispatch(Game.act.orderMove(G, n, d.dataset.drop === 'tray' ? 'tray' : Number(d.dataset.drop.split(':')[1]))),
       });
-      $('levelNote').textContent = NOTES[levelKey];
+      return node;
+    };
 
-      // 日本語の文: だれが（いつ・どこ）なにを どうする
-      const ja = $('orderJa');
-      ja.textContent = '';
-      const jaRoles = words.when ? ['who', 'when', 'what', 'do'] : ['who', 'what', 'do'];
-      jaRoles.forEach((r) => {
-        const t = words[r].ja + (r === 'who' ? 'が' : r === 'what' ? 'を' : '');
-        ja.appendChild(el('span', 'is-jachip is-c-' + r, t));
-      });
+    const row = $('orderSeats');
+    row.textContent = '';
+    row.style.setProperty('--n', String(o.roles.length));
+    o.roles.forEach((r, k) => {
+      const col = el('div', 'is-seatcol');
+      col.appendChild(el('span', 'is-seat-tag is-c-' + r, lv.seatName ? (k + 1) + ' ' + D.SEATS[r].label : String(k + 1)));
+      const seat = el('div', 'is-seat is-c-' + r);
+      seat.dataset.drop = 'seat:' + k;
+      seat.setAttribute('aria-label', (k + 1) + '番目の席');
+      if (o.seats[k] >= 0) seat.appendChild(makeCard(o.seats[k], k));
+      if (!o.done) keyTarget(seat, (n) => dispatch(Game.act.orderMove(G, n, k)));
+      col.appendChild(seat);
+      row.appendChild(col);
+    });
 
-      // 席
-      const row = $('orderSeats');
-      row.textContent = '';
-      row.style.setProperty('--n', String(roles.length));
-      roles.forEach((r, k) => {
-        const col = el('div', 'is-seatcol');
-        const tag = el('span', 'is-seat-tag is-c-' + r, lv.seatName ? (k + 1) + ' ' + D.SEATS[r].label : String(k + 1));
-        col.appendChild(tag);
-        const seat = el('div', 'is-seat is-c-' + r);
-        seat.dataset.drop = 'seat:' + k;
-        seat.setAttribute('aria-label', (k + 1) + '番目の席');
-        if (seats[k] !== null) seat.appendChild(makeCard(seats[k], k));
-        if (!done) keyTarget(seat, k, '#orderSeats [data-drop="seat:' + k + '"]');
-        col.appendChild(seat);
-        row.appendChild(col);
-      });
+    const tr = $('orderTray');
+    tr.textContent = '';
+    o.tray.forEach((n) => tr.appendChild(makeCard(n)));
+    tr.hidden = o.done;
 
-      // 置き場
-      const tr = $('orderTray');
-      tr.textContent = '';
-      tray.forEach((n) => tr.appendChild(makeCard(n)));
-      tr.hidden = done;
+    $('orderClear').hidden = !o.done;
+    const btn = $('btnOrderNext');
+    btn.textContent = o.done ? 'つぎの文' : 'ほかの文にする';
+    btn.className = 'btn ' + (o.done ? 'btn-primary btn-lg' : 'btn-secondary');
 
-      $('orderClear').hidden = !done;
-      const btn = $('btnOrderNext');
-      btn.textContent = done ? 'つぎの文' : 'ほかの文にする';
-      btn.className = 'btn ' + (done ? 'btn-primary btn-lg' : 'btn-secondary');
-    }
-
-    function finish() {
-      done = true;
-      render();
-      const scr = $('screen-order');
-      scr.classList.toggle('is-timeup', timedOut);
-      const sentence = englishSentence(roles.map((r) => words[r].en));
+    if (o.done) {
+      const sentence = englishSentence(o.roles.map((r) => o.words[r].en));
       $('orderSentence').textContent = sentence;
-      const jaRoles = words.when ? ['who', 'when', 'what', 'do'] : ['who', 'what', 'do'];
-      $('orderMeaning').textContent = jaRoles.map((r) => words[r].ja + (r === 'who' ? 'が' : r === 'what' ? 'を' : '')).join(' ');
+      $('orderMeaning').textContent = jaRoles(o).map((r) => jaWord(o, r)).join(' ');
       const title = $('orderClearTitle');
       title.textContent = '';
-      title.appendChild(icon(timedOut ? 'hourglass_bottom' : 'celebration'));
-      title.appendChild(document.createTextNode(timedOut ? '時間になった。こうならぶよ' : 'できた！'));
-      $('orderLive').textContent = (timedOut ? '時間になった。' : 'できた！ ') + sentence;
-
+      title.appendChild(icon(o.timedOut ? 'hourglass_bottom' : 'celebration'));
+      title.appendChild(document.createTextNode(o.timedOut ? '時間になった。こうならぶよ' : 'できた！'));
+      // いまできたときだけ、星を出して読み上げる（2台とも同じときに動く）
+      const justDone = !prev || !(prev.order.seq === o.seq && prev.order.done);
       const burst = $('orderBurst');
       burst.textContent = '';
-      if (!timedOut) {
-        for (let k = 0; k < 18; k++) {
-          const a = (Math.PI * 2 * k) / 18 + Math.random() * 0.3;
-          const r = 90 + Math.random() * 90;
-          const star = icon(k % 3 === 0 ? 'favorite' : 'star', 'is-star');
-          star.style.setProperty('--dx', Math.round(Math.cos(a) * r * 1.6) + 'px');
-          star.style.setProperty('--dy', Math.round(Math.sin(a) * r) + 'px');
-          star.style.setProperty('--d', Math.round(Math.random() * 120) + 'ms');
-          star.style.color = STAR_COLORS[k % STAR_COLORS.length];
-          burst.appendChild(star);
+      if (justDone) {
+        $('orderLive').textContent = (o.timedOut ? '時間になった。' : 'できた！ ') + sentence;
+        if (!o.timedOut) {
+          for (let k = 0; k < 18; k++) {
+            const ang = (Math.PI * 2 * k) / 18 + Math.random() * 0.3;
+            const rad = 90 + Math.random() * 90;
+            const star = icon(k % 3 === 0 ? 'favorite' : 'star', 'is-star');
+            star.style.setProperty('--dx', Math.round(Math.cos(ang) * rad * 1.6) + 'px');
+            star.style.setProperty('--dy', Math.round(Math.sin(ang) * rad) + 'px');
+            star.style.setProperty('--d', Math.round(Math.random() * 120) + 'ms');
+            star.style.color = STAR_COLORS[k % STAR_COLORS.length];
+            burst.appendChild(star);
+          }
         }
+        if (prev) btn.focus({ preventScroll: true });
       }
-      $('btnOrderNext').focus({ preventScroll: true });
+    } else {
+      $('orderLive').textContent = '';
     }
+  }
+  keyTarget($('orderTray'), (n) => dispatch(Game.act.orderMove(G, n, 'tray')));
+  document.querySelectorAll('#levelSeg [data-level]').forEach((b) => b.addEventListener('click', () => dispatch(Game.act.level(G, b.dataset.level))));
+  $('btnOrderNext').addEventListener('click', () => dispatch(Game.act.orderNew(G)));
 
-    document.querySelectorAll('#levelSeg [data-level]').forEach((b) => b.addEventListener('click', () => {
-      levelKey = b.dataset.level;
-      next();
-    }));
-    $('btnOrderNext').addEventListener('click', next);
-
-    return { next, stop };
-  })();
+  // 制限時間。残りは deadline から各画面で数える。0 になったらメンターの画面が「時間切れ」を送る
+  // canTimeUp: 時間切れを送ってよいか（描いている途中では送らない。送ると描き直しが入れ子になる）
+  function paintTimer(canTimeUp) {
+    const o = G.order;
+    const show = G.screen === 'order' && o.deadline > 0 && !o.done;
+    $('orderTimer').hidden = !show;
+    if (!show) return;
+    const total = Game.LEVELS[o.level].time * 1000;
+    const left = Math.max(0, o.deadline - Date.now());
+    $('orderTimerFill').style.width = (left / total) * 100 + '%';
+    $('orderTimerText').textContent = 'のこり ' + Math.ceil(left / 1000) + '秒';
+    if (canTimeUp && left <= 0 && Net.role !== 'guest' && !dragging) dispatch(Game.act.orderTimeUp(G));
+  }
+  setInterval(() => { if (G.screen === 'order') paintTimer(true); }, 250);
 
   // ── へんてこ文 ──
-  const Henteko = (() => {
-    const LISTS = { who: D.SUBJECTS, do: D.VERBS, what: D.OBJECTS };
-    let picks = {};
-    let revealed = false;
-    let pickerSeat = null;
-    let returnFocus = null;
+  const HK_LISTS = { who: D.SUBJECTS, do: D.VERBS, what: D.OBJECTS };
+  let pickerSeat = null;
+  let returnFocus = null;
 
-    function reset() {
-      picks = { who: null, do: null, what: null };
-      revealed = false;
-      closePicker();
-      render();
-    }
+  function renderHenteko() {
+    const h = G.hk;
+    const key = JSON.stringify([h, G.optJa]);
+    if (key === drawn.henteko) return;
+    drawn.henteko = key;
 
-    function render() {
-      const wrap = $('hkSeats');
-      wrap.textContent = '';
-      SEAT_ORDER.forEach((seat) => {
-        const s = D.SEATS[seat];
-        const box = el('div', 'is-hk__seat is-c-' + seat);
-        const label = el('div', 'is-hk__label');
-        label.appendChild(icon(s.icon));
-        label.appendChild(el('span', null, s.label));
-        box.appendChild(label);
+    const wrap = $('hkSeats');
+    wrap.textContent = '';
+    SEAT_ORDER.forEach((seat) => {
+      const info = D.SEATS[seat];
+      const box = el('div', 'is-hk__seat is-c-' + seat);
+      const label = el('div', 'is-hk__label');
+      label.appendChild(icon(info.icon));
+      label.appendChild(el('span', null, info.label));
+      box.appendChild(label);
 
-        const slot = el('div', 'is-hk__slot');
-        const w = picks[seat];
-        if (!w) slot.appendChild(el('div', 'is-empty'));
-        else if (!revealed) {
-          const f = el('div', 'is-facedown');
-          f.appendChild(el('span', null, '伏せてある'));
-          slot.appendChild(f);
-        } else slot.appendChild(cardEl(w.en, w.ja, seat, 'div'));
-        box.appendChild(slot);
-
-        if (!revealed) {
-          const btns = el('div', 'is-hk__btns');
-          const bPick = el('button', 'btn btn-secondary btn-sm', '選ぶ');
-          bPick.type = 'button';
-          bPick.addEventListener('click', () => openPicker(seat, bPick));
-          const bAuto = el('button', 'btn btn-secondary btn-sm', 'おまかせ');
-          bAuto.type = 'button';
-          bAuto.addEventListener('click', () => {
-            picks[seat] = pick(LISTS[seat]);
-            render();
-          });
-          btns.appendChild(bPick);
-          btns.appendChild(bAuto);
-          box.appendChild(btns);
-        }
-        wrap.appendChild(box);
-      });
-
-      const ready = SEAT_ORDER.every((s) => picks[s]);
-      $('btnHkReveal').disabled = !ready || revealed;
-      $('hkResult').hidden = !revealed;
-      if (revealed) {
-        $('hkSentence').textContent = englishSentence(SEAT_ORDER.map((s) => picks[s].en));
-        $('hkMeaning').textContent = picks.who.ja + 'が ' + picks.what.ja + 'を ' + picks.do.ja;
+      const slot = el('div', 'is-hk__slot');
+      const idx = h.picks[seat];
+      if (idx < 0) slot.appendChild(el('div', 'is-empty'));
+      else if (!h.revealed) {
+        const f = el('div', 'is-facedown');
+        f.appendChild(el('span', null, '伏せてある'));
+        slot.appendChild(f);
+      } else {
+        const w = HK_LISTS[seat][idx];
+        slot.appendChild(cardEl(w.en, w.ja, seat, 'div'));
       }
-    }
+      box.appendChild(slot);
 
-    function openPicker(seat, from) {
-      pickerSeat = seat;
-      returnFocus = from;
-      $('hkPickerTitle').textContent = '「' + D.SEATS[seat].label + '」の席に置くカード';
-      const grid = $('hkPickerGrid');
-      grid.textContent = '';
-      LISTS[seat].forEach((w) => {
-        const c = cardEl(w.en, w.ja, seat);
-        c.addEventListener('click', () => {
-          picks[seat] = w;
-          closePicker();
-          render();
-        });
-        grid.appendChild(c);
-      });
-      $('hkPicker').hidden = false;
-      const first = grid.querySelector('button');
-      if (first) first.focus();
-    }
-    function closePicker() {
-      if ($('hkPicker').hidden) return;
-      $('hkPicker').hidden = true;
-      pickerSeat = null;
-      if (returnFocus && document.body.contains(returnFocus)) returnFocus.focus();
-      returnFocus = null;
-    }
-
-    $('btnPickerClose').addEventListener('click', closePicker);
-    $('hkPicker').addEventListener('click', (e) => { if (e.target === $('hkPicker')) closePicker(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pickerSeat) closePicker(); });
-    $('btnHkReveal').addEventListener('click', () => {
-      revealed = true;
-      render();
-      $('btnHkAgain').focus();
+      if (!h.revealed) {
+        const btns = el('div', 'is-hk__btns');
+        const bPick = el('button', 'btn btn-secondary btn-sm', '選ぶ');
+        bPick.type = 'button';
+        bPick.addEventListener('click', () => openPicker(seat, bPick));
+        const bAuto = el('button', 'btn btn-secondary btn-sm', 'おまかせ');
+        bAuto.type = 'button';
+        bAuto.addEventListener('click', () => dispatch(Game.act.hkSet(G, seat, Math.floor(Math.random() * HK_LISTS[seat].length))));
+        btns.appendChild(bPick);
+        btns.appendChild(bAuto);
+        box.appendChild(btns);
+      }
+      wrap.appendChild(box);
     });
-    $('btnHkAgain').addEventListener('click', reset);
 
-    return { reset };
-  })();
+    const ready = SEAT_ORDER.every((s) => h.picks[s] >= 0);
+    $('btnHkReveal').disabled = !ready || h.revealed;
+    $('hkResult').hidden = !h.revealed;
+    if (h.revealed) {
+      const w = (s) => HK_LISTS[s][h.picks[s]];
+      $('hkSentence').textContent = englishSentence(SEAT_ORDER.map((s) => w(s).en));
+      $('hkMeaning').textContent = w('who').ja + 'が ' + w('what').ja + 'を ' + w('do').ja;
+    }
+  }
+
+  function openPicker(seat, from) {
+    pickerSeat = seat;
+    returnFocus = from;
+    $('hkPickerTitle').textContent = '「' + D.SEATS[seat].label + '」の席に置くカード';
+    const grid = $('hkPickerGrid');
+    grid.textContent = '';
+    HK_LISTS[seat].forEach((w, idx) => {
+      const c = cardEl(w.en, w.ja, seat);
+      c.addEventListener('click', () => {
+        closePicker();
+        dispatch(Game.act.hkSet(G, seat, idx));
+      });
+      grid.appendChild(c);
+    });
+    $('hkPicker').hidden = false;
+    const first = grid.querySelector('button');
+    if (first) first.focus();
+  }
+  function closePicker() {
+    if ($('hkPicker').hidden) return;
+    $('hkPicker').hidden = true;
+    pickerSeat = null;
+    if (returnFocus && document.body.contains(returnFocus)) returnFocus.focus();
+    returnFocus = null;
+  }
+  $('btnPickerClose').addEventListener('click', closePicker);
+  $('hkPicker').addEventListener('click', (e) => { if (e.target === $('hkPicker')) closePicker(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pickerSeat) closePicker(); });
+  $('btnHkReveal').addEventListener('click', () => dispatch(Game.act.hkReveal(G)));
+  $('btnHkAgain').addEventListener('click', () => dispatch(Game.act.hkNew()));
+
+  // ── 2台でつなぐ ──
+  let joinOpen = false;
+  const roomLink = (code) => location.origin + location.pathname + '?room=' + code;
+
+  function renderConnect() {
+    const st = Net.status();
+    document.body.dataset.role = st.role;
+    $('connectSolo').hidden = st.role !== 'solo' || joinOpen;
+    $('connectJoin').hidden = st.role !== 'solo' || !joinOpen;
+    $('connectHost').hidden = st.role !== 'host';
+    if (st.role === 'host') {
+      $('hostCode').textContent = st.code;
+      $('hostWait').textContent = st.connected
+        ? 'こどもの画面とつながっている。遊び方を選ぶと、こどもの画面も同じになる。'
+        : 'こどもが参加するのを待っている。コードかリンクをチャットで送ってね。';
+    }
+    const bar = $('roomBar');
+    bar.hidden = st.role === 'solo';
+    if (st.role !== 'solo') {
+      const who = st.role === 'host' ? 'メンター' : 'こども';
+      const peer = st.role === 'host' ? 'こども' : 'メンター';
+      $('roomBarText').textContent = 'ルーム ' + st.code + '　あなたは' + who + '　' + peer + 'の画面：' + (st.connected ? 'つながっている' : 'つながっていない');
+      $('roomBarIcon').textContent = st.connected ? 'link' : 'link_off';
+      bar.classList.toggle('is-lost', !st.connected);
+    }
+  }
+
+  Net.setHooks({
+    getState: () => G,
+    onAction: (a) => apply(Game.reduce(G, a)), // メンター: こどもの操作を受けとる
+    onState: (next) => {                        // こども: メンターの状態を受けとる
+      const prev = G;
+      G = Game.normalize(next);
+      render(prev);
+    },
+    onStatus: () => renderConnect(),
+    onEnd: () => {                              // こども: メンターがルームを閉じた
+      const prev = G;
+      G = Game.initial();
+      save();
+      render(prev);
+      toast('メンターがつなぐのをやめたので、この画面だけで遊べるようにもどった');
+    },
+  });
+
+  $('btnCreateRoom').addEventListener('click', () => {
+    const r = Net.host();
+    if (!r.ok) {
+      toast(r.reason);
+      return;
+    }
+    save();
+    renderConnect();
+  });
+  $('btnOpenJoin').addEventListener('click', () => {
+    joinOpen = true;
+    $('joinLinkHint').hidden = true;
+    $('joinError').textContent = '';
+    renderConnect();
+    $('joinCode').focus();
+  });
+  $('btnJoinCancel').addEventListener('click', () => {
+    joinOpen = false;
+    renderConnect();
+  });
+  async function doJoin() {
+    $('joinError').textContent = '';
+    $('btnJoin').disabled = true;
+    const r = await Net.join($('joinCode').value);
+    $('btnJoin').disabled = false;
+    if (!r.ok) {
+      $('joinError').textContent = r.reason;
+      return;
+    }
+    joinOpen = false;
+    if (location.search.includes('room=')) history.replaceState(null, '', location.pathname);
+    save();
+    renderConnect();
+  }
+  $('btnJoin').addEventListener('click', doJoin);
+  $('joinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) doJoin(); });
+  $('btnLeave').addEventListener('click', () => {
+    const wasGuest = Net.role === 'guest';
+    Net.leave();
+    save();
+    if (wasGuest) {
+      const prev = G;
+      G = Game.initial(); // こどもは自分の画面だけの遊びにもどる
+      render(prev);
+    } else render(null);
+  });
+
+  async function copy(text, okMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(okMsg);
+    } catch (_) {
+      toast('コピーできませんでした。コードをそのまま伝えてね');
+    }
+  }
+  $('btnCopyCode').addEventListener('click', () => copy(Net.status().code, 'ルームコードをコピーしました'));
+  $('btnCopyLink').addEventListener('click', () => copy(roomLink(Net.status().code), '参加用のリンクをコピーしました'));
+
+  // 起動: ?room= → 再接続の記録 の順に見る
+  const qRoom = new URLSearchParams(location.search).get('room');
+  const saved = loadSaved();
+  if (qRoom === null && saved && saved.role === 'host' && saved.G) {
+    // メンター: 同じコードでルームを開きなおし、遊びの続きから
+    G = Game.normalize(saved.G);
+    if (!Net.host(saved.code).ok) save();
+  } else if (qRoom === null && saved && saved.role === 'guest') {
+    // こども: 同じルームへ入りなおす。入れなければ記録を消してトップのまま
+    Net.join(saved.code).then((r) => {
+      if (!r.ok) {
+        save();
+        toast('ルームにもどれなかった。もう一度参加してね');
+      }
+      renderConnect();
+    });
+  }
+  if (qRoom !== null) {
+    const c = Net.normalizeCode(qRoom);
+    if (Net.CODE_RE.test(c)) {
+      joinOpen = true;
+      $('joinCode').value = c;
+      $('joinLinkHint').hidden = false;
+      setTimeout(() => $('btnJoin').focus(), 0);
+    } else {
+      toast('ルームコードが正しくないよ');
+      history.replaceState(null, '', location.pathname);
+    }
+  }
+
+  render(null);
 })();

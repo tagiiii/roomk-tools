@@ -9,10 +9,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet" />
   <link rel="stylesheet" href="../../apps/shared/css/design-system.css?v=20261106c" />
-  <link rel="stylesheet" href="style.css?v=20261217j" />
+  <link rel="stylesheet" href="style.css?v=20261217k" />
 </head>
 <body>
   <main class="is-wrap">
+
+    <!-- 2台でつないでいるときの帯 -->
+    <div class="is-roombar" id="roomBar" hidden>
+      <span class="material-symbols-rounded" aria-hidden="true" id="roomBarIcon">link</span>
+      <span id="roomBarText"></span>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">つなぐのをやめる</button>
+    </div>
 
     <!-- トップ -->
     <section class="is-screen active" id="screen-top">
@@ -27,7 +34,42 @@
           <span class="is-chip is-c-what"><span class="material-symbols-rounded" aria-hidden="true">category</span>なにを</span>
         </div>
 
-        <div class="is-field">
+        <!-- つなぎかた -->
+        <div class="is-connect" data-host-only>
+          <p class="is-field__label">つなぎかた</p>
+          <div id="connectSolo">
+            <p class="is-connect__note">この画面を画面共有して使う。こどもも自分の端末で動かすときは、ルームを作ってつなぐ。</p>
+            <div class="is-connect__btns">
+              <button type="button" class="btn btn-secondary" id="btnCreateRoom"><span class="material-symbols-rounded" aria-hidden="true">add_link</span>ルームを作る（メンター）</button>
+              <button type="button" class="btn btn-secondary" id="btnOpenJoin"><span class="material-symbols-rounded" aria-hidden="true">login</span>ルームに参加する（こども）</button>
+            </div>
+          </div>
+          <div id="connectJoin" hidden>
+            <label class="is-connect__label" for="joinCode">ルームコード（6文字）</label>
+            <input class="is-connect__input" id="joinCode" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" />
+            <p class="is-connect__note" id="joinLinkHint" hidden>リンクからひらいたので、ルームコードは入っているよ。「参加する」を押してね。</p>
+            <p class="is-connect__error" id="joinError" aria-live="polite"></p>
+            <div class="is-connect__btns">
+              <button type="button" class="btn btn-primary" id="btnJoin">参加する</button>
+              <button type="button" class="btn btn-ghost" id="btnJoinCancel">やめる</button>
+            </div>
+          </div>
+          <div id="connectHost" hidden>
+            <p class="is-connect__code">ルームコード <strong id="hostCode"></strong></p>
+            <p class="is-connect__note" id="hostWait"></p>
+            <div class="is-connect__btns">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnCopyCode">コードをコピー</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnCopyLink">リンクをコピー</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="is-wait" data-guest-only>
+          <span class="material-symbols-rounded" aria-hidden="true">hourglass_empty</span>
+          メンターが遊び方を選ぶのを待っています
+        </p>
+
+        <div class="is-field" data-host-only>
           <p class="is-field__label" id="lblStage">段階</p>
           <div class="is-seg" role="group" aria-labelledby="lblStage">
             <button type="button" class="is-seg__btn is-on" aria-pressed="true">1 だれが・どうする・なにを</button>
@@ -35,7 +77,7 @@
           </div>
         </div>
 
-        <div class="is-menu">
+        <div class="is-menu" data-host-only>
           <button type="button" class="is-menu__item" data-go="sort">
             <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
             <span><strong>しわけ箱</strong><small>ことばを「人・動き・もの・気持ち」の箱に分ける</small></span>
@@ -50,7 +92,7 @@
           </button>
         </div>
 
-        <label class="is-check">
+        <label class="is-check" data-host-only>
           <input type="checkbox" id="optJa" checked />
           カードに日本語も出す
         </label>
@@ -60,7 +102,7 @@
     <!-- しわけ箱 -->
     <section class="is-screen" id="screen-sort">
       <div class="is-bar">
-        <button type="button" class="btn btn-ghost btn-sm" data-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-back data-host-only><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
         <h2 class="is-bar__title">しわけ箱</h2>
       </div>
       <p class="is-howto">カードをつかんで、入れたい箱の上で離す。</p>
@@ -76,12 +118,12 @@
     <!-- ならべる -->
     <section class="is-screen" id="screen-order">
       <div class="is-bar">
-        <button type="button" class="btn btn-ghost btn-sm" data-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-back data-host-only><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
         <h2 class="is-bar__title">ならべる</h2>
       </div>
 
       <div class="is-level">
-        <div class="is-seg" role="group" aria-label="むずかしさ" id="levelSeg">
+        <div class="is-seg" role="group" aria-label="むずかしさ" id="levelSeg" data-host-only>
           <button type="button" class="is-seg__btn" data-level="easy">やさしい</button>
           <button type="button" class="is-seg__btn" data-level="normal">ふつう</button>
           <button type="button" class="is-seg__btn" data-level="hard">むずかしい</button>
@@ -119,10 +161,12 @@
       </div>
     </section>
 
+    <div class="is-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
     <!-- へんてこ文 -->
     <section class="is-screen" id="screen-henteko">
       <div class="is-bar">
-        <button type="button" class="btn btn-ghost btn-sm" data-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-back data-host-only><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
         <h2 class="is-bar__title">へんてこ文</h2>
       </div>
       <p class="is-howto">席ごとに「選ぶ」か「おまかせ」でカードを伏せて置く。3つそろったら「めくる」。</p>
@@ -152,6 +196,8 @@
   </main>
 
   <script src="data.js?v=20261217b"></script>
-  <script src="app.js?v=20261217i"></script>
+  <script src="game.js?v=20261217a"></script>
+  <script src="net.js?v=20261217d"></script>
+  <script src="app.js?v=20261217m"></script>
 </body>
 </html>
