@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet" />
   <link rel="stylesheet" href="../../apps/shared/css/design-system.css?v=20261106c" />
-  <link rel="stylesheet" href="style.css?v=20261217k" />
+  <link rel="stylesheet" href="style.css?v=20261217m" />
 </head>
 <body>
   <main class="is-wrap">
@@ -71,20 +71,25 @@
 
         <div class="is-field" data-host-only>
           <p class="is-field__label" id="lblStage">段階</p>
-          <div class="is-seg" role="group" aria-labelledby="lblStage">
-            <button type="button" class="is-seg__btn is-on" aria-pressed="true">1 だれが・どうする・なにを</button>
-            <button type="button" class="is-seg__btn" disabled>2〜6 これから</button>
+          <div class="is-seg" role="group" aria-labelledby="lblStage" id="stageSeg">
+            <button type="button" class="is-seg__btn" data-stage="1">1 だれが・どうする・なにを</button>
+            <button type="button" class="is-seg__btn" data-stage="2">2 だれが・どうするを見つける</button>
+            <button type="button" class="is-seg__btn" disabled>3〜6 これから</button>
           </div>
         </div>
 
         <div class="is-menu" data-host-only>
           <button type="button" class="is-menu__item" data-go="sort">
             <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
-            <span><strong>しわけ箱</strong><small>ことばを「人・動き・もの・気持ち」の箱に分ける</small></span>
+            <span><strong>しわけ箱</strong><small id="sortDesc">ことばを「人・動き・もの・気持ち」の箱に分ける</small></span>
           </button>
           <button type="button" class="is-menu__item" data-go="order">
             <span class="material-symbols-rounded" aria-hidden="true">swap_horiz</span>
             <span><strong>ならべる</strong><small>日本語の文を見て、英語のカードを正しい順にならべる</small></span>
+          </button>
+          <button type="button" class="is-menu__item" data-go="find" id="menuFind">
+            <span class="material-symbols-rounded" aria-hidden="true">search</span>
+            <span><strong>見つける</strong><small>長い文の中の「だれが」と「どうする」に、色のふだを置く</small></span>
           </button>
           <button type="button" class="is-menu__item" data-go="henteko">
             <span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span>
@@ -123,7 +128,7 @@
       </div>
 
       <div class="is-level">
-        <div class="is-seg" role="group" aria-label="むずかしさ" id="levelSeg" data-host-only>
+        <div class="is-seg is-levelseg" role="group" aria-label="むずかしさ" id="levelSeg" data-host-only>
           <button type="button" class="is-seg__btn" data-level="easy">やさしい</button>
           <button type="button" class="is-seg__btn" data-level="normal">ふつう</button>
           <button type="button" class="is-seg__btn" data-level="hard">むずかしい</button>
@@ -161,6 +166,52 @@
       </div>
     </section>
 
+    <!-- 見つける（段階2から） -->
+    <section class="is-screen" id="screen-find">
+      <div class="is-bar">
+        <button type="button" class="btn btn-ghost btn-sm" data-back data-host-only><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
+        <h2 class="is-bar__title">見つける</h2>
+      </div>
+
+      <div class="is-level">
+        <div class="is-seg is-levelseg" role="group" aria-label="むずかしさ" id="findLevelSeg" data-host-only>
+          <button type="button" class="is-seg__btn" data-level="easy">やさしい</button>
+          <button type="button" class="is-seg__btn" data-level="normal">ふつう</button>
+          <button type="button" class="is-seg__btn" data-level="hard">むずかしい</button>
+        </div>
+        <p class="is-level__note" id="findLevelNote"></p>
+      </div>
+
+      <div class="is-row-block" id="findJaBlock">
+        <p class="is-row-label">日本語</p>
+        <div class="is-jaline" id="findJa"></div>
+      </div>
+
+      <div class="is-row-block is-order-en">
+        <div class="is-order-head">
+          <p class="is-row-label" id="findAsk"></p>
+          <div class="is-timer" id="findTimer" hidden>
+            <span class="material-symbols-rounded" aria-hidden="true">hourglass_top</span>
+            <span class="is-timer__bar"><span id="findTimerFill"></span></span>
+            <span id="findTimerText"></span>
+          </div>
+        </div>
+        <div class="is-find" id="findChunks"></div>
+        <div class="is-tray is-tray--find" id="findTray" data-drop="tray" aria-label="ふだの置き場"></div>
+        <div class="is-clear" id="findClear" hidden>
+          <div class="is-burst" id="findBurst" aria-hidden="true"></div>
+          <p class="is-clear__title" id="findClearTitle"></p>
+          <p class="is-meaning" id="findMeaning"></p>
+          <p class="is-find-note" id="findNote"></p>
+        </div>
+        <p class="is-sr" id="findLive" aria-live="polite"></p>
+      </div>
+
+      <div class="is-actions">
+        <button type="button" class="btn btn-secondary" id="btnFindNext">ほかの文にする</button>
+      </div>
+    </section>
+
     <div class="is-toast" id="toast" role="status" aria-live="polite" hidden></div>
 
     <!-- へんてこ文 -->
@@ -169,7 +220,7 @@
         <button type="button" class="btn btn-ghost btn-sm" data-back data-host-only><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
         <h2 class="is-bar__title">へんてこ文</h2>
       </div>
-      <p class="is-howto">席ごとに「選ぶ」か「おまかせ」でカードを伏せて置く。3つそろったら「めくる」。</p>
+      <p class="is-howto" id="hkHowto">席ごとに「選ぶ」か「おまかせ」でカードを伏せて置く。3つそろったら「めくる」。</p>
 
       <div class="is-hk" id="hkSeats"></div>
 
@@ -195,9 +246,9 @@
 
   </main>
 
-  <script src="data.js?v=20261217b"></script>
-  <script src="game.js?v=20261217a"></script>
+  <script src="data.js?v=20261217c"></script>
+  <script src="game.js?v=20261217d"></script>
   <script src="net.js?v=20261217d"></script>
-  <script src="app.js?v=20261217m"></script>
+  <script src="app.js?v=20261217p"></script>
 </body>
 </html>

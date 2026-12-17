@@ -1,4 +1,4 @@
-// いろの席（試作）— 段階1のことば
+// いろの席（試作）— 段階1・2のことば
 // 席: who=だれが（青）/ do=どうする（赤）/ what=なにを（緑）/ how=どんな（黄）
 'use strict';
 
@@ -12,13 +12,17 @@ window.IroData = (() => {
   };
 
   // 長い文で4番目の席に入る「いつ・どこ」。日本語では「だれが」のすぐあとに置く
+  // kind: time=いつ / place=どこ（段階2の「見つける」で、文の前と後ろに1つずつ置くときに使う）
   const EXTRAS = [
-    { en: 'today', ja: '今日' },
-    { en: 'every day', ja: '毎日' },
-    { en: 'at home', ja: '家で' },
-    { en: 'in the park', ja: '公園で' },
-    { en: 'on Sunday', ja: '日曜日に' },
-    { en: 'after dinner', ja: '夕ごはんのあとで' },
+    { en: 'today', ja: '今日', kind: 'time' },
+    { en: 'every day', ja: '毎日', kind: 'time' },
+    { en: 'on Sunday', ja: '日曜日に', kind: 'time' },
+    { en: 'after dinner', ja: '夕ごはんのあとで', kind: 'time' },
+    { en: 'every morning', ja: '毎朝', kind: 'time' },
+    { en: 'at home', ja: '家で', kind: 'place' },
+    { en: 'in the park', ja: '公園で', kind: 'place' },
+    { en: 'at the beach', ja: '海で', kind: 'place' },
+    { en: 'in the kitchen', ja: '台所で', kind: 'place' },
   ];
 
   // 段階1の「だれが」は I / you / we / they だけ（3人称単数の s を出さないため）
@@ -27,6 +31,15 @@ window.IroData = (() => {
     { en: 'you', ja: 'あなた' },
     { en: 'we', ja: 'わたしたち' },
     { en: 'they', ja: 'かれら' },
+  ];
+
+  // 段階2から足す「だれが」。2語以上で、どれも複数（動きに s がつかない）。
+  // 「だれが」が文の先頭の1語とはかぎらないことを見せる
+  const SUBJECTS2 = [
+    { en: 'the kids', ja: '子どもたち' },
+    { en: 'the cats', ja: 'ねこたち' },
+    { en: 'the dogs', ja: '犬たち' },
+    { en: 'you and I', ja: 'あなたとわたし' },
   ];
 
   // すべて「〜を」をとる動き
@@ -103,7 +116,36 @@ window.IroData = (() => {
     { en: 'excited', ja: 'わくわくする', seat: 'how' },
   ];
 
+  // 段階2のしわけ箱。「どんな」の箱のかわりに「いつ・どこ」の箱
+  const SORT_WORDS2 = [
+    { en: 'we', ja: 'わたしたち', seat: 'who' },
+    { en: 'they', ja: 'かれら', seat: 'who' },
+    { en: 'the kids', ja: '子どもたち', seat: 'who' },
+    { en: 'the cats', ja: 'ねこたち', seat: 'who' },
+    { en: 'you and I', ja: 'あなたとわたし', seat: 'who' },
+    { en: 'eat', ja: '食べる', seat: 'do' },
+    { en: 'make', ja: '作る', seat: 'do' },
+    { en: 'watch', ja: '見る', seat: 'do' },
+    { en: 'carry', ja: '運ぶ', seat: 'do' },
+    { en: 'find', ja: '見つける', seat: 'do' },
+    { en: 'a cake', ja: 'ケーキ', seat: 'what' },
+    { en: 'soup', ja: 'スープ', seat: 'what' },
+    { en: 'a box', ja: '箱', seat: 'what' },
+    { en: 'a snowman', ja: '雪だるま', seat: 'what' },
+    { en: 'today', ja: '今日', seat: 'when' },
+    { en: 'every day', ja: '毎日', seat: 'when' },
+    { en: 'at home', ja: '家で', seat: 'when' },
+    { en: 'in the park', ja: '公園で', seat: 'when' },
+    { en: 'at the beach', ja: '海で', seat: 'when' },
+  ];
+
+  // 段階ごとの中身。boxes=しわけ箱の箱 / subjects=「だれが」に出る人 / hkSeats=へんてこ文の席
+  const STAGES = {
+    1: { sortWords: SORT_WORDS, boxes: ['who', 'do', 'what', 'how'], subjects: SUBJECTS, hkSeats: ['who', 'do', 'what'] },
+    2: { sortWords: SORT_WORDS2, boxes: ['who', 'do', 'what', 'when'], subjects: SUBJECTS.concat(SUBJECTS2), hkSeats: ['who', 'do', 'what', 'when'] },
+  };
+
   const find = (list, en) => list.find((w) => w.en === en);
 
-  return { SEATS, SUBJECTS, VERBS, OBJECTS, EXTRAS, BASE_SENTENCES, SORT_WORDS, find };
+  return { SEATS, SUBJECTS, SUBJECTS2, VERBS, OBJECTS, EXTRAS, BASE_SENTENCES, SORT_WORDS, SORT_WORDS2, STAGES, find };
 })();
