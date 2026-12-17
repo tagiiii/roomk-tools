@@ -23,6 +23,7 @@ ALL_JS_FILES=(apps/*/app.js)
 
 # Realtime Database アプリ
 RTDB_HTML_FILES=(
+  "apps/eigo-iro-narabe/index.html"
   "apps/tenteko-tewake/index.html"
   "apps/yonkoma-mawashi/index.html"
   "apps/torisetsu-kaijo/index.html"
@@ -93,7 +94,7 @@ RTDB_HTML_FILES=(
 )
 
 # 分割ファイルの RTDB アプリ（画面を app.js 以外に持つもの）は、その JS も XSS・esc の検査に含める
-SPLIT_JS_FILES=(apps/career-sugoroku/*.js)
+SPLIT_JS_FILES=(apps/career-sugoroku/*.js apps/eigo-iro-narabe/*.js)
 XSS_FILES=("${ALL_HTML_FILES[@]}" "${ALL_JS_FILES[@]}" "${SPLIT_JS_FILES[@]}")
 
 # 本体を app.js に持つ RTDB アプリは、RTDB の処理がその app.js にある。
