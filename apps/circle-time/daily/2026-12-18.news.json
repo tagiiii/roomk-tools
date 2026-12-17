@@ -1,0 +1,10 @@
+{ "date": "2026-12-18",
+  "items": [
+    { "title": "沖縄のかりゆし水族館にナンヨウマンタ", "text": "沖縄県豊見城市のDMMかりゆし水族館の大水槽に、ナンヨウマンタが仲間入りしました。日本の水族館で見られるのは4か所目です。12月26日からは、冬休みのあいだ何度でも入れるパスも始まると、17日に発表しました。",
+      "ask": "水族館で一番見たい生きものは？", "source": "DMMかりゆし水族館", "url": "https://prtimes.jp/main/html/rd/p/000005191.000002581.html", "on": "12月17日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Manta_alfredi_fushivaru_thila.jpg/960px-Manta_alfredi_fushivaru_thila.jpg", "credit": "asands from London, UK", "license": "CC BY-SA 2.0" } },
+    { "title": "多摩動物公園でヒツジのご先祖の展示", "text": "来年2027年の干支はひつじです。東京都日野市の多摩動物公園で17日、ヒツジの祖先のなかまとされるムフロンを紹介する企画展が始まりました。パネルや標本で、ムフロンとヒツジの関係がわかります。2月23日まで開かれます。",
+      "ask": "来年やってみたいことはある？", "source": "多摩動物公園", "url": "https://www.tokyo-zoo.net/tama/events/14292/index.html", "on": "12月17日" },
+    { "title": "東山動植物園で2cmのセトナメダカ", "text": "名古屋市の東山動植物園の「世界のメダカ館」で、インドの西の海岸近くにすむセトナメダカの展示が始まりました。体の長さは約2cmで、細長く、すき通った体をしています。メダカの仲間の中でも、とても早くに別の道へ分かれた魚です。",
+      "ask": "飼ってみたい生きものはいる？", "source": "東山動植物園", "url": "https://www.higashiyama.city.nagoya.jp/blog/2026/12/post-5383.html", "on": "12月16日" }
+  ] }
