@@ -195,6 +195,8 @@ const COVERED_APPS = [
   'suki-mono-map',
   // 2026-11-12 追加（よさと、そのよさが出る場面・ながめるときの質問）
   'yosa-map',
+  // 2026-12-17 追加（英語のならび方。カードのことばの日本語）
+  'eigo-iro-narabe',
   // 既存（A2 以前から抽出済み）
   'quiz', 'kotoba-shuffle', 'kanji-sagashi', 'kotoba-relay', 'tatoe-gp',
   'kaburazu-hint', 'kotoba-tantei', 'docchi', 'minna-ranking',
@@ -841,6 +843,24 @@ function collectEntries() {
   if (tewakeProblems.length > 0) {
     throw new Error(`tenteko-tewake data.js の構造エラー:\n  ${tewakeProblems.join('\n  ')}`);
   }
+
+  // eigo-iro-narabe: data.js の window.IroData。席ごとのことばのリスト（{ en, ja }）がいくつもあり、
+  //   同じことばが段階ごとのリストに重ねて入っているので、英語でまとめて1回ずつ数える（話題の検査が主な目的）
+  const iroContext = { window: {} };
+  vm.createContext(iroContext);
+  vm.runInContext(read('apps/eigo-iro-narabe/data.js'), iroContext, { filename: 'apps/eigo-iro-narabe/data.js' });
+  const iroData = iroContext.window.IroData || {};
+  const iroSeen = new Set();
+  Object.keys(iroData).forEach((key) => {
+    if (!Array.isArray(iroData[key])) return;
+    iroData[key].forEach((w) => {
+      if (!w || !w.en || !w.ja || w.ja === '＝' || iroSeen.has(w.en)) return;
+      iroSeen.add(w.en);
+      // I と me はどちらも「わたし」なので、英語を添えて1つのことばにする
+      rows.push(entry('eigo-iro-narabe', 'word', `${w.ja}（${w.en}）`, { id: `eigo-iro-narabe:word:${w.en}`, answer: w.en }));
+    });
+  });
+  if (iroSeen.size === 0) throw new Error('eigo-iro-narabe data.js のことばが空');
 
   // suki-mono-map: data.js の window.SUKI_MONO_MAP_DATA = { genres: [ { id, label, ask, items: [...] } ], asks: [...] }。
   //   ジャンルの名前・ジャンルごとの選択肢・見せあいの質問。空と、同じジャンルの中の重複はここで fail-fast にする

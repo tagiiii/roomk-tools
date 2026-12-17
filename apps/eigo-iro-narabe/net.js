@@ -1,0 +1,259 @@
+// 英語いろならべ — 2台をつなぐ（Realtime Database）
+//
+// 1台（画面共有）で使うときは Firebase につながない。ルームを作る・参加するときにはじめてつなぐ。
+//
+// eigoironarabe_rooms/{code}
+//   status: 'playing'
+//   hostUid / hostConnected / hostDisconnectedAt  … メンター。切れたら onDisconnect で false と時刻
+//   guest: { uid }                                … こども（1対1なので1人だけ）。切れたら onDisconnect で消す
+//   game: G                                       … 遊びの状態。2人とも transaction(G => reduce(G, action)) で変える
+//   createdAt
+//
+// ルームを消すのは、メンターの「つなぐのをやめる」・メンターが切れて2分たったとき（こどもの画面か、
+// 次に参加しようとした人が消す）・週1回の掃除（scripts/rooms-sweep.mjs）。
+'use strict';
+
+window.IroNet = (() => {
+  const NS = 'eigoironarabe_rooms';
+  const ORPHAN_TTL_MS = 2 * 60 * 1000;
+  const CODE_RE = /^[A-Z0-9]{6}$/;
+  const Game = window.IroGame;
+
+  let fb = null; // { authReady, db }
+  let uid = '';
+  let role = 'solo'; // 'solo' | 'host' | 'guest'
+  let code = '';
+  let roomRef = null;
+  let room = null; // 最後に届いたルーム（game 以外）
+  let orphanTimer = null;
+  let orphanAt = 0;
+  let hooks = { onState() {}, onStatus() {}, onEnd() {} };
+
+  // ── つなぐ準備（はじめてルームを作る・参加するときだけ）──
+  async function ready() {
+    if (!fb) fb = window.RoomkRTDB.initFirebase(window.firebase);
+    const cred = await fb.authReady;
+    uid = (cred && cred.user && cred.user.uid) || (window.firebase.auth().currentUser || {}).uid || '';
+    if (!uid) throw new Error('auth');
+    return fb.db;
+  }
+
+  // 送ったあとで通信が切れたら、やりなおす（届いていたかは、transaction の中で自分の書き込みかを見て決める）
+  async function transactRetry(ref, update) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await ref.transaction(update);
+      } catch (error) {
+        if (!error || error.message !== 'disconnect' || attempt >= 3) throw error;
+      }
+    }
+  }
+
+  // RTDB に書ける形にする（undefined を落とす）
+  const plain = (G) => JSON.parse(JSON.stringify(G));
+
+  // 全角英数字・空白・小文字を直してから形を見る
+  function normalizeCode(raw) {
+    return String(raw || '').normalize('NFKC').replace(/\s+/g, '').toUpperCase();
+  }
+  function codeError(c) {
+    if (CODE_RE.test(c)) return '';
+    return /[^\x00-\x7F]/.test(c)
+      ? 'ひらがなが入っているよ。キーボードを英字に切りかえてから打ってね（「英数」キーなど）'
+      : 'ルームコードは6文字だよ';
+  }
+
+  const isExpired = (r) => window.RoomkRTDB.isRoomExpired(r, ORPHAN_TTL_MS) || (!!r && !r.status);
+
+  function peerConnected() {
+    if (!room) return false;
+    return role === 'host' ? !!room.guest : room.hostConnected !== false;
+  }
+  function status() {
+    // hostAway: こどもの画面で、メンターの画面が切れている（ルームが届いてから）
+    return { role, code, connected: role !== 'solo' && peerConnected(), hostAway: role === 'guest' && !!room && room.hostConnected === false };
+  }
+
+  // ── ルームを見る ──
+  function watch() {
+    roomRef.on('value', onRoom, () => end(true));
+  }
+  function onRoom(snap) {
+    const r = snap.val();
+    if (!r || !r.status) {
+      // ルームが消えた（メンターがやめた・期限切れで消された）
+      if (role === 'guest') end(true);
+      else if (role === 'host') end(false);
+      return;
+    }
+    if (role === 'guest' && r.guest && r.guest.uid !== uid) {
+      // 1対1の席を、ほかの人が使っている（こちらが切れているあいだに入れかわった）
+      end(true);
+      return;
+    }
+    room = { hostConnected: r.hostConnected, hostDisconnectedAt: r.hostDisconnectedAt, guest: r.guest || null };
+    if (role === 'guest') armOrphanTimer(r);
+    if (r.game) hooks.onState(Game.normalize(r.game));
+    hooks.onStatus(status());
+  }
+
+  // メンターが切れたら、2分たったところで消す。切れた時刻が変わったら仕掛けなおす
+  function armOrphanTimer(r) {
+    const at = r.hostConnected === false ? Number(r.hostDisconnectedAt) || 0 : 0;
+    if (at === orphanAt) return;
+    clearOrphanTimer();
+    orphanAt = at;
+    if (!at) return;
+    const wait = Math.max(0, at + ORPHAN_TTL_MS - window.RoomkRTDB.now()) + 500;
+    orphanTimer = setTimeout(async () => {
+      orphanTimer = null;
+      const ref = roomRef;
+      if (!ref) return;
+      try {
+        // 期限をたしかめなおしてから消す（そのあいだにメンターが戻っていれば消さない）
+        await ref.transaction((cur) => (cur && isExpired(cur) ? null : undefined));
+      } catch (_) { /* 消せなくても、週1回の掃除で消える */ }
+    }, wait);
+  }
+  function clearOrphanTimer() {
+    if (orphanTimer) clearTimeout(orphanTimer);
+    orphanTimer = null;
+    orphanAt = 0;
+  }
+
+  // つなぐのをやめる（自分の側だけ片づける）。notify: こどもの画面に「メンターがやめた」と出すか
+  function end(notify) {
+    const wasGuest = role === 'guest';
+    if (roomRef) {
+      roomRef.off('value', onRoom);
+      window.RoomkRTDB.cancelRoomOnDisconnect(roomRef);
+    }
+    clearOrphanTimer();
+    roomRef = null;
+    room = null;
+    role = 'solo';
+    code = '';
+    hooks.onStatus(status());
+    if (wasGuest && notify) hooks.onEnd();
+  }
+
+  // ── メンター: ルームを作る ──
+  // G: いまの遊びの状態。reuse: 再読み込みのあと、同じコードのルームに戻るとき
+  async function host(G, reuse) {
+    try {
+      const db = await ready();
+      const tries = reuse ? [reuse] : Array.from({ length: 5 }, () => window.RoomkRTDB.generateRoomCode(6));
+      for (const c of tries) {
+        const ref = db.ref(NS + '/' + c);
+        let resumed = false;
+        const { committed, snapshot } = await transactRetry(ref, (cur) => {
+          if (cur && cur.hostUid === uid && !isExpired(cur)) {
+            // 自分のルーム（作成の送信後に切れた・再読み込みで戻った）
+            resumed = true;
+            return Object.assign({}, cur, { hostConnected: true, hostDisconnectedAt: null });
+          }
+          if (cur && !isExpired(cur)) return undefined; // ほかの人のルーム
+          return {
+            status: 'playing',
+            hostUid: uid,
+            hostConnected: true,
+            createdAt: window.firebase.database.ServerValue.TIMESTAMP,
+            game: plain(G),
+          };
+        });
+        if (!committed) continue;
+        await ref.onDisconnect().update({
+          hostConnected: false,
+          hostDisconnectedAt: window.firebase.database.ServerValue.TIMESTAMP,
+        });
+        role = 'host';
+        code = c;
+        roomRef = ref;
+        const r = snapshot.val();
+        room = { hostConnected: true, guest: (r && r.guest) || null };
+        watch();
+        return { ok: true, code: c, resumed };
+      }
+      return { ok: false, reason: reuse ? 'ルームにもどれなかった' : 'ルームを作れなかった。もう一度ためしてね' };
+    } catch (_) {
+      return { ok: false, reason: 'つなげなかった。通信をたしかめて、もう一度ためしてね' };
+    }
+  }
+
+  // ── こども: ルームに参加する ──
+  async function join(raw) {
+    const c = normalizeCode(raw);
+    const bad = codeError(c);
+    if (bad) return { ok: false, reason: bad };
+    try {
+      const db = await ready();
+      const ref = db.ref(NS + '/' + c);
+      // 先に購読して、transaction の中の null を「ルームがない」として扱えるようにする
+      let why = '';
+      let warm = null;
+      await new Promise((resolve, reject) => {
+        warm = () => resolve();
+        ref.on('value', warm, reject);
+      });
+      let result;
+      try {
+        result = await transactRetry(ref, (cur) => {
+          why = '';
+          if (!cur || !cur.status) { why = 'none'; return undefined; }
+          if (isExpired(cur)) { why = 'expired'; return null; }
+          if (cur.guest && cur.guest.uid !== uid) { why = 'full'; return undefined; }
+          return Object.assign({}, cur, { guest: { uid } });
+        });
+      } finally {
+        ref.off('value', warm);
+      }
+      if (!result.committed || why === 'expired') {
+        return { ok: false, reason: why === 'full' ? 'このルームには、もうほかの人が入っている' : 'ルームが見つからない。コードをたしかめてね' };
+      }
+      await ref.child('guest').onDisconnect().remove();
+      role = 'guest';
+      code = c;
+      roomRef = ref;
+      room = null;
+      watch();
+      return { ok: true, code: c };
+    } catch (_) {
+      return { ok: false, reason: 'つなげなかった。通信をたしかめて、もう一度ためしてね' };
+    }
+  }
+
+  // ── 操作: 2人とも、同じ状態に transaction で reduce をかける ──
+  function act(a) {
+    if (!roomRef) return;
+    roomRef.child('game').transaction((cur) => {
+      if (!cur) return undefined;
+      return plain(Game.reduce(Game.normalize(cur), a));
+    }).catch(() => hooks.onError && hooks.onError());
+  }
+
+  // メンターがやめるとルームを消す。こどもがやめるときは自分の席だけ空ける
+  async function leave() {
+    const ref = roomRef;
+    const was = role;
+    end(false);
+    if (!ref) return;
+    try {
+      // 消す前に切断の予約を取り消す（残ると、消したあとに切れたとき部分だけのルームができる）
+      await window.RoomkRTDB.cancelRoomOnDisconnect(ref);
+      if (was === 'host') await ref.remove();
+      else await ref.child('guest').remove();
+    } catch (_) { /* 消せなくても、期限切れか週1回の掃除で消える */ }
+  }
+
+  return {
+    CODE_RE,
+    normalizeCode,
+    setHooks: (h) => { hooks = Object.assign(hooks, h); },
+    host,
+    join,
+    act,
+    leave,
+    status,
+    get role() { return role; },
+  };
+})();
