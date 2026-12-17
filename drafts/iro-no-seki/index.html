@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>いろの席（試作） | あそびのたな</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet" />
+  <link rel="stylesheet" href="../../apps/shared/css/design-system.css?v=20261106c" />
+  <link rel="stylesheet" href="style.css?v=20261217j" />
+</head>
+<body>
+  <main class="is-wrap">
+
+    <!-- トップ -->
+    <section class="is-screen active" id="screen-top">
+      <div class="is-panel">
+        <p class="is-badge">試作</p>
+        <h1 class="is-title">いろの席</h1>
+        <p class="is-lead">英語の文には、色のついた席がある。青い「だれが」、赤い「どうする」、緑の「なにを」。カードを席に置いて、ことばの並び方をたしかめよう。</p>
+
+        <div class="is-seat-legend" aria-label="席の色">
+          <span class="is-chip is-c-who"><span class="material-symbols-rounded" aria-hidden="true">person</span>だれが</span>
+          <span class="is-chip is-c-do"><span class="material-symbols-rounded" aria-hidden="true">directions_run</span>どうする</span>
+          <span class="is-chip is-c-what"><span class="material-symbols-rounded" aria-hidden="true">category</span>なにを</span>
+        </div>
+
+        <div class="is-field">
+          <p class="is-field__label" id="lblStage">段階</p>
+          <div class="is-seg" role="group" aria-labelledby="lblStage">
+            <button type="button" class="is-seg__btn is-on" aria-pressed="true">1 だれが・どうする・なにを</button>
+            <button type="button" class="is-seg__btn" disabled>2〜6 これから</button>
+          </div>
+        </div>
+
+        <div class="is-menu">
+          <button type="button" class="is-menu__item" data-go="sort">
+            <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
+            <span><strong>しわけ箱</strong><small>ことばを「人・動き・もの・気持ち」の箱に分ける</small></span>
+          </button>
+          <button type="button" class="is-menu__item" data-go="order">
+            <span class="material-symbols-rounded" aria-hidden="true">swap_horiz</span>
+            <span><strong>ならべる</strong><small>日本語の文を見て、英語のカードを正しい順にならべる</small></span>
+          </button>
+          <button type="button" class="is-menu__item" data-go="henteko">
+            <span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span>
+            <span><strong>へんてこ文</strong><small>席ごとにカードを選んで、文を合体させる</small></span>
+          </button>
+        </div>
+
+        <label class="is-check">
+          <input type="checkbox" id="optJa" checked />
+          カードに日本語も出す
+        </label>
+      </div>
+    </section>
+
+    <!-- しわけ箱 -->
+    <section class="is-screen" id="screen-sort">
+      <div class="is-bar">
+        <button type="button" class="btn btn-ghost btn-sm" data-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
+        <h2 class="is-bar__title">しわけ箱</h2>
+      </div>
+      <p class="is-howto">カードをつかんで、入れたい箱の上で離す。</p>
+      <div class="is-tray" id="sortTray" data-drop="tray" aria-label="まだ分けていないカード"></div>
+      <div class="is-boxes" id="sortBoxes"></div>
+      <div class="is-actions">
+        <button type="button" class="btn btn-primary" id="btnSortCheck">たしかめる</button>
+        <button type="button" class="btn btn-secondary" id="btnSortReset">はじめから</button>
+      </div>
+      <p class="is-note" id="sortMsg" aria-live="polite"></p>
+    </section>
+
+    <!-- ならべる -->
+    <section class="is-screen" id="screen-order">
+      <div class="is-bar">
+        <button type="button" class="btn btn-ghost btn-sm" data-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
+        <h2 class="is-bar__title">ならべる</h2>
+      </div>
+
+      <div class="is-level">
+        <div class="is-seg" role="group" aria-label="むずかしさ" id="levelSeg">
+          <button type="button" class="is-seg__btn" data-level="easy">やさしい</button>
+          <button type="button" class="is-seg__btn" data-level="normal">ふつう</button>
+          <button type="button" class="is-seg__btn" data-level="hard">むずかしい</button>
+        </div>
+        <p class="is-level__note" id="levelNote"></p>
+      </div>
+
+      <div class="is-row-block">
+        <p class="is-row-label">日本語</p>
+        <div class="is-jaline" id="orderJa"></div>
+      </div>
+
+      <div class="is-row-block is-order-en">
+        <div class="is-order-head">
+          <p class="is-row-label">英語の順にならべよう</p>
+          <div class="is-timer" id="orderTimer" hidden>
+            <span class="material-symbols-rounded" aria-hidden="true">hourglass_top</span>
+            <span class="is-timer__bar"><span id="orderTimerFill"></span></span>
+            <span id="orderTimerText"></span>
+          </div>
+        </div>
+        <div class="is-seatrow" id="orderSeats"></div>
+        <div class="is-tray is-tray--order" id="orderTray" data-drop="tray" aria-label="カードの置き場"></div>
+        <div class="is-clear" id="orderClear" hidden>
+          <div class="is-burst" id="orderBurst" aria-hidden="true"></div>
+          <p class="is-clear__title" id="orderClearTitle"></p>
+          <p class="is-sentence is-sentence--big" id="orderSentence"></p>
+          <p class="is-meaning" id="orderMeaning"></p>
+        </div>
+        <p class="is-sr" id="orderLive" aria-live="polite"></p>
+      </div>
+
+      <div class="is-actions">
+        <button type="button" class="btn btn-secondary" id="btnOrderNext">ほかの文にする</button>
+      </div>
+    </section>
+
+    <!-- へんてこ文 -->
+    <section class="is-screen" id="screen-henteko">
+      <div class="is-bar">
+        <button type="button" class="btn btn-ghost btn-sm" data-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>もどる</button>
+        <h2 class="is-bar__title">へんてこ文</h2>
+      </div>
+      <p class="is-howto">席ごとに「選ぶ」か「おまかせ」でカードを伏せて置く。3つそろったら「めくる」。</p>
+
+      <div class="is-hk" id="hkSeats"></div>
+
+      <div class="is-result" id="hkResult" hidden>
+        <p class="is-sentence is-sentence--big" id="hkSentence"></p>
+        <p class="is-meaning" id="hkMeaning"></p>
+      </div>
+
+      <div class="is-actions">
+        <button type="button" class="btn btn-primary btn-lg" id="btnHkReveal" disabled>めくる</button>
+        <button type="button" class="btn btn-secondary" id="btnHkAgain">もう一回</button>
+      </div>
+
+      <!-- 選ぶ -->
+      <div class="is-picker" id="hkPicker" hidden role="dialog" aria-modal="true" aria-labelledby="hkPickerTitle">
+        <div class="is-picker__box">
+          <p class="is-picker__title" id="hkPickerTitle"></p>
+          <div class="is-picker__grid" id="hkPickerGrid"></div>
+          <button type="button" class="btn btn-ghost" id="btnPickerClose">やめる</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="data.js?v=20261217b"></script>
+  <script src="app.js?v=20261217i"></script>
+</body>
+</html>
