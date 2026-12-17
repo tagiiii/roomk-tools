@@ -55,6 +55,8 @@ do { G = reduce(G, act.level(G, 'normal')); } while (G.order.kind !== 'p1');
 let o = G.order;
 G = reduce(G, act.orderMove(G, o.cards.findIndex(c => c.role === 'who'), 0));
 G = reduce(G, act.orderMove(G, o.cards.findIndex(c => c.role === 'do'), 1));
+// 「ふつう」で「いつ・どこ」が付いた場合も、比較する席以外を先に埋める。
+if (o.roles.includes('when')) G = reduce(G, act.orderMove(G, o.cards.findIndex(c => c.role === 'when'), o.roles.indexOf('when')));
 G = reduce(G, act.orderMove(G, o.cards.findIndex(c => c.role === 'decoy'), 2));
 ok(!G.order.done, 'stage4: wrong pronoun form is not done');
 G = reduce(G, act.orderMove(G, o.cards.findIndex(c => c.role === 'what'), 2));
@@ -85,6 +87,21 @@ ok(G.quiz.by === 'guest', 'quiz: first who-sets wins');
 G = reduce(G, act.quizPick(G, 2)); const key = G.quiz.cands[2].key;
 G = reduce(G, act.quizGo(G, 'guest'));
 ok(G.screen === 'order' && G.order.quizBy === 'guest' && G.order.key === key, 'quiz: order made from the picked sentence');
+for (const level of ['hard', 'normal', 'easy']) {
+  G = reduce(G, act.level(G, level));
+  const q = G.quiz.cands[2];
+  ok(G.order.quizBy === 'guest' && G.order.level === level && G.order.end === q.end &&
+    JSON.stringify(G.order.parts) === JSON.stringify(q.parts) && JSON.stringify(G.order.ja) === JSON.stringify(q.ja) &&
+    G.order.cards.length === q.parts.length + LEVELS[level].decoys && solveOrder(G).order.done, 'quiz: exact sentence at ' + level);
+}
+const fixed = reduce(G, act.orderMove(G, G.order.tray[0], 0));
+ok(JSON.stringify(reduce(fixed, act.level(fixed, 'easy'))) === JSON.stringify(fixed), 'quiz: same level keeps placed cards');
+const hard = reduce(G, act.level(G, 'hard'));
+const hardQuiz = reduce(hard, act.go(hard, 'quiz', 'host'));
+hardQuiz.quiz.cands[0] = window.IroGame.makeSentence(4, '', 'do');
+const picked = reduce(hardQuiz, act.quizPick(hardQuiz, 0));
+const exact = reduce(picked, act.quizGo(picked, 'host')).order;
+ok(exact.parts.length === 3 && exact.deadline > 0 && exact.quizBy === 'host', 'quiz: hard starts without extra words');
 G = solveOrder(G); ok(G.order.done, 'quiz: solvable');
 const n0 = G.quiz.seq; G = reduce(G, act.quizNew(G)); ok(G.quiz.by === 'guest' && G.quiz.seq !== n0, 'quiz: other sentences keep who');
 // normalize: simulate RTDB (drop empty arrays, arrays -> objects)

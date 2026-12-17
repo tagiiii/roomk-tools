@@ -45,7 +45,7 @@
   // ── 遊びの状態 ──
   let G = Game.initial();
   let pendingRender = false;
-  let dragging = false;
+  let activeDrag = null;
 
   // 操作を1つ行う。2台のときはルームの状態を変え、届いた状態で描き直す（自分の操作はすぐ届く）
   function dispatch(a) {
@@ -87,7 +87,6 @@
     let start = null;
     let ghost = null;
     let over = null;
-    let suppressClick = false;
     let last = null; // いまの指・マウスの位置
     let raf = 0;
 
@@ -125,56 +124,70 @@
     };
 
     target.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      if (e.button !== 0 || !e.isPrimary) return;
+      if (activeDrag) activeDrag();
+      if (!target.isConnected) return;
+      start = { x: e.clientX, y: e.clientY, id: e.pointerId, screen: G.screen, seq: G[G.screen].seq };
+      activeDrag = cancel;
+      // 捕捉できない端末でも、カードの外で離したことを検知する。
+      window.addEventListener('pointermove', move, true);
+      window.addEventListener('pointerup', end, true);
+      window.addEventListener('pointercancel', end, true);
+      window.addEventListener('blur', cancel);
+      document.addEventListener('visibilitychange', cancel);
       // 指がカードの外へ出ても、動きをこのカードで受けとる
       try { target.setPointerCapture(e.pointerId); } catch (_) { /* 取れなくても押すことはできる */ }
     });
-    target.addEventListener('pointermove', (e) => {
+    function move(e) {
       if (!start || e.pointerId !== start.id) return;
+      if (!e.buttons) return cancel();
       if (!ghost) {
         if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return;
         const r = target.getBoundingClientRect();
         ghost = target.cloneNode(true);
         ghost.classList.add('is-ghost');
+        ghost.inert = true;
         ghost.style.width = r.width + 'px';
+        ghost.style.height = r.height + 'px';
         ghost.dataset.ox = String(start.x - r.left);
         ghost.dataset.oy = String(start.y - r.top);
-        document.body.appendChild(ghost);
+        // 元の席・難易度の文字サイズ、色、日本語の表示設定を保つ。
+        target.after(ghost);
         target.classList.add('is-dragging');
-        dragging = true;
       }
       last = { x: e.clientX, y: e.clientY };
       ghost.style.left = e.clientX - Number(ghost.dataset.ox) + 'px';
       ghost.style.top = e.clientY - Number(ghost.dataset.oy) + 'px';
       markOver();
       if (!raf) raf = requestAnimationFrame(edgeScroll);
-    });
-    const end = (e, cancelled) => {
-      if (!start || e.pointerId !== start.id) return;
+    }
+    function cancel() { end(null); }
+    function end(e) {
+      if (!start || (e && e.pointerId !== start.id)) return;
+      const drop = ghost && e && e.type === 'pointerup' && start.screen === G.screen && start.seq === G[G.screen].seq;
+      const id = start.id;
       start = null;
-      if (!ghost) return;
+      activeDrag = null;
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', end, true);
+      window.removeEventListener('pointercancel', end, true);
+      window.removeEventListener('blur', cancel);
+      document.removeEventListener('visibilitychange', cancel);
+      if (target.hasPointerCapture(id)) target.releasePointerCapture(id);
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       last = null;
-      ghost.remove();
+      if (ghost) ghost.remove();
       ghost = null;
       target.classList.remove('is-dragging');
-      suppressClick = true;
-      const d = cancelled ? null : dropAt(e.clientX, e.clientY);
+      const d = drop ? dropAt(e.clientX, e.clientY) : null;
       clearOver();
-      dragging = false;
       if (d) onDrop(d);
       // 運んでいるあいだに相手の操作が届いていたら、ここで描き直す
       if (pendingRender) render(null);
-    };
-    target.addEventListener('pointerup', (e) => end(e, false));
-    target.addEventListener('pointercancel', (e) => end(e, true));
+    }
+    target.addEventListener('lostpointercapture', end);
     target.addEventListener('click', (e) => {
-      if (suppressClick) {
-        suppressClick = false;
-        return;
-      }
       if (e.detail === 0) onTap(); // キーボードで押したときだけ
     });
   }
@@ -203,7 +216,7 @@
   const drawn = { sort: '', order: '', find: '', henteko: '', quiz: '' }; // 描いた状態。同じなら描き直さない（動きを止めないため）
 
   function render(prev) {
-    if (dragging) {
+    if (activeDrag) {
       pendingRender = true;
       return;
     }
@@ -329,8 +342,8 @@
   // ── ならべる ──
   const NOTES = {
     easy: 'カードと席に色がつく。使うカードだけが出る。',
-    normal: '色なし。まぎれカードが1枚まざる。ときどき「いつ・どこ」つきの長い文。',
-    hard: '色なし・カードの日本語なし・席は番号だけ。まぎれカード2枚。長い文。制限時間60秒。',
+    normal: '色なし。まぎれカードが1枚まざる。',
+    hard: '色なし・カードの日本語なし・席は番号だけ。まぎれカード2枚。制限時間60秒。',
   };
   // 日本語の色のふだ（chips）は、文を作るときに決めてある（game.js）。
   // be の ＝ と、たずねる「？」にあたる日本語のことばはないので、意味の文では ＝ を抜き、？ を前につめる
@@ -367,7 +380,8 @@
     scr.classList.toggle('is-nocolor', !lv.color);
     scr.classList.toggle('is-noja', !lv.ja);
     paintLevel();
-    $('levelNote').textContent = NOTES[G.level];
+    $('levelNote').textContent = NOTES[G.level] + (o.quizBy || G.level === 'easy' ? ''
+      : G.level === 'normal' ? 'ときどき「いつ・どこ」つきの長い文。' : '長い文。');
     paintChips($('orderJa'), o.ja);
 
     // 出題交代の問題: だれが出したかと、出した人の画面にだけこたえ（2台のとき）
@@ -452,7 +466,9 @@
     }
   }
   keyTarget($('orderTray'), (n) => dispatch(Game.act.orderMove(G, n, 'tray')));
-  document.querySelectorAll('.is-levelseg [data-level]').forEach((b) => b.addEventListener('click', () => dispatch(Game.act.level(G, b.dataset.level))));
+  document.querySelectorAll('.is-levelseg [data-level]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.level !== G.level) dispatch(Game.act.level(G, b.dataset.level));
+  }));
   $('btnOrderNext').addEventListener('click', () => dispatch(G.order.quizBy && Game.canPlay('quiz', G.stage)
     ? Game.act.go(G, 'quiz', G.order.quizBy)
     : Game.act.orderNew(G)));
@@ -471,7 +487,7 @@
       $(scr + 'TimerFill').style.width = (left / total) * 100 + '%';
       $(scr + 'TimerText').textContent = 'のこり ' + Math.ceil(left / 1000) + '秒';
       // 時間切れは、どちらの画面が送ってもよい（同じ問題に2回届いても、2回めは何もしない）
-      if (canTimeUp && left <= 0 && !dragging) dispatch(Game.act[TIMED[scr].timeUp](G));
+      if (canTimeUp && left <= 0 && !activeDrag) dispatch(Game.act[TIMED[scr].timeUp](G));
     });
   }
   const timerLoop = setInterval(() => { if (TIMED[G.screen]) paintTimer(true); }, 250);

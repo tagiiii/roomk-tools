@@ -27,6 +27,7 @@ window.IroNet = (() => {
   let room = null; // 最後に届いたルーム（game 以外）
   let orphanTimer = null;
   let orphanAt = 0;
+  let stopConnectionWatch = null;
   let hooks = { onState() {}, onStatus() {}, onEnd() {} };
 
   // ── つなぐ準備（はじめてルームを作る・参加するときだけ）──
@@ -75,7 +76,49 @@ window.IroNet = (() => {
   }
 
   // ── ルームを見る ──
+  function reserveDisconnect(ref, who) {
+    if (who === 'guest') return ref.child('guest').onDisconnect().remove();
+    return ref.onDisconnect().update({
+      hostConnected: false,
+      hostDisconnectedAt: window.firebase.database.ServerValue.TIMESTAMP,
+    });
+  }
+
   function watch() {
+    const ref = roomRef;
+    const who = role;
+    const connected = fb.db.ref('.info/connected');
+    let interrupted = false;
+    let generation = 0;
+    const onConnection = async (snap) => {
+      const turn = ++generation;
+      if (!snap.val()) { interrupted = true; return; }
+      if (!interrupted) return; // 初回は作成・参加時に登録済み
+      interrupted = false;
+      const current = () => roomRef === ref && generation === turn;
+      try {
+        // 切断予約は一度で消える。退室済み・期限切れ・別の人の席は復元しない。
+        const result = await ref.transaction((cur) => {
+          if (!current() || !cur || isExpired(cur)) return undefined;
+          if (who === 'host') {
+            if (cur.hostUid !== uid) return undefined;
+            return { ...cur, hostConnected: true, hostDisconnectedAt: null };
+          }
+          if (cur.guest && cur.guest.uid !== uid) return undefined;
+          return { ...cur, guest: { uid } };
+        }, undefined, false);
+        if (!current()) return;
+        if (!result.committed) { end(true); return; }
+        await reserveDisconnect(ref, who);
+      } catch (error) {
+        if (current() && error.message !== 'disconnect') hooks.onError?.();
+      }
+    };
+    stopConnectionWatch = () => {
+      generation++;
+      connected.off('value', onConnection);
+    };
+    connected.on('value', onConnection);
     roomRef.on('value', onRoom, () => end(true));
   }
   function onRoom(snap) {
@@ -124,6 +167,8 @@ window.IroNet = (() => {
   // つなぐのをやめる（自分の側だけ片づける）。notify: こどもの画面に「メンターがやめた」と出すか
   function end(notify) {
     const wasGuest = role === 'guest';
+    if (stopConnectionWatch) stopConnectionWatch();
+    stopConnectionWatch = null;
     if (roomRef) {
       roomRef.off('value', onRoom);
       window.RoomkRTDB.cancelRoomOnDisconnect(roomRef);
@@ -162,10 +207,7 @@ window.IroNet = (() => {
           };
         });
         if (!committed) continue;
-        await ref.onDisconnect().update({
-          hostConnected: false,
-          hostDisconnectedAt: window.firebase.database.ServerValue.TIMESTAMP,
-        });
+        await reserveDisconnect(ref, 'host');
         role = 'host';
         code = c;
         roomRef = ref;
@@ -210,7 +252,7 @@ window.IroNet = (() => {
       if (!result.committed || why === 'expired') {
         return { ok: false, reason: why === 'full' ? 'このルームには、もうほかの人が入っている' : 'ルームが見つからない。コードをたしかめてね' };
       }
-      await ref.child('guest').onDisconnect().remove();
+      await reserveDisconnect(ref, 'guest');
       role = 'guest';
       code = c;
       roomRef = ref;

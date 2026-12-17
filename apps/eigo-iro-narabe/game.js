@@ -221,7 +221,8 @@ window.IroGame = (() => {
     const s = sentence || makeSentence(stage, prevKey);
     const parts = s.parts.slice();
     let ja = s.ja;
-    if (s.longOk && Math.random() < lv.longRate) {
+    // 出題交代では、候補に表示した文をそのまま使う。
+    if (!sentence && s.longOk && Math.random() < lv.longRate) {
       const w = pick(D.EXTRAS);
       parts.push(W('when', w));
       ja = withExtras(ja, [{ role: 'when', text: w.ja }]);
@@ -400,12 +401,15 @@ window.IroGame = (() => {
     sortMove: (G, w, seat) => ({ type: 'sortMove', seq: G.sort.seq, w, seat }),
     sortCheck: (G) => ({ type: 'sortCheck', seq: G.sort.seq }),
     sortNew: (G) => ({ type: 'sortNew', sort: newSort(G.stage) }),
-    level: (G, level) => ({
-      type: 'level',
-      level,
-      order: newOrder(level, G.order.key, G.stage),
-      find: newFind(level, G.find.key, G.stage),
-    }),
+    level: (G, level) => {
+      const by = G.screen === 'order' ? G.order.quizBy : '';
+      return {
+        type: 'level', level, screen: G.screen,
+        seq: G.screen === 'find' ? G.find.seq : G.order.seq,
+        order: newOrder(level, G.order.key, G.stage, by ? G.quiz.cands[G.quiz.pick] : undefined, by),
+        find: newFind(level, G.find.key, G.stage),
+      };
+    },
     orderNew: (G) => ({ type: 'orderNew', order: newOrder(G.level, G.order.key, G.stage) }),
     orderMove: (G, n, target) => ({ type: 'orderMove', seq: G.order.seq, n, target }),
     orderTimeUp: (G) => ({ type: 'orderTimeUp', seq: G.order.seq }),
@@ -502,6 +506,8 @@ window.IroGame = (() => {
         G.sort = a.sort;
         break;
       case 'level':
+        if (a.screen !== G.screen || a.seq !== (G.screen === 'find' ? G.find.seq : G.order.seq)) break;
+        if (G.level === a.level && (G.screen === 'order' || G.screen === 'find')) break;
         G.level = a.level;
         G.order = a.order;
         G.find = a.find;

@@ -50,6 +50,22 @@ const { check, sleep } = L;
   check('guest: host-only controls hidden', !(await L.visible(guest, '#stageSeg')) && !(await L.visible(guest, '[data-go="order"]')));
   check('guest: waiting note shown', await L.visible(guest, '[data-guest-only]'));
 
+  // 再読み込みなしで切断・復帰を繰り返し、切断予約が2度目も働くことを確認。
+  const guestUid = room.guest.uid;
+  for (let i = 1; i <= 2; i++) {
+    await host.page.evaluate(() => firebase.database().goOffline());
+    await L.waitVisible(guest, '#hostGone');
+    await host.page.evaluate(() => firebase.database().goOnline());
+    await L.waitHidden(guest, '#hostGone');
+    room = await L.roomOf(code);
+    check('host reconnect ' + i, room.hostConnected && !room.hostDisconnectedAt);
+    await guest.page.evaluate(() => firebase.database().goOffline());
+    await L.waitText(host, '#hostWait', '待っている');
+    await guest.page.evaluate(() => firebase.database().goOnline());
+    await L.waitText(host, '#hostWait', 'つながっている');
+    check('guest reconnect ' + i, (await L.roomOf(code)).guest?.uid === guestUid);
+  }
+
   // ── 2台で同じ盤面: メンターが段階4・ならべる、こどもがドラッグで解く ──
   await host.page.click('[data-stage="4"]');
   await host.page.click('[data-go="order"]');
@@ -62,6 +78,24 @@ const { check, sleep } = L;
   const o = room.game.order;
   const roles = Object.values(o.roles);
   const cards = Object.values(o.cards);
+  // 運んでいる途中で捕捉を失っても、複製が残らず、同じカードをすぐ置き直せる。
+  for (const client of [host, guest]) {
+    const p = client.page;
+    const first = p.locator(L.cardSel('#orderTray', cards.find(c => c.role === roles[0]).en)).first();
+    await first.scrollIntoViewIfNeeded();
+    const box = await first.boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await first.evaluate(n => n.addEventListener('pointerdown', e => n.dataset.pid = e.pointerId, { once: true }));
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.mouse.move(x, y - 25);
+    await L.waitVisible(client, '.is-ghost');
+    await first.evaluate(n => n.releasePointerCapture(Number(n.dataset.pid)));
+    await p.mouse.move(x, y - 30);
+    await L.waitHidden(client, '.is-ghost');
+    await p.mouse.up();
+    check(client.label + ': interrupted drag cleared', await p.locator('.is-dragging, .is-target, #orderSeats .is-card').count() === 0);
+  }
   for (let k = 0; k < roles.length; k++) {
     const who = k < 2 ? guest : host;
     const card = cards.find((x) => x.role === roles[k]);
@@ -104,6 +138,14 @@ const { check, sleep } = L;
   const guestBar = await L.text(guest, '#orderQuizText');
   check('quiz: host bar has no answer', hostBar.includes('こどもが出した') && !hostBar.includes(pickText), hostBar);
   check('quiz: guest sees the answer', guestBar.includes(pickText), [guestBar, pickText]);
+  await host.page.click('#levelSeg [data-level="hard"]');
+  await L.waitVisible(guest, '#orderTimer');
+  const hard = (await L.roomOf(code)).game.order;
+  await host.page.click('#levelSeg [data-level="hard"]');
+  check('quiz: same level keeps timer', (await L.roomOf(code)).game.order.deadline === hard.deadline);
+  check('quiz: hard keeps exact answer and author', hard.quizBy === 'guest' && (await L.text(guest, '#orderQuizText')).endsWith(pickText));
+  await host.page.click('#levelSeg [data-level="easy"]');
+  await L.waitHidden(guest, '#orderTimer');
   await L.solveOrder(host, code);
   await host.page.waitForFunction(() => document.getElementById('screen-order').classList.contains('is-done'));
   check('quiz: solved sentence is the picked one', (await L.text(host, '#orderSentence')).trim() === pickText);
