@@ -1373,4 +1373,24 @@ test('おまかせの道: 風・風よけの箱・光のセンサーも出る。
   for (const nm of ['wind', 'windBox', 'sensor']) assert(seen.has(nm), nm);
   assert(!seen.has('tamaire'));
 });
+test('通信が戻った人: ほかの人がみんな先の区間なら、いちばん後ろの人の区間のはじめへ（2026-12-18）', () => {
+  const w = E.createWorld(0, 3);
+  const cp = w.checkpoints;
+  assert(cp.length >= 4);
+  const me = w.players[2];
+  me.x = cp[0] + 1; me.ground = 't';
+  // ほかの人が同じ区間・うしろにいる: 動かさない
+  assert.strictEqual(E.catchUp(w, me, [cp[0] + 3, cp[2] + 1]), false);
+  assert.strictEqual(me.x, cp[0] + 1);
+  // ほかの人がいない・とびらの中の人だけ（呼ぶ側で外す）: 動かさない
+  assert.strictEqual(E.catchUp(w, me, []), false);
+  // みんな先の区間: いちばん後ろの人の区間のはじめへ。地面の上に出る
+  assert.strictEqual(E.catchUp(w, me, [cp[3] + 2, cp[2] + 1.5]), true);
+  assert.strictEqual(me.x, cp[2]);
+  assert(me.y + E.PH <= E.surfaceY(w, me.x) && me.ground === null && me.vx === 0 && me.vy === 0);
+  // とびらに入っている人は動かさない
+  const d = w.players[1];
+  d.entered = true; d.x = cp[0];
+  assert.strictEqual(E.catchUp(w, d, [cp[3] + 1]), false);
+});
 console.log(`\n${passed} ok`);
