@@ -1151,7 +1151,24 @@ function removeCpu(key) {
   }, 'CPUを外せませんでした。もう一度ためしてね');
 }
 
-// 配る（again: 同じ席でもう一回。はじめに引く人は、前の回の次の人）
+// もう一回の席: 同じ人たちの席をまぜる（引く順番を変える。2026-12-18 フィードバック）。
+// 3人からは、時計回りのまわり順が前の回と同じにならないようにする（2人では、まわり順は1通り）
+function shuffleSeats(seats) {
+  const ring = (list) => {
+    const ids = list.map((x) => x.id);
+    const k = ids.indexOf(seats[0].id);
+    return ids.slice(k).concat(ids.slice(0, k)).join('|');
+  };
+  const before = ring(seats);
+  let next = seats;
+  for (let n = 0; n < 20; n++) {
+    next = E.shuffle(seats.slice());
+    if (seats.length < 3 || ring(next) !== before) break;
+  }
+  return next;
+}
+
+// 配る（again: 同じ人たちでもう一回。席をまぜ、はじめに引く人は、前の回にはじめに引いた人の次の人）
 async function startGame(again = false) {
   let count = 0;
   const ok = await hostTransaction((room) => {
@@ -1161,8 +1178,9 @@ async function startGame(again = false) {
     if (again) {
       const old = parseGame(room.game, true);
       if (!old || !old.s.over) return;
-      seats = old.seats;
-      first = ((Number(old.first) || 0) + 1) % seats.length;
+      const nextId = old.seats[((Number(old.first) || 0) + 1) % old.seats.length].id;
+      seats = shuffleSeats(old.seats);
+      first = Math.max(0, seats.findIndex((x) => x.id === nextId));
     } else {
       seats = players(makeView(room)).map((p) => ({ id: p.id, name: p.name, cpu: p.kind === 'cpu' }));
     }
@@ -1174,6 +1192,7 @@ async function startGame(again = false) {
       s: E.newGame(seats.length, undefined, first),
       log: [], logN: 0, deadline: null, auto: {}, timeouts: {},
     };
+    if (again && seats.length >= 3) pushLog(G, '席をまぜたよ。引く順番がかわる');
     pushLog(G, startText(G));
     resetClock(G, settings);
     count = seats.length;
