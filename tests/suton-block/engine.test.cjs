@@ -895,6 +895,30 @@ t('CPU: 回し入れ・おまかせは、高さ10〜14段で、掘りながら�
     assert.ok(dig >= 3, style + ' 掘りながらの回し入れ ' + dig);
   }
 });
+t('CPU: れんぞくは、わざと高く積んだ盤では、すぐ平らに積む見方に切りかえない（2026-12-18）', () => {
+  // 右の6列を rows 段（その上に extra 段ぶん、右はしの2列だけ）積み、左の4列の底に種の3マス（x=0〜2）を入れた盤
+  const renBoard = (rows, extra, combo) => {
+    const g = E.createGame({ seed: 4, onFull: 'end' });
+    g.board = E.emptyBoard();
+    for (let i = 0; i < rows + extra; i++) for (let x = i < rows ? 4 : 8; x < E.W; x++) g.board[E.H - 1 - i][x] = 'jama';
+    for (let x = 0; x < 3; x++) g.board[E.H - 1][x] = 'jama';
+    g.combo = combo;
+    return g;
+  };
+  const mode = (g, style, pending) => E.cpuPlan(g, { style, well: 0, depth: 1, pending }).mode;
+  // 消しているさいちゅう: 来るじゃまがなければ 16段でも消しつづける。17段・来るじゃまがあるときは、いつもの通り
+  assert.strictEqual(mode(renBoard(16, 0, 2), 'ren', 0), 'combo');
+  assert.strictEqual(mode(renBoard(17, 0, 2), 'ren', 0), 'safe');
+  assert.strictEqual(mode(renBoard(15, 0, 2), 'ren', 1), 'safe');
+  // 積んでいるあいだ（そろった段が10より少ない）でも、高さが13段に届いて種ができていれば、消しはじめる
+  assert.strictEqual(mode(renBoard(8, 4, -1), 'ren', 0), 'build');
+  assert.strictEqual(mode(renBoard(8, 5, -1), 'ren', 0), 'combo');
+  // おまかせも、れんぞくを消しているさいちゅうは 16段で切りかえない
+  const a16 = E.cpuPlan(renBoard(16, 0, 2), { style: 'auto', depth: 1, prev: { style: 'ren', well: 0 } });
+  assert.ok(a16.style === 'ren' && a16.mode === 'combo', JSON.stringify(a16));
+  const a16p = E.cpuPlan(renBoard(15, 0, 2), { style: 'auto', depth: 1, pending: 1, prev: { style: 'ren', well: 0 } });
+  assert.strictEqual(a16p.style, 'safe');
+});
 t('CPU: 盤が高い・来るじゃまが多いときは、どの打ち方も平らに積んで消すほうへ切りかえる', () => {
   for (const style of ['four', 'tspin', 'ren']) {
     const g = E.createGame({ seed: 2, onFull: 'end' });
