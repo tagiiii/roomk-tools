@@ -213,13 +213,18 @@ async function playOut(code, people, limit = 400) {
   check('stats finish', await waitStats(host, 'finish', 1));
   check('guest waits', await visible(guest, '#resultWait'));
 
-  // ── もう一回（はじめに引く人がずれる）──
-  const firstTurn = G.first || 0;
+  // ── もう一回（席をまぜる・はじめに引く人は前の回の次の人）──
+  const oldIds = G.seats.map((x) => x.id);
+  const nextId = oldIds[((G.first || 0) + 1) % oldIds.length];
+  const ring = (ids) => { const k = ids.indexOf(oldIds[0]); return ids.slice(k).concat(ids.slice(0, k)).join('|'); };
   await host.page.click('#btnAgain');
   room = await roomWhen(code, (r) => Number(r.round) === 2);
   G = game(room);
+  const newIds = G.seats.map((x) => x.id);
   check('round 2', Number(room.round) === 2);
-  check('first rotates', G.first === (firstTurn + 1) % 3, [firstTurn, G.first]);
+  check('same people, seats shuffled', newIds.slice().sort().join('|') === oldIds.slice().sort().join('|') && ring(newIds) !== ring(oldIds), [oldIds, newIds]);
+  check('first is the next person of last round', G.seats[G.first].id === nextId, [nextId, G.first, newIds]);
+  check('log says seats shuffled', G.log.some((x) => x.text.includes('席をまぜたよ')), G.log);
   check('stats again', await waitStats(host, 'again', 1));
   await waitScreen(guest, 'game');
   check('result hidden in round 2', !(await isOver(guest)));
