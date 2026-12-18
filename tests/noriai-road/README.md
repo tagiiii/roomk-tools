@@ -18,6 +18,7 @@
 | `e2e9.cjs` | ステージ20〜22をルームの2人で: 風（ひとりだと押しもどされる・重なると進める・両方の画面で同じ位置）・光のセンサー（ふれると区間のはじめに戻る・参加者がブロックを持って止めるとホストが通れる）・玉入れ（とびらなし・ボールを持つと時間がはじまる・入れた数と時間が両方の画面に・時間で「おしまい！」・タイムアタックでも時計を出さない・「次のステージへ」で1へ） |
 | `shot.cjs` | ツール一覧のサムネイル（`apps/assets/thumbnails/noriai-road.png`）を撮る。通信しない「1台のパソコンで遊ぶ」のステージ22「玉入れ」で。`$NR_WORK/out/thumb-raw.png` に上の行（ステージ名）から枠の下までを出すので、256色にする（`docs/development/thumbnails.md`） |
 | `shot-slides.cjs` | 説明スライドの画面の例（`apps/noriai-road/slides-art/{wind,sensor,tamaire}.png`）を撮る。通信しない「1台のパソコンで遊ぶ」のステージ20・21・22で（エミュレーターは要らない。`sync-site.sh` の写しだけで撮れる）。`$NR_WORK/out/slide-{名前}-raw.png` に出すので、256色にして置く |
+| `e2e10.cjs` | 参加者の通信がステージの途中で切れて戻る（2026-12-18）: 少し切れて戻ると切れる前の位置から続いて歩ける・ホストの画面でも同じ位置・切れている間にホストが先の区間へ進んでいたら、戻るとホストの区間のはじめに出て歩ける・読み込み直したときも同じ。`setOffline` で切る |
 | `lib.cjs` | 共通の部品（配信用サーバー・本番あて通信の検出・WebSocket のバイト数・画面の操作・ページの中の状態を読む `st`） |
 | `sync-site.sh` | `apps/shared`・`apps/assets`・`apps/noriai-road`・`apps/updates.json` を作業フォルダに写し、エミュレーター向けに差し替える |
 | `firebase.json` | エミュレーターのポート（auth 9971・database 9972・hub 4971・logging 4972）。配信は 6971 |
@@ -54,6 +55,7 @@ node tests/noriai-road/e2e6.cjs
 node tests/noriai-road/e2e7.cjs   # ステージ14「細い橋」を2人で
 node tests/noriai-road/e2e8.cjs   # ステージ15〜19を2人で
 node tests/noriai-road/e2e9.cjs   # ステージ20〜22を2人で
+node tests/noriai-road/e2e10.cjs  # 通信が切れて戻る（切断の検知を待つので1〜2分）
 ```
 
 - ページの中の状態は、写しのときだけ作る `window.__noriaiTest`（`state` と `E`）で読む・置く

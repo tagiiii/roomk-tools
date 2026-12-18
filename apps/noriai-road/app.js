@@ -100,6 +100,9 @@ const state = {
   connectedCallback: null,
   roomCallback: null,
   isConnected: false,
+  // 通信が戻った・読み込み直したとき、ほかの人に追いつかせる（この数より後に届いたルームで1回だけ。null なら何もしない）
+  catchUpAfter: null,
+  roomSeq: 0,
   presenceDirty: false,
   presenceAt: 0,
   leaving: false,
@@ -340,7 +343,7 @@ function resetGame() {
   Object.assign(state, {
     world: null, gameId: null, seat: 0, remote: {}, objBuf: [], worldKey: '', evSeen: new Set(),
     lastSent: '', lastSentAt: 0, lastWorld: '', lastWorldAt: 0, finished: false, says: {}, saySeen: {}, clearShown: null,
-    frozenMs: null, timeText: null, clearSent: null, prevBest: null,
+    frozenMs: null, timeText: null, clearSent: null, prevBest: null, catchUpAfter: null,
   });
   $('timeLine').hidden = true;
   $('clearTime').hidden = true;
@@ -394,6 +397,7 @@ function connectToRoom(role, nickname, code, ref, joinedAt) {
       return;
     }
     const room = snap.val();
+    state.roomSeq++;
     if (isExpired(room)) {
       removeExpired(ref, room);
       leaveLocally('このルームは終わったみたい');
@@ -409,7 +413,10 @@ function connectToRoom(role, nickname, code, ref, joinedAt) {
 
   state.connectedRef = db.ref('.info/connected');
   state.connectedCallback = (snap) => {
+    const was = state.isConnected;
     state.isConnected = snap.val() === true;
+    // ステージの途中で通信が戻ったら、つぎに届くルーム（ほかの人のいまの位置）で、追いつかせる
+    if (state.isConnected && !was && state.world && state.seat) state.catchUpAfter = state.roomSeq;
     if (state.isConnected && state.roomRef === ref) {
       state.presenceDirty = true;
       ensurePresence(true);
@@ -1034,7 +1041,10 @@ function startWorld(room, game) {
   // 読み込み直したときは、自分の書いた位置から続ける
   const me = state.seat ? w.players[state.seat - 1] : null;
   const saved = me ? E.decodePlayer(live.p?.[state.seat]) : null;
-  if (me && saved) Object.assign(me, { x: saved.x, y: saved.y, face: saved.face, entered: saved.entered, ground: null });
+  if (me && saved) {
+    Object.assign(me, { x: saved.x, y: saved.y, face: saved.face, entered: saved.entered, ground: null });
+    state.catchUpAfter = state.roomSeq - 1;
+  }
   // ホストが読み込み直したときは、書いておいたワールドから続ける
   if (state.role === 'host' && live.w) E.applySnapshot(w, live.w, true);
   // 前から出ていたひとことは、出しなおさない
@@ -1070,6 +1080,17 @@ function syncGame(room, game, now) {
   }
   // ルームからいなくなった人（クリアの数に入れない）
   game.seats.forEach((name, i) => { w.players[i].absent = !room.players?.[name]; });
+  // 通信が戻った・読み込み直した: 在室が戻ってから、ほかの人がみんな先の区間にいれば、いちばん後ろの人の区間のはじめへ
+  if (state.catchUpAfter != null && state.roomSeq > state.catchUpAfter && state.seat && room.players?.[state.nickname]) {
+    state.catchUpAfter = null;
+    const xs = [];
+    for (let s = 1; s <= game.n; s++) {
+      if (s === state.seat || !room.players?.[game.seats[s - 1]]) continue;
+      const d = E.decodePlayer(pmap[s]);
+      if (d && !d.entered) xs.push(d.x);
+    }
+    E.catchUp(w, w.players[state.seat - 1], xs);
+  }
   // ホストの書いたワールド
   if (state.role !== 'host' && live.w) {
     const key = JSON.stringify(live.w);

@@ -809,6 +809,12 @@
 
   const REN_START = 10;  // れんぞくをはじめる、積んだ段の数
   const REN_SEED = 3;    // れんぞくの種（あけた4列に入れておくマスの数）
+  // れんぞくは、わざと高く積む打ち方。積んでいるあいだに盤が高くなったら、種ができていれば消しはじめる（REN_GO）。
+  // 消しているあいだは、1つ置くごとに1段さがるので、来るじゃまがなければ、ほかの打ち方（16段）より1段高く（REN_SAFE）なるまで、
+  // 平らに積む見方に切りかえない。来るじゃまがあるときは、とぎれたときに入るので、いつもの16段のまま
+  // （2026-12-18 フィードバック「れんぞくを積んだら、高すぎる見方に入って、積んだ形を使いきってしまう」）
+  const REN_GO = 13;
+  const REN_SAFE = 17;
   const DIG_FROM = 10;   // この高さ（来るじゃまも足して）から、掘りながら回し入れもねらう
   const DIG_UNTIL = 15;  // この高さ（来るじゃまも足して）までは、掘りながら回し入れもねらう。ここからは、消すだけ
   const DIG_SLOT = 24;   // 掘りながらのとき、回し入れの形（2段ぴったり消せるもの）ができた盤に足す点
@@ -830,8 +836,9 @@
       ctx.off = auto ? auto.well : o.well === 0 ? 0 : W - 4;
       ctx.virt = 15 << ctx.off;
       const info = renInfo(rows, ctx.virt);
-      ctx.mode = info.stack >= REN_START || (g.combo >= 0 && info.stack >= 1) ? 'combo' : 'build';
-      if (maxH + o.pending >= 16) ctx.mode = 'safe';
+      const high = maxH + o.pending;
+      ctx.mode = info.stack >= REN_START || (g.combo >= 0 && info.stack >= 1) || (high >= REN_GO && info.stack >= 1 && info.res === REN_SEED) ? 'combo' : 'build';
+      if (high >= (ctx.mode === 'combo' && !o.pending ? REN_SAFE : 16)) ctx.mode = 'safe';
     } else {
       ctx.well = o.style === 'tspin' ? Math.max(1, Math.min(W - 2, o.well)) : Math.max(0, Math.min(W - 1, o.well));
       ctx.virt = 1 << ctx.well;
@@ -991,7 +998,7 @@
        両どなりより低い1列のくぼみ（穴）があれば 56（屋根をつけて回し入れをねらう）。選んだ列は、あけたまま続ける
      ・ren: 左はし・まん中・右はしの4列に、種の形の3マスだけが入っている（50＋積めた段×4。消しているさいちゅうは 95。残りの列の穴1つにつき −8）
      ・four: はしの1列をあけて積む、いつもの打ち方（40＋そろっている段×3）
-     ・safe: 盤の高さ＋来るじゃま（9段をこえた1段につき 12。16段からは、いつも）。消すこと・来るじゃまを打ち消すことを先にする
+     ・safe: 盤の高さ＋来るじゃま（9段をこえた1段につき 12。16段からは、いつも。れんぞくを消しているさいちゅうで来るじゃまがなければ 17段から）。消すこと・来るじゃまを打ち消すことを先にする
      前に選んだ打ち方（prev）には AUTO_KEEP を足して、1手ごとに変わらないようにする */
   // c 列で、うまっているマスの数（穴がなければ、高さと同じ）
   const featCol = (rows, c) => { let n = 0; for (let i = 0; i < N; i++) if ((rows[i] >> c) & 1) n++; return n; };
@@ -1024,10 +1031,11 @@
       const going = g.combo >= 0 && info.stack >= 1;
       // 残りの6列に穴があると積みにくい
       const holes = featB(rows.map((r, i) => (i < info.floor ? r | virt : FULL)), 0).holes;
-      cands.push({ style: 'ren', well: off, score: (going ? 95 : Math.min(90, 50 + 4 * info.stack)) - 8 * holes });
+      cands.push({ style: 'ren', well: off, going, score: (going ? 95 : Math.min(90, 50 + 4 * info.stack)) - 8 * holes });
     }
-    // 高いときは、消す・打ち消す
-    cands.push({ style: 'safe', well: 0, score: danger >= 16 ? 1000 : 12 * (danger - 9) });
+    // 高いときは、消す・打ち消す（れんぞくを消しているさいちゅうで、来るじゃまがなければ REN_SAFE から）
+    const renGoing = cands.some((c) => c.style === 'ren' && c.going);
+    cands.push({ style: 'safe', well: 0, score: danger >= (renGoing && !o.pending ? REN_SAFE : 16) ? 1000 : 12 * (danger - 9) });
     cands.forEach((c) => { if (keep(c.style, c.well)) c.score += AUTO_KEEP; });
     cands.sort((a, b) => b.score - a.score);
     const best = cands[0];

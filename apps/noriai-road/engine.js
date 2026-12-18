@@ -1099,6 +1099,20 @@
     p.blink = 0.6;
   }
 
+  // 通信が戻った人・読み込み直した人（2026-12-18 フィードバック）: 切れている間に、ほかの人がみんな先の区間へ進んでいたら、
+  // いちばん後ろの人がいる区間のはじめへ出す（ひとりでは越えられない所の手前に残って、動けなくならないように。
+  // その人が画面のはしをおさえて、ほかの人も先へ進めなくなる）。xs: ほかの人（いる人・とびらに入っていない人）の横の位置
+  function catchUp(world, p, xs) {
+    if (!p || p.entered || !xs.length) return false;
+    const x = respawnX(world, Math.min(...xs));
+    if (p.x >= x) return false;
+    p.x = x;
+    p.y = surfaceY(world, x) - PH - 1.5;
+    p.vx = 0; p.vy = 0; p.ground = null; p.boost = false;
+    p.blink = 1.2;
+    return true;
+  }
+
   function respawn(world, p) {
     const x = respawnX(world, p.x);
     p.x = x;
@@ -1545,7 +1559,7 @@
   const api = {
     H, VIEW, PW, PH, ITEM, ROPE_LEN, JUMP_H, GRAV, JUMP_V, SPEED, SPRING_H,
     STAGES, RANDOM_LEN, randomParts, stageParts, buildStage, createWorld, makePlayer, stepPlayer, stepObjects, stepLocal,
-    throwItem, pickItem, pickable, pickKind, holdingOf, camLeft, mapSeat, solidTile, respawnX, surfaceY, gateRect, rootOf,
+    throwItem, pickItem, pickable, pickKind, holdingOf, camLeft, mapSeat, solidTile, respawnX, surfaceY, catchUp, gateRect, rootOf,
     encodePlayer, decodePlayer, snapshot, applySnapshot, windOn, beamEnd, TAMA_SEC, WIND_SHADOW, MIN_PLAYERS: 2, MAX_PLAYERS, ALL_CAP, ropeGroups, ropeLinked, platNeed,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
