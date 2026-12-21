@@ -1,0 +1,12 @@
+{ "date": "2026-12-22",
+  "items": [
+    { "title": "伊豆シャボテン動物公園のカピバラのゆず湯が30周年", "text": "静岡県伊東市の伊豆シャボテン動物公園で、冬至のきょう22日から「カピバラのゆず湯」が始まります。1996年から続いていて、今年で30周年です。1月11日まで、カピバラたちがゆずの浮かんだお風呂に入る姿を見られます。",
+      "ask": "寒い日にしたくなることは？", "source": "Jタウンネット", "url": "https://j-town.net/2026/12/20367688.html", "on": "12月15日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/Bristol.zoo.capybara.arp.jpg/960px-Bristol.zoo.capybara.arp.jpg", "credit": "Adrian Pingstone", "license": "Public domain" } },
+    { "title": "京都水族館でケープペンギンの赤ちゃん誕生", "text": "京都水族館で12月14日、ケープペンギンの赤ちゃんがふ化しました。生まれたときの重さは約83gです。きょう22日から、京都の通りの名前から選んだ4つの候補で名前の投票が始まり、3月初めに名前が発表されます。",
+      "ask": "ペンギンに名前をつけるなら？", "source": "京都水族館", "url": "https://www.kyoto-aquarium.com/news/bmnwq7b9f/", "on": "12月21日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/African_penguins_with_chicks.jpg/960px-African_penguins_with_chicks.jpg", "credit": "D. Gordon E. Robertson", "license": "CC BY-SA 3.0" } },
+    { "title": "探査機OSIRIS-APEXが地球と月を撮影", "text": "NASAの探査機OSIRIS-APEXが、地球から約6万km離れた所で地球と月をいっしょに撮りました。地球を遠くの星の惑星に見立てて、海が光を反射する様子もとらえました。遠い惑星で海を探すための手がかりになります。",
+      "ask": "宇宙から見てみたいものは？", "source": "sorae", "url": "https://sorae.info/newslink/sapod-osiris-apex-earth-moon", "on": "12月21日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Earth_and_Moon_-_GPN-2000-001437.jpg/960px-Earth_and_Moon_-_GPN-2000-001437.jpg", "credit": "NASA/JPL", "license": "Public domain" } }
+  ] }
