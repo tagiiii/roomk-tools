@@ -28,6 +28,7 @@ window.IroNet = (() => {
   let orphanTimer = null;
   let orphanAt = 0;
   let stopConnectionWatch = null;
+  let checkSeat = null; // つながっているのに、ルームの上では切断・不在なら直す
   let hooks = { onState() {}, onStatus() {}, onEnd() {} };
 
   // ── つなぐ準備（はじめてルームを作る・参加するときだけ）──
@@ -88,13 +89,14 @@ window.IroNet = (() => {
     const ref = roomRef;
     const who = role;
     const connected = fb.db.ref('.info/connected');
+    let online = true;
     let interrupted = false;
     let generation = 0;
-    const onConnection = async (snap) => {
+    let retryTimer = null;
+    async function restore() {
       const turn = ++generation;
-      if (!snap.val()) { interrupted = true; return; }
-      if (!interrupted) return; // 初回は作成・参加時に登録済み
-      interrupted = false;
+      clearTimeout(retryTimer);
+      retryTimer = null;
       const current = () => roomRef === ref && generation === turn;
       try {
         // 切断予約は一度で消える。退室済み・期限切れ・別の人の席は復元しない。
@@ -113,9 +115,28 @@ window.IroNet = (() => {
       } catch (error) {
         if (current() && error.message !== 'disconnect') hooks.onError?.();
       }
+    }
+    const onConnection = (snap) => {
+      online = !!snap.val();
+      if (!online) { generation++; interrupted = true; return; }
+      if (!interrupted) return; // 初回は作成・参加時に登録済み
+      interrupted = false;
+      restore();
+    };
+    // 読み直したあとに、前の接続の切断がサーバーに遅れて届くと、つながったまま「切断」になる
+    // （メンターなら、いるのに2分後にルームが消える）。少し待っても直っていなければ、席を戻す
+    checkSeat = () => {
+      const gone = () => !!room && (who === 'host' ? room.hostConnected === false : !room.guest);
+      if (!online || retryTimer || !gone()) return;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (roomRef === ref && online && gone()) restore();
+      }, 1000);
     };
     stopConnectionWatch = () => {
       generation++;
+      clearTimeout(retryTimer);
+      checkSeat = null;
       connected.off('value', onConnection);
     };
     connected.on('value', onConnection);
@@ -135,6 +156,7 @@ window.IroNet = (() => {
       return;
     }
     room = { hostConnected: r.hostConnected, hostDisconnectedAt: r.hostDisconnectedAt, guest: r.guest || null };
+    if (checkSeat) checkSeat();
     if (role === 'guest') armOrphanTimer(r);
     if (r.game) hooks.onState(Game.normalize(r.game));
     hooks.onStatus(status());
