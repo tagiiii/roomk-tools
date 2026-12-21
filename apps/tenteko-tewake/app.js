@@ -14,6 +14,7 @@ const SESSION_KEY = 'tentekotewake_session';
 const ZUKAN_KEY = 'tentekotewake_zukan';
 const ROOM_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
 const ORPHAN_TTL_MS = 2 * 60 * 1000;
+const PRESENCE_RETRY_MS = 3000; // 在室の直しをくり返すときの間
 const MAX_GUESTS = 9;   // ホストと合わせて10人
 const STATUS = { WAITING: 'waiting', PLAY: 'play', RESULT: 'result' };
 const READY_MS = 4000;      // 「はじめる」から動きだすまで
@@ -129,6 +130,10 @@ const state = {
   connectedCallback: null,
   roomCallback: null,
   busy: false,
+  leaving: false,
+  isConnected: false,
+  presenceAt: 0,
+  presenceTimer: null,
 };
 // 遊んでいるあいだの、この端末だけの状態（札の途中の手順はルームに書かない）
 const P = { game: null, slots: [], claiming: false, seenDone: -1, news: null, newsUntil: 0, ending: false, zukanGame: null, fresh: [], partSt: {} };
@@ -229,6 +234,7 @@ function loadSession() {
 }
 
 function cleanupRoom() {
+  clearInterval(state.presenceTimer);
   clearInterval(state.timerInterval);
   clearTimeout(state.orphanTimer);
   state.timerInterval = null;
@@ -239,6 +245,7 @@ function cleanupRoom() {
   Object.assign(state, {
     role: null, nickname: null, roomCode: null, roomRef: null, room: null,
     connectedRef: null, connectedCallback: null, roomCallback: null,
+    presenceTimer: null, isConnected: false, presenceAt: 0, leaving: false,
   });
   resetPlay(null);
   sessionStorage.removeItem(SESSION_KEY);
@@ -275,40 +282,70 @@ function connectToRoom(role, nickname, code, ref) {
       toast('このルームは終わったみたい');
       return;
     }
+    // 通信が切れているあいだに、同じ名前で別の人（別の端末）が入っていたら、こちらは外れる。
+    // そのまま残ると、2人が同じ名前で動き、こちらが閉じたときに相手の在室まで消える
+    const own = room.players?.[nickname];
+    if (role === 'guest' && own && own.uid !== firebase.auth().currentUser?.uid) {
+      cleanupRoom();
+      showScreen('top');
+      toast('同じ名前の人が参加したので、ルームから外れました');
+      return;
+    }
     state.room = room;
+    checkPresence();
     handleRoom(room);
   };
   ref.on('value', state.roomCallback, () => toast('ルームの読み込みに失敗しました'));
 
   state.connectedRef = db.ref('.info/connected');
-  state.connectedCallback = async (snap) => {
-    if (!snap.val() || state.roomRef !== ref) return;
-    try {
-      if (role === 'host') {
-        await ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP });
-        await transactRetry(ref, (room) => {
-          if (!room || room.hostUid !== firebase.auth().currentUser?.uid) return undefined;
-          return { ...room, hostConnected: true, hostDisconnectedAt: null };
-        });
-      } else {
-        const playerRef = ref.child('players/' + nickname);
-        await playerRef.onDisconnect().remove();
-        await transactRetry(ref, (room) => {
-          if (!room || isExpired(room)) return undefined;
-          if (room.players?.[nickname]) return undefined;
-          const uid = firebase.auth().currentUser?.uid;
-          // 通信が切れて在室が消えたあとに戻ったとき。遊んでいる途中でも、同じ名前のまま戻る
-          return { ...room, players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt: now() } } };
-        });
-      }
-    } catch (error) {
-      console.warn('[tenteko-tewake] presence recovery failed', error);
-      toast('再接続に失敗しました。ページを読み直してね');
-    }
+  state.connectedCallback = (snap) => {
+    state.isConnected = snap.val() === true;
+    if (state.isConnected && state.roomRef === ref) ensurePresence(true);
   };
   state.connectedRef.on('value', state.connectedCallback);
+  clearInterval(state.presenceTimer);
+  state.presenceTimer = setInterval(checkPresence, 1000);
   clearInterval(state.timerInterval);
   state.timerInterval = setInterval(tick, TICK_MS);
+}
+
+// つながっているのに、ルームの上では切断・不在になっていたら直す。
+// 読み直したあとに、前の接続の切断がサーバーに遅れて届くと、こうなる（ホストは、いるのに2分後にルームが消える）
+function checkPresence() {
+  const room = state.room;
+  if (!room || !state.isConnected || state.leaving) return;
+  const gone = state.role === 'host' ? room.hostConnected === false : !room.players?.[state.nickname];
+  if (gone && Date.now() - state.presenceAt >= PRESENCE_RETRY_MS) ensurePresence();
+}
+// 切断時の予約を張り直し、自分の在室を確かめる（つながるたびと、checkPresence から）
+async function ensurePresence(notify = false) {
+  const ref = state.roomRef;
+  const { role, nickname } = state;
+  if (!ref || state.leaving) return;
+  state.presenceAt = Date.now();
+  try {
+    if (role === 'host') {
+      await ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP });
+      await transactRetry(ref, (room) => {
+        if (!room || room.hostUid !== firebase.auth().currentUser?.uid) return undefined;
+        return { ...room, hostConnected: true, hostDisconnectedAt: null };
+      });
+    } else {
+      const playerRef = ref.child('players/' + nickname);
+      await playerRef.onDisconnect().remove();
+      if (state.roomRef !== ref || state.leaving) return;
+      await transactRetry(ref, (room) => {
+        if (!room || isExpired(room)) return undefined;
+        if (room.players?.[nickname]) return undefined;
+        const uid = firebase.auth().currentUser?.uid;
+        // 通信が切れて在室が消えたあとに戻ったとき。遊んでいる途中でも、同じ名前のまま戻る
+        return { ...room, players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt: now() } } };
+      });
+    }
+  } catch (error) {
+    console.warn('[tenteko-tewake] presence recovery failed', error);
+    if (notify && state.roomRef === ref) toast('再接続に失敗しました。ページを読み直してね');
+  }
 }
 
 function handleRoom(room) {
@@ -480,6 +517,7 @@ async function tryReconnect() {
 async function leaveRoom() {
   if (state.busy || !state.roomRef) return;
   state.busy = true;
+  state.leaving = true;
   const ref = state.roomRef;
   const role = state.role;
   const nickname = state.nickname;
@@ -495,6 +533,8 @@ async function leaveRoom() {
     console.warn('[tenteko-tewake] leave failed', error);
     toast('退出できませんでした。もう一度ためしてね');
     state.busy = false;
+    state.leaving = false;
+    ensurePresence(true); // 取り消した切断の予約を張り直す
     return;
   }
   cleanupRoom();
@@ -676,12 +716,23 @@ function advance(i) {
   if (slot.step >= slot.info.dish.steps.length) finishSlot(i);
   else drawSlot(i);
 }
+// 仕上げた札を書く。通信が切れているあいだの書き込みは、つながったときに届く。
+// そのときに次の回がはじまっていたら書かない（同じ番号の、まだだれも作っていない札ができたことになる）
+function sendDone(t, code) {
+  if (state.isConnected) return state.roomRef.child(`play/done/${t}`).set(code);
+  const seed = playOf(state.room).seed;
+  return transactRetry(state.roomRef.child('play'), (play) => {
+    if (!play || play.seed !== seed) return undefined;
+    const done = mapOf(play.done);
+    return done[t] != null ? undefined : { ...play, done: { ...done, [t]: code } };
+  });
+}
 function finishSlot(i) {
   const slot = P.slots[i];
   const code = Engine.makeCode(slot.flaws) || CLEAN;
   slot.result = Engine.resultName(slot.info.dish, code);
   slot.flashUntil = Date.now() + FLASH_MS;
-  state.roomRef.child(`play/done/${slot.t}`).set(code).catch((error) => {
+  sendDone(slot.t, code).catch((error) => {
     console.warn('[tenteko-tewake] done failed', error);
     toast('送れませんでした。通信を確かめてね');
   });
