@@ -172,6 +172,7 @@ kakure_rooms/{roomCode}/
 - TTL 判定は `RoomkRTDB.initServerTime(db)` + `RoomkRTDB.now()` / `RoomkRTDB.isRoomExpired()` でサーバー時刻寄りに補正。
 - `joinRoom` / `tryReconnect` / ルーム監視の各タイミングで期限切れルームを検知したら `remove()` を試みる。
 - 再接続: sessionStorage キー **`kakure_session`**（nickname / roomCode / role / score）。リロード時に `tryReconnect()` で復帰。ホストは `hostConnected: true` / `hostDisconnectedAt: null` を書き戻す。ゲストは `players/{nickname}` が消えていれば保存済みスコアで再追加する。
+- **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。得点は手元の最後の値を戻す（数字・予想は `round/` に残っている）。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない。切れているあいだに送った予想は `guestWrite()` が、つながったときに同じ回なら届け、次の回がはじまっていたら捨てる
 
 ### ラウンド途中でゲストが抜けた場合の方針（明文化）
 

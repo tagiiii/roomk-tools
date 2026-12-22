@@ -47,4 +47,18 @@
 - 参加者側の3手順は、直す前と同じ結果（この直しでは触っていない）
 - もとからある E2E: word-wolf の `e2e1`・`voting`・`ranking`、tatoe-narabe の `e2e1`・`e2e2`、name-change の `e2e1`、pittari-meter の `e2e1` が合格
 
-残り: 参加者側、moji-soroe・blackjack・esadori・kossori-word・do-mannaka のホストの「遅れた切断」、「同じ名前」。
+このときの残り: 参加者側、moji-soroe・blackjack・esadori・kossori-word・do-mannaka のホストの「遅れた切断」、「同じ名前」。
+
+## 追記: 参加者側の11本を直した（2026-12-22）
+
+オーナーの承認により、「開いたまま・参加者」が×の11本に `startGuestWatch()` を入れた。直したあとの結果は次のとおり。
+
+- `drop-guest`・`late-guest`・`same-name`: 11本とも合格
+- `play-guest`（ゲームの途中。得点・役・手札・順番などのルームの中身が変わらない）: 11本とも合格
+- `send-guest`（切れているあいだに答え・票を送る。同じ回なら届き、次の回がはじまっていたら捨てる）: 送り方を変えた7本（do-mannaka・koedake-theater・uso-jisho・toomawashi・kakure-number・tatoe-gp・pittari-meter）が合格。uso-jisho は切れているあいだ投票のボタンが出ないので、戻ったあとに投票できることを見た
+- `leave-guest`（自分で退出したら戻らない）: 10本が合格。tatoe-gp は、ふだんの画面に参加者の退出ボタンがないので対象外
+- `kick-guest`（GMが退出にした人は戻らない）: jinro が合格
+- ホスト側の `drop-host`・`late-host`・`gone-host`・`play-host`: 13本のうち今回も触った8本で、直したあとも合格
+- もとからある E2E: toomawashi の `e2e1`、pittari-meter の `e2e1`、word-wolf の `voting`（jinro を含む）・`ranking`（do-mannaka・tatoe-gp を含む）が合格
+
+残り: moji-soroe・blackjack・esadori・kossori-word・do-mannaka のホストの「遅れた切断」、moji-soroe・blackjack・esadori・career-sugoroku の参加者の「遅れた切断」、moji-soroe・blackjack・esadori の「同じ名前」。iPhone・iPad の実機 Safari は未確認。

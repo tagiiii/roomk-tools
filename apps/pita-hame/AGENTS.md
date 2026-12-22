@@ -53,6 +53,7 @@ RTDB パス `pitahame_rooms/{roomCode}`。実装は末尾 `<script>` 内の **`N
 - **ラウンド終了条件**: ①participants 全員完成（`maybeHostEndOnAllDone`）②`endsAt+2秒`でホストが自動終了（`scheduleHostEnd`、送信中の完成を拾う猶予）③ホストの「ラウンドを終わる」（ホストだけに出す「そのほかの操作」`#roomHostMenu` にたたむ。押すと確認を出す。2026-11-06）。
 - **切断・再接続**: ホスト `onDisconnect().update({hostConnected:false, hostDisconnectedAt:TS})`、ゲスト `players/{nick}` を `onDisconnect().remove()`。TTL 2分（`ORPHAN_TTL_MS`）。ゲストにホスト切断オーバーレイ。**ラウンド中のホスト復帰**は自動で finishes を消さず、ホストがオーバーレイ「このラウンドをやり直す」を押したときだけ `restartRound`（attemptId 更新・finishes クリア・新 startAt で同一問題を再開）。
 - **ホストの在室**: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す
+- **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。待合室では一覧に、ラウンド・結果ではそのラウンドの `participants` にいる人だけ戻す（いなければ、お知らせを出してトップへ）。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない
 - **⚠️ ラウンド購読切替とキャッシュ残留**: `stopRoundListeners` は必ずラウンドキャッシュ（attemptId/puzzle/startAt/endsAt/closedAt/participants/finishes/resultOrder/loadedKey/myFinished）をリセットし、`roundGen` 世代ガードで off 後の旧コールバックを無効化する。分割購読では rounds 削除の null イベントが届く前に off されるため、リセットしないと前ゲームの finishes がフィードを汚染し以後更新されなくなる（実バグ 2026-07-22）。フィード描画は finishes との**リコンサイル方式**（`data-nick` 突合せ・追記専用禁止）。`restartRound` の attemptId 変更は**同一ラウンド再購読**で拾う（変更のないノードは再送されないため手動クリアでは復元不能）。`endRound` はタイマー/判定**作成時点**の roundNo+attemptId を transaction 内で照合し、`all_done` はサーバ値で全員完成を再検証する。
 - **sessionStorage**: 再接続キー `pitahame_session`（roomCode/nickname/role）。盤面復元キー `pitahame_board` は `roomCode|gameId|roundNo|attemptId|puzzleId` を全部含め、ひとつでも不一致なら破棄。results 表示・退出・やりなおし・もういちどで対象配置を消去。ゲストの新規参加は `waiting` のみ、round 中の復帰は participants 所属時のみ `players` へ復帰（別フロー）。
 - **自動削除**: `finished` 移行で `finishedAt` 保存 → 30秒後に status===finished かつ 同一 gameId なら remove。「もう一度遊ぶ」は gameId を更新して waiting へ（設定保持・削除ガード）。「ルームを閉じる」は即 remove。
@@ -71,7 +72,7 @@ RTDB パス `pitahame_rooms/{roomCode}`。実装は末尾 `<script>` 内の **`N
   - ラウンドの途中は、抜けた子を待って止まることはない（時間切れの自動終了と「ラウンドを終わる」があるため）ので変えていない。「待たずに進む」は置かない。
   - 待合室の「外す」も置かない。このアプリは切れた子を `onDisconnect().remove()` で一覧からすぐ消すので、待合室に「通信が切れている人」の行が残らない（名前もすぐ空く）。
   - 保存した記録で戻ろうとして、ルームは残っているのにゲストの自分が戻れなかったとき（待合室で一覧から消えていた・ラウンドの参加者でない）は、トップへ黙って戻さず「ルームにもどれなかったよ。もう一度参加してね」をトーストで出す。待合室なら、コードと名前を入れた参加画面を開く（`tryReconnect` が `reconnectMiss` を残し、起動の処理が `Net.takeReconnectMiss()` で読む）。待合室で読み込み直したゲストも、古いつながりの `onDisconnect().remove()` で一覧から消えるのでこれに当たる（直す前は黙ってトップへ戻っていた。E2E で確認）。ルームがもうないときは従来どおりトップへ。ほかの子の画面には何も出さない（一覧から静かに消えるだけ）。
-  - ラウンド中に通信が数秒切れて、読み込み直さずに戻った子は `players` に戻らない（ゲストの自動再接続は P-14 で保留のまま。ホストは 2026-12-22 に入れた）。その子は画面上は遊び続けられ、完成も数えられる（`participants` で判定）が、results ではホストに「遊ぶ人が足りない」と出ることがある。子が読み込み直せば `tryReconnect` で `players` に戻り、ボタンは「次のラウンドへ」に戻る。
+  - ラウンド中に通信が数秒切れて、読み込み直さずに戻った子も、そのラウンドの `participants` にいれば自動で `players` に戻る（2026-12-22。P-14 の範囲を広げた）。それまでは、results でホストに「遊ぶ人が足りない」と出ることがあった。
 
 ### 利用回数（2026-10-12）
 
