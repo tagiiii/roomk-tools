@@ -194,7 +194,7 @@ magire_rooms/{roomCode}/
 
 | 役割 | 挙動 |
 |------|------|
-| ホスト切断 | `hostConnected=false` + `hostDisconnectedAt=ServerValue.TIMESTAMP`（`onDisconnect().update()`）。ゲストにはオーバーレイ表示。`ORPHAN_TTL_MS = 2分` 超過で期限切れ扱い・検知時に削除 |
+| ホスト切断 | `hostConnected=false` + `hostDisconnectedAt=ServerValue.TIMESTAMP`（`onDisconnect().update()`）。ゲストにはオーバーレイ表示。`ORPHAN_TTL_MS = 2分` 超過で期限切れ扱い・検知時に削除。画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す |
 | ゲスト切断 | 接続IDだけを `onDisconnect().remove()` し、参加者・確認・投票・確定済み線を保持する（P-11/B-29の共通規約例外） |
 
 ### ゲーム中の切断と明示退出
