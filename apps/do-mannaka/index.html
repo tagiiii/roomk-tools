@@ -765,6 +765,7 @@
 
   // 接続ごとに onDisconnect は消費されるため、同じページでの通信回復でも再登録する。
   // 予約・復元・取消を直列化し、退出や接続世代の変化を await の前後で確認する。
+  const HOST_PRESENCE_RETRY_MS = 3000;
   let _hostPresence = null;
   let _hostPresenceWork = Promise.resolve();
 
@@ -780,6 +781,8 @@
     if (!presence || (roomRef && presence.roomRef !== roomRef)) return _hostPresenceWork;
     _hostPresence = null;
     presence.connectionRef.off('value', presence.listener);
+    presence.flagRef.off('value', presence.flagListener);
+    clearInterval(presence.timer);
     // 進行中の予約が完了した後で取り消す。次のルームの登録もこの後に並ぶ。
     _hostPresenceWork = _hostPresenceWork.then(() => RoomkRTDB.cancelRoomOnDisconnect(presence.roomRef));
     return _hostPresenceWork;
@@ -791,15 +794,17 @@
     const presence = {
       roomRef: state.roomRef, nickname: state.nickname,
       connectionRef: db.ref('.info/connected'), connected: false, generation: 0,
+      flagRef: state.roomRef.child('hostConnected'), flag: true, pending: 0, at: 0,
     };
     _hostPresence = presence;
-    presence.listener = snapshot => {
-      presence.connected = snapshot.val() === true;
+    const restore = () => {
       const generation = ++presence.generation;
       if (!presence.connected) return;
       const isCurrent = () => _hostPresence === presence && presence.connected
         && presence.generation === generation && state.role === 'host'
         && state.roomRef === presence.roomRef && state.nickname === presence.nickname;
+      presence.pending += 1;
+      presence.at = Date.now();
       _hostPresenceWork = _hostPresenceWork.then(async () => {
         if (!isCurrent()) return;
         const snapshot = await presence.roomRef.get();
@@ -829,9 +834,20 @@
       }).catch(async () => {
         await RoomkRTDB.cancelRoomOnDisconnect(presence.roomRef);
         if (isCurrent()) RoomkRTDB.showToast('再接続に失敗しました。ページを読み直してください');
-      });
+      }).finally(() => { presence.pending -= 1; });
     };
+    presence.listener = snapshot => {
+      presence.connected = snapshot.val() === true;
+      restore();
+    };
+    // つながっているのに「切断中」と書かれたときも戻す（前の接続の切断が、読み込み直して戻ったあとに遅れて届くことがある）
+    presence.flagListener = snapshot => { presence.flag = snapshot.val(); };
+    presence.timer = setInterval(() => {
+      if (_hostPresence !== presence || !presence.connected || presence.pending) return;
+      if (presence.flag === false && Date.now() - presence.at >= HOST_PRESENCE_RETRY_MS) restore();
+    }, 1000);
     presence.connectionRef.on('value', presence.listener);
+    presence.flagRef.on('value', presence.flagListener);
   }
 
   // ════════════════════════════════════
