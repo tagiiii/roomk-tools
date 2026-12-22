@@ -144,7 +144,7 @@ screen-finished
 | 状態管理 | `const state = { role, nickname, roomCode, roomRef, currentScreen, timerInterval, ... }` |
 | 画面遷移 | `.screen` / `.active` パターン + `showScreen(id)` |
 | ホスト識別 | `players/{nick}/isHost` |
-| ホスト切断 | `hostConnected`/`hostDisconnectedAt` + `onDisconnect().update(...)` + orphan TTL 2分 + overlay |
+| ホスト切断 | `hostConnected`/`hostDisconnectedAt` + `onDisconnect().update(...)` + orphan TTL 2分 + overlay。画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す |
 | ゲスト切断 | 接続 ID のみ `onDisconnect().remove()`。参加者・回答を保持(B-28/P-11 の個別例外) |
 | リスナークリーンアップ | 退出時に `roomRef.off()` + `clearInterval` |
 | セッション自動削除 | ホストが `finished` 画面に入って30秒後、予約取消後に room transaction で削除 |

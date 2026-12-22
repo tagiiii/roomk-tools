@@ -54,6 +54,7 @@ waiting → revealing → playing → result
 - ホストは `players/{nick}/isHost` で識別
 - ホストは進行だけのときも `players/{host}` に残る（`isHost: true`, `number: 0`）。再接続はこの行で照合する
 - ホスト切断は `hostConnected` / `hostDisconnectedAt` と TTL で扱う
+- **ホストの在室**: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す
 - 再接続は `sessionStorage: tatoenarabe_session` を使う
 - タイマーや TTL 判定は `.info/serverTimeOffset` で補正したサーバー推定時刻を使う
 

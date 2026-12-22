@@ -1731,10 +1731,82 @@
     el.innerHTML = html;
   }
 
+  // ── ホストの在室を見守る ──
+  // 通信が一度切れると、サーバーは切断を書き、切断の予約も使い終わる。画面を開いたまま戻ったときと、前の接続の切断が
+  // 遅れて届いたときに、予約を張り直して「いる」に戻す（放っておくと、ホストがいるのに2分後にルームが消える）
+  const HOST_PRESENCE_RETRY_MS = 3000;
+  let hostWatch = null;
+  function stopHostWatch(watch) {
+    watch.stop();
+    if (hostWatch === watch) hostWatch = null;
+  }
+  function startHostWatch() {
+    if (hostWatch) stopHostWatch(hostWatch);
+    if (state.role !== 'host' || !state.roomRef) return;
+    const ref = state.roomRef, me = state.nickname;
+    const connectedRef = db.ref('.info/connected'), flagRef = ref.child('hostConnected');
+    const watch = { connected: null, connection: 0, flag: true, needs: false, busy: false, at: 0 };
+    const current = () => hostWatch === watch && state.roomRef === ref && state.role === 'host';
+    // ルームが消えた・離れた: 見守りをやめ、残った予約を取り消す（残ると、あとで切れたときに中身のないルームができる）
+    const finish = () => { stopHostWatch(watch); RoomkRTDB.cancelRoomOnDisconnect(ref).catch(() => {}); };
+    const restore = async () => {
+      if (watch.busy || !watch.connected || !current()) return;
+      const connection = watch.connection;
+      watch.busy = true;
+      watch.at = Date.now();
+      try {
+        await ref.onDisconnect().update({
+          hostConnected: false,
+          hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP,
+        });
+        await ref.transaction(room => {
+          if (!current()) return;
+          if (room === null) return null;           // 手元が空のときは、サーバーの値で計算し直させる（ルームがなければ何も起きない）
+          if (room.host !== me) return;
+          if (isRoomExpired(room)) return null;     // 期限切れのルームは復活させない（共通規約）
+          if (room.hostConnected === true && room.hostDisconnectedAt == null) return;
+          return { ...room, hostConnected: true, hostDisconnectedAt: null };
+        }, undefined, false);
+        if (watch.connection === connection) watch.needs = false;
+      } catch (error) {
+        console.warn('[pittari-meter] host presence failed', error); // 下の timer がやり直す
+      } finally {
+        watch.busy = false;
+        if (hostWatch !== watch && hostWatch?.path !== watch.path) RoomkRTDB.cancelRoomOnDisconnect(ref).catch(() => {});
+      }
+    };
+    const onConnected = snap => {
+      const before = watch.connected;
+      watch.connected = snap.val() === true;
+      if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
+      watch.connection += 1;
+      watch.needs = true;
+      restore();
+    };
+    const onFlag = snap => {
+      watch.flag = snap.val();
+      if (watch.flag === null) finish();
+    };
+    const timer = setInterval(() => {
+      if (!current()) { finish(); return; }
+      if ((watch.needs || watch.flag === false) && Date.now() - watch.at >= HOST_PRESENCE_RETRY_MS) restore();
+    }, 1000);
+    watch.path = ref.toString();
+    watch.stop = () => {
+      clearInterval(timer);
+      connectedRef.off('value', onConnected);
+      flagRef.off('value', onFlag);
+    };
+    hostWatch = watch;
+    connectedRef.on('value', onConnected);
+    flagRef.on('value', onFlag);
+  }
+
   // ════════════════════════════════════
   // Firebase リスナー
   // ════════════════════════════════════
   function startRoomListener() {
+    startHostWatch();
     // 参加用のリンク（?room=コード）でひらいたときは、つないだあとにコードをアドレスから外す
     //（再読み込みで古いコードの参加画面に戻らず、保存した記録から同じルームへ戻れるように）
     if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname);
