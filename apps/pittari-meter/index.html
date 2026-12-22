@@ -948,7 +948,7 @@
         return false;
       }
       // 保存済みセッションでも、ホスト名での復帰は拒否する（ホストのノードを消させないため）
-      if (role !== 'host' && (nickname === room.host || room.players?.[nickname]?.isHost)) {
+      if (role !== 'host' && (nickname === room.host || room.players?.[nickname]?.isHost || seatTaken(room, nickname))) {
         clearSession();
         showReconnectOverlay(false);
         return false;
@@ -973,7 +973,7 @@
         const playerRef = state.roomRef.child(`players/${nickname}`);
         if (!room.players || !room.players[nickname]) {
           // 切断で消えていたら再追加
-          await playerRef.set({ isHost: false, guess: null, decided: false });
+          await playerRef.set({ isHost: false, guess: null, decided: false, uid: myUid() });
         }
         playerRef.onDisconnect().remove();
       }
@@ -1048,6 +1048,7 @@
     }
     const ref = state.roomRef;
     const nick = state.nickname;
+    stopGuestWatch();
     clearSession();
     ref.off();
     // 在室の予約（players/自分 の remove）を取り消してから消す。逆にすると、あとで同じ名前で入った人を
@@ -1284,7 +1285,7 @@
         ...roomForJoin,
         players: {
           ...players,
-          [nickname]: { isHost: false, guess: null, decided: false },
+          [nickname]: { isHost: false, guess: null, decided: false, uid: myUid() },
         },
       };
     }).finally(warm.release);
@@ -1406,10 +1407,9 @@
 
   async function guestDecide() {
     const value = Number(document.getElementById('guess-slider').value);
-    await state.roomRef.child(`players/${state.nickname}`).update({
-      guess: value,
-      decided: true,
-    });
+    await guestWrite(
+      () => state.roomRef.child(`players/${state.nickname}`).update({ guess: value, decided: true }),
+      (room, me) => withSeat(room, me, { guess: value, decided: true }));
   }
 
   async function guestUndecide() {
@@ -1419,7 +1419,9 @@
       document.getElementById('guess-slider').value = prev;
       updateBubble(Number(prev));
     }
-    await state.roomRef.child(`players/${state.nickname}`).update({ decided: false });
+    await guestWrite(
+      () => state.roomRef.child(`players/${state.nickname}`).update({ decided: false }),
+      (room, me) => withSeat(room, me, { decided: false }));
   }
 
   // ════════════════════════════════════
@@ -1731,6 +1733,110 @@
     el.innerHTML = html;
   }
 
+  // ── ゲストの在室を見守る ──
+  // 通信が一度切れると、サーバーはこの人の席を片づけ、切断の予約も使い終わる。画面を開いたまま戻ったときと、前の接続の
+  // 切断が遅れて届いたときに、席を戻して予約を張り直す（戻す中身は tryReconnect と同じ）。切れているあいだに同じ名前で
+  // 別の端末が入っていたら、こちらが外れる（そのまま残ると、こちらが閉じたときに相手の席まで消える）
+  const GUEST_PRESENCE_RETRY_MS = 3000;
+  let guestWatch = null;
+  const myUid = () => firebase.auth().currentUser?.uid ?? null;
+  function seatTaken(room, name) {
+    const seat = room?.players?.[name];
+    return !!seat?.uid && seat.uid !== myUid();
+  }
+  const guestRoundKey = room => `${room?.status}:${room?.round?.number}:${room?.round?.axisIndex}`;
+  const guestLost = (room, me) => room.players?.[me]?.isHost === undefined; // 席がない・答えだけの切れはし
+  const armGuest = (ref, me) => ref.child(`players/${me}`).onDisconnect().remove();
+  function guestBack(room, me, seen) {
+    const seat = { isHost: false, guess: null, decided: false, uid: myUid() };
+    return { ...room, players: { ...room.players, [me]: seat } };
+  }
+  const GUEST_OUT = { taken: '同じ名前の人が参加したので、ルームから外れました' };
+  function guestOut(ref) {
+    goToTop(); // 切断の予約の取り消し・記録の片づけもする
+  }
+  function stopGuestWatch() {
+    if (guestWatch) guestWatch.stop();
+    guestWatch = null;
+  }
+  function startGuestWatch() {
+    stopGuestWatch();
+    if (state.role !== 'guest' || !state.roomRef) return;
+    const ref = state.roomRef, me = state.nickname;
+    const connectedRef = db.ref('.info/connected'), roomRef = ref;
+    const watch = { connected: null, connection: 0, needs: false, busy: false, at: 0, room: null, seen: null };
+    const current = () => guestWatch === watch && state.roomRef === ref;
+    const lost = room => !!room && (seatTaken(room, me) || guestLost(room, me));
+    const restore = async () => {
+      if (watch.busy || !watch.connected || !current()) return;
+      const connection = watch.connection;
+      watch.busy = true;
+      watch.at = Date.now();
+      try {
+        let reason = null;
+        const { snapshot } = await ref.transaction(room => {
+          reason = null;
+          if (!current()) return;
+          if (room === null) return null;           // 手元が空のときは、サーバーの値で計算し直させる（ルームがなければ何も起きない）
+          if (!room.status || isRoomExpired(room)) { reason = 'gone'; return; }
+          if (seatTaken(room, me) || room.players?.[me]?.isHost) { reason = 'taken'; return; }
+          if (!guestLost(room, me)) return;
+          const next = guestBack(room, me, watch.seen);
+          if (typeof next === 'string') { reason = next; return; }
+          return next;
+        }, undefined, false);
+        if (!current()) return;
+        const room = snapshot?.val();
+        if (GUEST_OUT[reason]) { stopGuestWatch(); guestOut(ref); RoomkRTDB.showToast(GUEST_OUT[reason]); return; }
+        if (room && !reason) await armGuest(ref, me, room);
+        if (watch.connection === connection) watch.needs = false;
+      } catch (error) {
+        console.warn('[pittari-meter] guest presence failed', error); // 下の timer がやり直す
+      } finally {
+        watch.busy = false;
+      }
+    };
+    const onConnected = snap => {
+      const before = watch.connected;
+      watch.connected = snap.val() === true;
+      if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
+      watch.connection += 1;
+      watch.needs = true;
+      restore();
+    };
+    const onRoom = snap => {
+      watch.room = snap.val();
+      if (watch.room && !lost(watch.room)) watch.seen = { ...watch.room.players[me], key: guestRoundKey(watch.room) };
+    };
+    const timer = setInterval(() => {
+      if (!current()) { watch.stop(); return; }
+      if ((watch.needs || lost(watch.room)) && Date.now() - watch.at >= GUEST_PRESENCE_RETRY_MS) restore();
+    }, 1000);
+    watch.stop = () => {
+      clearInterval(timer);
+      connectedRef.off('value', onConnected);
+      roomRef.off('value', onRoom);
+    };
+    guestWatch = watch;
+    connectedRef.on('value', onConnected);
+    roomRef.on('value', onRoom);
+  }
+  // 答え・票を送る。切れているあいだの書き込みは、つながったときに届く。そのとき次の回がはじまっていたら捨てる。
+  // 戻り値: 送れたら true
+  async function guestWrite(plain, change) {
+    const watch = guestWatch;
+    if (!watch || watch.connected) { await plain(); return true; }
+    const me = state.nickname, key = guestRoundKey(state.roomRef && watch.room);
+    const { committed } = await state.roomRef.transaction(room => {
+      if (!room) return room;
+      if (guestRoundKey(room) !== key || seatTaken(room, me)) return;
+      const next = guestLost(room, me) ? guestBack(room, me, watch.seen) : room;
+      return typeof next === 'string' ? undefined : change(next, me);
+    });
+    return committed;
+  }
+  const withSeat = (room, me, part) => ({ ...room, players: { ...room.players, [me]: { ...room.players[me], ...part } } });
+
   // ── ホストの在室を見守る ──
   // 通信が一度切れると、サーバーは切断を書き、切断の予約も使い終わる。画面を開いたまま戻ったときと、前の接続の切断が
   // 遅れて届いたときに、予約を張り直して「いる」に戻す（放っておくと、ホストがいるのに2分後にルームが消える）
@@ -1807,6 +1913,7 @@
   // ════════════════════════════════════
   function startRoomListener() {
     startHostWatch();
+    startGuestWatch();
     // 参加用のリンク（?room=コード）でひらいたときは、つないだあとにコードをアドレスから外す
     //（再読み込みで古いコードの参加画面に戻らず、保存した記録から同じルームへ戻れるように）
     if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname);
