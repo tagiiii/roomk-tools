@@ -2,8 +2,8 @@
 """てんてこてわけの札の絵（品51・題材4）を fal（Recraft V3・手描き風）で作る。
 
 使い方（リポジトリのルートで）:
-    FAL_KEY=... python3 scripts/tenteko-tewake/art.py {名前} [{名前} ...]   … 指定した絵を作る（上書き）
-    FAL_KEY=... python3 scripts/tenteko-tewake/art.py --missing            … まだ無い絵だけ作る
+    with-fal python3 scripts/tenteko-tewake/art.py {名前} [{名前} ...]   … 指定した絵を作る（上書き）
+    with-fal python3 scripts/tenteko-tewake/art.py --missing            … まだ無い絵だけ作る
 
 - 名前は art-prompts.json のキー（品は data.js の dish の id、題材は theme-{題材の id}）。
 - 絵柄と決まり（人・顔・手・文字・数字を描かない）は、ツール一覧のカードの絵と同じ
@@ -70,7 +70,7 @@ def main():
         sys.exit(__doc__)
     key = os.environ.get('FAL_KEY')
     if not key:
-        sys.exit('FAL_KEY が設定されていません')
+        sys.exit('FAL_KEY が設定されていません。コマンドの前に with-fal を付けてください（キーは 1Password から読み込む）')
     for n in names:
         if n not in prompts:
             sys.exit('%s の文が art-prompts.json にありません' % n)

@@ -16,10 +16,10 @@
 ## 作り方
 
 1. `scripts/illustrations/prompts.json` に `"{app}": "英語の文"` を足す。描くもの（道具・場面）だけを書き、絵柄の指定は書かない（スクリプトが足す）
-2. 環境変数 `FAL_KEY` を入れて、リポジトリのルートで実行する（Python 3 と Pillow が要る。1枚 約0.04ドル）
+2. コマンドの前に `with-fal` を付けて、リポジトリのルートで実行する（Python 3 と Pillow が要る。1枚 約0.04ドル）。`with-fal` は `~/.zshrc` にあり、1Password の「FAL API Key」を環境変数 `FAL_KEY` に入れてから動かす。キーをファイルやコマンドに直接書かない
 
    ```bash
-   python3 scripts/illustrations/generate.py {app}
+   with-fal python3 scripts/illustrations/generate.py {app}
    ```
 
 3. できた絵を**必ず目で確かめる**。指示に「人・文字なし」と入れても、人の顔の写真・人の集まり・腕・「$」などの記号・「BINGO」の文字が出ることがある（2026-11-06 は58枚中16枚を作りなおした）。合わないときは、描くものの文を言いかえて（例: 「カード」→「何も描いていないカード」、「objects only, no crowd」を足す）作りなおす

@@ -2,7 +2,7 @@
 """ツール一覧のカードのイラストを fal（Recraft V3・手描き風）で作る。
 
 使い方（リポジトリのルートで）:
-    FAL_KEY=... python3 scripts/illustrations/generate.py {app} [{app} ...]
+    with-fal python3 scripts/illustrations/generate.py {app} [{app} ...]
 
 - 絵の中身は scripts/illustrations/prompts.json の {app} の文（英語）。新しいツールは先にここへ足す。
 - 色は apps/index.html のカードの data-genre から、その種類の色を2つ渡す（GENRE_COLORS）。
@@ -14,7 +14,7 @@
   守られないことがある。できた絵は必ず1枚ずつ目で確かめ、合わないものは文を直して作りなおす。
   詳しくは docs/development/illustrations.md。
 
-必要なもの: 環境変数 FAL_KEY、Python 3 と Pillow（webp の書き出しに使う）。
+必要なもの: 環境変数 FAL_KEY（~/.zshrc の with-fal が 1Password から入れる）、Python 3 と Pillow（webp の書き出しに使う）。
 """
 import io
 import json
@@ -103,7 +103,7 @@ def main():
         sys.exit(__doc__)
     key = os.environ.get('FAL_KEY')
     if not key:
-        sys.exit('FAL_KEY が設定されていません')
+        sys.exit('FAL_KEY が設定されていません。コマンドの前に with-fal を付けてください（キーは 1Password から読み込む）')
     prompts = json.load(open(PROMPTS, encoding='utf-8'))
     genres = card_genres()
     for app in apps:
