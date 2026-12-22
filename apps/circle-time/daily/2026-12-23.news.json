@@ -1,0 +1,12 @@
+{ "date": "2026-12-23",
+  "items": [
+    { "title": "札幌の水族館でデンキウナギがツリーを光らせる", "text": "札幌市の新さっぽろサンピアザ水族館で、体長約30cmのデンキウナギが水中のクリスマスツリーを光らせています。電気を出すとセンサーが気づいて、かざりが光るしくみです。1日2回のエサの時間には、もっと強い電気を出します。12月25日までです。",
+      "ask": "電気を出せたら何を光らせたい？", "source": "HBC北海道放送", "url": "https://news.yahoo.co.jp/articles/06ccf4ecab2b563c012c3eaea9cc636c82646b23", "on": "12月22日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Electric_eel_CAS.jpg/960px-Electric_eel_CAS.jpg", "credit": "User:Steven Walling", "license": "CC BY-SA 3.0" } },
+    { "title": "天草の海のクリオネに似た生きもの、新種だった", "text": "熊本県の天草の海で約10年前に見つかった、クリオネに似た生きものが新種だとわかりました。全長は約4cmで、体は半透明でほっそりしています。体の横にエラがあり、クリオネとは別のグループでした。学名は「ニュウモデルモプシス・グラキリス」です。",
+      "ask": "この生きものにあだ名をつけるなら？", "source": "朝日新聞", "url": "https://news.yahoo.co.jp/articles/50c6e8a49622d70b25bfbb452fd5c152936e30e5", "on": "12月21日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Clione_limacina.jpg/960px-Clione_limacina.jpg", "credit": "Jeff Hannigan (NOAA)", "license": "Public domain" } },
+    { "title": "探査機SLIM、月の深い所から来た岩を発見", "text": "2024年に月に着陸した日本の探査機SLIMが調べた岩の1つが、月の地下深くの「マントル」から来たものだとわかりました。確かめられたのは初めてです。調べた10個の岩には犬の種類の名前がついていて、この岩は「ダルメシアン」です。",
+      "ask": "月の岩に名前をつけるなら？", "source": "アストロアーツ", "url": "https://www.astroarts.co.jp/article/hl/a/14824_moon", "on": "12月22日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fb/SLIM_half_scale_model.png/960px-SLIM_half_scale_model.png", "credit": "Hms1103", "license": "CC BY-SA 4.0" } }
+  ] }
