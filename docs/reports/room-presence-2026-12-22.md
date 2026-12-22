@@ -37,3 +37,14 @@
 - `docs/kaizen-backlog.md` の P-14（2026-09-06）は、自動復帰を do-mannaka のホストだけで承認し、ほかのアプリと参加者側の復帰は含めないとしている。直すには、この範囲を広げる承認がいる
 - 切れ方が身近で被害が大きいのは「開いたまま・ホスト」の13本
 - 参加者側を直すときは、得点・票・答えを戻す形をアプリごとに決める（`tryReconnect` が戻している値にそろえる）
+
+## 追記: ホスト側の13本を直した（2026-12-22）
+
+オーナーの承認により、「開いたまま・ホスト」が×の13本に `startHostWatch()` を入れた。直したあと、ホスト側の手順はすべて合格した。
+
+- `drop-host`・`late-host`・`expire-host`・`gone-host`・`play-host`（ゲームの途中。お題・役・得点などのルームの中身が変わらない）: 13本とも合格
+- `close-host`: 11本が合格。kakure-number と tatoe-gp は待合室に閉じるボタンがないので対象外
+- 参加者側の3手順は、直す前と同じ結果（この直しでは触っていない）
+- もとからある E2E: word-wolf の `e2e1`・`voting`・`ranking`、tatoe-narabe の `e2e1`・`e2e2`、name-change の `e2e1`、pittari-meter の `e2e1` が合格
+
+残り: 参加者側、moji-soroe・blackjack・esadori・kossori-word・do-mannaka のホストの「遅れた切断」、「同じ名前」。

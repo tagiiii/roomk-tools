@@ -1,11 +1,11 @@
 // 在室のたしかめ（どのルーム型でも同じ手順）。各アプリの lib.cjs と、起動ずみのエミュレーターを使う。README.md を参照
-//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | late-host | late-guest | same-name | expire-host}
+//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | late-host | late-guest | same-name | expire-host | close-host | gone-host | play-host}
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
 const [app, scenario] = process.argv.slice(2);
-if (!app || !['drop-host', 'drop-guest', 'late-host', 'late-guest', 'same-name', 'expire-host'].includes(scenario)) throw new Error('使い方は README.md を参照');
+if (!app || !['drop-host', 'drop-guest', 'late-host', 'late-guest', 'same-name', 'expire-host', 'close-host', 'gone-host', 'play-host'].includes(scenario)) throw new Error('使い方は README.md を参照');
 // アプリごとの lib.cjs がないもの（と、RP_WORK を指定したとき）は、共通の土台を使う
 const OWN = path.join(__dirname, '..', app, 'lib.cjs');
 const ANY = !!process.env.RP_WORK || !fs.existsSync(OWN);
@@ -119,7 +119,9 @@ async function late(who) {
 }
 
 // 通信が一度切れて、画面を開いたまま自動でつながり直す（スマホの画面が消えた・Wi-Fi が切りかわった）
-async function dropped(who, expire = false) {
+// ホストの接続の印をのぞいたルームの中身（参加者の在室の番号は、参加者の側で変わりうる）
+const bodyOf = (room) => JSON.stringify(room, (k, v) => (['hostConnected', 'hostDisconnectedAt', 'connections'].includes(k) ? undefined : v));
+async function dropped(who, expire = false, end = null) {
   const host = await L.newClient('host');
   const guest = await L.newClient('guest');
   const target = who === 'host' ? host : guest;
@@ -129,6 +131,7 @@ async function dropped(who, expire = false) {
   await sleep(1000);
   const here = (room) => (who === 'host' ? hostOn(room) : !!guestOf(room));
   check('はじめは在室', here(await roomWhen(code, here)));
+  const before = bodyOf(await roomOf(code));
   line.hold(true);
   line.drop(true);
   check('切れると、切断・不在になる', !here(await roomWhen(code, (r) => !here(r))));
@@ -136,6 +139,17 @@ async function dropped(who, expire = false) {
   line.hold(false);
   await roomWhen(code, here, 40000); // つなぎ直すまでの間は、SDK が決める
   await sleep(2000);
+  if (end) { // 戻ったあとにルームがなくなったら、ホストの画面を閉じても、中身のないルームができない
+    if (end === 'close') await L.clickText(host, /(ルームを閉じる|ルームをとじる|退出する|トップ(へ|に)(戻る|もどる)|やめる)$/);
+    else await L.rest('DELETE', L.ROOMS + '/' + code);
+    check('ルームがなくなる', !(await roomWhen(code, (r) => !r)));
+    await sleep(1500);
+    line.drop(true);
+    await host.context.close();
+    await sleep(2500);
+    check('閉じたルームが、中身のないまま作られない', !(await roomOf(code)), await roomOf(code));
+    return;
+  }
   if (expire) { // 期限（2分）をすぎても、ホストが画面を開いているルームは残る
     await sleep(130000);
     check('2分すぎてもルームが残る', !!(await roomOf(code)));
@@ -144,11 +158,41 @@ async function dropped(who, expire = false) {
   const room = await roomOf(code);
   check('つながると、自分で在室に戻る', here(room), room && { hostConnected: room.hostConnected, guest: room.players?.[NAME] });
   if (who === 'host') {
+    if (ANY) check('ルームの中身は変わらない', bodyOf(room) === before);
     check('切断の時刻が消える（2分後に期限切れにならない）', (room?.meta || room)?.hostDisconnectedAt == null);
     check('参加者の画面を「待っています」でふさがない', !(await blocked(guest)));
   }
   await target.context.close();
   check('そのあと本当に閉じたら、切断になる', !here(await roomWhen(code, (r) => !here(r))));
+}
+
+// ゲームの途中でホストの通信が一度切れて戻る。お題・役・得点などのルームの中身が変わらないこと
+async function playing() {
+  const host = await L.newClient('host');
+  const line = await relay(host);
+  const code = await create(host);
+  // 人狼は、はじめの役の数（4人分）に人数を合わせる
+  for (const name of [NAME, 'みどり', 'きいろ', 'しろう', 'ももこ'].slice(0, app === 'jinro' ? 3 : 5)) {
+    const c = await L.newClient(name);
+    await L.joinRoom(c, name, code);
+  }
+  if (app === 'ikutsu-ieru') await host.page.fill('#w-theme-input', '丸いもの');
+  await L.clickText(host, /(はじめる|始める|スタート|開始)(する)?(（.*）)?$/);
+  const started = await roomWhen(code, (r) => r.status !== 'waiting');
+  check('ゲームがはじまった', !!started && started.status !== 'waiting', started?.status);
+  await sleep(1500);
+  const before = await roomOf(code);
+  line.hold(true);
+  line.drop(true);
+  check('切れると、切断になる', !hostOn(await roomWhen(code, (r) => !hostOn(r))));
+  await sleep(1500);
+  line.hold(false);
+  await roomWhen(code, hostOn, 40000);
+  await sleep(2000);
+  const room = await roomOf(code);
+  check('つながると、自分で在室に戻る', hostOn(room) && room.hostDisconnectedAt == null);
+  check('ゲームの中身は変わらない', bodyOf(room) === bodyOf(before), { before: bodyOf(before).slice(0, 600), after: bodyOf(room).slice(0, 600) });
+  check('画面にエラーが出ない', host.errors.filter((e) => /pageerror/.test(e)).length === 0, host.errors.slice(0, 3));
 }
 const NS_OF = { 'noriai-road': 'demo-roomk-nr' };
 
@@ -188,7 +232,9 @@ async function sameName() {
   await L.launch();
   if (ANY) await L.loadRules();
   if (scenario === 'same-name') await sameName();
+  else if (scenario === 'play-host') await playing();
   else if (scenario === 'expire-host') await dropped('host', true);
+  else if (scenario === 'close-host' || scenario === 'gone-host') await dropped('host', false, scenario.slice(0, -5));
   else if (scenario.startsWith('drop-')) await dropped(scenario.slice(5));
   else await late(scenario.slice(5));
   check('本番あての通信なし', L.T.violations.length === 0, L.T.violations.slice(0, 3));

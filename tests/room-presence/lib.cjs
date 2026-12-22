@@ -201,6 +201,6 @@ async function finishAll(server) {
 module.exports = {
   T, check, sleep, startServer, rest, roomOf, launch, newClient, gate, open,
   text, waitText, visible, waitVisible, waitHidden, overflow, stats, waitStats, waitToast, shot,
-  loadRules, createRoom, joinRoom, finishAll,
+  loadRules, clickText, createRoom, joinRoom, finishAll,
   APP, BASE, OUT, NS, DB, ROOMS, clients,
 };
