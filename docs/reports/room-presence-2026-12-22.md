@@ -61,4 +61,14 @@
 - ホスト側の `drop-host`・`late-host`・`gone-host`・`play-host`: 13本のうち今回も触った8本で、直したあとも合格
 - もとからある E2E: toomawashi の `e2e1`、pittari-meter の `e2e1`、word-wolf の `voting`（jinro を含む）・`ranking`（do-mannaka・tatoe-gp を含む）が合格
 
-残り: moji-soroe・blackjack・esadori・kossori-word・do-mannaka のホストの「遅れた切断」、moji-soroe・blackjack・esadori・career-sugoroku の参加者の「遅れた切断」、moji-soroe・blackjack・esadori の「同じ名前」。iPhone・iPad の実機 Safari は未確認。
+このときの残り: moji-soroe・blackjack・esadori・kossori-word・do-mannaka のホストの「遅れた切断」、moji-soroe・blackjack・esadori・career-sugoroku の参加者の「遅れた切断」、moji-soroe・blackjack・esadori の「同じ名前」。iPhone・iPad の実機 Safari は未確認。
+
+## 追記: 残りの6本を直した（2026-12-22）
+
+オーナーの承認により、moji-soroe・blackjack・esadori・kossori-word・do-mannaka・career-sugoroku に残っていた「遅れた切断」と「同じ名前」を直した。これで、上の表の×はすべて直した。
+
+- `late-host`・`late-guest`・`same-name`・`drop-guest`・`expire-host`・`gone-host`・`play-host`・`play-guest`・`leave-guest`: 6本とも合格
+- `drop-host`: moji-soroe・kossori-word・do-mannaka・career-sugoroku が合格。blackjack・esadori は在室には戻るが、「ルームの中身は変わらない」だけ失敗する。待合室でホストが切れて戻ると、ホストの席の順が最後になるため。直す前からの動きなので、変えていない
+- career-sugoroku のもとからあるテスト: `engine`・`text`・`room`・`net` と、E2E の A・B・D が合格。C・E は、通信を切ったあとにブラウザーが出す `unload` の警告をコンソールのエラーに数えて失敗する（直す前の版でも同じ）。この警告だけを除いた写しでは合格
+
+まだ確かめていないこと: iPhone・iPad の実機 Safari。ゲームの途中は、始めた直後に一度切った場合だけ。

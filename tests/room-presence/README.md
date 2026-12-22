@@ -40,3 +40,4 @@ node tests/room-presence/presence.cjs tenteko-tewake late-host
 2026-12-22: 残りの23本を共通の土台で測った（修正はしていない）。21本で再現した。表は `docs/reports/room-presence-2026-12-22.md`。
 同じ日に、ホスト側の13本を直した（ホスト側の手順はすべて合格）。
 続けて参加者側の11本も直した（参加者側の手順はすべて合格）。
+残りの6本も直した（blackjack・esadori の `drop-host` は、待合室でホストの席の順が変わるもとからの動きで、1項目だけ失敗する）。
