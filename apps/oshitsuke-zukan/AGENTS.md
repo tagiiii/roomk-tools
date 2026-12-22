@@ -236,7 +236,7 @@ oshitsuke_rooms/{roomCode}/
 
 | 役割 | 挙動 |
 |------|------|
-| ホスト切断 | 共通規約どおり `onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TIMESTAMP })`。他プレイヤーにはカウントダウン付きオーバーレイ。TTL（`ORPHAN_TTL_MS = 2分`）超過で期限切れ扱い → 削除を試みて退出 |
+| ホスト切断 | 共通規約どおり `onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TIMESTAMP })`。他プレイヤーにはカウントダウン付きオーバーレイ。TTL（`ORPHAN_TTL_MS = 2分`）超過で期限切れ扱い → 削除を試みて退出。画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す |
 | ゲスト切断（waiting 中） | `onDisconnect().remove()` で `players/{nickname}` のみ削除（共通規約どおり） |
 | ゲスト切断（playing 以降） | `onDisconnect().update({ connected: false, disconnectedAt: TIMESTAMP })`。**手札・ずかんは保持**（jinro 方式）。status 変化時に onDisconnect の予約を張り替える |
 
