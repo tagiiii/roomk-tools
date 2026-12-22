@@ -315,6 +315,7 @@ toomawashi_rooms/{roomCode}/
 - 時刻判定は `RoomkRTDB.now()` / `isRoomExpired()`（サーバー時刻補正）。`status` を持たないルームは
   ゴースト（削除後に onDisconnect が発火して部分再生成されたもの）として TTL を待たず期限切れ扱いにする
 - ホスト再接続時は `hostConnected: true` / `hostDisconnectedAt: null` に戻し、onDisconnect を張り直す
+- **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。進行中で `turnOrder` にいなければ末尾に足す。満員なら戻さず、お知らせを出してトップへ。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない。切れているあいだに送った答えは `guestWrite()` が、つながったときに同じ回なら届け、次の回がはじまっていたら捨てる
 - **リロード復帰**: sessionStorage キー `toomawashi_session`（`{ nickname, roomCode, role }`）。
   ゲストはリロードで `onDisconnect().remove()` が発火して `players` から消えるため、
   `tryReconnect()` は**自分を players に戻す**（`turnOrder` に既にいれば追加しない）。
