@@ -1585,6 +1585,19 @@
     else if (r.reason === 'gone') bailGone();
   }
 
+  // つながっているのに在室が消えている（ホストは「切断中」のまま）なら、登録し直す。つなぎ直した直後のほか、
+  // 前の接続の切断が、読み込み直して戻ったあとに遅れて届いたとき
+  function keepPresence() {
+    if (!sess || !room || !room.meta || !online || rearming) return;
+    const lost = !(room.presence && room.presence[sess.dev]) || (sess.role === 'host' && room.meta.hostConnected === false);
+    if (!lost) return;
+    rearming = true;
+    let again = false;
+    NET.armPresence().then((r) => { again = !(r && r.reason); afterArm(r); }).catch(() => {}).then(() => {
+      rearming = false;
+      if (again) keepPresence(); // 登録しているあいだに、もう一度消えていたとき
+    });
+  }
   function onRoom(r) {
     if (!sess) return;
     room = r;
@@ -1596,11 +1609,7 @@
     }
     const mine = sess.role === 'host' ? RM.isHost(r, sess.dev) : RM.seatList(r).some((x) => x.dev === sess.dev);
     if (!mine) { bailGone(); return; }
-    // ホストなのに「切断中」のまま（つなぎ直した直後など）なら、在室を登録し直す
-    if (sess.role === 'host' && r.meta.hostConnected === false && online && !rearming) {
-      rearming = true;
-      NET.armPresence().then(afterArm).catch(() => {}).then(() => { rearming = false; });
-    }
+    keepPresence();
     if (r.status === RM.STATUS.WAITING) {
       if (S) { gen++; busy = false; S = null; }
       roomGameNo = null;
