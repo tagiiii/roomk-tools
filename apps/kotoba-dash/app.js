@@ -11,6 +11,7 @@ const SESSION_KEY = 'kotobadash_session';
 // ルームコードの形（共通の generateRoomCode と同じ文字。参加用のリンクの検査に使う）
 const ROOM_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
 const ORPHAN_TTL_MS = 2 * 60 * 1000;
+const PRESENCE_RETRY_MS = 3000; // 在室の直しをくり返すときの間
 const MAX_GUESTS = 12;
 const STATUS = { WAITING: 'waiting', Q: 'q', RESULT: 'result' };
 
@@ -218,6 +219,10 @@ const state = {
   connectedRef: null,
   connectedCallback: null,
   roomCallback: null,
+  leaving: false,
+  isConnected: false,
+  presenceAt: 0,
+  presenceTimer: null,
   busy: false,
   sentKey: null,               // 送ったこたえ（ルームに届くまでの間、二度送らない）
   hint: { key: null, n: 0 },   // 自分が見たヒントの段（この画面だけ。ほかの人には送らない）
@@ -312,6 +317,7 @@ function loadSession() {
 }
 
 function cleanupRoom() {
+  clearInterval(state.presenceTimer);
   clearInterval(state.timerInterval);
   clearTimeout(state.orphanTimer);
   stopFlow();
@@ -323,7 +329,9 @@ function cleanupRoom() {
   if (state.roomRef) RoomkRTDB.cancelRoomOnDisconnect(state.roomRef);
   Object.assign(state, {
     role: null, nickname: null, roomCode: null, roomRef: null, room: null,
-    connectedRef: null, connectedCallback: null, roomCallback: null, sentKey: null, hint: { key: null, n: 0 },
+    connectedRef: null, connectedCallback: null, roomCallback: null,
+    presenceTimer: null, isConnected: false, presenceAt: 0, leaving: false,
+    sentKey: null, hint: { key: null, n: 0 },
   });
   sessionStorage.removeItem(SESSION_KEY);
   $('hostOffOverlay').hidden = true;
@@ -361,40 +369,70 @@ function connectToRoom(role, nickname, code, ref) {
       toast('このルームは終わったみたい');
       return;
     }
+    // 通信が切れているあいだに、同じ名前で別の人（別の端末）が入っていたら、こちらは外れる。
+    // そのまま残ると、2人が同じ名前で動き、こちらが閉じたときに相手の在室まで消える
+    const own = room.players?.[nickname];
+    if (role === 'guest' && own && own.uid !== firebase.auth().currentUser?.uid) {
+      cleanupRoom();
+      showScreen('top');
+      toast('同じ名前の人が参加したので、ルームから外れました');
+      return;
+    }
     state.room = room;
+    checkPresence();
     handleRoom(room);
   };
   ref.on('value', state.roomCallback, () => toast('ルームの読み込みに失敗しました'));
 
   state.connectedRef = db.ref('.info/connected');
-  state.connectedCallback = async (snap) => {
-    if (!snap.val() || state.roomRef !== ref) return;
-    try {
-      if (role === 'host') {
-        await ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP });
-        await ref.transaction((room) => {
-          if (!room || room.hostUid !== firebase.auth().currentUser?.uid) return;
-          return { ...room, hostConnected: true, hostDisconnectedAt: null };
-        });
-      } else {
-        const playerRef = ref.child('players/' + nickname);
-        await playerRef.onDisconnect().remove();
-        await ref.transaction((room) => {
-          if (!room || isExpired(room)) return;
-          const current = room.players?.[nickname];
-          const uid = firebase.auth().currentUser?.uid;
-          if (current) return;
-          // 通信が切れて在室が消えたあとに戻ったとき。遊んでいる途中でも、同じ名前のまま戻る
-          return { ...room, players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt: now() } } };
-        });
-      }
-    } catch (error) {
-      console.warn('[kotoba-dash] presence recovery failed', error);
-      toast('再接続に失敗しました。ページを読み直してね');
-    }
+  state.connectedCallback = (snap) => {
+    state.isConnected = snap.val() === true;
+    if (state.isConnected && state.roomRef === ref) ensurePresence(true);
   };
   state.connectedRef.on('value', state.connectedCallback);
+  clearInterval(state.presenceTimer);
+  state.presenceTimer = setInterval(checkPresence, 1000);
   state.timerInterval = setInterval(tickLimit, 250);
+}
+
+// つながっているのに、ルームの上では切断・不在になっていたら直す。
+// 読み直したあとに、前の接続の切断がサーバーに遅れて届くと、こうなる（ホストは、いるのに2分後にルームが消える）
+function checkPresence() {
+  const room = state.room;
+  if (!room || !state.isConnected || state.leaving) return;
+  const gone = state.role === 'host' ? room.hostConnected === false : !room.players?.[state.nickname];
+  if (gone && Date.now() - state.presenceAt >= PRESENCE_RETRY_MS) ensurePresence();
+}
+// 切断時の予約を張り直し、自分の在室を確かめる（つながるたびと、checkPresence から）
+async function ensurePresence(notify = false) {
+  const ref = state.roomRef;
+  const { role, nickname } = state;
+  if (!ref || state.leaving) return;
+  state.presenceAt = Date.now();
+  try {
+    if (role === 'host') {
+      await ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP });
+      await transactRetry(ref, (room) => {
+        if (!room || room.hostUid !== firebase.auth().currentUser?.uid) return;
+        return { ...room, hostConnected: true, hostDisconnectedAt: null };
+      });
+    } else {
+      const playerRef = ref.child('players/' + nickname);
+      await playerRef.onDisconnect().remove();
+      if (state.roomRef !== ref || state.leaving) return;
+      await transactRetry(ref, (room) => {
+        if (!room || isExpired(room)) return;
+        const current = room.players?.[nickname];
+        const uid = firebase.auth().currentUser?.uid;
+        if (current) return;
+        // 通信が切れて在室が消えたあとに戻ったとき。遊んでいる途中でも、同じ名前のまま戻る
+        return { ...room, players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt: now() } } };
+      });
+    }
+  } catch (error) {
+    console.warn('[kotoba-dash] presence recovery failed', error);
+    if (notify && state.roomRef === ref) toast('再接続に失敗しました。ページを読み直してね');
+  }
 }
 
 function handleRoom(room) {
@@ -567,6 +605,7 @@ async function tryReconnect() {
 async function leaveRoom() {
   if (state.busy || !state.roomRef) return;
   state.busy = true;
+  state.leaving = true;
   const ref = state.roomRef;
   const role = state.role;
   const nickname = state.nickname;
@@ -588,6 +627,8 @@ async function leaveRoom() {
     console.warn('[kotoba-dash] leave failed', error);
     toast('退出できませんでした。もう一度ためしてね');
     state.busy = false;
+    state.leaving = false;
+    ensurePresence(true); // 取り消した切断の予約を張り直す
     return;
   }
   cleanupRoom();
@@ -807,6 +848,17 @@ function tick() {
 // こたえる
 // ══════════════════════════════════════════════
 const myAnswer = (room) => answersOf(room, room.q.idx)[state.nickname] || null;
+// こたえを書く（1問に1回だけ）。
+// 通信が切れているあいだの書き込みは、つながったときに届く。そのときに次の回がはじまっていたら書かない
+//   （番号だけの場所なので、次の回の同じ番号の問題に入ってしまう。2026-12-22）
+function saveAnswer(game, idx, answer) {
+  const { roomRef: ref, nickname } = state;
+  if (state.isConnected) return ref.child(`answers/${idx}/${nickname}`).transaction((cur) => (cur ? undefined : answer));
+  return transactRetry(ref, (room) => {
+    if (!room || room.game !== game || answersOf(room, idx)[nickname]) return undefined;
+    return { ...room, answers: { ...(room.answers || {}), [idx]: { ...answersOf(room, idx), [nickname]: answer } } };
+  });
+}
 async function sendAnswer({ pass = false, choice = null } = {}) {
   catchUpFlow();
   const room = state.room;
@@ -831,7 +883,7 @@ async function sendAnswer({ pass = false, choice = null } = {}) {
   $('qInput').value = '';
   render();
   try {
-    await state.roomRef.child(`answers/${idx}/${state.nickname}`).transaction((cur) => (cur ? undefined : { ok, pass }));
+    await saveAnswer(room.game, idx, { ok, pass });
   } catch (error) {
     console.warn('[kotoba-dash] answer failed', error);
     state.sentKey = null;
