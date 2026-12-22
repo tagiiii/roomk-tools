@@ -149,6 +149,7 @@ koedake_rooms/{roomCode}/
 - ゲストはスナップショット受信のたびに score / vote / voteRound をセッションへ反映し、リロードで players から消えていても同じスコアで復元する（tatoe-gp と同方式）
 - 票を戻すのは、今が投票中（`voting`）で、`voteRound` が今の `round.number` と同じときだけ。それ以外は `vote: null` で作り直す（2026-11-07。結果画面のあいだに抜けて次のラウンドの投票中に戻った子に前のラウンドの票が戻り、「投票しました」のまま投票できず、古い票が集計されていた。P4 監査の所見）。`voteRound` のない古い記録からは票を戻さない
 - ホスト再接続時は `hostConnected=true` / `hostDisconnectedAt=null` を戻す
+- **ホストの在室**: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す
 - TTL 判定は `RoomkRTDB.now()` / `RoomkRTDB.isRoomExpired()` を使用
 
 ## 得点ルール
