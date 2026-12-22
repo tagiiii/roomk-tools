@@ -135,6 +135,7 @@ kossoriword_rooms/{roomCode}/
 word-wolf と同じ方式（ゲスト保持の共通規約例外）。
 
 - ホストの接続は `.info/connected` を監視し、つなぐたび（作成・再読み込み・通信が切れたあとの自動再接続）に、切断時の予約（`onDisconnect().update`）を張り直して `hostConnected=true`・`hostDisconnectedAt=null` にもどす（`startHostPresence`）。もどさないと、一時的な通信切れのあともゲストに切断の表示が残り、2分後にルームが消される（2026-10-07 独立レビューの指摘で追加。word-wolf にはない）
+- **遅れて届いた切断（2026-12-22）**: 前の接続の切断が、読み込み直して戻ったあとに遅れて届くことがある。`startHostPresence()` は `hostConnected` も見て、つながっているのに false なら張り直して戻す（3秒に1回まで。直す前は「切断中」のまま残り、2分後にルームが期限切れになった）
 - ルームが消えた通知を受けたときは、予約済みの onDisconnect を取り消し終えてから状態を捨てる（取り消しの前に切断するとゴースト room になる。同レビューの指摘）
 
 - ホスト切断: `hostConnected=false`・`hostDisconnectedAt` を保存。ゲストにオーバーレイを出し、2分（`ORPHAN_TTL_MS`）を過ぎたらゲスト側が期限切れとして削除を試みる
