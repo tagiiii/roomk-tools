@@ -646,6 +646,10 @@
   .pgx.roomy .pgx-it .th{ width:220px; height:124px; } .pgx.roomy .pgx-it .nm{ font-size:34px; } .pgx.roomy .pgx-it .nm small{ font-size:22px; }
   .pgx.roomy{ gap:18px; justify-content:center; }
   .who.many .chip{ font-size:17px; padding:3px 10px; }
+  /* 5段階: 答えの多い段は高く、少ない段は低くして、5段を1画面に収める（同じ高さに決めると、名前が次の段にかくれる） */
+  .scale{ grid-template-rows:minmax(0,1fr); }
+  .rows{ grid-template-rows:repeat(5,auto); }
+  .row{ padding-top:4px; padding-bottom:4px; }
   .actions{ min-height:58px; }
   .p-send{ position:sticky; bottom:0; background:#fff; padding:10px 0 6px; margin-bottom:-6px; z-index:1; }
   @media (max-width: 600px){ #screen-player .roombar{ flex-wrap:nowrap; gap:8px; padding:8px 10px; font-size:13px; } #screen-player .roombar .code{ font-size:17px; } #screen-player .roombar .btn{ padding:6px 10px; font-size:12px; white-space:nowrap; } }
