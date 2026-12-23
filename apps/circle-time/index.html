@@ -129,13 +129,20 @@
   .wxmap .wd{ font-size:12px; fill:var(--color-muted); }
   .wxmap .src{ font-size:14px; fill:var(--color-muted); }
   .wxmap .nodata{ font:700 22px var(--font-base); fill:var(--color-muted); }
-  .ask2{ box-sizing:border-box; height:100%; background:#fff; border-radius:18px; box-shadow:var(--shadow-soft); padding:12px 14px; display:flex; flex-direction:column; gap:8px; font-family:var(--font-base); }
-  .ask2 .q{ font:700 22px 'Zen Maru Gothic',var(--font-base); color:var(--color-primary); }
-  .ask2 .opt{ display:flex; flex-direction:column; gap:4px; border-top:1px dashed var(--color-border); padding-top:6px; }
-  .ask2 .opt .ic{ display:flex; align-items:center; gap:6px; font-size:18px; font-weight:700; color:var(--color-text); }
-  .ask2 .opt .ic .material-symbols-rounded{ font-size:26px; color:var(--color-accent); }
-  .ask2 .opt .who{ display:flex; gap:5px; flex-wrap:wrap; }
-  .ask2 .opt .who .chip{ font-size:14px; padding:2px 9px; border-width:1.5px; }
+  /* 天気の答え: 天気の言葉と名前を同じ行に流す（縦に積むと、3人でも「あめ」の名前が欄からはみ出してかくれる） */
+  .ask2{ box-sizing:border-box; height:100%; background:#fff; border-radius:18px; box-shadow:var(--shadow-soft); padding:8px 10px; display:flex; flex-direction:column; gap:4px; font-family:var(--font-base); }
+  .ask2 .q{ font:700 20px/1.25 'Zen Maru Gothic',var(--font-base); color:var(--color-primary); }
+  .ask2 .opt{ display:flex; flex-wrap:wrap; align-items:center; gap:3px 4px; border-top:1px dashed var(--color-border); padding-top:4px; }
+  .ask2 .opt .ic{ display:flex; align-items:center; gap:3px; margin-right:3px; font-size:18px; font-weight:700; color:var(--color-text); }
+  .ask2 .opt .ic .material-symbols-rounded{ font-size:22px; color:var(--color-accent); }
+  .ask2 .opt .who{ display:contents; }
+  .ask2 .opt .who .chip{ font-size:14px; line-height:1.45; padding:0 7px; border-width:1.5px; }
+  /* 名前が多いとき: 枠線をうすい地の色にかえて、もっと詰める（大人の点線は残す） */
+  .ask2.many{ gap:3px; padding:6px 8px; }
+  .ask2.many .opt{ gap:1px 3px; padding-top:2px; }
+  .ask2.many .opt .who .chip{ line-height:1.35; padding:0 5px; background:#FBF6EC; }
+  .ask2.many .opt .who .chip:not(.adult){ border-color:transparent; }
+  .ask2.many.long .opt .who .chip{ font-size:12px; padding:0 3px; }
   .free-ctrls,.game-box{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; background:#FBF6EC; border-radius:12px; padding:10px; font-size:13px; }
   .free-ctrls .btn,.game-box .btn{ padding:8px 12px; font-size:13px; border-radius:10px; }
   .free-ctrls .btn[aria-pressed="true"]{ border-color:var(--color-accent); background:var(--color-accent-soft); color:var(--color-accent); }
@@ -638,7 +645,6 @@
   .wxmap .nm{ font-size:19px; fill:var(--color-text); }
   .wxmap .ic{ font-size:48px; }
   .wxmap .tp{ font-size:27px; }
-  .ask2 .q{ font-size:24px; } .ask2 .opt .ic{ font-size:21px; }
   #screen-watch .watch-bar{ opacity:0; transition:opacity .3s; pointer-events:none; }
   body.mouse #screen-watch .watch-bar{ opacity:1; }
   .p-send .btn.sent, .p-send .btn.sent:disabled{ opacity:1; background:var(--color-success); border-color:var(--color-success); color:#fff; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
@@ -1835,7 +1841,11 @@ function wxSvg(room, byValue) {
     cards += `<g class="wxcard" data-city="${esc(name)}"><rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="12"/><text class="nm" x="${x + 60}" y="${y + 24}" text-anchor="middle">${esc(name)}</text><text class="ic${cls}" x="${x + 36}" y="${y + 78}" text-anchor="middle">${ic}</text>${tp}</g>`;
   }
   s += lines + cards;
-  s += `<foreignObject x="10" y="8" width="230" height="266"><div xmlns="http://www.w3.org/1999/xhtml" class="ask2"><div class="q">きみのところは？</div>${WX_OPTIONS.map((o, i) => `<div class="opt"><span class="ic"><span class="material-symbols-rounded">${o.i}</span>${o.t}</span><div class="who">${byValue(i).map((p) => chip(p)).join('')}</div></div>`).join('')}</div></foreignObject>`;
+  // 名前が多い（13人から、または合わせて40文字をこえる）ときは、詰めて並べる。70文字をこえたら、文字も少し小さくする
+  const who = WX_OPTIONS.map((o, i) => byValue(i));
+  const letters = who.flat().reduce((n, p) => n + [...p.name].length, 0);
+  const dense = (who.flat().length > 12 || letters > 40 ? ' many' : '') + (letters > 70 ? ' long' : '');
+  s += `<foreignObject x="10" y="8" width="230" height="266"><div xmlns="http://www.w3.org/1999/xhtml" class="ask2${dense}"><div class="q">きみのところは？</div>${WX_OPTIONS.map((o, i) => `<div class="opt"><span class="ic"><span class="material-symbols-rounded">${o.i}</span>${o.t}</span><div class="who">${who[i].map((p) => chip(p)).join('')}</div></div>`).join('')}</div></foreignObject>`;
   if (!wx?.cities) s += '<text class="nodata" x="600" y="250" text-anchor="middle">天気はまだ取れていません</text>';
   s += `<text class="src" x="1160" y="494" text-anchor="end">出典: 気象庁${wx?.at ? `（${new Date(wx.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo' })} に取得）` : ''}</text>`;
   return s + '</svg>';
