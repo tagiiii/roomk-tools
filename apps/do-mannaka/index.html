@@ -1654,7 +1654,7 @@
         case 'waiting':    handleWaiting(room);                                      break;
         case 'selecting':  handleSelecting(room.pendingQuestions);                   break;
         case 'answering':  handleAnswering(roomPlayingPlayers(room), room.currentQuestion, room.round); break;
-        case 'result':     handleResult(roomPlayingPlayers(room), room.currentQuestion); break;
+        case 'result':     handleResult(roomPlayingPlayers(room), room.currentQuestion, resultAnswers(room)); break;
         case 'finished':   handleFinished(roomPlayingPlayers(room), room);           break;
       }
     });
@@ -1790,13 +1790,16 @@
       try {
         const { committed, snapshot } = await roomRef.transaction((room) => {
           if (!room || room.status !== 'answering') return;
-          const deltas = calcScoreDeltas(roomPlayingPlayers(room));
+          const answered = Object.entries(roomPlayingPlayers(room)).filter(([, p]) => p.answer !== null && p.answer !== undefined);
+          const deltas = calcScoreDeltas(Object.fromEntries(answered));
           if (Object.keys(deltas).length === 0) return; // 回答が0件（答えた人が全員抜けた）
           const players = { ...room.players };
           for (const [name, delta] of Object.entries(deltas)) {
             players[name] = { ...players[name], score: (players[name].score || 0) + delta };
           }
-          return { ...room, status: 'result', players };
+          // 採点に使った答えを控える。結果はここから出す（あとでだれかが切れても、表と判定が変わらないように）
+          const roundResult = { round: room.round || 0, answers: Object.fromEntries(answered.map(([name, p]) => [name, p.answer])) };
+          return { ...room, status: 'result', players, roundResult };
         }, undefined, false);
         if (committed) window.RoomkStats?.count('finish');
         return committed || snapshot.val()?.status === 'result';
@@ -1824,15 +1827,25 @@
   }
 
   // ── result ──
-  function handleResult(players, question) {
+  // この回の採点に使った答え（{ 名前: 答え }）。控えのないルーム（古い画面のホストが採点した）は、いまの players から
+  function resultAnswers(room) {
+    const saved = room?.roundResult;
+    if (saved?.answers && saved.round === (room.round || 0)) {
+      return Object.fromEntries(Object.entries(saved.answers).filter(([, answer]) => answer != null)); // 数字だけの名前がならぶと配列になり、空がまざる
+    }
+    return Object.fromEntries(Object.entries(roomPlayingPlayers(room))
+      .filter(([, p]) => p.answer !== null && p.answer !== undefined).map(([name, p]) => [name, p.answer]));
+  }
+
+  // players は得点の一覧だけに使う。回答の表と判定は roundAnswers から出す
+  function handleResult(players, question, roundAnswers) {
     if (state.currentScreen !== 'result') showScreen('result');
 
     document.getElementById('result-question-label').textContent = 'Q: ' + question;
 
     // 回答一覧（昇順）
-    const answers = Object.entries(players || {})
-      .filter(([, p]) => p.answer !== null && p.answer !== undefined)
-      .map(([name, p]) => ({ name, answer: Number(p.answer), score: p.score || 0 }))
+    const answers = Object.entries(roundAnswers)
+      .map(([name, answer]) => ({ name, answer: Number(answer) }))
       .sort((a, b) => a.answer - b.answer);
 
     const n = answers.length;
