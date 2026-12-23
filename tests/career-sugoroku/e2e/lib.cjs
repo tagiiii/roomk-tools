@@ -135,6 +135,7 @@ function assert(cond, msg) {
 }
 
 // 想定どおりのコンソールの警告（オフラインにしたときの通信エラー）を除く
-const realErrors = (logs) => logs.filter((l) => !/ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|WebSocket connection/.test(l));
+// 「unload is not allowed」は、通信が切れたとき、Realtime Database が返す切断用のページ（.lp?dframe=t）に新しい Chrome が出す警告（アプリのコードではない）
+const realErrors = (logs) => logs.filter((l) => !/ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|WebSocket connection|Permissions policy violation: unload is not allowed/.test(l));
 
 module.exports = { launch, newClient, createRoom, join, ui, screen, step, unlockedForOthers, sleep, shot, assert, realErrors, SHOTS, BASE };
