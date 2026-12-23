@@ -99,3 +99,13 @@ tatoe-gp も結果をいまの `players` から計算するので、だれかが
 ### 通っていない場面
 
 blackjack・moji-soroe・esadori・career-sugoroku の最後の結果。切ったのは数秒で、2分に近い切断は進んだ場面では試していない。iPhone・iPad の実機 Safari は未確認。
+
+## 追記: 進んだ場面の不具合3本を直した（2026-12-23）
+
+オーナーの承認により直した。
+
+- do-mannaka・tatoe-gp: 採点と同じ transaction で、使った答え（tatoe-gp は票も）を `roundResult` に控え、結果の表・判定・票数・順位をそこから出す。控えのないルーム（古い画面のホストが採点した）は、今までどおり `players` から出す。得点の計算と、`players` から出す得点の一覧は変えていない（切れている子は、そのあいだ得点の一覧からは消える）
+- tatoe-narabe: つながりの状態が変わったら、チャットの送る欄も描き直す
+- `deep-bugs.cjs`: 3本とも、直す前は失敗し、直したあとは合格
+- `play-host`・`play-guest`・`drop-guest`・`late-guest`: 3本とも合格。`send-guest`: do-mannaka・tatoe-gp が合格
+- `deep.cjs`: 3本とも、結果の表・チャットの欄は変わらなくなった。もとからある E2E は word-wolf の `ranking`（do-mannaka・tatoe-gp を含む）、tatoe-narabe の `e2e1`・`e2e2` が合格

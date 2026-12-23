@@ -35,7 +35,7 @@ node tests/room-presence/presence.cjs tenteko-tewake late-host
 
 ```bash
 node tests/room-presence/deep.cjs tatoe-gp 240      # 秒数の上限。画面を自動で操作して進め、場面ごとに切って戻す
-node tests/room-presence/deep-bugs.cjs do-mannaka   # deep.cjs で見つかった不具合だけ（do-mannaka・tatoe-narabe）
+node tests/room-presence/deep-bugs.cjs do-mannaka   # deep.cjs で見つかった不具合だけ（do-mannaka・tatoe-gp・tatoe-narabe）
 ```
 
 - どちらも共通の土台（`RP_WORK`）を使う。`deep.cjs` は `PROXY_PORT` とその次の番号の2つを使う
@@ -55,4 +55,4 @@ node tests/room-presence/deep-bugs.cjs do-mannaka   # deep.cjs で見つかっ�
 
 2026-12-23: blackjack・esadori の `drop-host` も合格にした（待合室に戻るホストを、moji-soroe と同じく先頭の席に戻す）。
 
-2026-12-23: `deep.cjs` を32本に流した。在室は戻る。`deep-bugs.cjs` は2本とも失敗する（まだ直していない）。くわしくは `docs/reports/room-presence-2026-12-22.md`。
+2026-12-23: `deep.cjs` を32本に流した。在室は戻る。`deep-bugs.cjs` の3本は、直す前は失敗し、直したあとは合格。くわしくは `docs/reports/room-presence-2026-12-22.md`。

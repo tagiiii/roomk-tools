@@ -1,5 +1,5 @@
-// deep.cjs で見つかった2つの不具合だけを、決まった手順で確かめる（どちらも、直す前は失敗する）。README.md を参照
-//   node tests/room-presence/deep-bugs.cjs {do-mannaka | tatoe-narabe}
+// deep.cjs で見つかった3つの不具合だけを、決まった手順で確かめる（どれも、直す前は失敗する）。README.md を参照
+//   node tests/room-presence/deep-bugs.cjs {do-mannaka | tatoe-gp | tatoe-narabe}
 const L = require('./lib.cjs');
 const { check, sleep, roomOf } = L;
 const app = process.argv[2];
@@ -56,6 +56,33 @@ const rows = (c) => c.page.$$eval('#result-list .result-item', (ns) => ns.map((n
     const after = await rows(c['みどり']);
     console.log('  戻ったあと: ' + after.join(' / ') + `（しろうの得点 ${(await roomOf(code)).players['しろう'].score}）`);
     check('戻ったら、結果の表が元どおり', JSON.stringify(after) === JSON.stringify(before), after);
+    // 控えのないルーム（古い画面のホストが採点した）でも、結果が出る
+    await L.rest('DELETE', `${L.ROOMS}/${code}/roundResult`); await sleep(800);
+    check('控えのないルームでも、結果の表が出る', (await rows(c['みどり'])).length === 4);
+    await host.page.evaluate(() => hostNextRound());
+    await until(async () => (await roomOf(code)).status === 'selecting');
+  } else if (app === 'tatoe-gp') {
+    // みどりに2票（あおい・きいろ）、あおいに1票（みどり）。あおいが抜けて計算し直すと、同率になる
+    await until(async () => (await roomOf(code)).status === 'selecting');
+    await sleep(800);
+    const room = await roomOf(code), players = {};
+    const vote = { 'あおい': 'みどり', 'きいろ': 'みどり', 'みどり': 'あおい', 'しろう': 'きいろ' };
+    for (const [name, p] of Object.entries(room.players)) players[name] = { ...p, answer: 'こたえ' + name, vote: vote[name] || null };
+    await L.rest('PATCH', L.ROOMS + '/' + code, { status: 'voting', round: 1, currentTheme: 'たしかめ', answerOrder: Object.keys(players), players });
+    await sleep(800);
+    await host.page.evaluate(() => state.roomRef.child('players/' + state.nickname + '/vote').set('しろう'));
+    check('結果が出た', !!(await until(async () => (await roomOf(code)).status === 'result')));
+    await sleep(800);
+    const seen = (who) => who.page.evaluate(() => [document.getElementById('result-summary').textContent, ...[...document.querySelectorAll('#result-list .tg-result-item')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())]);
+    const before = await seen(c['みどり']);
+    console.log('  はじめ: ' + before.join(' / '));
+    line(false); await until(async () => !(await online())); await sleep(800);
+    const mid = await seen(c['みどり']);
+    check('あおいが切れても、票数・順位・グランプリは変わらない', JSON.stringify(mid) === JSON.stringify(before), mid);
+    line(true); await until(online, 40000); await sleep(1500);
+    check('戻ったあとも同じ', JSON.stringify(await seen(c['みどり'])) === JSON.stringify(before));
+    await L.rest('DELETE', `${L.ROOMS}/${code}/roundResult`); await sleep(800);
+    check('控えのないルームでも、結果が出る', JSON.stringify(await seen(c['みどり'])) === JSON.stringify(before));
   } else {
     await until(async () => (await roomOf(code)).status === 'revealing');
     await L.rest('PATCH', L.ROOMS + '/' + code, { status: 'playing' });
