@@ -1709,7 +1709,7 @@ async function writeBackPresence() {
       const players = cur.players || {};
       // ホストは自分の部屋に必ず戻れる。ゲストは遊ぶ人の上限で判定する
       if (!isHost && !players[nick] && playingEntries(cur).length >= MAX_PLAYERS) { reason = 'full'; return; }
-      const seat = players[nick] ? players[nick].seat : (maxSeat(players) + 1);
+      const seat = players[nick] ? players[nick].seat : (isHost ? 0 : maxSeat(players) + 1); // ホストは先頭の席に戻す
       reason = null;
       const patch = { ...cur, players: { ...players, [nick]: { isHost, seat, uid: myUid() } } };
       if (isHost) { patch.hostConnected = true; patch.hostDisconnectedAt = null; }

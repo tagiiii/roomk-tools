@@ -41,3 +41,5 @@ node tests/room-presence/presence.cjs tenteko-tewake late-host
 同じ日に、ホスト側の13本を直した（ホスト側の手順はすべて合格）。
 続けて参加者側の11本も直した（参加者側の手順はすべて合格）。
 残りの6本も直した（blackjack・esadori の `drop-host` は、待合室でホストの席の順が変わるもとからの動きで、1項目だけ失敗する）。
+
+2026-12-23: blackjack・esadori の `drop-host` も合格にした（待合室に戻るホストを、moji-soroe と同じく先頭の席に戻す）。
