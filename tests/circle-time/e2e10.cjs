@@ -22,11 +22,26 @@ const measure = (c, root) => c.page.evaluate((sel) => {
   return out;
 }, root);
 
-async function fill(code, step, n, value, note) {
+// 天気の欄（SVGの中の foreignObject）からはみ出した名前・見えない名前を数える
+const measureWx = (c, root) => c.page.evaluate((sel) => {
+  const r = document.querySelector(sel), out = { chips: 0, adult: 0, out: [] };
+  r.querySelector('.ask2').scrollIntoView({ block: 'center' });
+  const b = r.querySelector('.ask2').getBoundingClientRect();
+  r.querySelectorAll('.ask2 .chip').forEach((chip) => {
+    const q = chip.getBoundingClientRect(), css = getComputedStyle(chip);
+    out.chips += 1;
+    if (css.borderTopStyle === 'dashed' && css.borderTopColor !== 'rgba(0, 0, 0, 0)') out.adult += 1;
+    const hit = document.elementFromPoint(q.left + q.width / 2, q.bottom - 2);
+    if (q.right > b.right + 1 || q.bottom > b.bottom + 1 || !hit || !chip.contains(hit)) out.out.push(chip.firstChild.textContent);
+  });
+  return out;
+}, root);
+
+async function fill(code, step, n, value, note, { name = (i) => NAMES[i], adult = () => false } = {}) {
   const players = {}, ans = {}, notes = {};
   for (let i = 0; i < n; i++) {
     const id = 'many' + i;
-    players[id] = { name: NAMES[i], proxy: true, isHost: false, adult: false };
+    players[id] = { name: name(i), proxy: true, isHost: false, adult: adult(i) };
     ans[id] = value(i);
     if (note) notes[id] = 'わけ' + i;
   }
@@ -75,6 +90,25 @@ async function look(tag, code, step, n, value, note, screens) {
       check('J1 参加者の「これまでの画面」に20人ぶん出て、横にはみ出さない', (await L.overflow(A)) <= 0 && (await L.text(A, '#player-look')).includes('みう'));
       await A.page.click('#btn-look');
     }
+  }
+  // 天気: 左上の「きみのところは？」の欄から、名前がはみ出さない
+  const wx = room.steps.find((s) => s.type === 'weather');
+  await L.goMain(H, code, wx.id);
+  const LONG = (i) => ['コンスタンティ', 'さくらこちゃん', 'けんたろうさん'][i % 3] + 'ABCDEFGHIJKL'[i]; // 名前は8文字まで
+  for (const [tag, n, value, opt] of [
+    ['ばらける', 3, (i) => i, {}], ['ばらける', 12, (i) => i % 3, {}], ['1つに集まる', 12, () => 2, {}], ['大人もいる', 13, (i) => i % 3, { adult: (i) => i % 4 === 0 }],
+    ['ばらける', 20, (i) => i % 3, {}], ['1つに集まる', 20, () => 0, {}], ['かたよる', 20, (i) => (i % 5 ? 0 : i % 3), {}], ['長い名前', 8, (i) => i % 3, { name: LONG }], ['長い名前', 12, (i) => i % 3, { name: LONG }],
+  ]) {
+    await L.rest('PUT', `circletime_rooms/${code}/answers/${wx.id}`, null);
+    await fill(code, wx, n, value, false, opt);
+    for (const [label, c, root] of screens) {
+      await c.page.waitForFunction(([s, k]) => document.querySelectorAll(s + ' .ask2 .chip').length === k, [root, n], { timeout: 8000 });
+      await sleep(400);
+      const m = await measureWx(c, root);
+      check(`J4 天気 ${tag} ${label}: ${n}人ぶんの名前がかくれない`, m.chips === n && m.out.length === 0, m);
+      if (opt.adult) check(`J4 天気 ${tag} ${label}: 大人の点線が見える`, m.adult === 4, m);
+    }
+    await L.shot(W, `104-weather-${n}-${tag}`, false);
   }
   // ふりかえり（午後）
   const H2 = await L.newClient('host2');
