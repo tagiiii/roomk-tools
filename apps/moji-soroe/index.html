@@ -440,6 +440,7 @@ const state = {
   selectedIndex: null,   // 手札で選んでいるタイルの位置（ローカルのみ）
   confirmDiscard: false, // 「◯を捨てる」を押した後の確認中（ローカルのみ）
   epoch:         0,      // 退出のたびに増える世代。退出後に完了した復帰書き戻しを無効化する
+  leaving:       false,  // 退出の途中（席の自動の戻しを止める）
 };
 
 // ══════════════════════════════════════════════════
@@ -1022,7 +1023,7 @@ async function hostCreateRoomInner() {
       hostDisconnectedAt: null,
       status: 'waiting',
       createdAt: firebase.database.ServerValue.TIMESTAMP,
-      players: { [nickname]: { isHost: true, seat: 0 } },
+      players: { [nickname]: { isHost: true, seat: 0, uid: myUid() } },
       settings: { hostPlays: true }, // 待合室でホストだけが変える（開始後は変えない）
     };
     const { committed } = await ref.transaction((room) => (room ? undefined : initialRoom));
@@ -1102,7 +1103,7 @@ async function guestJoinInner() {
     const players = cur.players || {};
     if (players[nickname]) { reason = 'nick_taken'; return; }
     if (playingEntries(cur, players).length >= MAX_PLAYERS) { reason = 'full'; return; } // 進行だけのホストは数えない
-    const newPlayer = { isHost: false, seat: maxSeat(players) + 1 };
+    const newPlayer = { isHost: false, seat: maxSeat(players) + 1, uid: myUid() };
 
     if (cur.status === 'waiting') {
       reason = null;
@@ -1200,6 +1201,9 @@ async function handleRoomGone() {
 function handleRoom(room) {
   state.lastRoom = room;
 
+  // 同じ名前で別の端末が入っていたら、相手の席には触らずに離れる
+  if (state.role === 'guest' && seatTaken(room, state.nickname)) { bailToTop(SEAT_TAKEN_MSG); return; }
+
   // 期限切れ（ホスト切断＋TTL 超過）の検知
   if (isRoomExpired(room)) {
     const roomRef = state.roomRef;
@@ -1222,6 +1226,8 @@ function handleRoom(room) {
     }
     showHostDisconnectOverlay(room.hostConnected === false, room);
   }
+
+  checkPresence();
 
   switch (room.status) {
     case 'waiting': handleLobby(room); break;
@@ -1646,7 +1652,7 @@ async function hostRematch() {
     // players ノードのある（＝接続中の）人だけで仕切り直す
     const active = Object.entries(room.players || {}).sort((a, b) => ((a[1] && a[1].seat) || 0) - ((b[1] && b[1].seat) || 0));
     const newPlayers = {};
-    active.forEach(([nick], i) => { newPlayers[nick] = { isHost: nick === room.host, seat: i }; });
+    active.forEach(([nick, p], i) => { newPlayers[nick] = { isHost: nick === room.host, seat: i, uid: p?.uid ?? null }; });
     if (!newPlayers[room.host]) { reason = 'no_host'; return; }
     if (playingEntries(room, newPlayers).length < MIN_PLAYERS) { reason = 'count'; return; } // 遊ぶ人だけで数える
     reason = null;
@@ -1750,6 +1756,7 @@ function resetLocalStateAndShowTop(msg) {
   document.getElementById('reconnect-overlay').classList.remove('show');
   if (state.roomRef) state.roomRef.off();
   state.epoch += 1;
+  state.leaving = false;
   Object.assign(state, {
     role: null, nickname: null, roomCode: null, roomRef: null,
     lastRoom: null, lastTurnKey: null, selectedDiscardId: null, selectedIndex: null, confirmDiscard: false,
@@ -1765,6 +1772,7 @@ async function hostGoToTop() {
   clearSession();
   const roomRef = state.roomRef;
   if (roomRef) {
+    state.leaving = true;
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef);
     await roomRef.remove().catch(() => {});
@@ -1821,6 +1829,7 @@ async function guestGoToTop(msg) {
   const roomRef = state.roomRef;
   const nick = state.nickname;
   if (roomRef) {
+    state.leaving = true;
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef); // players/{nick} の remove 予約も取り消す
     if (nick) await removeSelfFromRoom(roomRef, nick).catch(() => {});
@@ -1836,6 +1845,7 @@ async function bailToTop(msg) {
   const roomRef = state.roomRef;
   clearSession();
   if (roomRef) {
+    state.leaving = true;
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
   }
@@ -1857,9 +1867,11 @@ async function writeBackPresence() {
 
   let reason = null;
   const { committed } = await roomRef.transaction((room) => {
+    if (state.leaving || state.roomRef !== roomRef) { reason = 'norole'; return; } // 退出の途中
     const cur = room;
     if (!cur || !cur.status) { reason = 'gone'; return; }
     if (isRoomExpired(cur)) { reason = 'expired'; return; }
+    if (!isHost && seatTaken(cur, nick)) { reason = 'taken'; return; }
     if (isHost && cur.host !== nick) { reason = 'gone'; return; } // ホストを名乗る復帰は host 本人のみ
 
     if (cur.status === 'waiting') {
@@ -1868,7 +1880,7 @@ async function writeBackPresence() {
       if (!players[nick] && !isHost && playingEntries(cur, players).length >= MAX_PLAYERS) { reason = 'full'; return; }
       const seat = players[nick] ? players[nick].seat : (isHost ? 0 : maxSeat(players) + 1);
       reason = null;
-      const patch = { ...cur, players: { ...players, [nick]: { isHost, seat } } };
+      const patch = { ...cur, players: { ...players, [nick]: { isHost, seat, uid: myUid() } } };
       if (isHost) { patch.hostConnected = true; patch.hostDisconnectedAt = null; }
       return patch;
     }
@@ -1881,7 +1893,7 @@ async function writeBackPresence() {
         const players = cur.players || {};
         const seat = players[nick] ? players[nick].seat : 0;
         reason = null;
-        return { ...cur, players: { ...players, [nick]: { isHost: true, seat } }, hostConnected: true, hostDisconnectedAt: null };
+        return { ...cur, players: { ...players, [nick]: { isHost: true, seat, uid: myUid() } }, hostConnected: true, hostDisconnectedAt: null };
       }
       // 最終まとめ画面なら、メンバーでなくても players に戻って「もう一度」を待てる
       if (cur.status !== 'result') { reason = 'not_member'; return; }
@@ -1889,10 +1901,10 @@ async function writeBackPresence() {
       if (!players[nick] && playingEntries(cur, players).length >= MAX_PLAYERS) { reason = 'full'; return; }
       const seat = players[nick] ? players[nick].seat : (maxSeat(players) + 1);
       reason = null;
-      return { ...cur, players: { ...players, [nick]: { isHost: false, seat } } };
+      return { ...cur, players: { ...players, [nick]: { isHost: false, seat, uid: myUid() } } };
     }
     reason = null;
-    const patch = { ...cur, players: { ...(cur.players || {}), [nick]: { isHost, seat: members[nick].seat } } };
+    const patch = { ...cur, players: { ...(cur.players || {}), [nick]: { isHost, seat: members[nick].seat, uid: myUid() } } };
     if (isHost) { patch.hostConnected = true; patch.hostDisconnectedAt = null; }
     return patch;
   }).finally(() => { if (warm) warm.release(); });
@@ -1903,14 +1915,44 @@ async function writeBackPresence() {
 // ══════════════════════════════════════════════════
 // .info/connected 追従（自動再接続で presence が消えたままになるのを防ぐ）
 // ══════════════════════════════════════════════════
+// つながっているのに自分の席が消えている・ホストが「切断中」のままのときも戻す（前の接続の切断が、読み込み直して
+// 戻ったあとに遅れて届くことがある）。checkPresence はルームが変わるたびと1秒ごとに見て、試すのは3秒に1回まで
+const PRESENCE_RETRY_MS = 3000;
+const presenceWatch = { connected: false, busy: false, at: 0 };
 function startConnectionWatch() {
   db.ref('.info/connected').on('value', (snap) => {
-    if (snap.val() === true) handleReconnected();
+    presenceWatch.connected = snap.val() === true;
+    if (presenceWatch.connected) handleReconnected();
   });
+  setInterval(checkPresence, 1000);
+}
+function checkPresence() {
+  const room = state.lastRoom;
+  if (!presenceWatch.connected || presenceWatch.busy || state.leaving || !state.roomRef || !room) return;
+  if (state.role !== 'host' && state.role !== 'guest') return;
+  const lost = !room.players?.[state.nickname] || (state.role === 'host' && room.hostConnected === false);
+  if (lost && Date.now() - presenceWatch.at >= PRESENCE_RETRY_MS) handleReconnected();
+}
+
+// 席には匿名認証の uid を持たせる。通信が切れているあいだに同じ名前で別の端末が入っていたら、こちらが外れる
+//（uid のない席は古い画面の人なので、別の端末とみなさない）
+const SEAT_TAKEN_MSG = '同じ名前の人が参加したので、ルームから外れました';
+const myUid = () => firebase.auth().currentUser?.uid ?? null;
+function seatTaken(room, nick) {
+  const seat = room?.players?.[nick];
+  return !!seat?.uid && seat.uid !== myUid();
 }
 
 async function handleReconnected() {
-  if (!state.roomRef || (state.role !== 'host' && state.role !== 'guest')) return;
+  if (state.leaving || !state.roomRef || (state.role !== 'host' && state.role !== 'guest')) return;
+  presenceWatch.busy = true;
+  presenceWatch.at = Date.now();
+  try { await restorePresence(); }
+  catch (error) { console.warn('[moji-soroe] presence restore failed', error); } // checkPresence がやり直す
+  finally { presenceWatch.busy = false; }
+}
+
+async function restorePresence() {
   const epoch = state.epoch;
   const roomRef = state.roomRef;
   const nick = state.nickname;
@@ -1923,11 +1965,13 @@ async function handleReconnected() {
   if (!committed) {
     if (reason === 'norole') return;
     let msg = 'ルームが閉じられたよ';
-    if (reason === 'not_member') msg = 'メンバーからはずれたよ。また遊ぶときは入りなおしてね';
+    if (reason === 'taken') msg = SEAT_TAKEN_MSG;
+    else if (reason === 'not_member') msg = 'メンバーからはずれたよ。また遊ぶときは入りなおしてね';
     else if (reason === 'full') msg = '部屋がいっぱいで戻れなかったよ';
     await bailToTop(msg);
     return;
   }
+  if (state.leaving) return;
   await armOnDisconnect(); // commit 成功後に予約を張り直す
 }
 
@@ -1962,6 +2006,7 @@ async function tryReconnect() {
       Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null });
       clearSession();
       if (reason === 'not_member') showMsg('メンバーからはずれたよ', false);
+      else if (reason === 'taken') showMsg(SEAT_TAKEN_MSG, false);
       return false;
     }
     saveSession(room.match ? room.match.matchId : null);

@@ -223,6 +223,7 @@ blackjack と同一（presence「ノードの有無方式」）:
   切断表示は「members に居て players に居ない人」。
 - `.info/connected` を購読し、復帰のたびに `writeBackPresence` transaction で presence を再作成 →
   成功後に onDisconnect 予約を張り直す。epoch ガードで「書き戻し中に退出」を無効化。
+- **遅れて届いた切断・同じ名前（2026-12-22）**: 前の接続の切断が、読み込み直して戻ったあとに遅れて届くことがある（直す前は、席が消えたまま・ホストは「切断中」のままで、2分後にルームが期限切れになった）。`checkPresence()` がルームの変化と1秒ごとに見て、つながっているのに席がない・`hostConnected` が false なら書き戻し直す（3秒に1回まで。退出の途中 `state.leaving` は止める）。`players/{nick}` には `uid`（匿名認証）を持たせ、通信が切れているあいだに同じ名前で別の端末が入っていたら、前の端末は「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別の端末とみなさない
 - 参加・ゲストの退出（`removeSelfFromRoom`）・復帰の書き戻し（`writeBackPresence`）の transaction は、
   先に `warmRoomCache` で値を購読してから実行し、終わるまで購読を続ける（各 return と `.finally` で外す）。
   transaction の中の null は「ルームがない」として扱う（2026-11-07 に `const cur = room || preRoom` をやめた。

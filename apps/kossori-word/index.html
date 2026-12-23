@@ -710,20 +710,30 @@ function startGuestPresence() {
 // ── ホストの接続（つなぐたびに、切断時の予約を張り直して「ホストがいる」状態にもどす）──
 // 通信が一時的に切れると、予約どおり hostConnected=false が書かれる。SDK が自動でつなぎ直したあとに
 // もどさないと、ゲストに切断の表示が残り、2分後にルームが期限切れとして消されてしまう
+const HOST_PRESENCE_RETRY_MS = 3000;
 let hostPresence = null;
 function stopHostPresence() {
   const presence = hostPresence;
   hostPresence = null;
-  if (presence) presence.connectionRef.off('value', presence.listener);
+  if (!presence) return;
+  presence.connectionRef.off('value', presence.listener);
+  presence.flagRef.off('value', presence.flagListener);
+  clearInterval(presence.timer);
 }
 function startHostPresence() {
   stopHostPresence();
   if (state.role !== 'host' || !state.roomRef) return;
   const ref = state.roomRef, me = state.nickname;
-  const presence = { connectionRef: db.ref('.info/connected') };
+  const presence = {
+    connectionRef: db.ref('.info/connected'), flagRef: ref.child('hostConnected'),
+    connected: false, flag: true, busy: false, needs: false, at: 0,
+  };
   const current = () => hostPresence === presence && state.roomRef === ref && state.role === 'host' && !state.expectedRoomRemoval;
-  presence.listener = async snap => {
-    if (snap.val() !== true || !current()) return;
+  const restore = async () => {
+    if (presence.busy || !presence.connected || !current()) return;
+    presence.busy = true;
+    presence.needs = false;
+    presence.at = Date.now();
     try {
       await ref.onDisconnect().update({
         hostConnected: false,
@@ -737,11 +747,26 @@ function startHostPresence() {
         return { ...room, hostConnected: true, hostDisconnectedAt: null };
       });
     } catch (error) {
+      presence.needs = true; // 下の timer がやり直す
       console.warn('[kossori-word] host presence failed', error);
+    } finally {
+      presence.busy = false;
     }
   };
+  presence.listener = snap => {
+    presence.connected = snap.val() === true;
+    presence.needs = presence.connected;
+    restore();
+  };
+  // つながっているのに「切断中」と書かれたときも戻す（前の接続の切断が、読み込み直して戻ったあとに遅れて届くことがある）
+  presence.flagListener = snap => { presence.flag = snap.val(); };
+  presence.timer = setInterval(() => {
+    if (!current()) return;
+    if ((presence.needs || presence.flag === false) && Date.now() - presence.at >= HOST_PRESENCE_RETRY_MS) restore();
+  }, 1000);
   hostPresence = presence;
   presence.connectionRef.on('value', presence.listener);
+  presence.flagRef.on('value', presence.flagListener);
 }
 
 // ── だれが遊ぶ人か（ホストの参加は待合室でえらぶ）──

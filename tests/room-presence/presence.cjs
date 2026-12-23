@@ -29,7 +29,10 @@ async function roomWhen(code, fn, timeout = 8000) {
 // 在室の持ち方はアプリごとにちがう: 名前があれば在室／connected の印／connections（つないでいる画面の一覧）が空でなければ在室
 function guestOf(room) {
   if (EIGO) return room?.guest || null;
-  if (room?.meta) return Object.keys(room.presence || {}).length > 1 ? {} : null; // career-sugoroku は端末ごとの印
+  if (room?.meta) { // career-sugoroku は端末ごとの印
+    const dev = Object.values(room.seats || {}).find((s) => s.name === NAME)?.dev;
+    return dev && room.presence?.[dev] ? {} : null;
+  }
   const p = room?.players?.[NAME];
   if (!p || p.connected === false || (p.presenceVersion && !p.connections)) return null;
   return p;
@@ -166,18 +169,21 @@ async function dropped(who, expire = false, end = null) {
   check('そのあと本当に閉じたら、切断になる', !here(await roomWhen(code, (r) => !here(r))));
 }
 
+// ホストのほかに入る人数。人狼は、はじめの役の数（4人分）に合わせる。moji-soroe は5人まで
+const START = { 'kossori-word': /お題をくばる/ };
+const PLAYERS = { jinro: 3, 'moji-soroe': 4 };
 // ゲームの途中でホストの通信が一度切れて戻る。お題・役・得点などのルームの中身が変わらないこと
 async function playing() {
   const host = await L.newClient('host');
   const line = await relay(host);
   const code = await create(host);
-  // 人狼は、はじめの役の数（4人分）に人数を合わせる
-  for (const name of [NAME, 'みどり', 'きいろ', 'しろう', 'ももこ'].slice(0, app === 'jinro' ? 3 : 5)) {
+  for (const name of [NAME, 'みどり', 'きいろ', 'しろう', 'ももこ'].slice(0, PLAYERS[app] || 5)) {
     const c = await L.newClient(name);
     await L.joinRoom(c, name, code);
   }
   if (app === 'ikutsu-ieru') await host.page.fill('#w-theme-input', '丸いもの');
-  await L.clickText(host, /(はじめる|始める|スタート|開始)(する)?(（.*）)?$/);
+  if (app === 'kossori-word') await L.clickText(host, /おまかせでえらぶ$/);
+  await L.clickText(host, START[app] || /(はじめる|始める|スタート|開始)(する)?(（.*）)?$/);
   const started = await roomWhen(code, (r) => r.status !== 'waiting');
   check('ゲームがはじまった', !!started && started.status !== 'waiting', started?.status);
   await sleep(1500);
@@ -199,12 +205,13 @@ async function startGame() {
   const host = await L.newClient('host');
   const code = await create(host);
   let guest, line;
-  for (const name of [NAME, 'みどり', 'きいろ', 'しろう', 'ももこ'].slice(0, app === 'jinro' ? 3 : 5)) {
+  for (const name of [NAME, 'みどり', 'きいろ', 'しろう', 'ももこ'].slice(0, PLAYERS[app] || 5)) {
     const c = await L.newClient(name);
     if (name === NAME) { guest = c; line = await relay(c); }
     await L.joinRoom(c, name, code);
   }
-  await L.clickText(host, /(はじめる|始める|スタート|開始)(する)?(（.*）)?$/);
+  if (app === 'kossori-word') await L.clickText(host, /おまかせでえらぶ$/);
+  await L.clickText(host, START[app] || /(はじめる|始める|スタート|開始)(する)?(（.*）)?$/);
   const started = await roomWhen(code, (r) => r.status !== 'waiting');
   check('ゲームがはじまった', !!started && started.status !== 'waiting', started?.status);
   await sleep(1500);
@@ -232,7 +239,7 @@ async function playingGuest() {
   const shape = (x) => {
     const y = JSON.parse(JSON.stringify(x));
     delete y.hostDisconnectedAt;
-    Object.values(y.players || {}).forEach((p) => { delete p.disconnectedAt; });
+    Object.values(y.players || {}).forEach((p) => { delete p.disconnectedAt; delete p.connections; }); // 接続の番号はつなぐたびに変わる
     // 名前の並びは、足し直すと変わりうる
     const sort = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v);
     return JSON.stringify(sort(y));
