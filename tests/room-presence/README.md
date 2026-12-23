@@ -31,6 +31,17 @@ node tests/room-presence/presence.cjs tenteko-tewake late-host
 - 切断は、ブラウザーとエミュレーターの間に中継をはさみ、前の接続の通信だけを捨てて作る（`setOffline` では、サーバーがすぐ切断に気づくので作れない）
 - 並べて流すときは `E2E_PORT` と `PROXY_PORT` を1本ずつ変える
 
+### 進んだ場面で切る
+
+```bash
+node tests/room-presence/deep.cjs tatoe-gp 240      # 秒数の上限。画面を自動で操作して進め、場面ごとに切って戻す
+node tests/room-presence/deep-bugs.cjs do-mannaka   # deep.cjs で見つかった不具合だけ（do-mannaka・tatoe-gp・tatoe-narabe）
+```
+
+- どちらも共通の土台（`RP_WORK`）を使う。`deep.cjs` は `PROXY_PORT` とその次の番号の2つを使う
+- `○` 変化なし・`△` 戻ったが、変わった所がある（不具合とは限らないので、人が読んで分ける）・`×` 戻らない。操作はでたらめに選ぶので、`SEED` を変えると進み方が変わる
+- `SKIP`（確かめた場面をカンマで並べる）・`BACK_MS`（戻るまで待つ時間）・`VERBOSE=1`（押したものを出す）
+
 ## 結果
 
 2026-12-21: eigo-iro-narabe・tenteko-tewake・tsunagete-story・yonkoma-mawashi は、直す前は失敗し、直したあとは合格（`same-name` は eigo-iro-narabe をのぞく3本）。
@@ -43,3 +54,5 @@ node tests/room-presence/presence.cjs tenteko-tewake late-host
 残りの6本も直した（blackjack・esadori の `drop-host` は、待合室でホストの席の順が変わるもとからの動きで、1項目だけ失敗する）。
 
 2026-12-23: blackjack・esadori の `drop-host` も合格にした（待合室に戻るホストを、moji-soroe と同じく先頭の席に戻す）。
+
+2026-12-23: `deep.cjs` を32本に流した。在室は戻る。`deep-bugs.cjs` の3本は、直す前は失敗し、直したあとは合格。くわしくは `docs/reports/room-presence-2026-12-22.md`。
