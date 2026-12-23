@@ -109,6 +109,7 @@ waiting → revealing → playing → result
 - waiting／revealing／playing／resultの全期間でguest本体の `number / ready / declaredAt` を保持する。`presenceVersion: 1` と `connections/{id}: true` を追加し、切断予約は接続IDの `onDisconnect().remove()` のみ。接続ごとに新IDの予約を受け付けてから、room transactionで存在・役割・状態・期限を検査して登録する。
 - 復帰はsessionStorageが残る同一タブ等に限定する。保存roleはhost／guestのみ、room.hostとplayer.isHostをstate変更前に照合する。欠損guestを数字なしで再追加しない。sessionStorageは本人確認や別端末復帰の保証ではない。
 - 一時切断中は接続待ちを表示し、数字確認と宣言を止める。準備・宣言はroom transactionで存在・フェーズ・最新guest役割・TTLを再検査する。宣言時刻は操作開始時に一度だけ採時し、transaction再試行で順序が変わらないようにする。既存の宣言時刻は上書きしない。
+- つながりの状態が変わったら、たとえのチャットの送る欄も描き直す（`showGuestConnection()`。2026-12-23。直す前は、つながり直しても、ルームが次に変わるまで欄が消えたままだった）。
 - roomの `roundId` を開始／再戦ごとに一度だけ生成する。数字は次のラウンドでも同じ値になり得るため、数字一致やフェーズ一致だけでは古い操作を識別できない。操作はroom参照・roundId・接続世代を保持して、遅延した確認／宣言が新ラウンドへ書き込まれないようにする。roundIdなしの旧データはnull同士で互換とし、新版の開始／再戦では必ず新IDを保存する。旧版だけで進むラウンドの識別は保証しない。
 - 開始とresultからの直接再戦は全在籍guestの接続を待つ。playerを作り直すときもpresenceを保持し、numberを再配布、ready／declaredAtを初期化する。人数2〜100の条件は維持する。
 - 既存の未確認者を残した強制発言開始、未宣言者がいる状態での答え合わせ、タイマー終了後の宣言を維持する。切断者を自動除外せず、秘密の数字表示・宣言順・採点方法は変更しない。

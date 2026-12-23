@@ -1182,6 +1182,8 @@
       showOverlay('guest-off-overlay', state.role === 'guest' && !guestCanAct());
       updateDeclareButton();
       updateConfirmNumberButton();
+      // 送る欄は「つながっている」ときだけ出すので、つながり直したら描き直す（ルームが次に変わるまで消えたままにしない）
+      if (state.role === 'guest' && state.currentStatus === 'playing' && state.currentRoom) renderPlayingChat(state.currentRoom, roundChat(state.currentRoom));
     }
     function stopGuestPresence() {
       const presence = guestPresence;
