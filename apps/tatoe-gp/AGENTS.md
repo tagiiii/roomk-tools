@@ -49,6 +49,7 @@
 - 単独最多得票の回答だけ `+10pt` ボーナス
 - 同率最多の場合はボーナスなし
 - 同じ票数・同じ合計得点は同順位。合計得点の首位が複数なら全員を優勝欄に表示する。
+- 結果の画面の回答・票数・順位・グランプリは `roundResult`（round が同じとき）から出す。いまの `players` から計算し直さない（2026-12-23。直す前は、結果の画面でだれかが切れているあいだ、票数や順位の表示が変わった。得点は変わっていなかった）。得点の一覧は従来どおり `players` から出す
 
 ## データ構造
 
@@ -63,6 +64,7 @@ tatoegp_rooms/{roomCode}/
   usedThemes: number[]
   pendingThemes: [{ t, i }, ...] | null
   answerOrder: string[]
+  roundResult: { round, players: { [nickname]: { answer, vote } } }  # その回の採点に使った回答と票。採点と同じ transaction で書く
   settings/
     hostPlays: boolean     # ホストも回答・投票・得点の対象か。キーなしは true 扱い
   players/{nickname}/

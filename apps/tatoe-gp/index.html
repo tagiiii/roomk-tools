@@ -1720,7 +1720,8 @@
     const { committed } = await state.roomRef.transaction((room) => {
       if (!room || room.status !== STATUS.VOTING) return;
       const currentPlayers = room.players || players || {};
-      const { deltas } = calcRoundOutcome(playingPlayers({ ...room, players: currentPlayers }));
+      const playing = playingPlayers({ ...room, players: currentPlayers });
+      const { deltas } = calcRoundOutcome(playing);
       const nextPlayers = {};
       Object.entries(currentPlayers).forEach(([name, player]) => {
         nextPlayers[name] = {
@@ -1732,6 +1733,11 @@
         ...room,
         status: STATUS.RESULT,
         players: nextPlayers,
+        // 採点に使った回答と票を控える。結果はここから出す（あとでだれかが切れても、票数・順位が変わらないように）
+        roundResult: {
+          round: room.round || 0,
+          players: Object.fromEntries(Object.entries(playing).map(([name, player]) => [name, { answer: player.answer ?? null, vote: player.vote ?? null }])),
+        },
       };
     });
     // 利用回数: ラウンドの結果まで進んだ（全員の投票・締め切りのどちらでも）
@@ -2008,7 +2014,7 @@
           handleVoting(playing, room.currentTheme, room.answerOrder);
           break;
         case STATUS.RESULT:
-          handleResult(playing, room.currentTheme, room.answerOrder);
+          handleResult(playing, room.currentTheme, room.answerOrder, resultPlayers(room, playing));
           break;
         case STATUS.FINISHED:
           handleFinished(playing);
@@ -2206,11 +2212,19 @@
     }
   }
 
-  function handleResult(players, theme, answerOrder) {
+  // この回の採点に使った回答と票。控えのないルーム（古い画面のホストが採点した）は、いまの players を使う
+  function resultPlayers(room, playing) {
+    const saved = room?.roundResult;
+    if (!saved?.players || saved.round !== (room.round || 0)) return playing;
+    return Object.fromEntries(Object.entries(saved.players).filter(([, player]) => player)); // 数字だけの名前がならぶと配列になり、空がまざる
+  }
+
+  // players は得点の一覧だけに使う。回答・票・順位は judged から出す
+  function handleResult(players, theme, answerOrder, judged) {
     if (state.currentScreen !== 'result') showScreen('result');
 
     document.getElementById('result-theme-label').textContent = `お題: ${formatTheme(theme)}`;
-    const { voteCounts, deltas, maxVotes, topNames, grandPrix } = calcRoundOutcome(players);
+    const { voteCounts, deltas, maxVotes, topNames, grandPrix } = calcRoundOutcome(judged);
 
     const summary = document.getElementById('result-summary');
     if (grandPrix) {
@@ -2221,8 +2235,8 @@
       summary.textContent = '今回は全員0票でした。次のラウンドでリベンジ！';
     }
 
-    const orderIndex = new Map(getOrderedAnswerNames(players, answerOrder).map((name, index) => [name, index]));
-    const results = getAnsweredEntries(players)
+    const orderIndex = new Map(getOrderedAnswerNames(judged, answerOrder).map((name, index) => [name, index]));
+    const results = getAnsweredEntries(judged)
       .map(({ name, answer }) => ({
         name,
         answer,
