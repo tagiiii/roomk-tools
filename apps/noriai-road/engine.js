@@ -1311,8 +1311,20 @@
       if (it.holder) {
         const q = findPlayer(players, it.holder);
         if (!q) { it.holder = 0; return; }
+        // 持っている人がいなくなった（通信が切れた・退出した）: その場に落とす。残った人がみんな先の区間にいるときは、
+        // うしろへ戻れないので、いちばん後ろの人がいる区間のはじめに置く
+        if (q.absent) {
+          delete holding[it.holder];
+          it.holder = 0;
+          it.vx = 0; it.vy = 0; it.armed = false;
+          const xs = live.filter((o) => !o.absent).map((o) => o.x);
+          const back = xs.length ? respawnX(world, Math.min(...xs)) : it.x;
+          if (it.x < back) { it.x = back; it.y = surfaceY(world, back) - ITEM - 0.5; }
+          return;
+        }
         // ランプを持ったままとびらに入ったら、とびらの左に置いていく（ほかの人が暗いままにならないように）
-        if (it.kind === 'lamp' && q.entered && world.door) {
+        // （away: ホストが読み込み直した直後など、位置がまだ届いていないだけの人は、とびらに入ったのではない）
+        if (it.kind === 'lamp' && q.entered && !q.away && world.door) {
           delete holding[it.holder];
           it.holder = 0;
           it.x = world.door.x - 1.2; it.y = surfaceY(world, it.x) - ITEM; it.vx = 0; it.vy = 0;
