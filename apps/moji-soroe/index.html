@@ -109,6 +109,7 @@
     .ms-my__prompt { font-weight: 700; color: var(--color-primary); background: var(--color-accent-soft); border-radius: var(--radius-card); padding: 12px; margin-bottom: 14px; line-height: 1.6; }
     .ms-my__prompt--turn { background: #FFF4E5; color: #92400E; }
     .ms-my__wait { color: var(--color-muted); font-weight: 600; margin-top: 12px; line-height: 1.6; }
+    .ms-gone-note { margin: 12px 0 0; font-size: 14px; line-height: 1.6; text-align: left; }
     .ms-my__tip { font-size: 12px; color: var(--color-muted); margin-top: 10px; line-height: 1.6; }
     .ms-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
     .ms-confirm { margin-top: 14px; padding: 12px; border-radius: var(--radius-card); background: #FFF4E5; border: 2px solid #F0B36B; }
@@ -437,6 +438,7 @@ const state = {
   lastRoom:      null,
   lastTurnKey:   null,   // 手番が変わったら選択状態を捨てる
   settledAt:     0,      // ラウンドの結果を出した時刻（直後の二重押しを受け付けない。tooSoonAfterSettled）
+  goneMenuKey:   null,   // 通信が切れた人を待っているとき「そのほかの操作」を開いたラウンド（1ラウンド1回）
   selectedDiscardId: null,
   selectedIndex: null,   // 手札で選んでいるタイルの位置（ローカルのみ）
   confirmDiscard: false, // 「◯を捨てる」を押した後の確認中（ローカルのみ）
@@ -578,6 +580,14 @@ function nextMember(match, nick) {
   const i = nicks.indexOf(nick);
   if (i < 0) return nicks[0];
   return nicks[(i + 1) % nicks.length];
+}
+
+// いまの番の人の通信が切れていれば、その名前を返す（いなければ null）。
+// ラウンドは番の人を待つので、この人が戻るか、ホストが「途中で終わる」を押すまで進まない（check はホストが進められる）
+function goneWaiting(room) {
+  const m = room && room.match;
+  if (!m || room.status !== 'playing' || m.phase !== PHASE.TURN || !m.turn) return null;
+  return (room.players || {})[m.turn] ? null : m.turn;
 }
 
 function starterForRound(match, round) {
@@ -739,6 +749,12 @@ function handleGame(room) {
   const hostMenu = document.getElementById('host-menu');
   hostMenu.style.display = showAbort ? 'block' : 'none';
   if (!showAbort) hostMenu.open = false;
+  // 番の人の通信が切れているときは、そのラウンドで1回だけ開いておく（ホストが閉じたらそのまま）
+  const goneKey = m ? state.roomCode + '|' + m.matchId + '|' + m.round : null;
+  if (showAbort && goneWaiting(room) && state.goneMenuKey !== goneKey) {
+    state.goneMenuKey = goneKey;
+    hostMenu.open = true;
+  }
   document.getElementById('btn-guest-leave-game').style.display = state.role === 'guest' ? 'block' : 'none';
 }
 
@@ -900,6 +916,12 @@ function renderMyArea(room) {
     } else {
       html += '<p class="ms-my__wait">ホストが「次のラウンド」を押すのを待ってるよ</p>';
     }
+  }
+  // 番の人の通信が切れているときは、ホストに「途中で終わる」の場所を伝える
+  const gone = state.role === 'host' ? goneWaiting(room) : null;
+  if (gone) {
+    html += '<p class="alert alert-warning ms-gone-note">' + esc(gone) + 'さんを待ってるよ（通信が切れています）。'
+      + '戻ってこないときは、下の「そのほかの操作」の「途中で終わる」で終われるよ</p>';
   }
   el.innerHTML = html;
 }
@@ -1116,7 +1138,11 @@ async function guestJoinInner() {
     // ゲーム中はラウンドの合間（settled）だけ途中参加できる
     if (cur.status === 'playing') {
       const m = cur.match;
-      if (!m || m.phase !== PHASE.SETTLED) { reason = 'in_round'; return; }
+      if (!m || m.phase !== PHASE.SETTLED) {
+        // 通信が切れた人の番のラウンドは、待っても終わらない（ホストが終えるまで）
+        reason = goneWaiting(cur) ? 'in_round_gone' : 'in_round';
+        return;
+      }
       if (m.members && m.members[nickname]) { reason = 'nick_taken'; return; }
       reason = null;
       return {
@@ -1144,6 +1170,7 @@ async function guestJoinInner() {
       broken: 'そのルームはもうないみたい',
       host_gone: 'ホストがいないみたいだよ',
       in_round: 'いまのラウンドが終わったら入れるよ。少し待ってもう一度押してね',
+      in_round_gone: 'いまは入れないよ。ホストに伝えてね',
       not_waiting: 'いまは入れないよ',
       nick_taken: 'その名前は使われているよ',
       full: 'このルームはいっぱいだよ（5人まで）',
@@ -1769,7 +1796,7 @@ function resetLocalStateAndShowTop(msg) {
   state.leaving = false;
   Object.assign(state, {
     role: null, nickname: null, roomCode: null, roomRef: null,
-    lastRoom: null, lastTurnKey: null, selectedDiscardId: null, selectedIndex: null, confirmDiscard: false,
+    lastRoom: null, lastTurnKey: null, goneMenuKey: null, selectedDiscardId: null, selectedIndex: null, confirmDiscard: false,
   });
   ['top-host-nickname', 'top-guest-nickname', 'top-guest-code'].forEach((id) => {
     const e = document.getElementById(id); if (e) e.value = '';
