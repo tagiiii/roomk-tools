@@ -591,9 +591,14 @@ button.kag-tile:focus-visible .kag-tile__face {
   overflow-wrap: anywhere;
 }
 
-/* 画面の幅が狭いと、右下の「？」ボタン（48px）が固定した操作の上に重なるので、右をあける */
-@media (max-width: 960px) {
-  .kag-actions { padding-right: 60px; }
+/* 画面の幅が狭いと、右下の丸ボタン2つ（「？」とフィードバック）が固定した操作の上に重なるので、下をあける */
+@media (max-width: 1040px) {
+  .kag-actions { padding-bottom: 72px; }
+}
+
+/* 高さも低い画面（横向きのスマホなど）では、下をあけるとカギの列が見えなくなるので、右をあける */
+@media (max-width: 1040px) and (max-height: 600px) {
+  .kag-actions { padding-right: 116px; padding-bottom: 12px; }
 }
 
 #hostGameTools .btn { margin-top: 10px; }
