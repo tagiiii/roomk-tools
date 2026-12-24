@@ -1454,4 +1454,19 @@ test('一度クリアしたら、切れていた人が戻っても、とびら�
   run(w, 2, (f) => [{ act: f === 0 }]);
   assert(w.players[0].entered && w.clear, '下を押しても');
 });
+test('運べるブロックを持ったままカギにふれても、ひろわない。ジャンプもできないまま（2026-12-24）', () => {
+  const w = E.createWorld(STAGE['おまかせの道'], 2, { seed: 367, len: 1 });
+  const b = w.boxes.find((x) => x.carry);
+  const key = w.items.find((x) => x.kind === 'key');
+  run(w, 30);
+  b.holder = 1;
+  place(w.players[0], key.x, GROUND);
+  for (let k = 0; k < 20; k++) E.stepObjects(w, DT, w.players);
+  assert.strictEqual(key.holder, 0);
+  assert.strictEqual(E.holdingOf(w, 1), 'block');
+  // 置いたら、ひろえる
+  b.holder = 0; b.x = key.x - 3; b.y = 9;
+  E.stepObjects(w, DT, w.players); E.stepObjects(w, DT, w.players);
+  assert.strictEqual(key.holder, 1);
+});
 console.log(`\n${passed} ok`);

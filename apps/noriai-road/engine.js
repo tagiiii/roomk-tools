@@ -1306,6 +1306,8 @@
     // カギ・ボール・ばね
     const holding = {};
     world.items.forEach((it, i) => { if (!it.gone && it.holder) holding[it.holder] = i; });
+    // 運べるブロックを持っている人も、カギなどはひろわない（両方は持てない）
+    world.boxes.forEach((b) => { if (b.holder && holding[b.holder] == null) holding[b.holder] = -1; });
     world.items.forEach((it) => {
       if (it.gone || it.hooped || it.hidden) return;
       for (const k of Object.keys(it.cool)) { it.cool[k] -= dt; if (it.cool[k] <= 0) delete it.cool[k]; }
