@@ -1178,6 +1178,9 @@ async function handlePlayerUpdate(targetPlayerId, updates) {
 
   try {
     await updatePlayerRole(state.roomId, targetPlayerId, updates, state.playerId);
+    // 選ばれているボタンを押したときなど、値が変わらないとスナップショットが来ないので、ここで戻す
+    state.loading = false;
+    render();
   } catch (error) {
     state.error = error.message || "変更に失敗しました";
     state.loading = false;

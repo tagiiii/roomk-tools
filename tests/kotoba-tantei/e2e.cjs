@@ -111,6 +111,24 @@ const see = (page, text) => page.waitForFunction((t) => document.querySelector('
     await none.goto(`${BASE}?watch=ZZZZZZ`);
     check('みんなにみせる画面: ないルームは「見つかりません」', await see(none, 'ルームが見つかりません'));
 
+    // チーム・役割をそろえる（赤: ホスト・ゲスト（ヒント役）、青: あとから（ヒント役）・さいご）
+    const last = await client(browser, 'guest3');
+    await last.goto(`${BASE}?room=${code}`);
+    await last.fill('#join-form [name=nickname]', 'さいご');
+    await last.click('#join-form [type=submit]');
+    await see(host, 'さいご');
+    const seat = (name, button) => host.locator('.cn-player', { hasText: name }).locator(button);
+    const assign = async (name, button) => {
+      await seat(name, button).click();
+      await host.waitForSelector(`.cn-player:has-text("${name}") ${button}[aria-pressed=true]:not([disabled])`, { timeout: 15000 });
+    };
+    await assign('ゲスト', '[data-role=spymaster]');
+    await assign('あとから', '[data-team=blue]');
+    await assign('あとから', '[data-role=spymaster]');
+    await assign('さいご', '[data-team=blue]');
+    await seat('さいご', '[data-team=blue]').click();
+    check('選ばれているチームのボタンをもう一度押しても、ゲーム開始を押せる', await host.waitForSelector('#start-game:not([disabled])', { timeout: 5000 }).then(() => true, () => false));
+
     check('本番あての通信がない', prod.length === 0, prod.join(' '));
     check('コンソールのエラーがない', errors.length === 0, errors.join(' / '));
     if (process.env.SHOT) await spec.screenshot({ path: process.env.SHOT });
