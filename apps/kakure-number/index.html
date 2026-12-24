@@ -506,7 +506,7 @@
       <p class="kkn-talk-hint" id="host-talk-hint">みんなが声で聞き合いながら考える時間です</p>
       <div class="kkn-status-count" id="host-submit-count"></div>
       <div class="kkn-submit-list" id="host-submit-list"></div>
-      <button class="btn btn-ghost btn-full" id="btn-close-round" onclick="hostCloseRound()">締め切る</button>
+      <button class="btn btn-ghost btn-full" id="btn-close-round" onclick="hostReveal()">締め切る</button>
       <p class="text-muted text-center text-sm" id="host-close-hint" style="margin-top:8px"></p>
       <!-- 遊ぶ人がみんな退出中で、予想が1件もないときだけ出す（締め切れず、自動でも進まないため。2026-11-07） -->
       <button class="btn btn-secondary btn-full" id="btn-back-waiting-thinking" hidden onclick="hostBackToWaiting()">
@@ -1321,31 +1321,46 @@
     return deltas;
   }
 
-  async function triggerReveal(room) {
-    const deltas = calcDeltas(room.round, room.players);
-    const updates = { status: ST.REVEAL, 'round/scoreDeltas': deltas };
-    for (const [name, d] of Object.entries(deltas)) {
-      updates[`players/${name}/score`] = ((room.players[name] && room.players[name].score) || 0) + d;
+  // 送っている途中で通信が切れると、transaction は失敗（disconnect）になり、つながっても送り直されない。
+  // もう一度予約して、つながったときの値で計算し直させる
+  async function roomTransaction(ref, change) {
+    for (;;) {
+      try {
+        return await ref.transaction(change);
+      } catch (error) {
+        if (error?.message !== 'disconnect') throw error;
+        if (state.roomRef !== ref) return { committed: false };
+      }
     }
-    // 利用回数は予想タイムの画面から進めたときだけ数える（transaction ではないので、二度押しの2回目は、もう答え合わせに移っている）
-    const fromThinking = state.currentScreen === 'thinking';
-    await state.roomRef.update(updates);
-    if (fromThinking) window.RoomkStats?.count('finish');
   }
 
-  // ホスト: しめきる（1人でも未提出のまま進めたいとき）
-  async function hostCloseRound() {
-    if (state.role !== 'host' || state.revealTriggered) return;
-    const snap = await state.roomRef.get();
-    const room = snap.val();
-    if (!room || room.status !== ST.THINKING) return;
-    const guessCount = Object.keys((room.round && room.round.guesses) || {}).length;
-    if (guessCount === 0) return;
+  // 答え合わせへ進める。サーバーに届いている予想から得点を計算し、status・得点と一緒に1回で書く
+  // （同時に届いた予想が、答え合わせの一覧にだけ出て得点に入らないことを防ぐ）。戻り値: 進めたら true
+  async function triggerReveal(roundNumber) {
+    const { committed, snapshot } = await roomTransaction(state.roomRef, (room) => {
+      if (!room) return null;
+      if (room.status !== ST.THINKING || room.round?.number !== roundNumber) return;
+      if (Object.keys(room.round.guesses || {}).length === 0) return;
+      const deltas = calcDeltas(room.round, room.players);
+      const players = { ...room.players };
+      for (const [name, d] of Object.entries(deltas)) {
+        players[name] = { ...players[name], score: (players[name].score || 0) + d };
+      }
+      return { ...room, status: ST.REVEAL, players, round: { ...room.round, scoreDeltas: deltas } };
+    });
+    const revealed = committed && snapshot.val()?.status === ST.REVEAL;
+    if (revealed) window.RoomkStats?.count('finish');
+    return revealed;
+  }
+
+  // ホスト: 全員がきめたとき（自動）と「締め切る」（1人でも未提出のまま進めたいとき）
+  async function hostReveal() {
+    if (state.role !== 'host' || !state.roomRef || state.revealTriggered) return;
     state.revealTriggered = true;
     try {
-      await triggerReveal(room);
+      if (!await triggerReveal(state.lastRoundNumber)) state.revealTriggered = false;
     } catch (error) {
-      console.error('[kakure-number] hostCloseRound failed', error);
+      console.error('[kakure-number] hostReveal failed', error);
       state.revealTriggered = false;
     }
   }
@@ -1523,13 +1538,14 @@
     connectedRef.on('value', onConnected);
     roomRef.on('value', onRoom);
   }
-  // 答え・票を送る。切れているあいだの書き込みは、つながったときに届く。そのとき次の回がはじまっていたら捨てる。
+  // 答え・票を送る。押したときと同じ回のあいだだけ書く。締め切りのあとに届いたものと、切れているあいだ（端末が
+  // まだ気づいていないときも）に押して次の回に届いたものは捨てる。遊ぶホストは締め切るのと同じ端末なので、そのまま書く。
   // 戻り値: 送れたら true
   async function guestWrite(plain, change) {
     const watch = guestWatch;
-    if (!watch || watch.connected) { await plain(); return true; }
+    if (!watch) { await plain(); return true; }
     const me = state.nickname, key = guestRoundKey(state.roomRef && watch.room);
-    const { committed } = await state.roomRef.transaction(room => {
+    const { committed } = await roomTransaction(state.roomRef, room => {
       if (!room) return room;
       if (guestRoundKey(room) !== key || seatTaken(room, me)) return;
       const next = guestLost(room, me) ? guestBack(room, me, watch.seen) : room;
@@ -1773,13 +1789,7 @@
     }
 
     // 全員提出済み → ホストのみ自動でこたえあわせへ
-    if (submittedCount > 0 && presentUnsubmitted.length === 0 && !state.revealTriggered) {
-      state.revealTriggered = true;
-      triggerReveal(room).catch((error) => {
-        console.error('[kakure-number] triggerReveal failed', error);
-        state.revealTriggered = false;
-      });
-    }
+    if (submittedCount > 0 && presentUnsubmitted.length === 0) hostReveal();
   }
 
   // 提出状況の一覧（ホストの進行欄・みんなにみせる画面で共用）。名前と「きめた/考え中」だけで、数字・予想は書かない
