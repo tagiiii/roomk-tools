@@ -2302,6 +2302,7 @@ const watch = {
   tickTimer: null,
   countTimer: null,
   ttlTimer: null,
+  ttlAt: null,
   renderedKey: null,
   view: null,
   busy: false,
@@ -2448,8 +2449,11 @@ function handleWatch(data) {
   }
   watchHostOff.hidden = !hostGone;
   if (hostGone) {
+    const at = RoomkRTDB.getHostDisconnectedAt(data);
+    // 切れたままのあいだに切れた時刻だけが新しくなったら（ホストの通信が短く揺れたとき）、期限のタイマーを仕掛けなおす
+    if (watch.ttlTimer && watch.ttlAt !== at) { clearTimeout(watch.ttlTimer); watch.ttlTimer = null; }
     if (!watch.ttlTimer) {
-      const at = RoomkRTDB.getHostDisconnectedAt(data);
+      watch.ttlAt = at;
       const delay = at == null ? ORPHAN_TTL_MS : Math.max(0, at + ORPHAN_TTL_MS - RoomkRTDB.now());
       const ref = watch.ref;
       watch.ttlTimer = setTimeout(() => {
