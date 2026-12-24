@@ -143,6 +143,8 @@ kakure_rooms/{roomCode}/
   │    └── {nickname}/
   │         ├── isHost: boolean
   │         └── score:  number             # 累計ポイント（進行だけのホストは常に0で加点対象外）
+  ├── scores/
+  │    └── {nickname}: number              # 累計ポイントの控え。加点と同時に書き、切断で席が消えても残る（加点がない人のキーはない）
   └── round/                               # 現在のラウンド（配り直しで丸ごと上書き）
        ├── number:      number             # 1始まり
        ├── numbers:     { [nickname]: 1〜10 }  # 配った数字。配布時点で固定
@@ -159,7 +161,7 @@ kakure_rooms/{roomCode}/
 - **ルーム作成・参加・ラウンド開始**はすべてルームルートへの `transaction()`。参加時は `status === 'waiting'`・ニックネーム重複・ゲスト上限8人のチェックと `players` 追加を同一 transaction 内で行う
 - **数字の配布**も `hostStartRound()` の transaction 内で行う（その時点の `players` から遊ぶ人を列挙して `numbers` / `fieldNumber` / `total` / `minSum` / `maxSum` を確定）
 - **予想の提出**は、ゲストは `guestWrite()` の `transaction()` で、押したときと同じ回の予想タイムのあいだだけ `round/guesses/{nickname}` に書く（締め切りのあとに届いた予想は載せない。2026-12-24）。遊ぶホストは締め切るのと同じ端末なので `set()` のまま
-- **reveal への遷移と加点**はホスト端末が `triggerReveal()` の `transaction()` で一括書き込み（`status` + `round/scoreDeltas` + `players/*/score`。2026-12-24）。その時点でサーバーに届いている予想から計算し、同じ回の `thinking` でなければ何もしない（二重集計しない）。`revealTriggered` は同じ端末での重ね押しよけ
+- **reveal への遷移と加点**はホスト端末が `triggerReveal()` の `transaction()` で一括書き込み（`status` + `round/scoreDeltas` + `players/*/score` + `scores/*`。2026-12-24）。その時点でサーバーに届いている予想から計算し、同じ回の `thinking` でなければ何もしない（二重集計しない）。`revealTriggered` は同じ端末での重ね押しよけ
 
 ## 切断時の挙動
 
@@ -171,8 +173,8 @@ kakure_rooms/{roomCode}/
 
 - TTL 判定は `RoomkRTDB.initServerTime(db)` + `RoomkRTDB.now()` / `RoomkRTDB.isRoomExpired()` でサーバー時刻寄りに補正。
 - `joinRoom` / `tryReconnect` / ルーム監視の各タイミングで期限切れルームを検知したら `remove()` を試みる。
-- 再接続: sessionStorage キー **`kakure_session`**（nickname / roomCode / role / score）。リロード時に `tryReconnect()` で復帰。ホストは `hostConnected: true` / `hostDisconnectedAt: null` を書き戻す。ゲストは `players/{nickname}` が消えていれば保存済みスコアで再追加する。
-- **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。得点は手元の最後の値を戻す（数字・予想は `round/` に残っている）。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない。切れているあいだに送った予想は `guestWrite()` が、つながったときに同じ回の予想タイムなら届け、答え合わせや次の回に進んでいたら捨てる（切れたことに端末がまだ気づいていないときに押したものも同じ。2026-12-24）
+- 再接続: sessionStorage キー **`kakure_session`**（nickname / roomCode / role / score）。リロード時に `tryReconnect()` で復帰。ホストは `hostConnected: true` / `hostDisconnectedAt: null` を書き戻す。ゲストは `players/{nickname}` が消えていれば `scores/{nickname}`（なければ保存済みスコア）で再追加する。
+- **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。得点は `scores/{nickname}`（なければ手元の最後の値）を戻す（数字・予想は `round/` に残っている）。切れているあいだに答え合わせで入った加点も戻る（2026-12-24）。待合室での新しい参加では `scores/{nickname}` を消し、前の人の得点を引き継がない。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない。切れているあいだに送った予想は `guestWrite()` が、つながったときに同じ回の予想タイムなら届け、答え合わせや次の回に進んでいたら捨てる（切れたことに端末がまだ気づいていないときに押したものも同じ。2026-12-24）
 
 ### ラウンド途中でゲストが抜けた場合の方針（明文化）
 

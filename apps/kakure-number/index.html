@@ -835,8 +835,8 @@
       } else {
         const playerRef = state.roomRef.child(`players/${nickname}`);
         if (!room.players || !room.players[nickname]) {
-          // 切断で削除されていたら保存済みスコアで再追加
-          await playerRef.set({ score: score || 0, isHost: false, uid: myUid() });
+          // 切断で削除されていたら、ルームに残した得点（なければ保存済みスコア）で再追加
+          await playerRef.set({ score: room.scores?.[nickname] ?? score ?? 0, isHost: false, uid: myUid() });
         }
         playerRef.onDisconnect().remove();
       }
@@ -1130,6 +1130,7 @@
           ...players,
           [nickname]: { isHost: false, score: 0, uid: myUid() },
         },
+        scores: { ...roomForJoin.scores, [nickname]: null }, // 前にいた同じ名前の人の得点は引き継がない
       };
     });
 
@@ -1343,10 +1344,12 @@
       if (Object.keys(room.round.guesses || {}).length === 0) return;
       const deltas = calcDeltas(room.round, room.players);
       const players = { ...room.players };
+      const scores = { ...room.scores }; // 切断で席が消えても残る控え
       for (const [name, d] of Object.entries(deltas)) {
-        players[name] = { ...players[name], score: (players[name].score || 0) + d };
+        scores[name] = (players[name].score || 0) + d;
+        players[name] = { ...players[name], score: scores[name] };
       }
-      return { ...room, status: ST.REVEAL, players, round: { ...room.round, scoreDeltas: deltas } };
+      return { ...room, status: ST.REVEAL, players, scores, round: { ...room.round, scoreDeltas: deltas } };
     });
     const revealed = committed && snapshot.val()?.status === ST.REVEAL;
     if (revealed) window.RoomkStats?.count('finish');
@@ -1465,7 +1468,7 @@
   const guestLost = (room, me) => room.players?.[me]?.isHost === undefined; // 席がない・答えだけの切れはし
   const armGuest = (ref, me) => ref.child(`players/${me}`).onDisconnect().remove();
   function guestBack(room, me, seen) {
-    const seat = { score: seen?.score || 0, isHost: false, uid: myUid() };
+    const seat = { score: room.scores?.[me] ?? seen?.score ?? 0, isHost: false, uid: myUid() };
     return { ...room, players: { ...room.players, [me]: seat } };
   }
   const GUEST_OUT = { taken: '同じ名前の人が参加したので、ルームから外れました' };
