@@ -325,7 +325,7 @@
       <p style="margin-top:12px;font-weight:700;color:var(--color-primary)">ホストが始めるのを待っているよ</p>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveLobby()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveLobby()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -366,7 +366,7 @@
         <span class="esa-hostmenu__note">勝負はなしになるよ</span>
       </div>
     </details>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" onclick="guestGoToTop()" style="display:none">
+    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" data-step onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -381,14 +381,14 @@
     <div id="result-main" style="display:none"></div>
 
     <div id="result-host-actions" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" id="btn-rematch" onclick="hostRematch()">
+      <button class="btn btn-primary btn-full" id="btn-rematch" data-step onclick="hostRematch()">
         <span class="material-symbols-rounded">replay</span>もう一度
       </button>
-      <button class="btn btn-ghost btn-full" onclick="hostGoToTop()">
+      <button class="btn btn-ghost btn-full" data-step onclick="hostGoToTop()">
         <span class="material-symbols-rounded">home</span>トップへ戻る
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" onclick="guestGoToTop()" style="display:none">
+    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" data-step onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">home</span>退出する
     </button>
   </div>
@@ -419,7 +419,7 @@
       </div>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="spectatorGoToTop()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="spectatorGoToTop()">
       <span class="material-symbols-rounded">home</span>トップへ戻る
     </button>
   </div>
@@ -438,7 +438,7 @@
   <p class="esa-overlay__sub">戻ってくるのを待っているよ</p>
   <div class="esa-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="esa-overlay__sub">秒後に自動で終わるよ</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestGoToTop()">退出する</button>
+  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" data-step onclick="guestGoToTop()">退出する</button>
 </div>
 
 <script>
@@ -858,7 +858,7 @@ function renderPhase(room) {
     let html = '<div class="esa-reveal">' + buildRevealPanel(m) + '</div>';
     if (state.role === 'host' && room.status === 'playing') {
       const label = m.round >= TOTAL_ROUNDS ? '結果を見る' : '次へ';
-      html += '<button class="btn btn-primary btn-full mt-md" onclick="submitAdvance()"><span class="material-symbols-rounded">arrow_forward</span>' + label + '</button>';
+      html += '<button class="btn btn-primary btn-full mt-md" data-step onclick="submitAdvance()"><span class="material-symbols-rounded">arrow_forward</span>' + label + '</button>';
     }
     el.innerHTML = html;
   } else {
@@ -1258,6 +1258,24 @@ function handleRoom(room) {
     default: break;
   }
 }
+
+// ══════════════════════════════════════════════════
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に
+// 当たったときは捨てる（公開や結果を飛ばさないように）。手札とキーボードの操作は止めない
+// ══════════════════════════════════════════════════
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  const prev = lastTap;
+  lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+  if (!prev || !e.target.closest('[data-step]')) return;
+  if (e.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= DOUBLE_TAP_PX) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
 
 // ══════════════════════════════════════════════════
 // メンバー操作（pick 確定・つぎへ）— すべてルームルートへの transaction
