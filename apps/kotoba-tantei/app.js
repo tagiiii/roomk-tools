@@ -28,7 +28,7 @@ import {
   subscribeToRoom,
   subscribeToRoomForSpectator,
   updatePlayerRole,
-} from "./service.js?v=20261012";
+} from "./service.js?v=20261224";
 import { wordSets } from "./words.js";
 
 const appEl = document.querySelector("#app");

@@ -165,7 +165,7 @@ flowchart TD
 
 会話内の触れる画面案のソースは、この端末の次の場所にある。
 
-`/Users/tagishimasakatsu/.codex/visualizations/2026/09/27/01a0e2b6-6ede-7df2-992c-44964a8b1353/career-ui.html`
+`~/.codex/visualizations/2026/09/27/01a0e2b6-6ede-7df2-992c-44964a8b1353/career-ui.html`
 
 HTML断片形式の画面参考であり、ゲーム本体のひな型ではない。会話側の表示機能を前提にする部分がある。別環境へ渡す場合は、このファイルも別途共有するか、設計メモのUI節を参照する。
 
