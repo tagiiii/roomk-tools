@@ -471,7 +471,9 @@
 
     <!-- ゲスト用 -->
     <div id="thinking-guest" style="display:none">
-      <p class="kkn-talk-hint">「？」は2枚。自分の数字と、誰にも見えない隠しカード。<br>「わたしの数字、大きい？」みたいに声で聞き合って、合計を予想しよう</p>
+      <!-- 次の回がはじまってから戻った人（この回は数字が配られていない） -->
+      <p class="kkn-talk-hint" id="thinking-not-dealt" hidden>次のラウンドから参加するよ</p>
+      <p class="kkn-talk-hint" id="thinking-play-hint">「？」は2枚。自分の数字と、誰にも見えない隠しカード。<br>「わたしの数字、大きい？」みたいに声で聞き合って、合計を予想しよう</p>
       <div class="kkn-number-grid" id="thinking-number-grid"></div>
       <p class="kkn-range-note">隠しカードは誰にも見えません。1〜10のどれかで、合計に含まれます</p>
 
@@ -667,6 +669,7 @@
     players:         {},
     currentScreen:   'top',
     lastRoundNumber: 0,      // thinking 画面のUIリセット判定用
+    dealtMe:         false,  // このラウンドで自分に数字が配られているか
     revealTriggered: false,  // 二重集計防止（ホスト）
     timerInterval:   null,
     specTimer:       null,   // みんなにみせる画面: ホスト切断の TTL 再判定
@@ -1279,7 +1282,7 @@
   }
 
   async function submitGuess() {
-    if (state.role === 'host' && !state.hostPlays) return; // 進行だけのホストは予想しない
+    if (!state.dealtMe) return; // 数字を配られた人だけ（進行だけのホスト・次の回から参加する人は予想しない）
     const raw = document.getElementById('guess-input').value.trim();
     const num = Number(raw);
 
@@ -1746,7 +1749,9 @@
 
     // 自分に数字が配られているか（ゲスト、または遊ぶホスト）。遊ぶ画面は自分の数字と隠しカードが「？」
     const isHost = state.role === 'host';
-    const iPlay  = state.role === 'guest' || dealt.includes(state.nickname);
+    const dealtMe = dealt.includes(state.nickname);
+    const iPlay  = state.role === 'guest' || dealtMe;
+    state.dealtMe = dealtMe;
     document.getElementById('thinking-guest').style.display = iPlay ? 'block' : 'none';
     document.getElementById('thinking-host').style.display  = isHost ? 'block' : 'none';
 
@@ -1754,8 +1759,10 @@
       renderNumberGrid(numbers, round.fieldNumber != null);
 
       const mySubmitted = guesses[state.nickname] !== undefined;
-      document.getElementById('guess-input-area').style.display     = mySubmitted ? 'none' : 'block';
-      document.getElementById('guess-submitted-area').style.display = mySubmitted ? 'block' : 'none';
+      document.getElementById('thinking-not-dealt').hidden = dealtMe;
+      document.getElementById('thinking-play-hint').hidden = !dealtMe;
+      document.getElementById('guess-input-area').style.display     = dealtMe && !mySubmitted ? 'block' : 'none';
+      document.getElementById('guess-submitted-area').style.display = dealtMe && mySubmitted ? 'block' : 'none';
       document.getElementById('guess-range-note').textContent =
         `予想できるのは ${_guessRange.min}〜${_guessRange.max}`;
       if (mySubmitted) {
@@ -1989,7 +1996,7 @@
 
     Object.assign(state, {
       role: null, nickname: '', roomCode: '',
-      players: {}, lastRoundNumber: 0, revealTriggered: false,
+      players: {}, lastRoundNumber: 0, dealtMe: false, revealTriggered: false,
       hostPlays: false, hostPlaysBusy: false,
     });
 
