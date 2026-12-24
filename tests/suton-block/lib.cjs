@@ -3,6 +3,7 @@ const { chromium, webkit } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadRules } = require('../load-rules.cjs');
 const E = require('../../apps/suton-block/engine.js');
 
 // 検証用の写しと画面の写真は、リポジトリの外（SB_WORK）に置く
@@ -68,6 +69,7 @@ let browser;
 const clients = [];
 // E2E_BROWSER=webkit で Safari と同じエンジン（Playwright の WebKit）で流す。ふだんは Chrome
 async function launch() {
+  await loadRules(DB, NS);
   browser = process.env.E2E_BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
   return browser;
 }

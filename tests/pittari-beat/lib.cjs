@@ -3,6 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadRules } = require('../load-rules.cjs');
 
 // 検証用の写しと画面の写真は、リポジトリの外（PB_WORK）に置く
 const WORK = process.env.PB_WORK;
@@ -67,6 +68,7 @@ function isProd(hostname) {
 let browser;
 const clients = [];
 async function launch() {
+  await loadRules(DB, NS);
   browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
   return browser;
 }

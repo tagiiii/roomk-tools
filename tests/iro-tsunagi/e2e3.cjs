@@ -5,6 +5,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadRules } = require('../load-rules.cjs');
 const E = require('../../apps/iro-tsunagi/engine.js');
 
 const REPO = path.join(__dirname, '../..');
@@ -143,6 +144,7 @@ const sentTo = (c, name) => waitFor(async () => (await text(c, '#chainText')).in
 (async () => {
   syncSite();
   const server = await startServer();
+  await loadRules(DB, NS);
   browser = await chromium.launch({ channel: 'chrome' });
 
   const H = await newClient('host');

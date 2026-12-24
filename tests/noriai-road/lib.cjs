@@ -3,6 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadRules } = require('../load-rules.cjs');
 
 const WORK = process.env.NR_WORK;
 if (!WORK) throw new Error('NR_WORK（作業フォルダ）を指定してね。README.md を参照');
@@ -73,7 +74,7 @@ function isProd(hostname) {
 
 let browser;
 const clients = [];
-async function launch() { browser = await chromium.launch({ channel: 'chrome' }); return browser; }
+async function launch() { await loadRules(DB, NS); browser = await chromium.launch({ channel: 'chrome' }); return browser; }
 async function newClient(label, opts = {}) {
   const context = await browser.newContext({ viewport: opts.viewport || { width: 1200, height: 900 }, ...(opts.mobile ? { isMobile: true, hasTouch: true } : {}), ...(opts.scale ? { deviceScaleFactor: opts.scale } : {}) });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
