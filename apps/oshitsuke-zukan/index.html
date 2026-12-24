@@ -989,7 +989,7 @@ function buildPassingUI(room, players) {
 
 function buildResolvedActionUI() {
   return `<div class="card ozk-action-card">
-    <button class="btn btn-primary btn-full" onclick="submitAdvance()">
+    <button class="btn btn-primary btn-full" id="btn-advance" onclick="submitAdvance()">
       <span class="material-symbols-rounded">arrow_forward</span>次へ
     </button>
   </div>`;
@@ -1837,6 +1837,20 @@ async function submitJudge(guessTruth) {
   if (committed && toResult) window.RoomkStats?.count('finish');
   if (!committed || !outcome) { showMsg('判定できませんでした'); return; }
 }
+
+// 「ホント」「ウソ」を続けて2回押したとき、2回目が、同じ場所に出た「次へ」に当たって結果を飛ばさないようにする。
+// 前のクリックから500ミリ秒以内で、同じ場所（12px以内）のものだけ捨てる。キーボードの操作（detail が 0）はそのまま通す
+let lastClick = null;
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  const prev = lastClick;
+  lastClick = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+  if (!prev || !e.target.closest('#btn-advance')) return;
+  if (e.timeStamp - prev.at < 500 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= 12) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
 
 async function submitAdvance() {
   const { committed } = await state.roomRef.transaction((room) => {
