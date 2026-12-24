@@ -141,7 +141,15 @@ html.nr-playing .howto-fab, html.nr-playing .howto-feedback-fab { display: none;
   .nr-roombar .btn { padding: 4px 8px; font-size: 13px; min-height: 36px; }
   .nr-main { padding: 14px 12px 56px; }
   .nr-game { padding: 8px 8px 24px; }
-  .nr-stagebox { width: 100%; min-width: 0; }
+  /* おしまいの札は、ステージの枠より高くなるので、下のボタンの上にはみ出して出す（枠で切らない） */
+  .nr-stagebox { width: 100%; min-width: 0; overflow: visible; }
+  .nr-canvas { border-radius: inherit; }
+  .nr-over { bottom: auto; min-height: 100%; z-index: 2; padding: 10px; border-radius: inherit; box-sizing: border-box; }
+  .nr-over__card { max-width: 100%; padding: 14px 12px; }
+  .nr-over__sub { margin-bottom: 10px; }
+  .nr-over__time { margin: -4px 0 10px; }
+  .nr-over__time .nr-over__total { margin-top: 2px; }
+  .nr-over__btns { gap: 8px; }
   .nr-pad { min-width: 64px; }
   .nr-pad--jump { min-width: 92px; }
 }
