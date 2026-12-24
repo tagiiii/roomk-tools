@@ -436,6 +436,7 @@ const state = {
   actionBusy:    false,  // 引く・捨てる・あがる の連打防止
   lastRoom:      null,
   lastTurnKey:   null,   // 手番が変わったら選択状態を捨てる
+  settledAt:     0,      // ラウンドの結果を出した時刻（直後の二重押しを受け付けない。tooSoonAfterSettled）
   selectedDiscardId: null,
   selectedIndex: null,   // 手札で選んでいるタイルの位置（ローカルのみ）
   confirmDiscard: false, // 「◯を捨てる」を押した後の確認中（ローカルのみ）
@@ -724,7 +725,10 @@ function handleGame(room) {
   const m = room.match;
   // 手番・フェーズが変わったらタイルの選択を捨てる
   const key = m ? (m.matchId + '|' + m.round + '|' + m.phase + '|' + m.turn + '|' + m.step + '|' + m.turnSerial) : 'none';
-  if (key !== state.lastTurnKey) { state.lastTurnKey = key; state.selectedDiscardId = null; state.selectedIndex = null; state.confirmDiscard = false; }
+  if (key !== state.lastTurnKey) {
+    state.lastTurnKey = key; state.selectedDiscardId = null; state.selectedIndex = null; state.confirmDiscard = false;
+    if (m && m.phase === PHASE.SETTLED) state.settledAt = Date.now();
+  }
 
   renderBoard(room);
   renderMyArea(room);
@@ -1604,8 +1608,13 @@ async function hostRejectClaim() {
   if (!committed) showMsg('戻せなかったよ');
 }
 
+// 「OK！あがり」を二重に押すと、同じ場所に出た「次のラウンド」「ここで終わる」まで押してしまうので、結果が出た直後は受け付けない
+function tooSoonAfterSettled() {
+  return Date.now() - state.settledAt < 600;
+}
+
 async function hostNextRound() {
-  if (state.role !== 'host' || !state.roomRef) return;
+  if (state.role !== 'host' || !state.roomRef || tooSoonAfterSettled()) return;
   const deck = buildDeck(); // 乱数は transaction の外で生成
   const cap = captureMatchState();
   let reason = null;
@@ -1632,6 +1641,7 @@ async function hostNextRound() {
 
 async function hostFinish(needConfirm) {
   if (state.role !== 'host' || !state.roomRef) return;
+  if (!needConfirm && tooSoonAfterSettled()) return;
   if (needConfirm && !confirm('ここでゲームを終わるよ。いまのラウンドはなしになるけどいい？')) return;
   const { committed } = await state.roomRef.transaction((room) => {
     if (!room || room.status !== 'playing' || room.host !== state.nickname) return;

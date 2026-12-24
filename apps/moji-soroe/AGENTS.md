@@ -204,6 +204,8 @@ mojisoroe_rooms/{roomCode}/
 
 - クライアントは操作時点の `matchId` / `round` / `phase` を捕捉し transaction 内で再検証（ABA 対策）。
 - 引く・捨てる・あがるは `state.actionBusy` で連打をガード。
+- 「次のラウンド」「ここで終わる」は、ラウンドの結果が出てから0.6秒は受け付けない（`state.settledAt`・`tooSoonAfterSettled()`。
+  2026-12-24）。「OK！あがり」の二重押しの2回目が、同じ場所に出たこのボタンに当たるため。確認のある「途中で終わる」は対象外。
 - タイルの選択（`state.selectedIndex`）と捨てる確認中（`state.confirmDiscard`）はローカルのみ。
   手番・フェーズが変わったら捨てる。タイルを触る・並べかえると確認はやり直し。
 - ドラッグは Pointer Events（`touch-action: none`）。8px 動くまではタップ扱いで click に任せ、
