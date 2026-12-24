@@ -227,7 +227,11 @@
     return { board, hands, captured };
   }
 
+  // 相手の王を取る手（取ればそこで勝ち）
+  const takesKing = (S, m) => m.from >= 0 && !!S.board[m.to] && typeOf(S.board[m.to]) === 'K';
+  // 指したあと、自分の王が取られないか。相手の王を取る手は、そこで勝ちなので、自分が王手されていても指せる
   function leavesKingSafe(S, m) {
+    if (takesKing(S, m)) return true;
     const { board } = playOnBoard(S, m);
     return !inCheck(board, S.n, S.turn);
   }
@@ -536,6 +540,9 @@
     const L = LEVELS[level] || LEVELS.normal;
     const roots = legalMoves(S);
     if (!roots.length) return null;
+    // 相手の王を取れるなら、読まずに取る（取ればそこで勝ち）
+    const king = roots.find((m) => takesKing(S, m));
+    if (king) return king;
     const N0 = { v: S.v, n: S.n, board: S.board, hands: S.hands, turn: S.turn };
     const ctx = { nodes: 0, deadline: Date.now() + (ms || L.ms) };
     let scores = roots.map(() => 0);

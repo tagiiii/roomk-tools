@@ -359,6 +359,29 @@ test('うっかり（王手を見のがす手）も指せる形と、王を取�
   assert.strictEqual(E.cpuMove(T, 'normal', null, 300).to, at(T, 5, 4));
 });
 
+test('自分が王手されていても、相手の王は取れる（詰みにしない・CPU も取る）', () => {
+  // どれも打つ手のない5五将棋の手順 [動かす前, 動かした先]
+  const go = (list) => list.reduce((S, [from, to]) => {
+    const m = E.legalMoves(S, true).find((x) => x.from === from && x.to === to);
+    assert.ok(m, from + '→' + to);
+    return E.apply(S, m);
+  }, E.create('mini'));
+  // ▲３四金 △３二金 ▲２三金 △５四飛（王手） ▲１二金（王手をよけない）: 後手は王手をよけられないが、先手の王を取れる
+  const S = go([[21, 17], [3, 7], [17, 13], [0, 15], [13, 9]]);
+  assert.strictEqual(S.over, null, '詰みにしない');
+  assert.strictEqual(E.canTakeKing(S), true);
+  const only = E.legalMoves(S);
+  assert.ok(only.length > 0 && only.every((m) => m.to === E.kingSquare(S.board, 0)), '補助で止めていても、王を取る手だけは指せる');
+  assert.strictEqual(E.whyIllegal(S, 15, 20), '');
+  assert.deepStrictEqual(E.apply(S, only[0]).over, { winner: 1, reason: 'king' });
+  // ▲５三歩 △同飛（王手） ▲１二飛（王手をよけずに王手）: CPU も王を取る
+  const T = go([[15, 10], [0, 10], [24, 9]]);
+  assert.strictEqual(E.whyIllegal(T, 10, 20), '');
+  ['weak', 'normal', 'strong'].forEach((lv) => {
+    assert.deepStrictEqual(E.apply(T, E.cpuMove(T, lv, () => 0.5, 300)).over, { winner: 1, reason: 'king' }, lv);
+  });
+});
+
 test('CPU: 指せる手を返す・1手詰めを見つける・ただで取れる駒を取る', () => {
   let seed = 3;
   const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
