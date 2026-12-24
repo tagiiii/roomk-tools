@@ -905,7 +905,8 @@
     p.dx = 0; p.dy = 0;
     p.blink = Math.max(0, p.blink - dt);
     if (p.entered) {
-      if (inp.actPressed) exitDoor(world, p, ctx.door);
+      // クリアのあとは出ない（おしまいの札が出ている）
+      if (inp.actPressed && !world.clear) exitDoor(world, p, ctx.door);
       return out;
     }
     const x0 = p.x;
@@ -1409,8 +1410,9 @@
       g.anim = Math.max(0, Math.min(1, g.anim));
     }
 
-    // クリア: いる人がみんなとびらに入った（ルームからいなくなった人 absent は数えない）
-    world.clear = players.length === world.n && players.some((q) => !q.absent) && players.every((q) => q.absent || (q.entered && !q.away));
+    // クリア: いる人がみんなとびらに入った（ルームからいなくなった人 absent は数えない）。
+    // 一度クリアしたら、このステージの間はクリアのまま（切れていた人が戻っても、おしまいの札を消さない）
+    world.clear = world.clear || players.length === world.n && players.some((q) => !q.absent) && players.every((q) => q.absent || (q.entered && !q.away));
     // 玉入れは、時間になったら終わり（とびらはない）
     if (tm) world.clear = tm.state === 2;
   }

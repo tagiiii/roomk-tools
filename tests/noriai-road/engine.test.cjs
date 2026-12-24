@@ -1435,4 +1435,23 @@ test('ランプ: 位置がまだ届いていない人（ホストの読み込み
   assert.strictEqual(it.holder, 3);
   assert(it.x < w.door.x - 10);
 });
+test('一度クリアしたら、切れていた人が戻っても、とびらの人が下を押しても、クリアのまま（2026-12-24）', () => {
+  const w = E.createWorld(STAGE['高い台'], 3);
+  run(w, 30);
+  Object.assign(w.players[2], { absent: true, entered: true });
+  w.players[0].entered = true;
+  E.stepObjects(w, DT, w.players);
+  assert(!w.clear, 'いる人がまだ1人、外にいる');
+  // クリアの前は、下でとびらから出られる
+  run(w, 2, (f) => [{ act: f === 0 }]);
+  assert(!w.players[0].entered);
+  w.players[0].entered = true; w.players[1].entered = true;
+  E.stepObjects(w, DT, w.players);
+  assert(w.clear);
+  Object.assign(w.players[2], { absent: false, entered: false });
+  E.stepObjects(w, DT, w.players);
+  assert(w.clear, '戻っても');
+  run(w, 2, (f) => [{ act: f === 0 }]);
+  assert(w.players[0].entered && w.clear, '下を押しても');
+});
 console.log(`\n${passed} ok`);

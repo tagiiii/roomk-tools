@@ -1462,7 +1462,8 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
-// とびらに入っている間は、「投げる」のボタンを「出る」に（スマホの幅でも1行に収まる長さ）、キーの案内を出かたにする
+// とびらに入っている間は、「投げる」のボタンを「出る」に（スマホの幅でも1行に収まる長さ）、キーの案内を出かたにする。
+// クリアのあとは出られないので、いつもの文字にもどす
 function updateActLabel() {
   const w = state.world;
   const seat = state.mode === 'local' ? state.pick : state.seat;
@@ -1470,7 +1471,7 @@ function updateActLabel() {
   const inside = !!(me && me.entered && !me.away);
   // 持ち運べるばね・運べるブロック: 持っていれば「置く」、近くにあれば「ひろう」
   const hold = me && !inside ? E.holdingOf(w, me.seat) : null;
-  const mode = inside ? 'in' : hold === 'spring' ? 'put' : hold === 'block' ? 'putb' : !hold && me ? ({ spring: 'pick', block: 'pickb' }[E.pickKind(w, me)] || '') : '';
+  const mode = inside ? (w.clear ? '' : 'in') : hold === 'spring' ? 'put' : hold === 'block' ? 'putb' : !hold && me ? ({ spring: 'pick', block: 'pickb' }[E.pickKind(w, me)] || '') : '';
   if (state.actMode === mode) return;
   state.actMode = mode;
   const LABELS = {

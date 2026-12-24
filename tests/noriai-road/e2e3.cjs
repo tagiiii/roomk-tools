@@ -51,6 +51,17 @@ const { check, sleep, st } = L;
     await sleep(800);
     check('「出る」のボタンでも出られる', !(await st(guest, (s) => s.world.players[1].entered)));
     await L.shot(guest, 'exit-02-out');
+
+    // みんな入ってクリアしたあとは、下を押しても出ない（おしまいの札が消えない。2026-12-24）
+    for (const [c, k] of [[host, 0], [guest, 1]]) await st(c, (s, E, i) => { const me = s.world.players[i]; const d = s.world.door; d.locked = false; me.x = d.x + 0.2; me.y = 10 - 0.9; me.vy = 0; me.ground = null; return 1; }, k);
+    await L.waitVisible(host, '#clearBox');
+    await L.waitVisible(guest, '#clearBox');
+    await L.until(async () => (await L.text(guest, '.nr-pad[data-key="a"]')) === '投げる', 3000);
+    check('クリアのあとは「出る」を出さない', (await L.text(guest, '.nr-pad[data-key="a"]')) === '投げる' && !(await L.text(guest, '#keyHint')).includes('とびらから出られる'));
+    await guest.page.bringToFront();
+    await guest.page.keyboard.press('ArrowDown');
+    await sleep(1200);
+    check('クリアのあと下を押しても、札が残る（両方の画面）', (await L.visible(host, '#clearBox')) && (await L.visible(guest, '#clearBox')) && (await st(guest, (s) => s.world.players[1].entered)));
   } catch (e) {
     check('例外なし', false, e && e.stack || e);
   } finally {
