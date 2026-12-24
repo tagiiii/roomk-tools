@@ -289,6 +289,12 @@
       .kkn-page { padding: 28px 16px 60px; }
       .kkn-number-grid { grid-template-columns: repeat(2, 1fr); }
     }
+    /* 答え合わせの行は、せまい画面では予想と印を名前の下の段に出す（1段だと名前が1〜2文字しか見えない） */
+    @media (max-width: 480px) {
+      .kkn-reveal-row { flex-wrap: wrap; row-gap: 2px; }
+      .kkn-reveal-row__name { flex: 1 0 calc(100% - 50px); }
+      .kkn-reveal-row__guess { margin-left: 50px; }
+    }
     @media (max-width: 360px) {
       .kkn-hero__title { font-size: 24px; }
       .kkn-room-code { font-size: 36px; }
