@@ -1510,7 +1510,8 @@ function updateClear() {
   const canPick = state.mode === 'local' || state.role === 'host';
   $('clearBtns').hidden = !canPick;
   $('clearWait').hidden = canPick;
-  if (clear && canPick) $('btnNext').focus({ preventScroll: true });
+  // ボタンでなく札に置く（スペースでジャンプしていた人が、そのまま「次のステージへ」を押さないように。Tab でボタンへ進める）
+  if (clear && canPick) $('clearCard').focus({ preventScroll: true });
 }
 
 /* ── 描く ── */

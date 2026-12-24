@@ -88,6 +88,7 @@ html.nr-playing .howto-fab, html.nr-playing .howto-feedback-fab { display: none;
 .nr-over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(63, 54, 45, 0.35); }
 .nr-over[hidden] { display: none; }
 .nr-over__card { background: var(--color-surface); border-radius: var(--radius-box); padding: 24px 28px; text-align: center; box-shadow: var(--shadow-lg); max-width: 90%; }
+.nr-over__card:focus { outline: none; }
 .nr-over__big { font-size: var(--font-size-xl); font-weight: 700; margin: 0 0 6px; color: var(--color-primary); font-family: 'Zen Maru Gothic', var(--font-base); }
 .nr-over__sub { margin: 0 0 16px; color: var(--color-muted); }
 .nr-over__time { margin: -6px 0 16px; display: grid; gap: 2px; }

@@ -161,7 +161,13 @@ async function walk(c, key, ms) {
     check('ボールは元の場所に戻る（消えない）', Math.abs(back.x - back.x0) < 0.3 && !back.hooped && !back.gone, back);
     await L.shot(guest, '96-tama-count');
     // 時間になったら、おしまい
+    await host.page.bringToFront();
     await st(host, (s) => { s.world.tama.left = 0.6; return 1; });
+    const gidEnd = (await L.roomOf(code)).game.id;
+    for (let k = 0; k < 10; k++) { await host.page.keyboard.press('Space', { delay: 60 }); await sleep(200); }
+    check('スペースでジャンプしていても、おしまいの札が残る', (await L.visible(host, '#clearBox')) && (await L.roomOf(code)).game.id === gidEnd);
+    await host.page.keyboard.press('Tab');
+    check('Tab を1回押すと「次のステージへ」', (await host.page.evaluate(() => document.activeElement.id)) === 'btnNext');
     await L.waitVisible(host, '#clearBox');
     await L.waitVisible(guest, '#clearBox');
     for (const c of [host, guest]) {
