@@ -778,6 +778,7 @@ const state = {
   actionBusy: false,
   lastCtl: null,
   epoch: 0,
+  leavingEpoch: null, // トップへ戻る処理を始めた世代（bailToTop / guestLeave）
   play: newPlayState(),
   tool: { color: 0, width: 1, tone: 0, mode: 'pen' }, // mode: 'pen' | 'eraser' | 'fill' | 'circle' | 'triangle' | 'rect'
   input: { path: null, data: undefined },          // 回ってきた材料（undefined = 読み込み中）
@@ -3001,6 +3002,7 @@ async function guestLeave(msg, skipConfirm) {
   const inGame = state.lastCtl && state.lastCtl.status === 'playing'
     && state.lastCtl.match && state.lastCtl.match.phase === 'play';
   if (!skipConfirm && inGame && !confirm('ゲームの途中だよ。退出する？（同じニックネームで入りなおせるよ）')) return;
+  state.leavingEpoch = state.epoch;
   clearSession();
   const roomRef = state.roomRef;
   const ctlRef = state.ctlRef;
@@ -3019,6 +3021,10 @@ function leaveFromLobby() {
 }
 
 async function bailToTop(msg) {
+  // 戻った瞬間は、在室の書き戻しが2つ重なったり、ctl の購読が先に退出を始めたりする。
+  // あとの判定は購読を外したあとの空の値を見て「ルームが閉じられた」と誤るので、先に始めたほうの知らせだけを出す
+  if (state.leavingEpoch === state.epoch) return;
+  state.leavingEpoch = state.epoch;
   const roomRef = state.roomRef;
   clearSession();
   if (state.ctlRef) state.ctlRef.off();

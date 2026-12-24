@@ -1,5 +1,5 @@
-// deep.cjs で見つかった3つの不具合だけを、決まった手順で確かめる（どれも、直す前は失敗する）。README.md を参照
-//   node tests/room-presence/deep-bugs.cjs {do-mannaka | tatoe-gp | tatoe-narabe}
+// deep.cjs で見つかった不具合だけを、決まった手順で確かめる（どれも、直す前は失敗する）。README.md を参照
+//   node tests/room-presence/deep-bugs.cjs {do-mannaka | tatoe-gp | tatoe-narabe | oekaki-dengon}
 const L = require('./lib.cjs');
 const { check, sleep, roomOf } = L;
 const app = process.argv[2];
@@ -22,6 +22,13 @@ async function relay(c) {
 }
 const until = async (fn, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(150); } return null; };
 const shown = (c, sel) => c.page.evaluate((s) => { const n = document.querySelector(s); return !!n && n.checkVisibility() && n.getClientRects().length > 0; }, sel);
+// 画面に出た知らせの文を、出た順に __msgs へためる
+const watchMsgs = () => {
+  window.__msgs = [];
+  new MutationObserver(() => {
+    for (const t of document.body.innerText.match(/ゲームが始まっていたよ[^\n]*|ルームが閉じられたよ|このルームは終わったよ|ルームがいっぱいで[^\n]*|ほかの画面で同じ名前[^\n]*/g) || []) if (window.__msgs.at(-1) !== t) window.__msgs.push(t);
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+};
 const rows = (c) => c.page.$$eval('#result-list .result-item', (ns) => ns.map((n) => [n.querySelector('.result-name').textContent.replace('（あなた）', '').trim(), n.querySelector('.result-delta').textContent.trim()].join(' ')));
 
 (async () => {
@@ -83,6 +90,31 @@ const rows = (c) => c.page.$$eval('#result-list .result-item', (ns) => ns.map((n
     check('戻ったあとも同じ', JSON.stringify(await seen(c['みどり'])) === JSON.stringify(before));
     await L.rest('DELETE', `${L.ROOMS}/${code}/roundResult`); await sleep(800);
     check('控えのないルームでも、結果が出る', JSON.stringify(await seen(c['みどり'])) === JSON.stringify(before));
+  } else if (app === 'oekaki-dengon') {
+    // 切れているあいだに、あおいのいない次のゲームが始まる。戻ったら、そのことを知らせてトップへ戻る
+    await until(async () => (await roomOf(code)).status === 'playing');
+    await sleep(1500);
+    const g = c['あおい'];
+    await g.page.evaluate(watchMsgs);
+    line(false); await until(async () => !(await online())); await sleep(800);
+    line(true); check('同じゲームのあいだなら、席に戻る', !!(await until(online, 40000)));
+    await sleep(1500);
+    check('席に戻ったときは、知らせを出さない', (await g.page.evaluate(() => window.__msgs.length)) === 0);
+    line(false); await until(async () => !(await online())); await sleep(800);
+    const m = (await roomOf(code)).ctl.match;
+    await L.rest('PATCH', `${L.ROOMS}/${code}/ctl/match`, { matchId: m.matchId + 1, order: Object.values(m.order).filter((x) => x !== 'あおい') });
+    line(true);
+    await g.page.waitForSelector('#screen-top.active, #top-guest-code', { state: 'visible', timeout: 40000 });
+    await sleep(6500); // 遅れて届く判定（切断予約の取り消しは5秒まで待つ）が上書きしないことも見る
+    const msgs = await g.page.evaluate(() => window.__msgs);
+    check('「ゲームが始まっていたよ」と知らせる', msgs.length > 0 && msgs.every((x) => x.startsWith('ゲームが始まっていたよ')), msgs);
+    check('ほかの子のルームは続いている', (await roomOf(code)).status === 'playing' && !(await online()));
+    // ルームがなくなったときの知らせは、今までどおり
+    const k = c['みどり'];
+    await k.page.evaluate(watchMsgs);
+    await L.rest('DELETE', `${L.ROOMS}/${code}`); await sleep(2500);
+    const gone = await k.page.evaluate(() => window.__msgs);
+    check('ルームがなくなったら「ルームが閉じられたよ」', gone.includes('ルームが閉じられたよ'), gone);
   } else {
     await until(async () => (await roomOf(code)).status === 'revealing');
     await L.rest('PATCH', L.ROOMS + '/' + code, { status: 'playing' });

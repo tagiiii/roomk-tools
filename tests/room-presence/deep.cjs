@@ -75,8 +75,12 @@ const lack = (a, b) => { const rest = b.slice(); return a.filter((x) => { const 
 
 const NEVER = 'コピー|QR|リンク|あそびかた|遊び方|使い方|help|feedback|フィードバック|ルームを(閉|と)じ|退出|トップ|ホーム|外す|全画面|音量|キャンセル|いいえ|待合室|さいしょから|最初から|やり直す|けす|消す|戻る|もどる|もどす|一覧|くわしい|このツール|ひとこと|進行だけ|かんたん表示';
 const SOFT = 'スキップ|パス|待たずに|変える|かえる|選び直|えらび直|終わ|おわ|やめる|もう一度|もういちど|締め切|しめき|閉じる|とじる';
-async function act(c, stuck) {
-  return c.page.evaluate(([never, soft, isStuck, r1, r2]) => {
+const Career = app === 'career-sugoroku' ? require('../career-sugoroku/e2e/lib.cjs') : null;
+async function act(c, stuck, keep = false) { // keep: ゲームを終わらせるボタンは押さない
+  if (Career) { const did = await Career.step(c, { hostProxyOnly: c.label === 'host' }).catch(() => ''); return did === 'wait' ? '' : did; }
+  return c.page.evaluate(([never, soft, isStuck, r1, r2, windows]) => {
+    // 「みんなにみせる画面をひらく」を押すたびに窓が増えると、端末が重くなって通信も詰まる（アプリの不具合に見えてしまう）。開くのは WINDOWS 枚まで
+    if (!window.__open) { window.__open = window.open; window.__opened = 0; window.open = (...a) => ((window.__opened += 1) <= windows ? window.__open(...a) : null); }
     const vis = (n) => n.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true, opacityProperty: true }) && n.getClientRects().length > 0;
     const text = (n) => { const m = n.cloneNode(true); m.querySelectorAll('.material-symbols-rounded').forEach((x) => x.remove()); return (m.textContent + ' ' + (n.getAttribute('aria-label') || '')).replace(/\s+/g, ' ').trim(); };
     // 出ている窓（モーダル）があれば、その中だけを操作する
@@ -103,7 +107,7 @@ async function act(c, stuck) {
     const t = text(n).slice(0, 30);
     n.click();
     return t || n.id || n.tagName;
-  }, [NEVER, SOFT, stuck, rnd(), rnd()]).catch(() => '');
+  }, [NEVER + (keep ? '|終わ|おわ|終了|やめ' + (process.env.KEEP_NEVER ? '|' + process.env.KEEP_NEVER : '') : ''), SOFT, stuck, rnd(), rnd(), Number(process.env.WINDOWS || 0)]).catch(() => '');
 }
 
 (async () => {
@@ -140,6 +144,9 @@ async function act(c, stuck) {
 
   const begin = Date.now();
   const tested = {};
+  const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null; // この場面だけ切る
+  const LONG = Number(process.env.LONG_MS || 0); // 長い切断（機内モードと同じく、ブラウザーも圏外にする）
+  let firstScene = null;
   for (const x of (process.env.SKIP || '').split(',').filter(Boolean)) tested[x] = 2; // もう確かめた場面を飛ばす
   let bad = 0, last = '', lastChange = Date.now(), actsHere = 0, sceneNow = '';
   const until = async (fn, ms) => { const end = Date.now() + ms; let r = await roomOf(code); while (Date.now() < end && r && !fn(r)) { await sleep(100); r = await roomOf(code); } return r; };
@@ -170,13 +177,64 @@ async function act(c, stuck) {
     side('切れているあいだ', seenMid); side('戻ったあと', seenB);
     return true;
   }
+  const scoresOf = (r) => { const f = flat(r), out = {}; for (const k of Object.keys(f)) if (new RegExp(`${NAME}(/(score|points?|total|wins))?$`).test(k) && typeof f[k] === 'number' && !/At$/.test(k)) out[k] = f[k]; return out; };
+  // 長く切る。参加者が切れているあいだは、ほかの人が遊びつづける。戻ったあとの画面が、読み直した画面と同じかを見る
+  async function longCut(who, label) {
+    const c = who === 'host' ? host : guest, on = who === 'host' ? hostOn : guestOn;
+    const before = await roomOf(code), seenA = await textOf(other), viewA = await viewOf(c);
+    if (!before) return false;
+    lines[who].off(); await c.context.setOffline(true);
+    const t = Date.now(), gone = await until((r) => !on(r), 8000);
+    while (Date.now() - t < LONG) {
+      if (who === 'guest') { for (const x of all) if (x !== c) { await act(x, true, true); await sleep(500); } } else await sleep(1000);
+      if (!(await roomOf(code))) break;
+    }
+    const mid = await roomOf(code);
+    if (!mid) { console.log(`  - ${label} ${who}: 切れているあいだにルームがなくなった（${Math.round((Date.now() - t) / 1000)}秒）`); await c.context.setOffline(false); lines[who].on(); await sleep(4000); console.log('      本人の画面: ' + JSON.stringify((await viewOf(c)).slice(0, 8))); return false; }
+    lines[who].on(); await c.context.setOffline(false);
+    // 戻れなかったときに、本人に何と知らせたかを残す（お知らせはすぐ消えるので、出ているあいだに読む）
+    const said = []; let reading = true;
+    const seenC = await textOf(c);
+    const reader = (async () => { while (reading) { for (const x of lack(await textOf(c), seenC)) if (!said.includes(x)) said.push(x); await sleep(200); } })();
+    const t0 = Date.now(); await until(on, 15000); const took = Date.now() - t0;
+    await sleep(2500); reading = false; await reader;
+    const after = await roomOf(code), viewB = await viewOf(c), seenB = await textOf(other);
+    if (!after) { console.log(`  - ${label} ${who}: 戻ったあとにルームがなくなった（つなぎ直して${took}ms）。本人の画面: ${JSON.stringify(said.slice(-12))}`); return false; }
+    const ok = on(after) && !!gone && !on(gone);
+    if (!ok) bad += 1;
+    console.log(`  ${ok ? '○' : '×'} 長い ${label} ${who}: ${ok ? '戻った' : '戻らない'} ${took}ms  ${sceneOf(before)}→${sceneOf(mid)}→${sceneOf(after)}`);
+    if (!ok) console.log('      本人の画面: ' + JSON.stringify(said.slice(-12)));
+    const a = JSON.stringify(scoresOf(before)), b = JSON.stringify(scoresOf(after));
+    if (a !== b) console.log(`      △ 得点: ${a} → ${b}`);
+    if (who === 'host') {
+      const d = diff(before, after); if (d.length) console.log(`      △ 変わった所(${d.length}): ` + d.slice(0, 8).join(' ｜ '));
+      const x = lack(seenA, seenB), y = lack(seenB, seenA); if (x.length || y.length) console.log(`      △ ほかの子の画面: 消えた ${JSON.stringify(x.slice(0, 7))} 出た ${JSON.stringify(y.slice(0, 7))}`);
+      const m = lack(viewA, viewB), n = lack(viewB, viewA); if (m.length || n.length) console.log(`      △ ホストの画面: 消えた ${JSON.stringify(m.slice(0, 8))} 出た ${JSON.stringify(n.slice(0, 8))}`);
+    }
+    await c.page.reload(); await sleep(4500);
+    const viewC = await viewOf(c), m = lack(viewB, viewC), n = lack(viewC, viewB);
+    if (m.length || n.length) console.log(`      △ 読み直すと画面が変わる: 消えた ${JSON.stringify(m.slice(0, 8))} 出た ${JSON.stringify(n.slice(0, 8))}`);
+    if (!on(await roomOf(code))) { bad += 1; console.log('      × 読み直すと在室でなくなる'); }
+    return true;
+  }
   while (Date.now() - begin < LIMIT) {
     const r = await roomOf(code);
     if (!r) { console.log('  - ルームがなくなった'); break; }
     const s = sceneOf(r), body = JSON.stringify(flat(r));
     if (body !== last) { last = body; lastChange = Date.now(); }
     if (s !== sceneNow) { sceneNow = s; actsHere = 0; }
+    if (firstScene === null) firstScene = s;
+    if ((ONLY && !ONLY.test(s)) || (LONG && !ONLY && !EIGO && s === firstScene)) tested[s] = Math.max(tested[s] || 0, 2);
     const n = tested[s] || 0;
+    if (LONG && n === 0) {
+      await sleep(900);
+      if (sceneOf(await roomOf(code)) !== s) continue;
+      tested[s] = 2;
+      if (!(await longCut('guest', s))) break;
+      if (!(await longCut('host', sceneOf(await roomOf(code))))) break;
+      last = ''; continue;
+    }
+    if (ONLY && r.status === 'playing' && (/settled/.test(s) || Date.now() - begin > 90000) && (await host.page.evaluate(() => typeof hostFinish === 'function'))) { await host.page.evaluate(() => hostFinish(false)); await sleep(800); continue; } // 最後の結果へ
     if (n === 0 || (n === 1 && actsHere >= 2)) {
       await sleep(900);
       if (sceneOf(await roomOf(code)) !== s) continue;

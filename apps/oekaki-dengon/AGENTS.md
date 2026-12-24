@@ -325,7 +325,7 @@ esadori と同じ **presence のノード有無方式**。
 - 書いた文・描いた絵はすべて `art` 側にあるため、presence が消えてもデータは失われない。
 - `.info/connected` が true になるたびに「復帰の書き戻し」transaction（`ctl` 対象・キャッシュを温めてから）を行う。検証: ctl がある・期限切れでない・ホストを名乗るのは host 本人だけ・ゲストは `playing` 中なら `match/order` に居る（進行役のホストは order に居なくてよい。waiting は再参加可・人数上限内）。書き込み: `players/{自分}`、ホストは `hostConnected: true` / `hostDisconnectedAt: null`。確定後に予約を張り直す。
 - 再読み込み: sessionStorage `oekaki_session`（roomCode / nickname / isHost / matchId）から同じ書き戻しを行う。play 中なら自分のエントリを `get()` して下書きを復元する。再読み込みからの復帰中は、`.info/connected` 側の書き戻しを走らせない（同時に走ると、キャッシュが温まる前の判定でトップへ戻してしまうため。E2E で発見）。
-- `playing` 中に order に居ない人（開始の瞬間に切れていた等）は「ゲームが始まっていたよ。終わったら入りなおしてね」でトップへ戻す。
+- `playing` 中に order に居ない人（開始の瞬間に切れていた等）は「ゲームが始まっていたよ。終わったら入りなおしてね」でトップへ戻す。書き戻しが重なっても、先に始めた退出の知らせだけを出す（`state.leavingEpoch`。2026-12-24。直す前は、すぐ「ルームが閉じられたよ」に変わった）。
 - **画面の識別子（sid）**: 作成・参加のたびに画面ごとの `sid` を作り、presence と sessionStorage に入れる。書き戻しのとき、同じ名前の presence が別の `sid` なら（ほかの画面で入りなおした）書き戻さず「ほかの画面で同じ名前が入りなおしたので、この画面は終わるよ」でトップへ戻す。同じ名前で2つの画面が同じエントリに書くのを防ぐため。
   - 再読み込みのたびに新しい `sid` を作り、sessionStorage にあった前の `sid` を「引き継ぎの合言葉」にする（presence の `sid` が合言葉と同じなら、自分の続きとして新しい `sid` で上書きする）。「タブを複製」で sessionStorage が写されても、あとから開いた画面が引き継ぎ、古い画面は終わる（Codex 再確認の指摘）。
   - 書き戻しは、呼んだ時点の世代（epoch）と `sid` で固定する。待っている間に「トップへ戻る」などでやめたら、transaction の中で止める。すでに書けていたら取り消す（同じ `sid` の presence を消し、ホストなら `hostConnected:false` にして TTL を始める）。
