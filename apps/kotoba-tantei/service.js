@@ -821,6 +821,7 @@ export async function restartGame(roomId, hostPlayerId) {
  * @returns {Promise<object | null>}
  */
 export async function getRoom(roomId) {
+  await ensureAuthenticated();
   const roomRef = doc(db, ROOMS_COLLECTION, normalizeRoomId(roomId));
   const snapshot = await getDoc(roomRef);
   return snapshot.exists() ? snapshot.data() : null;
@@ -835,9 +836,9 @@ export async function getRoom(roomId) {
  */
 export function subscribeToRoom(roomId, callback, onError = console.error) {
   const roomRef = doc(db, ROOMS_COLLECTION, normalizeRoomId(roomId));
-  return onSnapshot(roomRef, (snapshot) => {
+  return subscribeAfterAuth(() => onSnapshot(roomRef, (snapshot) => {
     callback(snapshot.exists() ? snapshot.data() : null);
-  }, onError);
+  }, onError), onError);
 }
 
 /**
@@ -851,13 +852,35 @@ export function subscribeToRoom(roomId, callback, onError = console.error) {
  */
 export function subscribeToRoomForSpectator(roomId, callback, onError = console.error) {
   const roomRef = doc(db, ROOMS_COLLECTION, normalizeRoomId(roomId));
-  return onSnapshot(roomRef, { includeMetadataChanges: true }, (snapshot) => {
+  return subscribeAfterAuth(() => onSnapshot(roomRef, { includeMetadataChanges: true }, (snapshot) => {
     callback({
       exists: snapshot.exists(),
       room: snapshot.exists() ? snapshot.data() : null,
       hasPendingWrites: snapshot.metadata.hasPendingWrites,
     });
-  }, onError);
+  }, onError), onError);
+}
+
+/**
+ * 匿名ログインを待ってから購読を始める（ルールが、ログインしていない読み取りを許さないため）。
+ * 待っている間に解除されたら、購読を始めない。
+ * @param {() => (() => void)} start
+ * @param {(error: Error) => void} onError
+ * @returns {() => void}
+ */
+function subscribeAfterAuth(start, onError) {
+  let cancelled = false;
+  let unsubscribe = null;
+  ensureAuthenticated().then(() => {
+    if (!cancelled) unsubscribe = start();
+  }).catch((error) => {
+    if (!cancelled) onError(error);
+  });
+  return () => {
+    cancelled = true;
+    if (unsubscribe) unsubscribe();
+    unsubscribe = null;
+  };
 }
 
 /**

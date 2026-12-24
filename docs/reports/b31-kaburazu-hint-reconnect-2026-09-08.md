@@ -110,7 +110,7 @@ lint全16項目・diff check・JS構文確認PASS。A-11未判定44箇所は既�
 
 ### 環境と終了状態
 
-scratchは`/Users/tagishimasakatsu/Documents/Codex/2026-09-04/claude-fable5-1/b31-sandbox.FqVvIm`。demo-roomk-b31、Firebase SDK10.14.1 compat／CLI15.29.0／Temurin21。Auth9099／RTDB9000／Hosting5500／UI4000／hub4400／log4500はloopback。SDK・共有コピーのEmulator初期化順、ローカルデータ接続CSP、stats no-op、相対依存ファイル存在をgate確認した。
+scratchは`~/Documents/Codex/2026-09-04/claude-fable5-1/b31-sandbox.FqVvIm`。demo-roomk-b31、Firebase SDK10.14.1 compat／CLI15.29.0／Temurin21。Auth9099／RTDB9000／Hosting5500／UI4000／hub4400／log4500はloopback。SDK・共有コピーのEmulator初期化順、ローカルデータ接続CSP、stats no-op、相対依存ファイル存在をgate確認した。
 
 rooms／statsはnull、実行中stepなし。専用b31ブラウザを閉じ、CLI76650をSIGTERMで終了（exit0）、子Java76690も終了。6ポートのlistenerなしを主担当も確認。scratchのハーネス・ログ・画像は検証記録として保持し、repoにテスト用SDK設定を混入させていない。本番Firebase・iPhone・OSクリップボード・利用者のブラウザは操作していない。
 

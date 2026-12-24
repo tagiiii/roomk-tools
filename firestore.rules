@@ -6,7 +6,9 @@ service cloud.firestore {
 
     // ことば探偵 — ルームコード共有型ゲーム
     match /kotobatantei_rooms/{roomId} {
-      allow read: if true;
+      // コードを知っている人が1ルームずつ読むのだけを許す。一覧（list）は許さない
+      // （read にすると list も含まれ、ルームコードを知らなくても全ルームの名前が読めてしまう）
+      allow get: if request.auth != null;
       allow create, update, delete: if request.auth != null;
     }
   }
