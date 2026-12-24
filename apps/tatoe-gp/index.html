@@ -1500,7 +1500,16 @@
     const deleteAt = getEstimatedServerNow() + 30000;
     const { committed } = await finishedRoomRef.transaction((room) => {
       if (!room || room.status === STATUS.FINISHED) return;
-      return { ...room, status: STATUS.FINISHED, deleteAt };
+      return {
+        ...room,
+        status: STATUS.FINISHED,
+        deleteAt,
+        // 終わったときの合計得点を控える。最終結果はここから出す（あとでだれかが閉じても、順位が変わらないように）
+        finalResult: {
+          round: room.round || 0,
+          players: Object.fromEntries(Object.entries(playingPlayers(room)).map(([name, player]) => [name, { score: player?.score || 0 }])),
+        },
+      };
     });
     if (committed) scheduleFinishedCleanup(finishedRoomRef, deleteAt);
   }
@@ -2017,7 +2026,7 @@
           handleResult(playing, room.currentTheme, room.answerOrder, resultPlayers(room, playing));
           break;
         case STATUS.FINISHED:
-          handleFinished(playing);
+          handleFinished(finalPlayers(room, playing));
           break;
         default:
           break;
@@ -2217,6 +2226,13 @@
     const saved = room?.roundResult;
     if (!saved?.players || saved.round !== (room.round || 0)) return playing;
     return Object.fromEntries(Object.entries(saved.players).filter(([, player]) => player)); // 数字だけの名前がならぶと配列になり、空がまざる
+  }
+
+  // 終わったときの合計得点。そのとき通信が切れていて、あとで戻った人は、いまの players から足す。
+  // 控えのないルーム（古い画面のホストが終了した）は、いまの players だけを使う
+  function finalPlayers(room, playing) {
+    const all = { ...playing, ...room?.finalResult?.players };
+    return Object.fromEntries(Object.entries(all).filter(([, player]) => player)); // 空を除く理由は resultPlayers と同じ
   }
 
   // players は得点の一覧だけに使う。回答・票・順位は judged から出す

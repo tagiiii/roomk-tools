@@ -50,6 +50,7 @@
 - 同率最多の場合はボーナスなし
 - 同じ票数・同じ合計得点は同順位。合計得点の首位が複数なら全員を優勝欄に表示する。
 - 結果の画面の回答・票数・順位・グランプリは `roundResult`（round が同じとき）から出す。いまの `players` から計算し直さない（2026-12-23。直す前は、結果の画面でだれかが切れているあいだ、票数や順位の表示が変わった。得点は変わっていなかった）。得点の一覧は従来どおり `players` から出す
+- 最終結果の順位・優勝は `finalResult`（ゲームを終了したときの合計得点）から出す。終了のあとにだれかが閉じても変わらない。終了のときに通信が切れていて、あとで席が戻った人だけ `players` から足す（2026-12-24。直す前は、優勝した人が閉じると別の人が優勝の表示になった）
 
 ## データ構造
 
@@ -65,6 +66,7 @@ tatoegp_rooms/{roomCode}/
   pendingThemes: [{ t, i }, ...] | null
   answerOrder: string[]
   roundResult: { round, players: { [nickname]: { answer, vote } } }  # その回の採点に使った回答と票。採点と同じ transaction で書く
+  finalResult: { round, players: { [nickname]: { score } } }  # 終了したときの遊ぶ人の合計得点。status を finished にする transaction で書く
   settings/
     hostPlays: boolean     # ホストも回答・投票・得点の対象か。キーなしは true 扱い
   players/{nickname}/
