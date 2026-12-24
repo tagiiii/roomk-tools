@@ -197,7 +197,7 @@ kagiawase_rooms/{roomCode}/
 | ひとりであける | 番の人 | 同上・のこりの同じ数字を全部自分が持っている → 全部 `o: true`・次の番／`end` |
 | この番をとばす | ホスト | `play`・id 一致・`turn` が確認したときと同じ・その人が在室していない → 次の番・`log` に skip |
 | もう一回あそぶ | ホスト | `end`・id 一致 → `waiting`・`game: null` |
-| ゲームをやめる | ホスト | `waiting` 以外・id 一致 → `waiting`・`game: null` |
+| ゲームをやめる | ホスト | `setup` / `play`・id 一致（確認の間に終わっていたら中止）→ `waiting`・`game: null` |
 
 - 遊ぶ人の操作は `state.busy` で二度押しを止める（同じ手を2回送らない）
 - 参加・再接続は `warmRoomCache`（先に値を購読）してから transaction する（空のキャッシュで中止されないため）

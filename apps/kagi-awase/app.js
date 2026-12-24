@@ -1641,7 +1641,8 @@ async function quitGame() {
   if (gameId == null) return;
   if (!window.confirm('ゲームをやめて、待合室に戻りますか？ 配ったカギは消えます。')) return;
   const ok = await hostTransaction((room) => {
-    if (room.status === STATUS.WAITING || gameOf(room)?.id !== gameId) return;
+    // 確認を出している間に終わっていたら、おしまいの画面を消さない
+    if (room.status === STATUS.WAITING || room.status === STATUS.END || gameOf(room)?.id !== gameId) return;
     return { ...room, status: STATUS.WAITING, game: null };
   }, '戻れませんでした。もう一度ためしてね');
   if (ok === false) toast('戻れませんでした。画面を確かめてね');
