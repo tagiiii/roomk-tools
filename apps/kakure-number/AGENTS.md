@@ -108,7 +108,7 @@ waiting → thinking → reveal → thinking（次ラウンド）…
 | `waiting` | ロビー。このフェーズのみ新規入室可。遊ぶ人3〜8人（ホストが遊ぶならホストも数える）。ホストの参加はこのあいだだけ変更可 |
 | `thinking` | 数字を配布済み。ゲストが合計を予想して提出する時間（＝声での探り合いタイム） |
 | `reveal` | 全数字・本当の合計・予想・得点を一斉公開 |
-| `done` | 終了。累計ポイント表示。ホストが30秒後に `roomRef.remove()` |
+| `done` | 終了。累計ポイント表示。30秒後（`deleteAt`）にホストとゲストの端末がルームを消す（同じ終了状態かを確かめる `transaction()` なので、重なってもよい） |
 
 - `status` の更新はホストのみ（UIで制御）。
 - `waiting → thinking` と `reveal → thinking` は同じ `hostStartRound()` の `transaction()` で行い、その時点の遊ぶ人（ゲスト＋遊ぶならホスト）に 1〜10 のランダムな数字（重複あり）を配る。あわせて場の隠しカード（1〜10）も1枚引く。
@@ -167,7 +167,7 @@ kakure_rooms/{roomCode}/
 
 | 役割 | 挙動 |
 |------|------|
-| ホスト切断 | `onDisconnect().update({ hostConnected: false, hostDisconnectedAt: ServerValue.TIMESTAMP })`。ゲストにはカウントダウン付きオーバーレイを表示し、TTL（`ORPHAN_TTL_MS = 2分`）超過で期限切れ扱い→ルーム削除を試みて退出。画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す |
+| ホスト切断 | `onDisconnect().update({ hostConnected: false, hostDisconnectedAt: ServerValue.TIMESTAMP })`。ゲストにはカウントダウン付きオーバーレイを表示し、TTL（`ORPHAN_TTL_MS = 2分`）超過で期限切れ扱い→ルーム削除を試みて退出。おしまい（`done`）のあとは、オーバーレイも退出もせず結果の画面を残す（2026-12-24）。画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す |
 | ゲスト切断 | `onDisconnect().remove()` で `players/{nickname}` のみ削除 |
 | ゲストの「退出する」（ホスト切断中のオーバーレイ） | `guestLeaveRoom()`: 切断の予約を取り消してから `players/{nickname}` を `remove()`（2026-11-06 修正。消さないと、ホストが戻ったときに一覧・人数の上限・配る相手・自動 reveal の待ちに残った）。`round/` の数字・予想は下の方針どおり残す。自分の通信も切れているときに止まらないよう、待つのは3秒まで |
 

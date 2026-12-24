@@ -1670,12 +1670,13 @@
 
       // ホスト切断チェック（ゲストのみ）
       if (state.role === 'guest') {
-        if (isRoomExpired(room)) {
+        const isDone = room.status === ST.DONE; // おしまいの表示は、ホストが閉じても残す
+        if (!isDone && isRoomExpired(room)) {
           if (state.roomRef) state.roomRef.remove().catch(() => {});
           leaveGame('ホストが再接続できなかったため終了しました');
           return;
         }
-        if (room.hostConnected === false) {
+        if (!isDone && room.hostConnected === false) {
           showHostDisconnectOverlay(true, room);
           return;
         }
@@ -1943,8 +1944,14 @@
   }
 
   // ── done ──
+  let _guestCleanupAt = null;
   function handleDone(room) {
     if (state.currentScreen !== 'done') showScreen('done');
+    // ホストがおしまいのあとすぐ閉じてもルームが残らないよう、ゲストも同じ時刻の削除を1回だけ予約する
+    if (state.role === 'guest' && room.deleteAt && _guestCleanupAt !== room.deleteAt) {
+      _guestCleanupAt = room.deleteAt;
+      scheduleDoneCleanup(state.roomRef, room.deleteAt);
+    }
     renderScoreChips('done-score-chips', room);
   }
 
