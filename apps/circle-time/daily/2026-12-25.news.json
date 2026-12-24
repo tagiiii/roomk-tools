@@ -1,0 +1,12 @@
+{ "date": "2026-12-25",
+  "items": [
+    { "title": "長崎ペンギン水族館にサンタのダイバー", "text": "長崎市の長崎ペンギン水族館で24日、サンタの服を着た飼育員が水にもぐり、ペンギンたちにアジやオキアミをプレゼントしました。このプールにはキングペンギンなど5種類50羽がいます。きょう25日も午後1時15分から約10分間、登場します。",
+      "ask": "ペンギンに何をプレゼントしたい？", "source": "毎日新聞", "url": "https://news.yahoo.co.jp/articles/46911db3fc5cdba3b408e095682847ffc90d1c78", "on": "12月24日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Spheniscus_humboldti_-swimming_-aquarium-8a.jpg/960px-Spheniscus_humboldti_-swimming_-aquarium-8a.jpg", "credit": "su neko", "license": "CC BY 2.0" } },
+    { "title": "火星探査車キュリオシティ、活動の長さで新記録", "text": "NASAの火星探査車「キュリオシティ」が、火星の上でいちばん長く動いた探査車になりました。2012年8月の着陸から約14年4か月です。57枚の写真などをつなげて作った、約5年ぶりの自撮りも公開されました。今も山を登りながら調べています。",
+      "ask": "火星で自撮りするならどんなポーズ？", "source": "sorae", "url": "https://sorae.info/space/20261224-curiosity-longest-mission.html", "on": "12月24日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/PIA16239_High-Resolution_Self-Portrait_by_Curiosity_Rover_Arm_Camera_square.jpg/960px-PIA16239_High-Resolution_Self-Portrait_by_Curiosity_Rover_Arm_Camera_square.jpg", "credit": "NASA/JPL-Caltech/Malin Space Science ほか", "license": "Public domain" } },
+    { "title": "たんば恐竜博物館の丹波竜がサンタに変身", "text": "兵庫県丹波市のたんば恐竜博物館で、入り口に立つ「丹波竜」の模型がサンタの姿になっています。丹波竜の正式な名前はタンバティタニスです。衣装は博物館の職員さんの手作りで、12月27日まで見られます。",
+      "ask": "恐竜に着せてみたい服は？", "source": "神戸新聞", "url": "https://www.kobe-np.co.jp/news/tanba/202612/0021169965.shtml", "on": "12月25日",
+      "img": { "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/FMNH_Patagotitan.jpg/960px-FMNH_Patagotitan.jpg", "credit": "Zissoudisctrucker", "license": "CC BY-SA 4.0" } }
+  ] }
