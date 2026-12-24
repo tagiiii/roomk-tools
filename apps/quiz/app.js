@@ -348,6 +348,14 @@ function resolveTarget(want, countKey, useChallenge) {
   return buildTarget(want, MODE_WEIGHTS[mode]);
 }
 
+// 正解の位置が①などに偏らないよう、選択肢を並べかえた問題のコピーを返す（questions.js の並びは変えない）。
+// 問題文・解説が丸数字で選択肢を指す問題と、2択（問題文が「A？ それとも B？」の順）は、書いた順のまま
+function shuffleChoices(q) {
+  if (q.choices.length < 3 || /[①-④]/.test(q.question + (q.explanation || ''))) return q;
+  const order = shuffle(q.choices.map((_, index) => index));
+  return { ...q, choices: order.map((index) => q.choices[index]), answerIndex: order.indexOf(q.answerIndex) };
+}
+
 function makeDeck() {
   const pack = getSelectedPack();
   if (!pack) return [];
@@ -358,7 +366,7 @@ function makeDeck() {
   // 全問出す（配分を変えられない）ケース：難易度内はシャッフルし、やさしい→むずかしいの流れで返す
   if (want >= pack.questions.length) {
     const byDiff = (d) => shuffle(pack.questions.filter((q) => q.difficulty === d).map((q) => ({ ...q })));
-    return [...byDiff(1), ...byDiff(2), ...byDiff(3)];
+    return [...byDiff(1), ...byDiff(2), ...byDiff(3)].map(shuffleChoices);
   }
 
   const target = resolveTarget(want, state.countKey, useChallenge);
@@ -398,7 +406,7 @@ function makeDeck() {
     fillFromSource(pack.questions.filter((q) => state.usedIds.has(keyOf(q))));
   }
 
-  return shuffle(picked).slice(0, want);
+  return shuffle(picked).slice(0, want).map(shuffleChoices);
 }
 
 /* ── オプション（問題数・手ごたえ・制限時間）UI ── */
