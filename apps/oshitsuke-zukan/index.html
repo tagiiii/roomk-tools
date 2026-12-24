@@ -819,11 +819,13 @@ function renderBanner(elId, room) {
     }
     return;
   }
+  // 判定のあとの actor は引き取った人（当たりなら渡した人）になるので、渡された人は判定した人から出す
+  const to = turn.phase === 'resolved' && turn.resolved ? turn.resolved.judge : turn.actor;
   el.innerHTML = `
     <div class="ozk-banner__flow">
       <span>${esc(turn.fromPlayer || '')}さん</span>
       <span class="material-symbols-rounded">arrow_forward</span>
-      <span>${esc(turn.actor || '')}さん</span>
+      <span>${esc(to || '')}さん</span>
     </div>
     <p class="ozk-banner__claim">「これは${esc(kindName(turn.claimKind))}です」</p>`;
 }
