@@ -2008,8 +2008,11 @@ function renderReveal(data) {
   const plays = iPlay(data);
   const key = answerKey(game);
   const result = data.results?.[key] || {};
+  const member = data.scores?.[state.nickname];
+  // この問題に参加していない人（正解発表中に、抜けた人と同じ名前で入った人）には、前の人の答えを「あなた」と出さない
+  const inQuestion = Boolean(plays && member && joinedFrom(member) <= game.index);
   const pick = result.picks?.[state.nickname];
-  const myPick = plays && typeof pick === 'number' ? pick : null;
+  const myPick = inQuestion && typeof pick === 'number' ? pick : null;
   const ranked = rankedScores(data);
 
   revealPackName.textContent = game.packName || 'クイズパック';
@@ -2025,13 +2028,12 @@ function renderReveal(data) {
     revealResult.hidden = true;
     revealRank.hidden = true;
   } else {
-    const member = data.scores?.[state.nickname];
     const gain = Number(result.gains?.[state.nickname]) || 0;
     // 押したのに集計に入らなかった（締め切りと同時・通信の遅れ）
     const late = Boolean(answerOf(data, key, state.nickname)) || state.sentAnswerKey === key;
     let text;
     let tone;
-    if (!member || joinedFrom(member) > game.index) {
+    if (!inQuestion) {
       text = game.index + 1 >= game.total ? '次のゲームから参加できるよ' : '次の問題から参加できるよ';
       tone = 'muted';
     } else if (myPick === question.answerIndex) {
