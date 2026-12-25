@@ -1565,15 +1565,14 @@ function startRoomListener() {
   const listener = snap => {
     if (state.roomRef !== ref) return;
     if (!snap.exists()) {
-      if (!state.isHost) {
-        // ルームが消えた（GMの終了・2分たってゲストの端末が消した）。
-        // guest の connected onDisconnect(set false) を取り消し、タイマー・購読・GM切断のオーバーレイも片付けてから離脱する
-        //（オーバーレイが残るとトップのボタンが押せない。削除済み room の再生成も防ぐ）
-        RoomkRTDB.cancelRoomOnDisconnect(ref);
-        ref.off('value', listener);
-        resetLocalState();
-        showMsg('GMがルームを終了しました');
-      }
+      // ルームが消えた（GMの終了・GMの通信が2分切れてゲストの端末が消した）。GM自身の退出は leaveGame が先に購読を外す。
+      // 切断の予約を取り消し、タイマー・購読・GM切断のオーバーレイも片付けてから離脱する
+      //（オーバーレイが残るとトップのボタンが押せない。削除済み room の再生成も防ぐ）
+      const wasHost = state.isHost;
+      RoomkRTDB.cancelRoomOnDisconnect(ref);
+      ref.off('value', listener);
+      resetLocalState();
+      showMsg(wasHost ? 'ルームが終了しました' : 'GMがルームを終了しました');
       return;
     }
     handleRoom(snap.val());
@@ -1837,7 +1836,8 @@ async function skipRoleCheck(nick) {
 async function startNight() {
   // actionDone をリセットして夜フェーズへ
   const snap = await state.roomRef.get();
-  const room = snap.val() || {};
+  const room = snap.val();
+  if (!room) return; // 消えたルームを作り直さない
   const players = room.players || {};
   const isFirstNight = (room.day || 1) === 1;
   const update = { status: 'night' };
@@ -2260,6 +2260,7 @@ function renderMorningLog(room) {
 async function startDay() {
   const snap = await state.roomRef.get();
   const room = snap.val();
+  if (!room) return; // 消えたルームを作り直さない
   // 朝のハンター道連れ後に勝敗が確定している場合は結果画面へ
   if (room.winner) {
     // 利用回数は朝の画面から進めたときだけ数える（二度押しの2回目は、もう結果の画面に移っている）
@@ -2311,7 +2312,8 @@ function startTimer(endsAt, onEnd) {
 async function moveToVote() {
   clearInterval(state.timerInterval);
   const snap = await state.roomRef.child('players').get();
-  const players = snap.val() || {};
+  if (!snap.exists()) return; // 消えたルームを作り直さない
+  const players = snap.val();
   const update = { status: 'vote', voteRound: 1, runoffCandidates: null };
   Object.keys(players).forEach(nick => { update[`players/${nick}/vote`] = null; });
   await state.roomRef.update(update);
@@ -2674,6 +2676,7 @@ async function afterExecution() {
   state.resolveTriggered = false;
   const snap = await state.roomRef.get();
   const room  = snap.val();
+  if (!room) return; // 消えたルームを作り直さない
   const winner = room.winner;
   if (winner) {
     // 利用回数は追放のあとの画面から進めたときだけ数える（二度押しの2回目は、もう結果の画面に移っている）
@@ -2823,18 +2826,19 @@ async function leaveGame() {
   if (state.roomRef) {
     // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
     await RoomkRTDB.cancelRoomOnDisconnect(state.roomRef);
+    // 購読も先に外す（自分で退出したのに「ルームが終了しました」と出さない）
+    if (state.roomListener) state.roomRef.off('value', state.roomListener);
     if (state.isHost) {
       await state.roomRef.remove();
     } else {
       await state.roomRef.child(`players/${state.nickname}`).remove();
     }
-    if (state.roomListener) state.roomRef.off('value', state.roomListener);
   }
   resetLocalState();
 }
 
 // ルームから離れたあとの手元の片付け（タイマー・記録・GM切断のオーバーレイ）とトップへ。
-// 退出（leaveGame）とルームが消えたとき（ゲスト）の両方で使う
+// 退出（leaveGame）とルームが消えたときの両方で使う
 function resetLocalState() {
   clearInterval(state.timerInterval);
   clearTimeout(state.orphanTimer);
