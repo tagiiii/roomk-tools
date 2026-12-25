@@ -226,6 +226,23 @@
   }
 
   /* ── 進行（どれも新しいルームを返す。進められないときは null） ── */
+  // 「もう一回」ではじめにめくる人（いまの遊ぶ人の並びの番号）。前のゲームのはじめの人の次。
+  // その人が抜けていたら、前のゲームの並びで次にいる人にする（並びがつまって、1人とばさないように）
+  function nextFirst(room) {
+    const game = gameOf(room);
+    if (!game) return 0;
+    const names = playingNames(room);
+    const order = orderOf(game);
+    const first = Number(game.first) || 0;
+    const at = names.indexOf(order[first]);
+    if (at >= 0) return (at + 1) % names.length;
+    for (let i = 1; i < order.length; i++) {
+      const next = names.indexOf(order[(first + i) % order.length]);
+      if (next >= 0) return next;
+    }
+    return 0;
+  }
+
   // first: はじめにめくる人（遊ぶ人の並びの番号。人数で割ったあまりを使う）
   function startGame(room, level, keys, seed, first) {
     if (!room || room.status === STATUS.PLAYING) return null;
@@ -325,7 +342,7 @@
     validNickname, randomSeed, seededRandom, asList, makeDeck,
     memberNames, proxyNames, playingNames, shuffleSeats, moveSeat, gameOf, orderOf, isProxy, present, ownsName,
     deckOf, gotOf, pairsOf, turnOf, actorOf, openOf, revealOf, flipNoOf, canAct, nextTurn, resultOf,
-    startGame, flip, skipAbsent, passTurn, backToWaiting,
+    nextFirst, startGame, flip, skipAbsent, passTurn, backToWaiting,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SS_LOGIC = api;

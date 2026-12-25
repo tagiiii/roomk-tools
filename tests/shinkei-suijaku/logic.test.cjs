@@ -178,6 +178,20 @@ t('自分の番で退出: passTurn で次の人へ', () => {
   assert.strictEqual(L.openOf(r2.game), -1);
 });
 
+t('もう一回: はじめの人は前のゲームの次の人。抜けた人がいても1人とばさない', () => {
+  const four = room({ proxies: { 'きいろ': { joinedAt: 10 } } });
+  const over = (first, extra) => Object.assign({}, started(four, first), { status: L.STATUS.OVER }, extra || {});
+  const without = (name) => { const players = { ...four.players }; delete players[name]; return { players }; };
+  const nextName = (r) => L.playingNames(r)[L.nextFirst(r)];
+  assert.strictEqual(L.nextFirst(four), 0, '前のゲームがなければ、はじめの人から');
+  assert.strictEqual(nextName(over(2)), 'きいろ');
+  assert.strictEqual(nextName(over(3)), 'ホスト', '最後の人の次は、はじめにもどる');
+  assert.strictEqual(nextName(over(2, without('あお'))), 'きいろ', '前にいる人が抜けても、次の人から');
+  assert.strictEqual(nextName(over(2, without('みどり'))), 'きいろ', 'はじめの人が抜けたら、その次の人から');
+  const joined = over(3, { players: { ...four.players, 'しろ': { isHost: false, uid: 'u9', joinedAt: 20 } } });
+  assert.strictEqual(nextName(joined), 'しろ', 'あとから入った人も順番に入る');
+});
+
 t('もう一回: おわりのあとから、はじめの人を交代してはじめられる・待合室にもどれる', () => {
   const r = started();
   const over = Object.assign({}, r, { status: L.STATUS.OVER });

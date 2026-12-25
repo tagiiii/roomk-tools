@@ -608,6 +608,9 @@
     });
     clearSession();
     board.key = null;
+    // 次に作るルームの待合室に、入れかけの名前とまちがいの文を残さない
+    setError('proxyError', '');
+    $('proxyName').value = '';
     $('hostOffOverlay').hidden = true;
     $('roomBar').hidden = true;
   }
@@ -1417,9 +1420,7 @@
     const ok = await hostTransaction((room) => {
       if (room.status !== (again ? S.OVER : S.WAITING)) return;
       const level = levelOf(room.level);
-      const prev = L.gameOf(room);
-      const first = again && prev ? (Number(prev.first) || 0) + 1 : 0;
-      const next = L.startGame(room, level, keysFor(level), seed, first);
+      const next = L.startGame(room, level, keysFor(level), seed, again ? L.nextFirst(room) : 0);
       players = next ? L.orderOf(next.game).length : 0;
       return next;
     }, 'はじめられませんでした。もう一度ためしてね');

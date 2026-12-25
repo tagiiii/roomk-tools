@@ -159,6 +159,7 @@ const { check, sleep } = H;
     check('そろうとペアが増える（DB）', room.game.pairs[1] === 1 && room.game.got[q1] && room.game.got[q2]);
     await H.waitText(guest, '#status', 'あなたの番', 3000);
     check('そろったら同じ人がもう1回', (await H.players(guest))[1].turn);
+    await H.waitText(host, '#status', 'あおの番', 3000);   // ホストの画面は少しおくれて変わることがある
     check('取ったカードは薄く表のまま', (await H.cards(host))[q1].got && (await H.cards(host))[q1].up);
     check('札のペアの数 1', (await H.players(host))[1].pairs === 1);
 
