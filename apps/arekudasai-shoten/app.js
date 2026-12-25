@@ -67,6 +67,8 @@ const state = {
   // 端末の中だけで持つ状態
   round: '',           // いま出している番（対決の番号:番の番号）。変わったら、質問の欄をとじる
   asking: false,       // お店の人が「お客さんに質問する」をひらいているか
+  askOpenedAt: 0,      // ひらいた時刻（performance.now()）
+  screenShownAt: 0,    // いまの画面を出した時刻（performance.now()）
   offering: null,      // お店の人がえらんだ品物（「この品物を出す」を押す前）
   picks: [],           // お客さんがえらんでいるヒント（送る前）
   comment: null,       // お店の人がえらんでいるコメントの番号（送る前）
@@ -87,6 +89,7 @@ function showScreen(id) {
   document.querySelectorAll('.ak-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
+  state.screenShownAt = performance.now();
   const inApp = id === 'waiting' || id === 'game';
   $('appBar').hidden = !inApp;
   $('roomBar').hidden = !inApp || !state.roomRef;
@@ -1900,7 +1903,12 @@ $('btnOpenWatch').addEventListener('click', () => {
 $('btnLeave').addEventListener('click', leaveRoom);
 $('btnOverlayLeave').addEventListener('click', leaveRoom);
 
-$('hostPlays').addEventListener('change', (event) => { const on = event.currentTarget.checked; saveSet((s) => ({ ...s, hostPlays: on })); });
+$('hostPlays').addEventListener('change', (event) => {
+  const box = event.currentTarget, on = box.checked;
+  // 「待合室へ」を続けて2回押すと、2回目がここに当たる（スマホの幅）。待合室が出た直後の切りかえは、元に戻す
+  if (performance.now() - state.screenShownAt < 500) { box.checked = !on; return; }
+  saveSet((s) => ({ ...s, hostPlays: on }));
+});
 $('showAll').addEventListener('change', (event) => { const on = event.currentTarget.checked; saveSet((s) => ({ ...s, showAll: on })); });
 $('btnStartGame').addEventListener('click', startGame);
 $('btnSkip').addEventListener('click', () => settle(-1, true));
