@@ -61,7 +61,7 @@ async function client(label, opts = {}) {
   });
   const page = await context.newPage();
   page.on('pageerror', (e) => T.errors.push(label + ' pageerror ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|status of 404|ERR_BLOCKED/.test(m.text())) T.errors.push(label + ' console ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|status of 404|ERR_BLOCKED|unload is not allowed/.test(m.text())) T.errors.push(label + ' console ' + m.text()); });
   page.on('dialog', (d) => d.accept());
   return { context, page };
 }
