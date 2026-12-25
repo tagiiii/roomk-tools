@@ -1891,7 +1891,8 @@ async function dropSeat(roomRef, nick, joinId) {
   const drop = () => roomRef.child('players/' + nick).transaction((seat) => (seat && seat.joinId !== joinId ? undefined : null));
   try {
     const { committed } = await drop().catch(drop); // 送ったあとに切れると捨てられるので、もう一度だけ送る
-    if (committed) await removeSelfFromRoom(roomRef, nick, joinId);
+    // 同じ名前で入り直していたら・その参加で作ったゲームの席でなければ、そのまま
+    if (committed) await removeSelfFromRoom(roomRef, nick, (cur) => cur.players?.[nick] || cur.match?.members?.[nick]?.joinId !== joinId);
   } catch (error) { console.warn('[moji-soroe] drop seat failed', error); }
 }
 
@@ -1909,13 +1910,12 @@ async function hostGoToTop() {
 
 // ゲストの退出は players と match の両方から自分を抜く。
 // 自分の手番だったときは次の人に手番を渡す（進行を止めない）
-async function removeSelfFromRoom(roomRef, nick, joinId = null) {
+async function removeSelfFromRoom(roomRef, nick, keep = () => false) {
   // 先に購読して、サーバーの値で計算する（ルームが閉じられていたら null。前に読んだ値で作り直さない）
   const warm = await warmRoomCache(roomRef).catch(() => null);
   await roomRef.transaction((room) => {
     const cur = room;
-    if (!cur) return;
-    if (joinId && (cur.players?.[nick] || cur.match?.members?.[nick]?.joinId !== joinId)) return; // 同じ名前で入り直していたら・その参加で作ったゲームの席でなければ、そのまま
+    if (!cur || keep(cur)) return;
     const players = { ...(cur.players || {}) };
     delete players[nick];
     let match = cur.match || null;
@@ -1952,10 +1952,13 @@ async function removeSelfFromRoom(roomRef, nick, joinId = null) {
   }).finally(() => { if (warm) warm.release(); });
 }
 
+// 待合室とゲームの、その人の席
+const seatsOf = (room, nick) => [room?.players?.[nick], room?.match?.members?.[nick]].filter(Boolean);
 async function guestGoToTop(msg) {
   clearSession();
   const roomRef = state.roomRef;
   const nick = state.nickname;
+  const mine = seatsOf(state.lastRoom, nick).map((seat) => seat.joinId);
   let again = false;
   if (roomRef) {
     state.leaving = true;
@@ -1964,8 +1967,9 @@ async function guestGoToTop(msg) {
     if (nick) await removeSelfFromRoom(roomRef, nick).catch(() => { again = true; });
   }
   resetLocalStateAndShowTop(msg);
-  // 送ったあとに通信が切れると捨てられて、席が残る。つながったら届くように、もう一度送る（上の片づけが購読を外すので、そのあとで）
-  if (again) entryLast = removeSelfFromRoom(roomRef, nick).catch(() => {});
+  // 送ったあとに通信が切れると捨てられて、席が残る。つながったら届くように、もう一度送る（上の片づけが購読を外すので、そのあとで）。
+  // 退出は届いていて、返事だけが失われていることもあるので、あとから同じ名前で入った人の席（番号がちがう）があったら、そのままにする
+  if (again) entryLast = removeSelfFromRoom(roomRef, nick, (cur) => seatsOf(cur, nick).some((seat) => !mine.includes(seat.joinId))).catch(() => {});
 }
 
 function leaveLobby() {
