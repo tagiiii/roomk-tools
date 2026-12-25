@@ -1261,11 +1261,11 @@ async function passExplainer() {
 // ホスト: 正解発表（explain → reveal）
 async function revealNow() {
   if (state.role !== 'host') return;
-  const expectNumber = state.roundNumber;
+  const expectKey = state.roundKey;
   await state.roomRef.transaction(room => {
     if (!room || room.status !== 'explain') return;
-    // 押した時点のお題と一致しなければ中止（次のお題を説明の前に出さない）
-    if (expectNumber != null && Number(room.round && room.round.number) !== Number(expectNumber)) return;
+    // 押した時点のお題と一致しなければ中止（次のお題や、説明役が変えたばかりのお題を、説明の前に出さない）
+    if (expectKey != null && itemKey(room.round || {}) !== expectKey) return;
     return { ...room, status: 'reveal', round: { ...(room.round || {}), result: null } };
   }).catch(() => {});
 }
