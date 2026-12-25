@@ -141,8 +141,11 @@ function startTimer() {
   state.timer = setInterval(tick, TIMER_TICK_MS);
 }
 
-// 止まっていればスタート、動いている・時間になったあとはリセット
+// 止まっていればスタート、動いている・時間になったあとはリセット。続けて2回押したときの2回目では、動かしたばかりの時間を戻さない
+let timerPressedAt = -Infinity;
 function toggleTimer() {
+  if (performance.now() - timerPressedAt < DOUBLE_TAP_MS) return;
+  timerPressedAt = performance.now();
   const idle = !state.timer && !$('odaiTimer').classList.contains('is-done');
   if (idle) startTimer();
   else resetTimer();
@@ -220,10 +223,11 @@ document.addEventListener('click', (event) => {
   if (event.detail === 0) return;
   const button = event.target.closest?.('button');
   const prev = lastTap;
-  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
     && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
   // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
-  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
   if (!slipped) return;
   event.preventDefault();
   event.stopPropagation();
