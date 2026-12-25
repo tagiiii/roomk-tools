@@ -1756,6 +1756,9 @@ function handleRole(room, players) {
     const playing = playingNames(room, players);
     const allReady = playing.length > 0 && playing.every(nick => players[nick].actionDone);
     document.getElementById('role-host-start-night').style.display = allReady ? 'block' : 'none';
+  } else {
+    // 前のルームでGMだった人が、同じページのまま参加者で入ったとき、GM用のボタンを残さない
+    document.getElementById('role-host-start-night').style.display = 'none';
   }
 }
 
@@ -1855,6 +1858,7 @@ async function skipRoleCheck(nick) {
 }
 
 async function startNight() {
+  if (!state.isHost || !state.roomRef) return;
   // actionDone をリセットして夜フェーズへ
   const snap = await state.roomRef.get();
   const room = snap.val();
@@ -1898,8 +1902,8 @@ function handleNight(room, players) {
   }
 
   // GM パネル更新
+  document.getElementById('gm-night-panel').style.display = state.isHost ? 'block' : 'none';
   if (state.isHost) {
-    document.getElementById('gm-night-panel').style.display = 'block';
     updateNightStatusList(room, players);
     // 行動を待つのは遊ぶ人だけ（進行だけのGMは対象外）
     const allDone = playingNames(room, players).every(nick => players[nick].actionDone);
@@ -2113,6 +2117,7 @@ async function submitWolfVote() {
 }
 
 async function doResolveNight() {
+  if (!state.isHost || !state.roomRef) return;
   const snap = await state.roomRef.get();
   await resolveNight(state.roomRef, snap.val());
 }
