@@ -586,7 +586,11 @@ async function addProxy() {
     setError('proxyError', '');
   } else if (reason) setError('proxyError', reason);
 }
+// 「外す」を続けて2回押すと、行がつまって、2回目が次の人に当たる。押してから0.5秒は受けつけない
+let removedAt = -Infinity;
 function removeProxy(name) {
+  if (performance.now() - removedAt < 500) return;
+  removedAt = performance.now();
   hostTx((room) => {
     if (room.status !== STATUS.WAITING || !room.proxies?.[name]) return undefined;
     const proxies = { ...room.proxies };
