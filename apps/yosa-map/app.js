@@ -323,7 +323,10 @@ async function ensurePresence(notify = false) {
         if (room.players?.[nickname]) return;
         const uid = firebase.auth().currentUser?.uid;
         // 通信が切れて在室が消えたあとに戻ったとき。同じ名前のまま戻る（マップは名前で持っている）
-        return { ...room, players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt: now() } } };
+        // そのあいだにホストが同じ名前を端末なしで足していたら、本人と入れかえる（同じ名前が2人にならないように）
+        const proxies = { ...(room.proxies || {}) };
+        delete proxies[nickname];
+        return { ...room, proxies, players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt: now() } } };
       });
     }
   } catch (error) {
