@@ -745,20 +745,15 @@ function showScreen(name) {
 }
 
 const showMsg = RoomkRTDB.showToast;
-// 認証待ちの狭いガード。authReady は一度 reject すると固定されるため
-// 再試行は案内せず、ページ再読み込みへ誘導する（B-20）
-let _authWaitBusy = false;
+// 認証を待つ。authReady は一度 reject すると固定されるため
+// 再試行は案内せず、ページ再読み込みへ誘導する（B-20）。続けて押す分は enterRoom が止める
 async function waitAuthOrExplain() {
-  if (_authWaitBusy) return false;
-  _authWaitBusy = true;
   try {
     await authReady;
     return true;
   } catch {
     showMsg('うまくつながらなかったよ。ページをよみこみなおしてね');
     return false;
-  } finally {
-    _authWaitBusy = false;
   }
 }
 
@@ -1041,18 +1036,34 @@ function clearSession() { sessionStorage.removeItem(SESSION_KEY); }
    ════════════════════════════════════════════════ */
 // 入口の処理（作る・参加するなど）。入口の画面を出すたびに番号を進めて、また押せるようにする（showScreen）。
 // 途中で「もどる」を押したときは番号がちがうので、あとから通っても、できたルームや席を消して、中へは進まない。
-// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）
-async function enterRoom(inner, onError) {
+// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）。
+// 「もどる」のあとすぐに押したときは、前の回の片づけ（entryLast）を3秒まで待つ（まだ残っている自分の席とぶつかって、断られないように）
+let entryLast = null;
+function enterRoom(inner, onError) {
   if (state.entryBusy) return;
   state.entryBusy = true;
   state.roomRef = null; // 前のルームに戻れなかったときの残り
   const gen = state.entryGen;
   const isCurrent = () => gen === state.entryGen;
-  let entered = false;
-  try { entered = await inner(isCurrent); }
-  catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-  finally { if (isCurrent() && !entered) state.entryBusy = false; }
+  const before = Promise.race([entryLast, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  entryLast = (async () => {
+    let entered = false;
+    try { await before; entered = isCurrent() && await inner(isCurrent); }
+    catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+    finally { if (isCurrent() && !entered) state.entryBusy = false; }
+  })();
+  return entryLast;
 }
+// 席・ルームの書き込みを送ったあとに通信が切れると、できたかどうかの返事が来ずに、例外で終わる。できていたら、つながったときに消えるように頼んでおく
+// （残ると、もう一度押したときに自分の席とぶつかる・ルームが2つできる）。次に押したときは、この片づけも待つ
+function undoLost(isCurrent, undo) {
+  return async (error) => {
+    const work = undo();
+    if (isCurrent()) entryLast = work; else await work;
+    throw error;
+  };
+}
+const dropRoom = (ref, nickname) => ref.transaction((room) => (!room || room.host === nickname ? null : undefined)).catch(() => {});
 function hostCreate() {
   return enterRoom(hostCreateInner, (error) => { console.error('[kaburazu-hint] create failed', error); showMsg('ルーム作成に失敗しました。接続を確認してもう一度お試しください'); });
 }
@@ -1078,8 +1089,8 @@ async function hostCreateInner(isCurrent) {
         settings: { hostPlays: true },
         players: { [nick]: { isHost: true } },
       };
-    });
-    if (!isCurrent()) { if (committed) ref.remove().catch(() => {}); return; }
+    }).catch(undoLost(isCurrent, () => dropRoom(ref, nick)));
+    if (!isCurrent()) { if (committed) await ref.remove().catch(() => {}); return; }
     if (committed) { roomCode = code; roomRef = ref; break; }
   }
 
@@ -1165,8 +1176,8 @@ async function guestJoinInner(isCurrent) {
     if (r.host === nick || players[nick]) { abortReason = 'nick_taken'; return; }
     abortReason = null;
     return { ...r, players: { ...players, [nick]: { isHost: false, presenceVersion: 1 } } };
-  });
-  if (!isCurrent()) { if (committed) roomRef.child(`players/${nick}`).remove().catch(() => {}); return; }
+  }).catch(undoLost(isCurrent, () => dropSeat(roomRef, nick)));
+  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nick); return; }
 
   if (!committed) {
     const msgs = {
@@ -2260,12 +2271,20 @@ async function cleanupMissingRoom(ref) {
 function entryBack() {
   const { roomRef: ref, role, nickname } = state;
   if (state.entryBusy && ref && !state.lastRoom && role !== 'spectator') {
+    const mine = (guestPresence?.refs || []).map(item => item.key);
     stopGuestPresence().catch(() => {});
     clearSession(); leaveCleanup();
     ref.onDisconnect().cancel().catch(() => {});
-    (role === 'host' ? ref : ref.child(`players/${nickname}`)).remove().catch(() => {});
+    entryLast = role === 'host' ? ref.remove().catch(() => {}) : dropSeat(ref, nickname, mine);
   }
   showScreen('top');
+}
+// 参加を取りやめた人の席を消す。自分のもの（mine）でないつながりがある席は、切れているあいだにホストが外して、
+// 同じ名前で別の端末が入り直した席なので、消さない
+function dropSeat(ref, nickname, mine = []) {
+  const drop = () => ref.child(`players/${nickname}`).transaction(seat =>
+    Object.keys(seat?.connections || {}).some(key => !mine.includes(key)) ? undefined : null);
+  return drop().catch(drop).catch(() => {}); // 送ったあとに切れると捨てられるので、もう一度だけ送る
 }
 
 async function leaveGame() {
@@ -2409,10 +2428,10 @@ async function startSpectatorFromUrl(raw) {
 }
 
 // 観戦入室（純 read-only）。成功時 true / 失敗時は showFail(msg) を呼んで false
-let specJoinBusy = false; // 連打による多重リスナー登録の防止
+let specJoin = null; // いま入っている途中の回の isCurrent（連打による多重リスナー登録の防止。「もどる」で取りやめた回は数えない）
 async function enterSpectator(code, showFail, isCurrent = () => true) {
-  if (specJoinBusy) return false;
-  specJoinBusy = true;
+  if (specJoin?.()) return false;
+  specJoin = isCurrent;
   try {
     if (!await waitAuthOrExplain()) return false; // 失敗時はトースト表示済み
 
@@ -2439,7 +2458,7 @@ async function enterSpectator(code, showFail, isCurrent = () => true) {
     startRoomListener();
     return true;
   } finally {
-    specJoinBusy = false;
+    if (specJoin === isCurrent) specJoin = null;
   }
 }
 
