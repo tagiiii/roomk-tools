@@ -147,7 +147,7 @@ button.ts-choice:hover { background: var(--g-pale); }
   .ts-theme-head { font-size: 1.5rem; }
   .ts-choice { padding: 16px; }
   .ts-choice__title { font-size: 1.35rem; }
-  .ts-piece { min-width: 0; flex-basis: 100%; }
+  .ts-piece { min-width: 0; flex-basis: 100%; scroll-margin-bottom: 84px; } /* 出てきた片を見える所まで送るとき、右下のボタンの上に収める */
   .ts-piece__text { font-size: 1.7rem; }
   .ts-line { font-size: 1.25rem; }
   .ts-cands { grid-template-columns: 1fr; }

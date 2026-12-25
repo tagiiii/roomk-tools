@@ -208,6 +208,7 @@ function cleanupRoom() {
   });
   resetDrafts();
   drawnRead = '';
+  readSeen = { key: '', shown: 0 };
   sessionStorage.removeItem(SESSION_KEY);
   $('hostOffOverlay').hidden = true;
   $('roomBar').hidden = true;
@@ -1134,6 +1135,7 @@ function renderRead(room) {
 
 // 読む画面。1片ずつ出るので、250ミリ秒ごとにも呼ぶ
 let drawnRead = '';
+let readSeen = { key: '', shown: 0 }; // 見せている文と、出ている片の数。だれかが文を足したときの描き直しでは、画面を動かさない
 function drawRead() {
   const room = state.room;
   if (!room || room.status !== STATUS.READ || !room.read) return;
@@ -1161,6 +1163,11 @@ function drawRead() {
     }
     box.appendChild(c);
   });
+  // つぎの文は先頭から。出てきた片が画面の外のときは、見える所まで送る（見えていれば動かない）
+  const key = `${room.game}-${room.round}-${room.read.idx}`;
+  if (readSeen.key !== key) window.scrollTo(0, 0);
+  else if (shown > readSeen.shown) box.querySelector('.is-new')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  readSeen = { key, shown };
   const ul = $('rLines');
   ul.textContent = '';
   if (!s.hidden) lines.forEach((l) => ul.appendChild(el('li', 'ts-line', l)));
