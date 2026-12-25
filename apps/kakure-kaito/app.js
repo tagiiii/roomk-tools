@@ -735,8 +735,26 @@
     if (S.presenceDirty) ensurePresence(true);
     else if (needsPresence(room)) ensurePresence();
     updateHostOverlay(room);
+    if (pressing) { roomWaiting = true; return; }
     applyRoom(room);
   }
+
+  // 押しているあいだにほかの人の操作が届いて描きなおすと、押しているボタンが作り直されて「押した」が届かない。離すまで待つ
+  let pressing = false;
+  let roomWaiting = false;
+  let pressTimer = null;
+  function endPress() {
+    if (!pressing) return;
+    pressing = false;
+    clearTimeout(pressTimer);
+    if (!roomWaiting) return;
+    roomWaiting = false;
+    if (S.roomRef && S.room) applyRoom(S.room);
+  }
+  document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
+  // click は離したあとに届くので、描きなおしはその次にする
+  ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
+  window.addEventListener('blur', endPress);
 
   function updateHostOverlay(room) {
     if (S.mode === 'guest' && room.hostConnected === false) {
