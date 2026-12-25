@@ -1,8 +1,19 @@
 // とおまわしクイズ E2E その2
-//  A. 作成と参加の二度押し  B. スクロール
+//  A. 作成と参加の二度押し  B. スクロール  C. 進行ボタンの二度押し
 const L = require('./lib.cjs');
 const { check, sleep } = L;
 const scrollY = (c) => c.page.evaluate(() => Math.round(scrollY));
+// 同じ場所を続けて2回押す（2回目は、切り替わった画面のボタンに当たりうる）
+async function doubleTap(c, sel) {
+  await sleep(600); // 前の操作の二度押しと数えないように
+  const target = c.page.locator(sel);
+  await target.scrollIntoViewIfNeeded();
+  const b = await target.boundingBox();
+  await c.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await sleep(150);
+  await c.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await sleep(500);
+}
 
 (async () => {
   const server = await L.startServer();
@@ -40,6 +51,24 @@ const scrollY = (c) => c.page.evaluate(() => Math.round(scrollY));
   await H.page.evaluate(() => setAspect('かたち'));
   await L.waitText(H, '#round-aspect-text', 'かたち');
   check('B3 同じお題の描き直しでは動かない', (await scrollY(H)) > 0, await scrollY(H));
+
+  // ── C. 進行のボタンを続けて2回 ──
+  await H.page.setViewportSize({ width: 1280, height: 720 });
+  const path = L.ROOMS + '/' + code;
+  const base = await L.roomOf(code);
+  await L.rest('PUT', path + '/round/answers/ゆう', { text: 'こたえ', at: 1 });
+  await doubleTap(H, '#round-hostbar > .btn-primary');
+  let room = await L.roomOf(code);
+  check('C1 「正解発表」は1段だけ', room.status === 'reveal' && room.round.number === 1, [room.status, room.round.number]);
+  await L.rest('PUT', path, { ...base, status: 'reveal', turnIndex: 1, round: { ...base.round, number: 2, explainer: 'ゆう' } });
+  await doubleTap(H, '#reveal-judge > .btn-secondary');
+  room = await L.roomOf(code);
+  check('C2 最後の「次へ」で、もう1周まで始まらない', room.status === 'reveal' && room.round.number === 2 && room.round.result === 'nope', [room.status, room.round.number]);
+  await sleep(600);
+  await H.page.click('#reveal-lap > .btn-primary');
+  await sleep(300);
+  room = await L.roomOf(code);
+  check('C3 そのあとの「もう1周」は押せる', room.status === 'explain' && room.round.number === 3, [room.status, room.round.number]);
 
   await L.finishAll(server);
 })().catch(async (e) => {

@@ -430,12 +430,12 @@
         </label>
       </div>
       <p class="tw-note" id="waiting-min" style="margin-bottom:10px"></p>
-      <button class="btn btn-primary btn-full btn-lg" id="btn-start" onclick="startGame()" disabled>
+      <button class="btn btn-primary btn-full btn-lg" data-step id="btn-start" onclick="startGame()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
         始める
       </button>
     </div>
-    <button class="tw-quiet-btn" onclick="leaveGame()">退出する</button>
+    <button class="tw-quiet-btn" data-step onclick="leaveGame()">退出する</button>
   </div>
 </div>
 
@@ -468,12 +468,12 @@
         <p class="section-label">いま何の話？（押すとみんなに伝わる）</p>
         <div class="tw-chips" id="explain-chips"></div>
       </div>
-      <button class="btn btn-secondary btn-full" id="btn-change-item" onclick="changeItem()">
+      <button class="btn btn-secondary btn-full" data-step id="btn-change-item" onclick="changeItem()">
         <span class="material-symbols-rounded" aria-hidden="true">autorenew</span>
         お題を変える
       </button>
       <p class="tw-note" id="explain-change-note"></p>
-      <button class="tw-quiet-btn" onclick="passExplainer()">説明役をパスする</button>
+      <button class="tw-quiet-btn" data-step onclick="passExplainer()">説明役をパスする</button>
     </div>
 
     <!-- ホストの進行用のぞき見（進行役のときだけ）-->
@@ -519,7 +519,7 @@
     <div class="tw-hostbar" id="round-hostbar" hidden>
       <p class="tw-hostbar__label">進行（ホスト）</p>
       <div class="alert alert-warning tw-alert" id="round-explainer-gone" hidden></div>
-      <button class="btn btn-primary btn-full btn-lg" onclick="revealNow()">
+      <button class="btn btn-primary btn-full btn-lg" data-step onclick="revealNow()">
         <span class="material-symbols-rounded" aria-hidden="true">campaign</span>
         正解発表
       </button>
@@ -565,11 +565,11 @@
 
     <!-- ホスト: 判定 -->
     <div id="reveal-judge" hidden>
-      <button class="btn btn-primary btn-full btn-lg" onclick="judgeRound(true)">
+      <button class="btn btn-primary btn-full btn-lg" data-step onclick="judgeRound(true)">
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
         つたわった！
       </button>
-      <button class="btn btn-secondary btn-full" onclick="judgeRound(false)">
+      <button class="btn btn-secondary btn-full" data-step onclick="judgeRound(false)">
         <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
         次へ
       </button>
@@ -583,11 +583,11 @@
     <!-- ホスト: 1周 終わり -->
     <div id="reveal-lap" hidden>
       <div class="alert alert-info tw-alert">みんなが1回ずつ説明役をやったよ。</div>
-      <button class="btn btn-primary btn-full btn-lg" onclick="nextLap()">
+      <button class="btn btn-primary btn-full btn-lg" data-step onclick="nextLap()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>
         もう1周
       </button>
-      <button class="btn btn-secondary btn-full" onclick="hostFinish()">
+      <button class="btn btn-secondary btn-full" data-step onclick="hostFinish()">
         <span class="material-symbols-rounded" aria-hidden="true">flag</span>
         終わる
       </button>
@@ -615,7 +615,7 @@
     </div>
     <p class="section-label">今日のふりかえり</p>
     <div id="final-history"></div>
-    <button class="btn btn-secondary btn-full" style="margin-top:16px" onclick="leaveGame()">
+    <button class="btn btn-secondary btn-full" style="margin-top:16px" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">home</span>
       退出する
     </button>
@@ -1075,6 +1075,24 @@ async function guestJoinInner() {
 }
 
 /* ════════════════════════════════════════════════
+   二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に
+   当たったときは捨てる（正解発表やお題を飛ばさないように）。答え・観点とキーボードの操作は止めない
+   ════════════════════════════════════════════════ */
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  const prev = lastTap;
+  lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+  if (!prev || !e.target.closest('[data-step]')) return;
+  if (e.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= DOUBLE_TAP_PX) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
+
+/* ════════════════════════════════════════════════
    ゲーム開始 / ラウンド進行
    ════════════════════════════════════════════════ */
 function orderedPlayers(players, host) {
@@ -1241,8 +1259,11 @@ async function passExplainer() {
 // ホスト: 正解発表（explain → reveal）
 async function revealNow() {
   if (state.role !== 'host') return;
+  const expectNumber = state.roundNumber;
   await state.roomRef.transaction(room => {
     if (!room || room.status !== 'explain') return;
+    // 押した時点のお題と一致しなければ中止（次のお題を説明の前に出さない）
+    if (expectNumber != null && Number(room.round && room.round.number) !== Number(expectNumber)) return;
     return { ...room, status: 'reveal', round: { ...(room.round || {}), result: null } };
   }).catch(() => {});
 }
