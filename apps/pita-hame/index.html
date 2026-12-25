@@ -1848,6 +1848,7 @@
       // ローカル進行
       loadedKey: null,      // 現在盤面に載っているラウンドの一意キー
       myFinished: false,
+      completedAt: null,    // 自分が完成した時刻（現ラウンド。届かなかったときに送りなおす）
       submitting: false,
       // タイマー/リスナー/オーバーレイ
       topListeners: [],
@@ -1898,6 +1899,7 @@
           key: boardKey(),
           pieces: state.pieces.map((p) => ({ idx: p.idx, orientIndex: p.orientIndex, location: p.location, x: p.x, y: p.y })),
           completed: state.completed,
+          completedAt: net.completedAt,
         }));
       } catch (_) {}
     }
@@ -1915,7 +1917,12 @@
         pc.orientIndex = saved.orientIndex; pc.location = saved.location; pc.x = saved.x; pc.y = saved.y;
       }
       layout();
-      if (data.completed) { state.completed = true; net.myFinished = true; }
+      if (data.completed) {
+        state.completed = true; net.myFinished = true;
+        // 完成が届く前に読み込み直したときのために、送りなおす（届いていれば何も変わらない）
+        net.completedAt = Number(data.completedAt) || null;
+        submitFinish();
+      }
       updateControls();
       return true;
     }
@@ -2364,7 +2371,7 @@
       //  リセットしないと前ゲームの finishes 等が残留しフィードを汚染する）
       net.attemptId = null; net.puzzle = null; net.startAt = null; net.endsAt = null;
       net.closedAt = null; net.participants = {}; net.finishes = {}; net.resultOrder = null;
-      net.loadedKey = null; net.myFinished = false;
+      net.loadedKey = null; net.myFinished = false; net.completedAt = null;
     }
 
     // ═════════ 画面同期 ═════════
@@ -2464,7 +2471,7 @@
       const fresh = net.loadedKey !== key;
       if (fresh) {
         net.loadedKey = key;
-        net.myFinished = false;
+        net.myFinished = false; net.completedAt = null;
         state.mode = 'room';
         applyPuzzleChrome();
         showScreen('puzzle');
@@ -2569,22 +2576,32 @@
     }
 
     // ── 完成登録（ローカル完成 → ルーム全体 transaction）──
+    const FINISH_RETRY_MS = 3000;
     async function onLocalComplete(completedAt) {
       // 購読切替中の遅延完了（旧盤面での完成）や results 遷移後の完成（ドラッグ中に
       // ラウンドが終わった等）を無視する。ラウンド進行中で、現ラウンドと盤面の対応が
       // 取れているときだけ受け付ける
       if (net.status !== 'round' || net.attemptId == null || net.loadedKey !== boardKey()) return;
       net.myFinished = true;
+      net.completedAt = completedAt;
       saveBoard();
       renderFeed();
-      if (net.submitting) return;
+      submitFinish();
+    }
+    // 切れているあいだの分は、つながったときに届く。送る途中で切れて失敗したら、くり返す（ラウンドが切りかわると
+    // completedAt が空になって止まる）
+    async function submitFinish() {
+      if (net.submitting || !net.roomRef || net.completedAt == null || net.status !== 'round') return;
       net.submitting = true;
+      const completedAt = net.completedAt;
       const roundNo = net.currentRound;
       const attemptId = net.attemptId;
       const nick = net.nickname;
       try {
-        await roomTxn((room) => {
-          if (!room || room.status !== 'round') return;
+        // roomTxn は使わない: 切れているあいだに呼ぶと、つながった直後に手元が空のまま動いて、何も送らずに終わる
+        await net.roomRef.transaction((room) => {
+          if (room === null) return null;             // 手元が空のときは、サーバーの値で計算し直させる（ルームがなければ何も起きない）
+          if (room.status !== 'round') return;
           if (Number(room.currentRound) !== roundNo) return;
           const round = room.rounds && room.rounds[roundNo];
           if (!round || round.attemptId !== attemptId) return;
@@ -2594,8 +2611,11 @@
           finishes[nick] = { completedAt, receivedAt: TS() };
           round.finishes = finishes;
           return room;
-        });
-      } catch (e) { console.error(e); } finally { net.submitting = false; }
+        }, undefined, false);
+      } catch (e) {
+        console.warn('[pita-hame] finish not sent', e);
+        setTimeout(submitFinish, FINISH_RETRY_MS);
+      } finally { net.submitting = false; }
     }
 
     // ── ラウンド終了（ルーム全体 transaction）──
