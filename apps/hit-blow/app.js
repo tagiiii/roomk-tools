@@ -191,6 +191,15 @@ function peopleOf(room) {
   return byJoined(Object.entries({ ...(room?.players || {}), ...(room?.proxies || {}) }));
 }
 
+// 待合室に新しく入る人をふくめた「遊ぶ」。空きがあれば「遊ぶ」、なければ「見るだけ」
+// （タブを閉じた人の「遊ぶ」は残っているので、空きがないときは消す。残すと遊ぶ人が上限をこえる）
+function seatedWith(room, name) {
+  const seated = { ...(room.seated || {}) };
+  if (seatedNames(room).length < E.MODES[modeOf(room.mode)].max) seated[name] = true;
+  else delete seated[name];
+  return seated;
+}
+
 function present(room, name) {
   return typeof name === 'string' && (!!room?.players?.[name] || !!room?.proxies?.[name]);
 }
@@ -669,9 +678,7 @@ async function joinRoom() {
         },
       };
       // 待合室では、遊ぶ人の数に空きがあれば「遊ぶ」で入る（ゲームの途中に入った人は見るだけ）
-      if (room.status === STATUS.WAITING && !mine && seatedNames(room).length < E.MODES[modeOf(room.mode)].max) {
-        next.seated = { ...(room.seated || {}), [nickname]: true };
-      }
+      if (room.status === STATUS.WAITING && !mine) next.seated = seatedWith(room, nickname);
       return next;
     });
     if (!result.committed) {
@@ -977,11 +984,9 @@ async function addProxy() {
   const ok = await hostTransaction((room) => {
     reason = '';
     if (room.status !== STATUS.WAITING) { reason = 'はじめる前だけ足せるよ'; return; }
-    if (room.players?.[name] || room.proxies?.[name] || name === room.host || room.seated?.[name]) { reason = '「' + name + '」はもういるよ'; return; }
+    if (room.players?.[name] || room.proxies?.[name] || name === room.host) { reason = '「' + name + '」はもういるよ'; return; }
     if (proxyNames(room).length >= MAX_PROXIES) { reason = '端末なしの参加者は' + MAX_PROXIES + '人までだよ'; return; }
-    const next = { ...room, proxies: { ...(room.proxies || {}), [name]: { joinedAt: RoomkRTDB.now() } } };
-    if (seatedNames(room).length < E.MODES[modeOf(room.mode)].max) next.seated = { ...(room.seated || {}), [name]: true };
-    return next;
+    return { ...room, proxies: { ...(room.proxies || {}), [name]: { joinedAt: RoomkRTDB.now() } }, seated: seatedWith(room, name) };
   }, '足せませんでした。もう一度ためしてね');
   if (ok) $('proxyName').value = '';
   else if (ok === false) setError('proxyError', reason || '足せませんでした。もう一度ためしてね');

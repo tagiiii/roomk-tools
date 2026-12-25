@@ -214,5 +214,31 @@ const mySlots = (c) => c.page.$$eval('#guessSlots .hbw-peg', (xs) => xs.map((x) 
   check('D5 番が変わると、出す側と見る側が入れかわる', (await live(Q)) === null && eq((await live(P))?.pegs, [null, null, null]), await live(P));
   await L.shot(P, 'e5-live-duel');
 
+  // ── L. 待合室でタブを閉じた子 ──
+  const H3 = await L.newClient('host3');
+  const A3 = await L.newClient('riku');
+  const B3 = await L.newClient('yui');
+  const code3 = await L.createRoom(H3, 'メンター');
+  await L.joinRoom(A3, 'りく', code3);
+  await A3.page.goto('about:blank');
+  await L.roomWhen(code3, (r) => !r.players?.['りく']);
+  await H3.page.fill('#proxyName', 'りく');
+  await H3.page.click('#btnAddProxy');
+  room = await L.roomWhen(code3, (r) => r.proxies?.['りく']);
+  check('L1 一覧から消えた子を、端末なしの参加者として足せる', !!room.proxies?.['りく'] && room.seated?.['りく'] === true && !(await L.visible(H3, '#proxyError')), room);
+  await H3.page.click('#lobbyPeople .hbw-person:last-child .hbw-quiet:last-child');
+  await L.roomWhen(code3, (r) => !r.proxies?.['りく']);
+  // 新しいタブで入る（同じタブだと、自動で前のルームに戻る）
+  const A3b = await L.newPage(A3.context, 'riku-tab2');
+  await L.joinRoom(A3b, 'りく', code3);
+  await A3b.page.close();
+  await L.roomWhen(code3, (r) => !r.players?.['りく']);
+  await L.joinRoom(B3, 'ゆい', code3);
+  const A3c = await L.newPage(A3.context, 'riku-tab3');
+  await L.joinRoom(A3c, 'りく', code3);
+  await sleep(300);
+  room = await L.roomOf(code3);
+  check('L2 空きがなくなっていたら、戻った子は「見るだけ」で入り、「はじめる」を押せる', !room.seated?.['りく'] && room.seated?.['ゆい'] === true && !(await H3.page.isDisabled('#btnStartGame')), room.seated);
+
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });
