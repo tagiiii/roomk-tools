@@ -83,6 +83,26 @@ const { check, sleep } = L;
   await shot(A, 'e4-b1');
   await shot(H, 'e4-b1h');
 
+  // ── C. 「きく」で相手を2度続けて押しても、質問カードまで選ばない ──
+  const kiku = (n, q) => set({ step: 'life5-talk', turn: 1, rollNo: 30 + n, arrived: null, done: [false, false, false], places: [0, 0, 0], pos: [3, 3, 3], q: { kind: 'kiku', scene: 'chiisai', n: 1, ...q } });
+  for (const [i, gap] of [0, 120, 300].entries()) {
+    await kiku(i);
+    await L.waitText(A, '#modal-question', 'だれに聞く？');
+    await sleep(700);
+    const choice = A.page.locator('#modal-choices .ks-choice').nth(1);
+    await choice.scrollIntoViewIfNeeded();
+    const r = await choice.boundingBox();
+    await A.page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    await sleep(gap);
+    await A.page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    await sleep(700);
+    room = await L.roomOf(code);
+    check(`C1 ${gap}ミリ秒あけた2度押しでは、質問を選ぶところで止まる`, room.game.q.target === 2 && room.game.q.idx == null, room.game.q);
+  }
+  await A.page.locator('#modal-choices .ks-choice').nth(1).click({ timeout: 3000 }).catch(() => {});
+  room = await L.roomWhen(code, (x) => x.game.q.phase === 'answer', 3000);
+  check('C2 そのあと、質問を選べる', room.game.q.phase === 'answer', room.game.q);
+
   await close(A, B);
 
   await L.finishAll(server);

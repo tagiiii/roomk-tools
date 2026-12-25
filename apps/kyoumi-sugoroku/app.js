@@ -2713,6 +2713,23 @@ submitOnEnter($('proxyName'), addProxy);
 $('btnStartGame').addEventListener('click', startRoomGame);
 $('btnRoomBack').addEventListener('click', () => backToWaiting(false));
 
+// 続けて2回押したとき、2回目が、変わったあとのカードの同じ場所のボタンに当たって、見ないまま選ばないようにする。
+// 前に押してからカードが変わっていて、500ミリ秒以内・同じ場所（12px以内）で、ちがうボタンのものだけ捨てる。キーボードの操作（detail が 0）はそのまま通す
+let lastPress = null;
+$('screen-game').addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  const prev = lastPress;
+  const button = e.target.closest('button');
+  lastPress = { at: e.timeStamp, x: e.clientX, y: e.clientY, key: net.shownKey, button };
+  if (!prev || prev.key === net.shownKey || prev.button === button) return;
+  if (e.timeStamp - prev.at < 500 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= 12) {
+    lastPress.key = prev.key; // 3回目も同じように見る
+    lastPress.button = prev.button;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
+
 $('btn-roll').addEventListener('click', () => (inRoom() ? roomRoll() : rollLocalDice()));
 $('btn-next').addEventListener('click', () => (inRoom() ? roomNext() : closeLocalQuestion()));
 $('btn-skip').addEventListener('click', () => {
