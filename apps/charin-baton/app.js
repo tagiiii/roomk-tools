@@ -2298,19 +2298,21 @@ document.addEventListener('keydown', (event) => {
 /* ── ボタン ── */
 // 進行のボタン（data-once）を押すと画面が切り替わる。二度押しの2回目が、切り替わった画面の同じ場所のボタンに当たって、
 // 答えを見ないまま次へ進んだり、対戦する人がふえたりしないよう、すぐあとの同じ場所の1回は捨てる
-// 「外す」も同じ（行がつまって、次の人の「外す」や、下の「ホストも対戦する」が同じ場所に来る）
-// （数字ボタン・「まぜる」のように続けて押すボタンと、キーボードの操作は対象にしない）
+// 「外す」も同じ（行がつまって、次の人の「外す」や、下の「ホストも対戦する」が同じ場所に来る）。「外す」は、すぐあとの次の「外す」も捨てる
+// （キーボードでは、選ばれているボタンが次の人の「外す」に移るので）
+// （数字ボタン・「まぜる」のように続けて押すボタンと、ほかのキーボードの操作は対象にしない）
 const ONCE_MS = 500;
 const ONCE_PX = 12;
 let onceAt = null;
 document.addEventListener('click', (event) => {
-  if (event.detail === 0) return;
-  if (onceAt && Date.now() - onceAt.t < ONCE_MS && Math.abs(event.clientX - onceAt.x) <= ONCE_PX && Math.abs(event.clientY - onceAt.y) <= ONCE_PX) {
+  const del = !!event.target.closest?.('.cb-person__del, .cb-seat__del');
+  if (event.detail === 0 && !del) return;
+  if (onceAt && Date.now() - onceAt.t < ONCE_MS && ((del && onceAt.del) || (Math.abs(event.clientX - onceAt.x) <= ONCE_PX && Math.abs(event.clientY - onceAt.y) <= ONCE_PX))) {
     event.preventDefault();
     event.stopPropagation();
     return;
   }
-  onceAt = event.target.closest?.('[data-once]') ? { t: Date.now(), x: event.clientX, y: event.clientY } : null;
+  onceAt = event.target.closest?.('[data-once]') ? { t: Date.now(), x: event.clientX, y: event.clientY, del } : null;
 }, true);
 function submitOnEnter(input, handler) {
   input.addEventListener('keydown', (event) => {
