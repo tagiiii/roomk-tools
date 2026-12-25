@@ -884,8 +884,7 @@
           clearInterval(_hostDisconnectTimer);
           _hostDisconnectTimer = null;
           _hostDisconnectDeadline = null;
-          if (state.roomRef) state.roomRef.remove();
-          leaveGame('ホストが再接続できなかったため終了しました');
+          leaveGame('ホストが再接続できなかったため終了しました', state.roomRef);
         }
       }, 1000);
     } else if (show && _hostDisconnectTimer) {
@@ -925,13 +924,25 @@
     }
   }
 
-  function leaveGame(msg) {
+  // 期限切れのルームを消す。通信が切れているあいだに頼んだ分は、つながったときに届くので、サーバーの値で期限を
+  // 確かめなおす（そのあいだにホストが戻って続けているルームは消さない。2026-12-25）
+  function removeIfExpired(ref) {
+    if (!ref) return;
+    ref.transaction((room) => (room === null || isRoomExpired(room) ? null : undefined), undefined, false).catch(() => {});
+  }
+
+  // expiredRef: 期限切れで片づけるルーム。ホストがちょうど戻っていてルームが残るときのために、自分の席も片づける
+  // （席を消してからルームを頼む。先に頼むと、席を消す書き込みで取り消される）
+  function leaveGame(msg, expiredRef = null) {
+    const seatRef = expiredRef && state.nickname ? expiredRef.child(`players/${state.nickname}`) : null;
     clearInterval(_hostDisconnectTimer);
     _hostDisconnectTimer = null;
     _hostDisconnectDeadline = null;
     clearSession();
     document.getElementById('host-disconnect-overlay').style.display = 'none';
     goToTop();
+    if (seatRef) seatRef.transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null)).catch(() => {});
+    removeIfExpired(expiredRef);
     if (msg) alert(msg);
   }
 
@@ -1678,8 +1689,7 @@
       if (state.role === 'guest') {
         const isDone = room.status === ST.DONE; // おしまいの表示は、ホストが閉じても残す
         if (!isDone && isRoomExpired(room)) {
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
-          leaveGame('ホストが再接続できなかったため終了しました');
+          leaveGame('ホストが再接続できなかったため終了しました', state.roomRef);
           return;
         }
         if (!isDone && room.hostConnected === false) {
