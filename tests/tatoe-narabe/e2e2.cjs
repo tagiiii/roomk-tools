@@ -85,12 +85,14 @@ const { check, sleep, roomOf, roomWhen, text, waitText, visible, waitScreen, cre
       await host.page.waitForSelector('#btn-start-playing', { state: 'visible' });
       await host.page.click('#btn-start-playing');
       await waitScreen(sora, 'playing');
+      await sleep(600); // 二度押しの守り（500ミリ秒）のあとに押す
     };
     await toPlaying();
     await sora.page.click('#btn-declare');
     await sora.page.fill('#chat-input', 'かきかけ');
     await host.page.click('#btn-finish-game');
     await waitScreen(sora, 'result');
+    await sleep(600);
     await host.page.click('#btn-play-again');
     await waitScreen(sora, 'revealing');
     await toPlaying();
