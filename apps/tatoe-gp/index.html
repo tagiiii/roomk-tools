@@ -1028,7 +1028,8 @@
         roomRef.on('value', keepCache);
         try {
           await roomRef.once('value');
-          const back = () => roomRef.transaction(current => {
+          // 送ったあとに切れると、返事が来ずに例外で終わる。つながったら、もう一度確かめる（続けて切れても、5回までやり直す）
+          const back = (left) => roomRef.transaction(current => {
             if (!current || isRoomExpired(current) || current.host === nickname || current.players?.[nickname]) return;
             const sameRound = current.round > 0 && session.round === current.round;
             const player = {
@@ -1039,8 +1040,8 @@
               uid: myUid(),
             };
             return { ...current, players: { ...current.players, [nickname]: player } };
-          }, undefined, false);
-          const { snapshot: restored } = await back().catch(back); // 送ったあとに切れると、返事が来ずに例外で終わる。つながったら、もう一度確かめる
+          }, undefined, false).catch(error => { if (!left) throw error; return back(left - 1); });
+          const { snapshot: restored } = await back(5);
           const latest = restored.val();
           if (!latest?.players?.[nickname] || latest.players[nickname].isHost || latest.host === nickname || isRoomExpired(latest)) {
             clearSession();
