@@ -1153,6 +1153,7 @@ async function markReady() {
 
 // ── 討論スタート（ホスト）──
 async function startDiscussion() {
+  if (state.role !== 'host' || !state.roomRef) return;
   const endsAt = getEstimatedServerNow() + state.discussionSecs * 1000;
   await state.roomRef.transaction((room) => {
     // 遊ぶ人が0人なら討論に進めない（最後の遊ぶ人の退出と同時に押された場合も）
@@ -1564,6 +1565,8 @@ function handleRevealing(room, players) {
     document.getElementById('host-discuss-btn').style.display = allReady ? 'block' : 'none';
     document.getElementById('reveal-reconnect-note').hidden = allReady;
   } else {
+    // 前のルームでホストだった人が、ページを開いたまま参加者で入ったとき、前の「討論スタート！」が残っている
+    document.getElementById('host-discuss-btn').style.display = 'none';
     document.getElementById('reveal-reconnect-note').hidden = true;
   }
 }
