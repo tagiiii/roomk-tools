@@ -47,6 +47,7 @@ async function newClient(browser, name, opts = {}) {
 
 async function createRoom(c, name, plays, opts = {}) {
   await c.page.click('#cs-go-create');
+  await c.page.waitForTimeout(560); // 用紙が開いてすぐの「ルームを作る」は、二度押しとして捨てる（0.5秒）
   if (name) await c.page.fill('#cs-host-name', name);
   if (plays) await c.page.check('#cs-host-plays');
   if (opts.dice === 1) await c.page.check('input[name="cs-room-dice"][value="1"]');

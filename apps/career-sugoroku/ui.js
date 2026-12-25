@@ -1980,11 +1980,13 @@
 
   // ── はじめる ─────────────────────────────────
   $('cs-go-local').addEventListener('click', () => { renderSetup(); show('setup'); });
-  $('cs-go-create').addEventListener('click', () => { formError('cs-create-error', ''); show('create'); $('cs-host-name').focus(); });
+  // トップの「ルームを作る」を続けて2回押すと、2回目が、作る画面の同じ場所の「ルームを作る」に当たる。設定を飛ばさないよう、開いた直後の押しは捨てる
+  let createShownAt = -Infinity;
+  $('cs-go-create').addEventListener('click', () => { createShownAt = performance.now(); formError('cs-create-error', ''); show('create'); $('cs-host-name').focus(); });
   // トップの「ルームに参加する」では、参加用のリンクの案内を隠す
   $('cs-go-join').addEventListener('click', () => { formError('cs-join-error', ''); if ($('joinLinkHint')) $('joinLinkHint').hidden = true; show('join'); $('cs-join-name').focus(); });
   document.querySelectorAll('[data-go-top]').forEach((b) => b.addEventListener('click', () => show('top')));
-  $('cs-create-room').addEventListener('click', onCreate);
+  $('cs-create-room').addEventListener('click', (e) => { if (e.detail === 0 || performance.now() - createShownAt >= 500) onCreate(); });
   $('cs-join-room').addEventListener('click', onJoin);
   // 日本語入力の確定の Enter では送らない（Safari は確定の Enter を isComposing=false・keyCode 229 で届ける）
   ['cs-join-name', 'cs-join-code'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $('cs-join-room').click(); } }));
