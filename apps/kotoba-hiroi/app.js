@@ -810,6 +810,7 @@ function renderLobby(room) {
       li.append(el('small', null, '端末なし'));
       const b = el('button', 'khi-players__remove', '外す');
       b.type = 'button';
+      b.dataset.step = '';
       b.setAttribute('aria-label', `${n}を外す`);
       b.addEventListener('click', () => removeProxy(n));
       li.append(b);
