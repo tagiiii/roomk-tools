@@ -42,6 +42,23 @@ async function check(browser, width) {
     await p.click('#btn-start');
     assert.equal(await progress(), '1 / 20');
     assert.equal(await p.locator('.ty-choice-btn[aria-pressed="true"]').count(), 0);
+    // 「はじめる」「今日はここまで」の二度押しで、同じ場所に出た別のボタンに当たらない
+    await p.click('#btn-finish');
+    await p.click('#btn-restart');
+    const twice = async sel => {
+      await p.waitForTimeout(550);
+      const b = await p.locator(sel).boundingBox();
+      for (let i = 0; i < 2; i++) await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    };
+    await twice('#btn-start');
+    assert.equal(await progress(), '1 / 20');
+    for (let i = 0; i < 3; i++) {
+      await p.click('[data-answer="aru"]');
+      await p.waitForTimeout(320);
+    }
+    await twice('#btn-finish');
+    assert.equal(await p.isVisible('#screen-summary'), true);
+    assert.equal(await p.locator('.ty-summary-card').count(), 3);
     assert.deepEqual(errors, []);
     console.log('OK', width);
   } finally {

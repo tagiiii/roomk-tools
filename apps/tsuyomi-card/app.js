@@ -177,6 +177,23 @@ function resetAll() {
 }
 
 // ── イベントリスナー ──
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタン（1枚目の答え・「カードのつづきを見る」など）に
+// 当たらないようにする。同じボタンを続けて押すのは止めない（答えの連打は decide が見る）。キーボードの操作も止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  const btn = e.target.closest('button');
+  if (lastTap && btn && btn !== lastTap.btn && e.timeStamp - lastTap.at < DOUBLE_TAP_MS
+    && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
+    e.preventDefault();
+    e.stopPropagation();
+    return; // 捨てたクリックは数えない
+  }
+  lastTap = { btn, at: e.timeStamp, x: e.clientX, y: e.clientY };
+}, true);
+
 btnStart.addEventListener('click', () => {
   resetAll();
   // showScreen を先に呼ぶ（非表示のままだと1枚目のカードに focus() が効かない）
