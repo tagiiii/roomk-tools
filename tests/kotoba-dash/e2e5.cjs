@@ -90,6 +90,20 @@ const word = (w, path = 'rtl') => ({ kind: path === 'rtl' ? 'plain' : 'dir', inp
     check(`C 下から上の9文字が切れない ${width}`, box.text === 'ジェットコースター' && box.left >= 0 && box.right >= 0, box);
   }
 
+  // 長い英語の選択肢（幅320px）
+  const en = ['strawberry', 'watermelon', 'marshmallow'];
+  await again([word('ひまわり'), { kind: 'fake', input: false, answer: en[0], reveal: en[0], options: en, hint: '', prompt: '★のついた言葉はどれ？', sprites: en.map((t, i) => ({ text: t, path: 'rtl', lane: 0.2 + 0.3 * i, t0: 0, dur: 1, small: true, real: i === 0 })) }]);
+  await host.page.click('#btnReveal');
+  await host.page.click('#btnNext');
+  await L.waitVisible(guest, '.kd-choice');
+  const out = await guest.page.evaluate(() => [...document.querySelectorAll('.kd-choice')].filter((b) => {
+    const r = document.createRange(); r.selectNodeContents(b);
+    const t = r.getBoundingClientRect(); const q = b.getBoundingClientRect();
+    return t.left < q.left || t.right > q.right || q.right > document.documentElement.clientWidth;
+  }).map((b) => b.textContent));
+  check('D 英語の選択肢がはみ出さない 320', out.length === 0 && (await L.overflow(guest)) <= 0, { out, over: await L.overflow(guest) });
+  await L.shot(guest, '22-choices-320');
+
   // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
   guest.errors = guest.errors.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
   await L.finishAll(server);
