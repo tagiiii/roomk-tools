@@ -1181,9 +1181,9 @@ function renderAnswering(room) {
   $('proxyBanner').hidden = !proxy;
   if (proxy) $('proxyBannerText').textContent = proxy + 'さんの代わりに選んでいます' + (isStar ? '（主役）' : '');
   $('answeringTitle').textContent = isStar ? (proxy ? proxy + 'さんが主役' : 'あなたが主役だよ') : (star || '') + 'さんが主役';
-  $('answeringLead').textContent = isStar
-    ? '選んだことは、公開するまでほかの人には見えないよ。'
-    : (guessing ? '主役の気持ちがどの系か、予想してね。' : '主役とみんなが選んでいます。');
+  if (passed) $('answeringLead').textContent = '';
+  else if (isStar) $('answeringLead').textContent = '選んだことは、公開するまでほかの人には見えないよ。';
+  else $('answeringLead').textContent = guessing ? '主役の気持ちがどの系か、予想してね。' : '主役とみんなが選んでいます。';
   const host = state.role === 'host';
   updateStarAway(room, starPick, host);
   const doneWait = host ? 'えらんだよ。公開するときは「公開する」を押してね。' : 'えらんだよ。公開を待ってね。';
