@@ -1298,6 +1298,7 @@ async function startGame() {
 }
 
 // 次の回の先に答える人: 前の回の先に答えた人の次の人（前の回の順で、いまもいる人）。人が入れかわっても同じ人から始めない
+// （前の回の人が、先に答えた人しか残っていなければ、いまの順でその次の人）
 function nextFirst(game, seats) {
   const prev = game.seats;
   const start = game.duel.settings.first;
@@ -1305,7 +1306,7 @@ function nextFirst(game, seats) {
     const i = seats.indexOf(prev[(start + k) % prev.length]);
     if (i >= 0 && prev[(start + k) % prev.length] !== prev[start]) return i;
   }
-  return 0;
+  return (seats.indexOf(prev[start]) + 1) % seats.length;
 }
 
 // もう一回（いま参加している人みんなで。先に答える人を、次の人にかえる）

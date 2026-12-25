@@ -1,4 +1,4 @@
-// ちゃりんバトン E2E その7: 2026-12-25 に直した所（押している間の描きなおし・開いた窓の後ろに数字が入らない・進行のボタンの二度押し）
+// ちゃりんバトン E2E その7: 2026-12-25 に直した所（押している間の描きなおし・開いた窓の後ろに数字が入らない・進行のボタンの二度押し・先に答える人）
 const L = require('./lib.cjs');
 const { check, sleep, waitFor } = L;
 
@@ -49,6 +49,19 @@ const { check, sleep, waitFor } = L;
   await H.page.mouse.up();
   const g1 = (await L.roomWhen(code, (r) => r.game.duel.phase !== 'over')).game;
   check('C1 「もう一回」を押している間に人が抜けても始まる', g1.duel.phase !== 'over' && g1.seats.length === 1, [g1.duel.phase, g1.seats]);
+  // ── D. 先に答えた人だけが残って、別の人が入ったら、入った人から始まる ──
+  await L.waitScreen(H, 'game');
+  const d1 = await L.duelOf(code);
+  await L.rest('PATCH', L.ROOMS + '/' + code + '/game', { ended: true, duel: { ...d1, phase: 'over', turn: 0, winner: null, lastOut: 0, out: [true], rem: [0], rev: d1.rev + 1 } });
+  await L.open(A, '?room=' + code);
+  await L.waitScreen(A, 'join');
+  await A.page.fill('#guestName', 'みどり');
+  await A.page.click('#btnJoinRoom');
+  await L.roomWhen(code, (r) => !!r.players['みどり']);
+  await L.waitVisible(H, '#resultBox .btn-primary');
+  await H.page.click('#resultBox .btn-primary');
+  const g2 = (await L.roomWhen(code, (r) => r.game.seats.length === 2)).game;
+  check('D1 前の回に先だった人の次の人から', g2.seats[1] === 'みどり' && g2.duel.settings.first === 1, [g2.seats, g2.duel.settings.first]);
   // ── F. 進行のボタンの二度押し ──
   const P = await L.newClient('local', { viewport: { width: 375, height: 812 } });
   await L.open(P);
