@@ -92,7 +92,7 @@
       position: relative;
       display: grid;
       grid-template-columns: 36px 1fr;
-      gap: 8px;
+      gap: 0 8px;
       user-select: none;
     }
 
@@ -217,7 +217,7 @@
     .kg-chart__xaxis {
       grid-column: 2;
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 6px;
       padding: 6px 8px 0;
       font-size: 12px;
@@ -482,7 +482,7 @@
       .kg-chart__yaxis,
       .kg-chart__plot { height: 220px; }
       .kg-chart {
-        grid-template-columns: 28px 1fr;
+        grid-template-columns: 28px minmax(0, 1fr);
       }
       .kg-input__row {
         grid-template-columns: 100px 1fr;
@@ -546,8 +546,8 @@
             </div>
           </div>
         </div>
+        <div class="kg-chart__xaxis" id="kgXAxis"></div>
       </div>
-      <div class="kg-chart__xaxis" id="kgXAxis"></div>
     </section>
 
     <!-- 入力 -->
