@@ -98,6 +98,7 @@ async function current(code) {
   check('tile: used tile disabled', await yu.page.locator('#pTiles button.is-used').count() === 1);
   check('tile: submit disabled until full', await yu.page.isDisabled('#btnSubmit'));
   await yu.page.click('#btnBack');
+  await yu.page.waitForFunction(() => document.querySelectorAll('#pTiles button.is-used').length === 0, null, { timeout: 3000 }).catch(() => {});
   check('tile: back clears', (await yu.page.locator('#pTiles button.is-used').count()) === 0);
   await yu.page.click('#btnMix');
   check('tile: mix keeps tiles', (await yu.page.locator('#pTiles button').count()) === p.tiles.length);
