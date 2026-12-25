@@ -392,7 +392,7 @@
       <button class="btn btn-primary btn-full mt-md" data-step onclick="hostCreateRoom()">
         <span class="material-symbols-rounded">add_home</span>ルームを作成する
       </button>
-      <button class="btn btn-ghost btn-full sep" data-step onclick="goTo('top')">戻る</button>
+      <button class="btn btn-ghost btn-full sep" data-step onclick="entryBack()">戻る</button>
     </div>
   </div>
 </div>
@@ -416,7 +416,7 @@
       <button class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
         <span class="material-symbols-rounded">login</span>参加する
       </button>
-      <button class="btn btn-ghost btn-full sep" data-step onclick="goTo('top')">戻る</button>
+      <button class="btn btn-ghost btn-full sep" data-step onclick="entryBack()">戻る</button>
     </div>
   </div>
 </div>
@@ -869,6 +869,8 @@ const state = {
   hostPlays:    true,
 };
 
+  entryBusy:    false,      // 作る・参加するの連打防止
+  entryGen:     0,          // 入口の処理の番号（enterRoom）
 // ══════════════════════════════════════════════════
 // ユーティリティ
 // ══════════════════════════════════════════════════
@@ -971,7 +973,9 @@ function countFinish(room) {
 // ══════════════════════════════════════════════════
 function showScreen(id) {
   if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
+const ENTRY_SCREENS = ['top', 'host-setup', 'guest-join'];
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  if (ENTRY_SCREENS.includes(id)) { state.entryGen += 1; state.entryBusy = false; } // 途中の作る・参加するは、取りやめる（enterRoom）
   document.getElementById('screen-' + id).classList.add('active');
   state.currentScreen = id;
   // 夜画面は背景を暗くする
@@ -1120,20 +1124,29 @@ function validNick(v, reportError = showMsg) {
   return true;
 }
 
-// 作成が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-async function hostCreateRoom() {
-  try { await hostCreateRoomInner(); }
-  catch (error) {
-    console.error('[jinro] create failed', error);
-    showMsg('ルーム作成に失敗しました。もう一度お試しください');
-  }
+// 入口の処理（作る・参加するなど）。入口の画面を出すたびに番号を進めて、また押せるようにする（showScreen）。
+// 途中で「戻る」を押したときは番号がちがうので、あとから通っても、できたルームや席を消して、中へは進まない。
+// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）
+async function enterRoom(inner, onError) {
+  if (state.entryBusy) return;
+  state.entryBusy = true;
+  state.roomRef = null; // 前のルームに戻れなかったときの残り
+  const gen = state.entryGen;
+  const isCurrent = () => gen === state.entryGen;
+  let entered = false;
+  try { entered = await inner(isCurrent); }
+  catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+  finally { if (isCurrent() && !entered) state.entryBusy = false; }
 }
-async function hostCreateRoomInner() {
+function hostCreateRoom() {
+  return enterRoom(hostCreateRoomInner, (error) => { console.error('[jinro] create failed', error); showMsg('ルーム作成に失敗しました。もう一度お試しください'); });
+}
+async function hostCreateRoomInner(isCurrent) {
   const nickname = document.getElementById('host-nickname').value.trim();
   if (!validNick(nickname)) return;
   const discussionSecs = parseInt(document.getElementById('discussion-time').value);
 
-  if (!await waitAuthOrExplain()) return;
+  if (!await waitAuthOrExplain() || !isCurrent()) return;
 
   let roomCode;
   let roomRef = null;
@@ -1167,6 +1180,7 @@ async function hostCreateRoomInner() {
     const { committed } = await ref.transaction((room) => room ? undefined : initialRoom);
     if (committed) {
       roomCode = code;
+    if (!isCurrent()) { if (committed) ref.remove().catch(() => {}); return; }
       roomRef = ref;
       break;
     }
@@ -1195,6 +1209,7 @@ async function hostCreateRoomInner() {
   startRoomListener();
 }
 
+  return true;
 // ルームコード: 日本語入力のまま打った全角の英数字は半角に、小文字は大文字にそろえて読む。
 // 入力欄は打っている間に書き換えない（変換中に書き換えると文字が重なり、ローマ字が入らなくなる）
 function normalizeRoomCode(raw) {
@@ -1243,13 +1258,8 @@ function openJoinFromTop() {
   goTo('guest-join');
 }
 
-// 参加が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-async function guestJoin() {
-  try { await guestJoinInner(); }
-  catch (error) {
-    console.error('[jinro] join failed', error);
-    RoomkRTDB.showFormError('join-form-error', '参加に失敗しました。もう一度お試しください');
-  }
+function guestJoin() {
+  return enterRoom(guestJoinInner, (error) => { console.error('[jinro] join failed', error); RoomkRTDB.showFormError('join-form-error', '参加に失敗しました。もう一度お試しください'); });
 }
 // transaction の最初の計算が空のキャッシュで走らないよう、先に値を購読しておく。
 // transaction の中で null なら「ルームがない」として扱う（前に読んだ値で代用すると、消えたルームを作り直してしまう）
@@ -1262,7 +1272,7 @@ function warmRoomCache(ref) {
   });
 }
 
-async function guestJoinInner() {
+async function guestJoinInner(isCurrent) {
   const reportJoinError = message => RoomkRTDB.showFormError('join-form-error', message);
   reportJoinError('');
   const nickname = document.getElementById('guest-nickname').value.trim();
@@ -1272,12 +1282,13 @@ async function guestJoinInner() {
   if (imeErr) { reportJoinError(imeErr); return; }
   if (!/^[A-Z0-9]{6}$/.test(roomCode)) { reportJoinError('ルームコードは6文字です'); return; }
 
-  if (!await waitAuthOrExplain()) return;
+  if (!await waitAuthOrExplain() || !isCurrent()) return;
 
   const roomRef = db.ref(`jinro_rooms/${roomCode}`);
   const warm = await warmRoomCache(roomRef);
   const preSnap = warm.snap;
   if (!preSnap.exists()) { warm.release(); reportJoinError('ルームが見つかりません'); return; }
+  if (!isCurrent()) { warm.release(); return; }
   const preRoom = preSnap.val();
   if (isRoomExpired(preRoom)) {
     warm.release();
@@ -1289,6 +1300,7 @@ async function guestJoinInner() {
   const { committed, snapshot } = await roomRef.transaction((room) => {
     const currentRoom = room; // null は「ルームがない」（先に購読しているので、空のキャッシュではない）
     if (!currentRoom) { abortReason = 'not_found'; return; }
+    if (!isCurrent()) return;
     if (isRoomExpired(currentRoom)) {
       abortReason = 'expired';
       return null;
@@ -1320,6 +1332,7 @@ async function guestJoinInner() {
   }).finally(warm.release);
 
   if (!committed) {
+  if (!isCurrent()) { if (committed) roomRef.child(`players/${nickname}`).remove().catch(() => {}); return; }
     if (abortReason === 'not_found')   { reportJoinError('ルームが見つかりません'); return; }
     if (abortReason === 'host_gone')   { reportJoinError('GMが切断されています'); return; }
     if (abortReason === 'not_waiting') { reportJoinError('このゲームはすでに始まっています'); return; }
@@ -1342,6 +1355,7 @@ async function guestJoinInner() {
   startRoomListener();
 }
 
+  return true;
 // ══════════════════════════════════════════════════
 // ゲームスタート（GM のみ）
 // ══════════════════════════════════════════════════
@@ -2908,6 +2922,18 @@ function resetLocalState() {
 // 再接続
 // ══════════════════════════════════════════════════
 async function tryReconnect() {
+// 入れたあと、待合室が出る前に「戻る」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
+// 手元を先に片づけて、自分の席（GMはルーム）は、つながったら消えるように頼んでおく（つながったときに、待合室へ変わらないように）
+function entryBack() {
+  const { roomRef: ref, roomListener, isHost, nickname } = state;
+  if (!state.entryBusy || !ref) { goTo('top'); return; }
+  stopGuestWatch();
+  RoomkRTDB.cancelRoomOnDisconnect(ref).catch(() => {});
+  if (roomListener) ref.off('value', roomListener);
+  resetLocalState();
+  (isHost ? ref : ref.child(`players/${nickname}`)).remove().catch(() => {});
+}
+
   const session = loadSession();
   if (!session) return false;
   const { nickname, roomCode, isHost } = session;
