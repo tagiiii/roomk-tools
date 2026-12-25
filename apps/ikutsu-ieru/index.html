@@ -1081,9 +1081,14 @@ async function removeAnswer(index) {
 }
 
 // ── 入力画面の描画 ──
+// 一覧は中身が変わったときだけ作り直す（ほかの人の答えが届くたびに作り直すと、押している途中の「×」が入れ替わって効かない）
+let drawnAnswers = null;
 function renderMyAnswers() {
   document.getElementById('i-count').textContent = state.myAnswers.length;
   const list = document.getElementById('i-answer-list');
+  const drawing = JSON.stringify(state.myAnswers);
+  if (drawing === drawnAnswers) { updateAnswerControls(); return; }
+  drawnAnswers = drawing;
   if (state.myAnswers.length === 0) {
     list.innerHTML = '<li class="ii-answer-empty">思いついた答えを書いてみよう</li>';
     updateAnswerControls();
