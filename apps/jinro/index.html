@@ -392,7 +392,7 @@
       <button class="btn btn-primary btn-full mt-md" onclick="hostCreateRoom()">
         <span class="material-symbols-rounded">add_home</span>ルームを作成する
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
+      <button class="btn btn-ghost btn-full sep" data-step onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -416,7 +416,7 @@
       <button class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
         <span class="material-symbols-rounded">login</span>参加する
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
+      <button class="btn btn-ghost btn-full sep" data-step onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -470,12 +470,12 @@
     </div>
 
     <div id="host-start-area" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" id="btn-start" onclick="startGame()" disabled>
+      <button class="btn btn-primary btn-full" id="btn-start" data-step onclick="startGame()" disabled>
         <span class="material-symbols-rounded">play_arrow</span>ゲームスタート
       </button>
       <p id="start-hint" style="font-size:13px;color:var(--color-muted);text-align:center;margin-top:8px"></p>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -527,7 +527,7 @@
       <ul class="player-list" id="role-player-list"></ul>
       <p class="jn-note" id="role-host-wait" hidden style="margin-top:8px"></p>
       <div id="role-host-start-night" style="display:none;margin-top:12px">
-        <button class="btn btn-primary btn-full" onclick="startNight()">
+        <button class="btn btn-primary btn-full" data-step onclick="startNight()">
           <span class="material-symbols-rounded">dark_mode</span>夜フェーズへ
         </button>
       </div>
@@ -560,7 +560,7 @@
     <div id="gm-night-panel" class="night-panel" style="display:none">
       <h3>行動状況</h3>
       <ul class="player-list" id="night-action-status-list"></ul>
-      <button class="btn-night-action mt-md" id="btn-resolve-night" onclick="doResolveNight()" disabled>
+      <button class="btn-night-action mt-md" id="btn-resolve-night" data-step onclick="doResolveNight()" disabled>
         <span class="material-symbols-rounded">wb_sunny</span>朝を迎える
       </button>
     </div>
@@ -597,13 +597,13 @@
     <!-- GM 用: ハンターの選択を待っている間の一言（通信が切れているときだけ「待たずに進む」） -->
     <div id="morning-hunter-wait" class="card mt-md jn-wait-row" hidden>
       <p class="jn-wait" id="morning-hunter-wait-text"></p>
-      <button class="btn btn-secondary btn-sm" id="morning-hunter-skip" hidden onclick="skipHunterPending()">
+      <button class="btn btn-secondary btn-sm" id="morning-hunter-skip" data-step hidden onclick="skipHunterPending()">
         <span class="material-symbols-rounded">skip_next</span>待たずに進む
       </button>
     </div>
 
     <div id="morning-host-btn" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" onclick="startDay()">
+      <button class="btn btn-primary btn-full" data-step onclick="startDay()">
         <span class="material-symbols-rounded">record_voice_over</span>昼の討論へ
       </button>
     </div>
@@ -638,7 +638,7 @@
     </div>
 
     <div id="day-host-vote-btn" style="display:none;margin-top:16px">
-      <button class="btn btn-primary btn-full" onclick="moveToVote()">
+      <button class="btn btn-primary btn-full" data-step onclick="moveToVote()">
         <span class="material-symbols-rounded">how_to_vote</span>投票フェーズへ
       </button>
     </div>
@@ -670,7 +670,7 @@
 
     <!-- GM 強制進行（未投票者がいる場合） -->
     <div id="vote-force-btn" class="mt-md" style="display:none">
-      <button class="btn btn-secondary btn-full" onclick="forceVoteProceed()">
+      <button class="btn btn-secondary btn-full" data-step onclick="forceVoteProceed()">
         <span class="material-symbols-rounded">skip_next</span>まだ投票していない人を除いて決める
       </button>
       <p id="vote-force-hint" style="font-size:13px;color:var(--color-muted);text-align:center;margin-top:8px"></p>
@@ -680,7 +680,7 @@
     <div id="vote-skip-panel" class="card mt-md" style="display:none">
       <p class="section-lbl">初日の投票（GM）</p>
       <p style="font-size:13px;color:var(--color-muted);margin-bottom:12px">1日目は手がかりが少ないので、投票せずに誰も追放しないで次の夜へ進むこともできます</p>
-      <button class="btn btn-secondary btn-full" onclick="skipExecution()">
+      <button class="btn btn-secondary btn-full" data-step onclick="skipExecution()">
         <span class="material-symbols-rounded">do_not_disturb_on</span>今日は誰も追放しない
       </button>
     </div>
@@ -718,13 +718,13 @@
     <!-- GM 用: ハンターの選択を待っている間の一言（通信が切れているときだけ「待たずに進む」） -->
     <div id="exec-hunter-wait" class="card mt-md jn-wait-row" hidden>
       <p class="jn-wait" id="exec-hunter-wait-text"></p>
-      <button class="btn btn-secondary btn-sm" id="exec-hunter-skip" hidden onclick="skipHunterPending()">
+      <button class="btn btn-secondary btn-sm" id="exec-hunter-skip" data-step hidden onclick="skipHunterPending()">
         <span class="material-symbols-rounded">skip_next</span>待たずに進む
       </button>
     </div>
 
     <div id="exec-host-btn" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" id="btn-after-exec" onclick="afterExecution()">
+      <button class="btn btn-primary btn-full" id="btn-after-exec" data-step onclick="afterExecution()">
         <span class="material-symbols-rounded">arrow_forward</span>続ける
       </button>
     </div>
@@ -745,11 +745,11 @@
     </div>
 
     <div id="result-host-btn" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" onclick="playAgain()">
+      <button class="btn btn-primary btn-full" data-step onclick="playAgain()">
         <span class="material-symbols-rounded">replay</span>もう一度
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded">home</span>退出する
     </button>
   </div>
@@ -764,7 +764,7 @@
   <span class="material-symbols-rounded" style="font-size:48px">signal_disconnected</span>
   <p class="overlay-title" id="host-off-overlay-title">GMが一時的に切断されました</p>
   <p class="overlay-sub">再接続を待っています</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button class="btn btn-ghost" style="margin-top:16px" data-step onclick="leaveGame()">退出する</button>
 </div>
 
 <!-- 遊び方・役職 モーダル + 常設ボタン -->
@@ -817,6 +817,22 @@ const ROLES = [
 const DEFAULT_ROLE_COUNTS = {
   '村人': 2, '占い師': 1, '人狼': 1,
 };
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （夜や朝の画面を飛ばしたり、だれかに投票したりしないように）。相手をえらぶ操作と、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const prev = lastTap;
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (!prev || !event.target.closest?.('[data-step]')) return;
+  if (event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 
 // ══════════════════════════════════════════════════
 // 状態
@@ -2009,7 +2025,7 @@ function setupNightActionUI(room, players) {
         area.innerHTML = `<div class="night-panel">
           <h3>霊視結果</h3>
           <p style="font-size:15px;color:#e2e8f0;margin-bottom:14px">${resultHtml}</p>
-          <button class="btn-night-action" id="btn-medium-done" onclick="markMediumDone()">
+          <button class="btn-night-action" id="btn-medium-done" data-step onclick="markMediumDone()">
             <span class="material-symbols-rounded">check_circle</span>確認した
           </button>
         </div>`;
@@ -2155,7 +2171,7 @@ function renderHunterChoiceButtons(containerId, targets) {
   const container = document.getElementById(containerId);
   if (!container) return;
   container.innerHTML = targets.map(([n]) =>
-    `<button class="vote-btn" data-hunter-target="${esc(n)}">${esc(n)}</button>`
+    `<button class="vote-btn" data-step data-hunter-target="${esc(n)}">${esc(n)}</button>`
   ).join('');
   container.querySelectorAll('[data-hunter-target]').forEach(btn => {
     btn.onclick = () => submitHunterTarget(btn.dataset.hunterTarget);
@@ -2370,6 +2386,7 @@ function handleVote(room, players) {
       if (nick === state.nickname) return;
       const btn = document.createElement('button');
       btn.className = 'vote-btn';
+      btn.dataset.step = '';
       btn.innerHTML = `<span>${esc(nick)}</span>
         <span class="material-symbols-rounded" style="color:var(--color-muted)">arrow_forward_ios</span>`;
       btn.onclick = () => {
@@ -2573,11 +2590,11 @@ function showTieBreak(candidates) {
   if (label) label.textContent = '同票です。どうしますか？（GM）';
   const names = candidates.map(esc).join('・');
   btns.innerHTML = `
-    <button class="btn btn-primary btn-full" id="tb-runoff">
+    <button class="btn btn-primary btn-full" id="tb-runoff" data-step>
       <span class="material-symbols-rounded">how_to_vote</span>決選投票をする
     </button>
     <p style="font-size:12px;color:var(--color-muted);margin:6px 0 14px">${names}の中からもう一度投票します</p>
-    <button class="btn btn-secondary btn-full" id="tb-skip">
+    <button class="btn btn-secondary btn-full" id="tb-skip" data-step>
       <span class="material-symbols-rounded">do_not_disturb_on</span>今日は誰も追放しない
     </button>`;
   document.getElementById('tb-runoff').onclick = () => startRunoff(candidates);
