@@ -771,6 +771,8 @@ const genCode = RoomkRTDB.generateRoomCode;
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
+  // 前の画面で下まで読んでいても、新しい画面は先頭から見せる（演じる人の「きみのシチュエーション」が上に隠れないように）
+  if (state.currentScreen !== id) window.scrollTo(0, 0);
   state.currentScreen = id;
 }
 function goTo(id) { showScreen(id); }
