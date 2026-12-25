@@ -1,5 +1,5 @@
 // とおまわしクイズ E2E その2
-//  A. 作成と参加の二度押し  B. スクロール  C. 進行ボタンの二度押し
+//  A. 作成と参加の二度押し  B. スクロール  C. 進行ボタンの二度押し  D. 最後の番のパス
 const L = require('./lib.cjs');
 const { check, sleep } = L;
 const scrollY = (c) => c.page.evaluate(() => Math.round(scrollY));
@@ -69,6 +69,15 @@ async function doubleTap(c, sel) {
   await sleep(300);
   room = await L.roomOf(code);
   check('C3 そのあとの「もう1周」は押せる', room.status === 'explain' && room.round.number === 3, [room.status, room.round.number]);
+
+  // ── D. 最後の番の参加者のパス ──
+  await L.rest('PUT', path, { ...base, turnIndex: 1, round: { ...base.round, number: 2, explainer: 'ゆう' } });
+  await L.waitVisible(A, '#round-explainer');
+  await sleep(600);
+  await A.page.click('#round-explainer .tw-quiet-btn');
+  await L.waitToast(A, '次の説明役がいないよ');
+  const toast = await L.text(A, '#roomk-toast');
+  check('D1 参加者には、ホストに頼む案内', toast.includes('ホストに') && !toast.includes('正解発表'), toast);
 
   await L.finishAll(server);
 })().catch(async (e) => {

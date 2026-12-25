@@ -1252,7 +1252,9 @@ async function passExplainer() {
     };
   }).catch(() => ({ committed: false }));
   if (!committed && reason === 'no_next') {
-    showMsg('次の説明役がいないよ。「正解発表」か、「そのほかの操作」の「ここまでにする」を使ってね');
+    showMsg(state.role === 'host'
+      ? '次の説明役がいないよ。「正解発表」か、「そのほかの操作」の「ここまでにする」を使ってね'
+      : '次の説明役がいないよ。ホストに「お題をスキップ」を頼んでね');
   }
 }
 
