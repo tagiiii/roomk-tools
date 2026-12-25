@@ -822,7 +822,7 @@
           hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP,
         });
         if (!isCurrent()) {
-          await RoomkRTDB.cancelRoomOnDisconnect(presence.roomRef);
+          if (_hostPresence !== presence) await RoomkRTDB.cancelRoomOnDisconnect(presence.roomRef); // つながり直しただけなら、次の回が張り直す
           return;
         }
         const { committed } = await presence.roomRef.transaction(room => {
@@ -830,12 +830,12 @@
           if (!isCurrent() || !canRestoreHostPresence(room, presence.nickname)) return;
           return { ...room, hostConnected: true, hostDisconnectedAt: null };
         }, undefined, false);
-        if (!committed) {
+        if (!committed && (isCurrent() || _hostPresence !== presence)) {
           await RoomkRTDB.cancelRoomOnDisconnect(presence.roomRef);
           if (isCurrent()) leaveGame('ルームが終了したため再接続できませんでした');
         }
       }).catch(async () => {
-        await RoomkRTDB.cancelRoomOnDisconnect(presence.roomRef);
+        if (isCurrent() || _hostPresence !== presence) await RoomkRTDB.cancelRoomOnDisconnect(presence.roomRef);
         if (isCurrent()) RoomkRTDB.showToast('再接続に失敗しました。ページを読み直してください');
       }).finally(() => { if (presence.generation === generation) presence.pending = false; });
     };
