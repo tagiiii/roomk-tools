@@ -1456,6 +1456,7 @@ function renderLobby(R) {
     if (isHost && p.kind === 'cpu') {
       const del = el('button', 'df-quiet df-person__del', '外す');
       del.type = 'button';
+      del.dataset.step = '';
       del.addEventListener('click', () => removeCpu(p.id.slice(2)));
       li.append(del);
     }
