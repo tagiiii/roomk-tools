@@ -1043,8 +1043,16 @@ function renderMyHandSection(room) {
 // ══════════════════════════════════════════════════
 function rerenderCurrentGame() {
   if (state.lastRoom && state.currentScreen === 'game') {
+    // 選んだボタンは描きなおしで作り直されるので、キーボードの位置（フォーカス）を同じボタンに戻す
+    const keyOf = (b) => b.dataset.nick ?? b.getAttribute('onclick');
+    const active = document.activeElement?.closest('.ozk-kind-tile, .ozk-claim-btn, .ozk-target-btn');
+    const key = active ? keyOf(active) : null;
     renderMyHandSection(state.lastRoom);
     renderActionArea(state.lastRoom, state.lastRoom.players || {});
+    if (key !== null) {
+      [...document.querySelectorAll('#game-my-hand button, #game-action-area button')]
+        .find((b) => keyOf(b) === key)?.focus({ preventScroll: true });
+    }
   }
 }
 function selectChooseKind(kindId)  { state.choosing.cardKind = kindId; rerenderCurrentGame(); }
