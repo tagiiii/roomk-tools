@@ -86,6 +86,7 @@
   let room = null; // 最新のルーム
   let roomGameNo = null;
   let pendingGame = null; // 動きを見せているあいだに届いた新しい状態
+  let revealFinish = null; // イベントの「○マス進む・もどる」の OK 待ちを終わらせる（待っていないときは null）
   let sending = false;
   let online = true;
   let tick = null; // ホストの切断の残り時間（1秒ごと）
@@ -994,7 +995,10 @@
     if (myPid() === S.cur) return true;
     return amHost() && (RM.isProxySeat(room, S.cur) || !RM.seatOnline(room, S.cur));
   }
+  // 待っているあいだに結果か新しい表示が届いたら、OK を待たずに進む（ホストが終えた・ステージの表示を変えた）
+  const skipsReveal = (g) => !!g && (g.phase === 'results' || g.settings.labels !== S.settings.labels);
   function eventReveal() {
+    if (skipsReveal(pendingGame)) return Promise.resolve();
     return new Promise((resolve) => {
       const c = D.DECKS[S.last.card.deck][S.last.card.i];
       const m = S.last.msgs.find((x) => x.k === 'move');
@@ -1002,10 +1006,13 @@
       const text = n > 0 ? `${n}マス進む` : `${-n}マスもどる`;
       let done = false;
       let timer = null;
-      const finish = () => { if (done) return; done = true; if (timer) clearTimeout(timer); hideCard(); resolve(); };
+      const finish = () => { if (done) return; done = true; if (timer) clearTimeout(timer); revealFinish = null; hideCard(); resolve(); };
+      revealFinish = finish;
+      const ok = primary('OK', finish, 'check');
+      ok.querySelector('button').setAttribute('data-free', '1'); // ほかの操作を送っているあいだも止めない（sendRoom）
       openCard([...head('イベント', 'style', c.text),
         h('ul', { class: 'cs-card__lines' }, h('li', { class: 'cs-line cs-line--' + (n > 0 ? 'good' : 'oops') }, icon(n > 0 ? 'fast_forward' : 'fast_rewind'), h('span', {}, text + (m && m.blocked ? '（節目より前にはもどらない）' : '')))),
-        primary('OK', finish, 'check'),
+        ok,
       ]);
       if (!revealNeedsClick()) timer = setTimeout(finish, reduceMotion() ? 600 : REVEAL_AUTO_MS);
     });
@@ -1639,7 +1646,7 @@
   }
   // 届いた状態を見せる（動いている途中なら、終わってから）
   function receiveGame(g) {
-    if (busy) { pendingGame = g; return; }
+    if (busy) { pendingGame = g; if (revealFinish && skipsReveal(g)) revealFinish(); return; }
     const prev = S;
     if (RM.stamp(g) === RM.stamp(prev)) {
       const relabel = g.settings.labels !== prev.settings.labels;
