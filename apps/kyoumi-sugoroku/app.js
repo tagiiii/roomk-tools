@@ -1844,6 +1844,11 @@ function handleRoom(room) {
       leaveLocally('同じ名前の人が参加したので、ルームから外れました');
       return;
     }
+    // 切れている間に、ホストが同じ名前の「端末のない人」を足していたとき（この画面からは押せないので外れる）
+    if (!me && room.proxies?.[net.nickname]) {
+      leaveLocally('同じ名前の「端末のない人」が足されたので、ルームから外れました');
+      return;
+    }
   }
   if (net.presenceDirty) ensurePresence(true);
   else if (needsPresence(room)) ensurePresence();

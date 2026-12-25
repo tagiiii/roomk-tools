@@ -134,6 +134,22 @@ const { check, sleep } = L;
   await shot(H, 'e4-e1h');
   await close(A, B);
 
+  // ── F. 切れている間に、同じ名前の「端末のない人」が足されたら、もどったときに知らせて外れる ──
+  code = await L.createRoom(H, 'ほすと');
+  await L.joinRoom(A, 'あお', code);
+  await A.page.evaluate(() => firebase.database().goOffline());
+  await L.roomWhen(code, (r) => !r.players['あお']);
+  await H.page.fill('#proxyName', 'あお');
+  await H.page.click('#btnAddProxy');
+  await L.roomWhen(code, (r) => !!r.proxies?.['あお']);
+  await A.page.evaluate(() => firebase.database().goOnline());
+  check('F1 知らせが出る', await shows(A, '#roomk-toast', '「端末のない人」'), await L.text(A, '#roomk-toast'));
+  check('F2 トップにもどる', (await L.screen(A)) === 'top', await L.screen(A));
+  await shot(A, 'e4-f1');
+  room = await L.roomOf(code);
+  check('F3 端末のない人は残る', !!room.proxies?.['あお'] && !room.players['あお'], room);
+  await H.page.click('#btnLeave');
+
   await L.finishAll(server);
 })().catch((error) => {
   console.error('例外', error.stack);
