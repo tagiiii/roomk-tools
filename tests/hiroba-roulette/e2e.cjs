@@ -225,6 +225,24 @@ async function main() {
     await N.page.keyboard.press(' ');
     check('ルームなしでもルーレットで決まる', !!(await until(() => N.page.$eval('#result.show #resultName', (e) => e.textContent).catch(() => ''), 8000)));
     check('ルームなしの画面は通信していない', await N.page.evaluate(() => firebase.apps.length === 0));
+
+    // 候補が1つのときは、回さずにすぐ決まる。続けて2回押しても・スペースキーを押しっぱなしにしても、決まるのは1つ
+    const toWheelWithOne = async () => {
+      for (const id of ['btnReset', 'toSugoshi', 'toAsk']) { await N.page.evaluate((x) => document.getElementById(x).click(), id); await N.page.waitForTimeout(200); }
+      await N.page.keyboard.press('1');
+      await N.page.waitForTimeout(150);
+      await N.page.evaluate(() => { document.getElementById('btnToWheel').click(); document.activeElement?.blur(); });
+      await N.page.waitForTimeout(700);
+    };
+    const decided = async () => [!!(await N.page.$('#result.show')), await N.page.$$eval('#flowList li', (a) => a.length)].join();
+    await toWheelWithOne();
+    const spin = await N.page.locator('#btnSpin').boundingBox();
+    for (let i = 0; i < 2; i++) { await N.page.mouse.click(spin.x + spin.width / 2, spin.y + spin.height / 2); await N.page.waitForTimeout(150); }
+    check('候補が1つのとき、「まわす」を続けて2回押しても、決まるのは1つ', await decided() === 'true,1', await decided());
+    await toWheelWithOne();
+    for (let i = 0; i < 40; i++) { await N.page.keyboard.down(' '); await N.page.waitForTimeout(33); }
+    await N.page.keyboard.up(' ');
+    check('候補が1つのとき、スペースキーを押しっぱなしにしても、決まるのは1つ', await decided() === 'true,1', await decided());
   } finally {
     await browser.close();
     server.close();
