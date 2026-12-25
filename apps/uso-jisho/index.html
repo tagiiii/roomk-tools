@@ -1126,6 +1126,7 @@
     renderedWritingKey: '',   // 表示中の writingKeyOf()。変わったら入力欄をリセット
     changingWord: false,
     specTimer: null,          // みんなにみせる画面: ホスト切断の TTL を見るローカルタイマー（退出時に必ず clearTimeout）
+    specHostOffAt: null,      // specTimer を仕掛けたときの hostDisconnectedAt
     specDoneShown: false,     // みんなにみせる画面: おしまいの画面を出したか（ルームが消えても表示を残す）
     specScene: '',            // みんなにみせる画面: 表示中の場面（変わったら画面の先頭に戻す）
     closingRoom: false,       // ホストが「ルームを閉じる」を押して消している間（自分の画面に「ホストが退出した」を出さない）
@@ -2877,9 +2878,15 @@
         return;
       }
       showSpecHostOff(true);
+      const disconnectedAt = getHostDisconnectedAt(room);
+      // 切れた時刻だけが新しくなったら、期限のタイマーを仕掛けなおす（古い時刻のままだと、期限より早く終わりの表示になる）
+      if (state.specTimer && state.specHostOffAt !== disconnectedAt) {
+        clearTimeout(state.specTimer);
+        state.specTimer = null;
+      }
       if (!state.specTimer) {
         // ルームの更新が来なくても、TTL に届いたら終わりの表示にする
-        const disconnectedAt = getHostDisconnectedAt(room);
+        state.specHostOffAt = disconnectedAt;
         const delay = disconnectedAt == null
           ? ORPHAN_TTL_MS
           : Math.max(0, disconnectedAt + ORPHAN_TTL_MS - getEstimatedServerNow());
