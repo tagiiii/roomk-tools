@@ -970,7 +970,7 @@
   <p class="uj-overlay__sub">再接続を待っています</p>
   <div class="uj-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="uj-overlay__sub">秒後に自動終了します</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="leaveGame()">退出する</button>
+  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestLeaveRoom()">退出する</button>
 </div>
 
 <div class="uj-overlay" id="spec-host-off-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="spec-host-off-overlay-title">
@@ -1982,12 +1982,14 @@
     RoomkRTDB.showToast('ルームを閉じられませんでした');
   }
 
-  // ゲストの待合室の「退出する」。自分を players から消してトップへ（同じ名前でまた参加できる）。
+  // ゲストの「退出する」（待合室と、ホストの通信が切れているときの画面）。自分を players から消してトップへ（同じ名前でまた参加できる）。
   // 購読中なので transaction の null は「ルームがない」（そのままトップへ）
   async function guestLeaveRoom() {
     if (state.role !== 'guest' || !state.roomRef || state.leavingRoom) return;
     const roomRef = state.roomRef;
     const me = state.nickname;
+    // 自分の通信も切れているときは待たない（席はサーバーが切断のときに片づける）
+    if (guestWatch && guestWatch.connected === false) { stopGuestWatch(); goToTop(); return; }
     state.leavingRoom = true;
     stopGuestWatch();
     const result = await roomRef.transaction((room) => {
