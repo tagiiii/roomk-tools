@@ -104,11 +104,16 @@
     .result-item:last-child { border-bottom: none; }
     .result-changed {
       font-size: 1rem; font-weight: 700; color: #7C3AED;
-      flex: 1; min-width: 0; word-break: break-all;
+      flex: 1 1 auto; min-width: 0; word-break: break-all;
     }
     .result-arrow { color: var(--color-muted); font-size: 1rem; flex-shrink: 0; }
-    .result-original { font-size: 1rem; font-weight: 700; color: var(--color-primary); flex-shrink: 0; }
+    .result-original { font-size: 1rem; font-weight: 700; color: var(--color-primary); min-width: 0; word-break: break-all; }
     .result-count    { font-size: 0.75rem; font-weight: 700; color: var(--color-muted); background: var(--color-bg); border-radius: 99px; padding: 2px 8px; flex-shrink: 0; }
+    /* スマホでは、名前を左右半分ずつにして、正解人数を次の行へ送る */
+    @media (max-width: 480px) {
+      .result-item { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 10px; }
+      .result-count { grid-column: 1 / -1; justify-self: end; }
+    }
 
     /* Done */
     .done-circle { width: 80px; height: 80px; border-radius: 50%; background: var(--color-accent); display: flex; align-items: center; justify-content: center; margin: 32px auto 16px; }
