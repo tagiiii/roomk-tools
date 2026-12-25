@@ -20,6 +20,7 @@ const STATUS = { WAITING: 'waiting', PLAY: 'play', RESULT: 'result' };
 const READY_MS = 4000;      // 「はじめる」から動きだすまで
 const HOLD_MS = 900;        // 押しつづける手順にかかる時間
 const HOLD_CLICK = 0.34;    // 押しつづけるかわりに、短く押したときに進む量（3回で終わる）
+const SKIP_GUARD_MS = 800;  // 「たのむ」のすぐあとの「なしで進む」は、このあいだ受け付けない
 const THANKS_MS = 5000;     // 「ありがとう」を出しておく時間
 const FLASH_MS = 1600;      // 仕上がった札を見せておく時間
 const NEWS_MS = 6000;       // 「そろった」の知らせを出しておく時間
@@ -795,7 +796,14 @@ function act(i, kind, arg) {
       drawSlot(i);
       return;
     }
-    if (kind === 'skip' && st === 'wait') { slot.flaws.push('s' + slot.step); removeAsk(slot, slot.step); advance(i); return; }
+    if (kind === 'skip' && st === 'wait') {
+      // 「たのむ」と同じ場所に出るので、つづけて押したぶんは数えない
+      if (now() - slot.asks[slot.step].at < SKIP_GUARD_MS) return;
+      slot.flaws.push('s' + slot.step);
+      removeAsk(slot, slot.step);
+      advance(i);
+      return;
+    }
   }
   if (step.k === 'time') {
     if (kind === 'heat' && slot.heatStart == null) { slot.heatStart = Date.now(); drawSlot(i); return; }

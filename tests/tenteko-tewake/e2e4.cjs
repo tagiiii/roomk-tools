@@ -80,5 +80,38 @@ const newsIs = async (c, title) => { await waitText(c, '#newsTitle', title, 3000
   guest.errors = guest.errors.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x)); // 切っているあいだは、ブラウザーが出す（想定どおり）
 
 
+  // ── 「たのむ」をつづけて押しても、同じ場所に出る「なしで進む」は押したことにしない ──
+  let ask = null;
+  for (let i = 0; i < 300 && !ask; i += 1) {
+    ask = await guest.page.evaluate(() => {
+      for (const id of ['slot0', 'slot1']) {
+        const b = document.querySelector(`#${id} .tw-act:not(:disabled)`);
+        if (!b) continue;
+        if (b.dataset.kind === 'ask') return id;
+        if (b.dataset.kind !== 'stop' || document.querySelector(`#${id} .tw-gauge__fill.is-zone`)) b.click();
+      }
+      return null;
+    });
+    if (!ask) await sleep(100);
+  }
+  const askBtn = guest.page.locator(`#${ask} .tw-act[data-kind="ask"]`);
+  await askBtn.scrollIntoViewIfNeeded();
+  const r = await askBtn.boundingBox();
+  const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+  const slotState = () => guest.page.evaluate((id) => ({ step: document.getElementById(id).dataset.sig.split('|').slice(0, 2).join('|'), kind: document.querySelector(`#${id} .tw-act`)?.dataset.kind, odd: document.querySelectorAll(`#${id} .is-odd`).length }), ask);
+  const s0 = await slotState();
+  await guest.page.mouse.click(x, y);
+  await sleep(200);
+  await guest.page.mouse.click(x, y);
+  await sleep(200);
+  const s1 = await slotState();
+  check('D1 つづけて押しても、同じ手順で待つ', s1.step === s0.step && s1.kind === 'skip' && s1.odd === s0.odd, { s0, s1 });
+  await sleep(700);
+  await guest.page.click(`#${ask} .tw-act[data-kind="skip"]`);
+  await sleep(200);
+  const s2 = await slotState();
+  check('D2 少したてば「なしで進む」が押せる', s2.step !== s0.step, s2);
+
+
   await L.finishAll(server);
 })().catch((e) => { console.log(e.stack); process.exit(1); });

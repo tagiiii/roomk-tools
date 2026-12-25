@@ -116,6 +116,7 @@ const waitGo = (c) => c.page.waitForFunction(() => !!document.querySelector('#sl
       await host.page.waitForFunction(() => !!document.querySelector('#slot0 .tw-act[data-kind="skip"]'));
       const asks = (await roomOf(code)).play.asks || {};
       check('D2 ask written', Object.values(asks).some((a) => a.from === 'ホスト' && a.to && a.item), asks);
+      await sleep(900); // たのんだすぐあとは、「なしで進む」を受け付けない
       await clickKind(host, 'slot0', 'skip');
       flawed = true;
     } else if (kind.startsWith('pick')) {
