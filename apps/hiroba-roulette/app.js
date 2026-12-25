@@ -249,7 +249,7 @@ import { shuffle } from '../shared/js/utils.js';
   }
   function spin(){
     if (spinning || !segs.length) return;
-    if (segs.length === 1){ return finish(segs[0]); }
+    if (segs.length === 1) return finish(segs[0]);
     spinning = true; lastWon = null;
     $('hub').disabled = true; $('btnSpin').disabled = true; $('btnNext').disabled = true;
     buildLegend();
@@ -278,7 +278,15 @@ import { shuffle } from '../shared/js/utils.js';
     requestAnimationFrame(frame);
   }
 
+  // 候補が1つだと、回さずにすぐ決まる。続けて2回押したときの2回目では、出たばかりの「決まり」の窓を閉じず、同じ遊びも2つ並べない
+  function pressSpin(){
+    if (segs.length === 1 && performance.now() - finishedAt < DOUBLE_TAP_MS) return;
+    closeResult(); spin();
+  }
+
+  let finishedAt = -Infinity;
   function finish(s){
+    finishedAt = performance.now();
     lastWon = s.key;
     flow.push({ key:s.key, name:s.name });
     renderFlow();
@@ -483,10 +491,11 @@ import { shuffle } from '../shared/js/utils.js';
     if (event.detail === 0) return;
     const button = event.target.closest?.('button');
     const prev = lastTap;
-    const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    const step = !!button?.closest('[data-step]');
+    const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
       && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
     // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
-    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
     if (!slipped) return;
     event.preventDefault();
     event.stopPropagation();
@@ -498,8 +507,8 @@ import { shuffle } from '../shared/js/utils.js';
   $('btnClear').addEventListener('click', () => { manualVotes = {}; recount(); clearChoices('game'); renderTokens(); pushAll(); });
   $('btnToWheel').addEventListener('click', () => go('wheel'));
   $('btnBack').addEventListener('click', () => go('ask'));
-  $('btnSpin').addEventListener('click', () => { closeResult(); spin(); });
-  $('hub').addEventListener('click', () => { closeResult(); spin(); });
+  $('btnSpin').addEventListener('click', pressSpin);
+  $('hub').addEventListener('click', pressSpin);
   $('btnNext').addEventListener('click', nextRound);
   $('btnReset').addEventListener('click', resetAll);
   $('btnFull').addEventListener('click', toggleFull);
@@ -1021,7 +1030,7 @@ import { shuffle } from '../shared/js/utils.js';
     if (e.key === 'f' || e.key === 'F'){ toggleFull(); return; }
     if (view === 'ask' && (e.key === 't' || e.key === 'T')){ $('btnTopic').click(); return; }
     if (view === 'ask' && e.key === 'Enter'){ go('wheel'); e.preventDefault(); return; }
-    if (view === 'wheel' && e.key === ' '){ closeResult(); spin(); e.preventDefault(); return; }
+    if (view === 'wheel' && e.key === ' '){ pressSpin(); e.preventDefault(); return; }
     if (view === 'wheel' && e.key === 'Escape'){ closeResult(); return; }
   });
 
