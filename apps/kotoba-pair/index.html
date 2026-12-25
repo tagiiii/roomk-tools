@@ -1125,15 +1125,18 @@ async function onHostPlaysChange(checked) {
   if (state.role !== 'host' || !state.roomRef) return;
   const me = state.nickname;
   let committed = false;
+  let reason = null;
   try {
     ({ committed } = await state.roomRef.transaction(room => {
+      reason = null;
       if (!room || room.status !== STATUS.WAITING || room.host !== me) return;
+      if (checked && !hostPlaysOf(room) && playingNames(room, room.players).length >= MAX_PLAYERS) { reason = 'full'; return; }
       return { ...room, settings: { ...(room.settings || {}), hostPlays: !!checked } };
     }));
   } catch (error) {
     console.error('[kotoba-pair] onHostPlaysChange failed', error);
   }
-  if (!committed) showMsg('設定を変えられなかったよ');
+  if (!committed) showMsg(reason === 'full' ? `遊ぶ人は${MAX_PLAYERS}人までだよ` : '設定を変えられなかったよ');
   if (state.room && state.room.status === STATUS.WAITING) renderWaiting(state.room, state.room.players || {});
 }
 
