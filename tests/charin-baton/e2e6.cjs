@@ -47,6 +47,8 @@ const jamBtn = (c) => c.page.evaluate(() => {
   await L.open(W, '?watch=' + code);
   await H.page.click('#btnStartGame');
   await L.waitActive(H);
+  // 前の対決の「番」の印が残っていて、カウントダウンのうちに先へ進むことがある。小銭が出るまで待つ
+  for (const c of [H, G, W]) await c.page.waitForSelector('#tray g', { state: 'attached', timeout: 9000 });
   D = await L.duelOf(code);
   check('B2 対決の設定と回数', D.settings.arrange === 'move' && D.settings.jam === 3 && D.jam.join() === '3,3' && D.turn === 0);
   for (const c of [H, G, W]) {
@@ -132,6 +134,7 @@ const jamBtn = (c) => c.page.evaluate(() => {
   await P.page.keyboard.type('2');
   const ps = await L.traySum(P);
   await P.page.click('.cb-jams .cb-jambtn');
+  await waitFor(async () => (await P.page.$eval('.cb-jams .cb-jambtn', (b) => b.textContent)).includes('あと2回'));
   check('C3 まぜても金額と入れている数字は同じ・あと2回', (await L.traySum(P)) === ps && (await L.text(P, '#displayNum')) === '2' && (await P.page.$eval('.cb-jams .cb-jambtn', (b) => b.textContent)).includes('あと2回'));
   await L.shot(P, 'e6-local');
   // 読み込み直しても回数が残る
