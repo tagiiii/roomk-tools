@@ -91,7 +91,7 @@ TOP（screen-top）
 | （未知） | 「準備しています…」 | — |
 
 ### 切断・終了
-- `hostConnected === false`（done 以外）: 共有画面用のオーバーレイ `#spec-host-off-overlay`（ボタンは「トップへ戻る」）。TTL 超過は `remove()` せず「このルームは終了しました」に切り替え。更新が来なくてもローカルタイマー（`state.specTimer`）で TTL を判定し直す
+- `hostConnected === false`（done 以外）: 共有画面用のオーバーレイ `#spec-host-off-overlay`（ボタンは「トップへ戻る」）。TTL 超過は `remove()` せず「このルームは終了しました」に切り替え。更新が来なくてもローカルタイマー（`state.specTimer`）で TTL を判定し直す。切れた時刻が変わったら仕掛けなおす（`state.specTimerAt`。2026-12-25。直す前は、ホストの通信が短く揺れると、続いているのに終わりの表示になった）
 - ルームが消えた（snapshot null）: おしまいを表示済みならその画面を残し、それ以外は「このルームは終了しました」。どちらも `stopSpectatorWatch()` で購読とタイマーを止める（同じコードが将来使われたときに別のゲームを映さないため）
 
 ## status 遷移

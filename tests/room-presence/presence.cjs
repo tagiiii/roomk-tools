@@ -1,11 +1,11 @@
 // 在室のたしかめ（どのルーム型でも同じ手順）。各アプリの lib.cjs と、起動ずみのエミュレーターを使う。README.md を参照
-//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | late-host | late-guest | same-name | expire-host | stale-guest | close-host | gone-host | play-host | play-guest | send-guest | leave-guest | kick-guest}
+//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | late-host | late-guest | same-name | expire-host | stale-guest | stale-watch | close-host | gone-host | play-host | play-guest | send-guest | leave-guest | kick-guest}
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
 const [app, scenario] = process.argv.slice(2);
-if (!app || !['drop-host', 'drop-guest', 'late-host', 'late-guest', 'same-name', 'expire-host', 'stale-guest', 'close-host', 'gone-host', 'play-host', 'play-guest', 'send-guest', 'leave-guest', 'kick-guest'].includes(scenario)) throw new Error('使い方は README.md を参照');
+if (!app || !['drop-host', 'drop-guest', 'late-host', 'late-guest', 'same-name', 'expire-host', 'stale-guest', 'stale-watch', 'close-host', 'gone-host', 'play-host', 'play-guest', 'send-guest', 'leave-guest', 'kick-guest'].includes(scenario)) throw new Error('使い方は README.md を参照');
 // アプリごとの lib.cjs がないもの（と、RP_WORK を指定したとき）は、共通の土台を使う
 const OWN = path.join(__dirname, '..', app, 'lib.cjs');
 const ANY = !!process.env.RP_WORK || !fs.existsSync(OWN);
@@ -375,6 +375,32 @@ async function stale() {
   check('期限が来たら、ルームを消す', !(await roomWhen(code, (r) => !r, 15000)));
   check('画面にエラーが出ない', guest.errors.filter((e) => /pageerror/.test(e)).length === 0, guest.errors.slice(0, 3));
 }
+// みんなにみせる画面（?watch=）も、切れた時刻が新しくなったら古い時刻で「終了しました」にしない（共通の土台だけ。RP_WORK を付けて動かす）
+async function staleWatch() {
+  const host = await L.newClient('host');
+  const watch = await L.newClient('watch');
+  const code = await create(host);
+  const show = async () => { await L.open(watch, '?watch=' + code); await sleep(2500); };
+  const ended = () => watch.page.evaluate(() => [...document.querySelectorAll('body *')].some((n) => /終了しました/.test(n.textContent)
+    && !n.children.length && n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden'));
+  await show();
+  check('はじめは、終わりの表示がない', !(await ended()));
+  await host.context.close();
+  await roomWhen(code, (r) => !hostOn(r));
+  const raw = await L.rest('GET', room$(code));
+  const at = room$(code) + (raw?.meta ? '/meta' : raw?.ctl ? '/ctl' : '');
+  const goneWithLeft = (ms) => L.rest('PATCH', at, { hostConnected: false, hostDisconnectedAt: Date.now() - TTL + ms }); // あと ms で期限
+  await goneWithLeft(10000);
+  await show(); // 開きなおして、はじめから新しい時刻で待たせる
+  check('期限の前は、終わりの表示がない', !(await ended()));
+  await goneWithLeft(20000);
+  await sleep(10500);
+  check('切れた時刻が新しくなったら、古い時刻では終わりにしない', !!(await roomOf(code)) && !(await ended()));
+  let done = false;
+  for (let i = 0; i < 150 && !done; i += 1) { await sleep(100); done = await ended(); }
+  check('期限が来たら、終わりの表示になる', done);
+  check('画面にエラーが出ない', watch.errors.filter((e) => /pageerror/.test(e)).length === 0, watch.errors.slice(0, 3));
+}
 const NS_OF = { 'noriai-road': 'demo-roomk-nr' };
 
 // 通信が切れているあいだに、同じ名前で別の端末が入る
@@ -420,6 +446,7 @@ async function sameName() {
   else if (scenario === 'kick-guest') await kicked();
   else if (scenario === 'expire-host') await dropped('host', true);
   else if (scenario === 'stale-guest') await stale();
+  else if (scenario === 'stale-watch') await staleWatch();
   else if (scenario === 'close-host' || scenario === 'gone-host') await dropped('host', false, scenario.slice(0, -5));
   else if (scenario.startsWith('drop-')) await dropped(scenario.slice(5));
   else await late(scenario.slice(5));

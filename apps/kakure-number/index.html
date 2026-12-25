@@ -2178,9 +2178,13 @@
         return;
       }
       showSpecHostOff(true);
+      const dt = getHostDisconnectedAt(room);
+      // 切れたままのあいだに切れた時刻だけが新しくなったら（ホストの通信が短く揺れたとき）、仕掛けなおす。
+      // 古い時刻のまま動くと、ルームは続いているのに終わりの表示になる
+      if (state.specTimer && state.specTimerAt !== dt) { clearTimeout(state.specTimer); state.specTimer = null; }
       if (!state.specTimer) {
         // 更新が来なくても TTL 到達を判定し直す
-        const dt = getHostDisconnectedAt(room);
+        state.specTimerAt = dt;
         const delay = dt == null ? ORPHAN_TTL_MS : Math.max(0, dt + ORPHAN_TTL_MS - getEstimatedServerNow());
         const watchedRef = state.roomRef;
         state.specTimer = setTimeout(() => {
