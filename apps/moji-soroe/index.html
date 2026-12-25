@@ -1072,7 +1072,7 @@ async function hostCreateRoomInner() {
   state.roomCode = roomCode;
   state.roomRef = roomRef;
   saveSession(null);
-  await armOnDisconnect();
+  armOnDisconnect(); // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
   startRoomListener();
 }
 
@@ -1194,7 +1194,7 @@ async function guestJoinInner() {
   state.roomCode = roomCode;
   state.roomRef = roomRef;
   saveSession(null);
-  await armOnDisconnect();
+  armOnDisconnect(); // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
   startRoomListener();
 }
 
@@ -2056,7 +2056,7 @@ async function tryReconnect() {
       return false;
     }
     saveSession(room.match ? room.match.matchId : null);
-    await armOnDisconnect();
+    armOnDisconnect(); // 返事は待たない（ルームを作る・参加するときと同じ）
     startRoomListener();
     return true;
   } catch {
