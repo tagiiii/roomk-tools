@@ -58,7 +58,8 @@ function cleanMap(m) {
     out.items[id] = arr(m.items && m.items[id]).map((x) => ({
       t: itemText(g, x && x.t),
       self: !!(x && x.self),
-      from: arr(x && x.from).map((n) => clean(n, 8)).filter((n, i, a) => n && a.indexOf(n) === i),
+      // 名前は空白もそのまま読む（全角の空白を半角に変えると、自分の名前と合わなくなる）
+      from: arr(x && x.from).map((n) => String(n == null ? '' : n).slice(0, 8)).filter((n, i, a) => n && a.indexOf(n) === i),
     })).filter((x) => {
       if (!x.t || seen.has(x.t) || (!x.self && !x.from.length)) return false;
       if (!g.items.includes(x.t)) { free += 1; if (free > FREE_PER_YOSA) return false; }

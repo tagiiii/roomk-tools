@@ -63,6 +63,16 @@ async function waitRoom(code, test, timeout = 3000) {
   const l2 = await waitRoom(code, (r) => !!itemsIn(r, 'ホスト', 'retry')[0]?.from);
   check('long: others can mark it', arr(itemsIn(l2, 'ホスト', 'retry')[0]?.from).length === 1, itemsIn(l2, 'ホスト', 'retry'));
 
+  // [name] 全角の空白が入った名前でも、自分が付けた印を外せる
+  const OTHER = '長いお話';
+  await pickItem(mio, OTHER);
+  const n1 = await waitRoom(code, (r) => itemsIn(r, 'ホスト', 'retry').some((x) => x.t.includes(OTHER)));
+  check('name: marked', itemsIn(n1, 'ホスト', 'retry').some((x) => x.t.includes(OTHER)));
+  await sleep(300);
+  check('name: my mark is shown', (await pressedOf(mio, OTHER)) === 'true');
+  await pickItem(mio, OTHER);
+  const n2 = await waitRoom(code, (r) => !itemsIn(r, 'ホスト', 'retry').some((x) => x.t.includes(OTHER)), 2000);
+  check('name: my mark is removed', !itemsIn(n2, 'ホスト', 'retry').some((x) => x.t.includes(OTHER)), itemsIn(n2, 'ホスト', 'retry'));
   await closePop(mio);
   await closePop(host);
 
