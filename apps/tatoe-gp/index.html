@@ -1106,7 +1106,15 @@
 
   const HOST_LOST_MESSAGE = 'ホストが再接続できなかったためゲームが終了しました';
 
-  // expiredRef: 期限切れで片づけるルーム。見守りを外してから消す（先に消すと、消えた知らせでお知らせが2回出る）
+  // 期限切れのルームを消す。通信が切れているあいだに頼んだ分は、つながったときに届くので、サーバーの値で期限を
+  // 確かめなおす（そのあいだにホストが戻って続けているルームは消さない）
+  function removeIfExpired(ref) {
+    if (!ref) return;
+    ref.transaction((room) => (room === null || isRoomExpired(room) ? null : undefined), undefined, false).catch(() => {});
+  }
+
+  // expiredRef: 期限切れで片づけるルーム。見守りを外し、自分の席を消したあとに頼む
+  // （見守りより先だとお知らせが2回出る。席より先だと、席を消す書き込みで取り消される）
   function leaveGame(message, expiredRef = null) {
     clearInterval(hostDisconnectTimer);
     hostDisconnectTimer = null;
@@ -1118,7 +1126,7 @@
     goToTop();
     // 自分の席を片づける（ページを閉じないので、切断の予約では消えない）。同じ名前で入った別の端末の席は消さない
     if (seatRef) seatRef.transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null)).catch(() => {});
-    if (expiredRef) expiredRef.remove().catch(() => {});
+    removeIfExpired(expiredRef);
     if (message) alert(message);
   }
 
