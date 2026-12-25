@@ -209,6 +209,19 @@ async function startTopic(h, g) {
   await h.page.click('#btnProxyAnswer');
   await waitUntil(async () => (await text(h, '#proxyMsg')).includes('そらさん'));
   check('U1 代わりに出したあとも、ホスト自身の「出す」を押せる', await visible(h, '#btnAnswer') && await waitUntil(async () => !(await h.page.isDisabled('#btnAnswer')), 1500));
+  await endWindow(code);
+  await waitUntil(async () => (await stage(g)) === '');
+  await answer(g, 'ゆーいち');
+  await waitUntil(async () => (await stage(g)) === 'ゆーいち' && (await text(g, '#answerMsg')).includes('審査が終わったら'));
+  await endWindow(code);
+  check('U2 審査が終わったら「また出せるよ」の文が消える', await waitUntil(async () => !(await g.page.isDisabled('#btnAnswer')) && (await text(g, '#answerMsg')) === ''), await text(g, '#answerMsg'));
+  await h.page.evaluate(() => { document.getElementById('playMenu').open = true; }); await h.page.click('#btnEnd');
+  await waitScreen(g, 'end');
+  await h.page.click('#btnRestart');
+  await waitScreen(g, 'waiting');
+  await h.page.click('#btnStart');
+  await startTopic(h, g);
+  check('U3 もう一回あそんだ1問目に、前のゲームの知らせが残らない', (await text(g, '#answerMsg')) === '' && (await text(h, '#proxyMsg')) === '');
 
   await h.page.click('#btnLeave');
   check('Z1 ルームを閉じる', await waitUntil(async () => (await L.screen(g)) === 'top' && (await roomOf(code)) === null));

@@ -1167,15 +1167,19 @@ function renderPlay(room, game) {
   if (canAnswer) {
     const waiting = waitingOf(game, state.nickname);
     $('btnAnswer').disabled = waiting >= MAX_WAITING || state.sending;
+    const waitText = 'いまの答えの審査が終わったら、また出せるよ。次の答えは書いておけるよ';
     if (waiting >= MAX_WAITING && !state.sending) {
-      $('answerMsg').textContent = 'いまの答えの審査が終わったら、また出せるよ。次の答えは書いておけるよ';
+      $('answerMsg').textContent = waitText;
       $('answerMsg').classList.remove('is-error');
+    } else if (waiting < MAX_WAITING && $('answerMsg').textContent === waitText) {
+      $('answerMsg').textContent = '';
     }
   }
-  // お題がかわったら、前のお題の知らせは消す
-  if ($('answerMsg').dataset.round !== String(game.round)) {
+  // お題がかわったら、前のお題の知らせは消す（「もう一回あそぶ」のあとは番号が1に戻るので、ゲームの番号も見る）
+  const roundKey = game.id + ':' + game.round;
+  if ($('answerMsg').dataset.round !== roundKey) {
     $('answerMsg').textContent = '';
-    $('answerMsg').dataset.round = String(game.round);
+    $('answerMsg').dataset.round = roundKey;
   }
 
   // 自分の答え（自分の画面にだけ）
@@ -1243,9 +1247,10 @@ function renderProxyBox(room, game) {
     if (px.includes(keep)) sel.value = keep;
   }
   $('proxyAnswer').hidden = game.closing;
-  if ($('proxyMsg').dataset.round !== String(game.round)) {
+  const roundKey = game.id + ':' + game.round;
+  if ($('proxyMsg').dataset.round !== roundKey) {
     $('proxyMsg').textContent = '';
-    $('proxyMsg').dataset.round = String(game.round);
+    $('proxyMsg').dataset.round = roundKey;
   }
 }
 
