@@ -170,6 +170,7 @@ const { check, sleep } = L;
   check('G4b 通信が切れた人の代わりに出す欄が出る', true);
   await H.page.locator('#tools .kh-judge', { hasText: 'ハルト の代わりに' }).locator('button', { hasText: '笑わずに読めた' }).click();
   await L.waitFor(async () => !!(await L.roomOf(code)).game.verdicts?.['ハルト']);
+  await L.sleep(500); // 二度押しの守りより間をあける（次の人の欄が同じ場所に上がる）
   await H.page.locator('#tools .kh-judge', { hasText: 'ミオ の代わりに' }).locator('button', { hasText: '笑わずに読めた' }).click();
   await L.waitPhaseAll([H, N], 'result');
   check('G4 端末のない人・通信が切れた人の代わりの判定も入る', (await L.text(N, '#game-status')).includes('笑わずに読みきった'));

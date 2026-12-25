@@ -35,6 +35,8 @@
     if (onClick) b.addEventListener('click', onClick);
     return b;
   };
+  // 続けて2回押したとき、2回目を捨てるボタンの印（bindButtons の「二度押しの守り」）
+  const guarded = (b) => { b.dataset.step = '1'; return b; };
   const toast = (message, error = true) => RoomkRTDB.showToast(message, error);
   const currentUid = () => firebase.auth().currentUser?.uid || null;
   const asArr = (v) => (Array.isArray(v) ? v.filter((x) => x != null) : (v && typeof v === 'object' ? Object.values(v) : []));
@@ -1329,7 +1331,7 @@
       if (isHost) {
         const last = g.round + 1 >= g.order.length;
         const row = el('div', 'kh-actions');
-        row.append(btn('btn btn-primary btn-full btn-lg', last ? 'おしまいの画面へ' : 'つぎの番組へ（次に読むのは ' + nameOf(V, g.order[g.round + 1]) + '）', last ? 'flag' : 'skip_next', () => hostAct('next', g.gid, g.step)));
+        row.append(guarded(btn('btn btn-primary btn-full btn-lg', last ? 'おしまいの画面へ' : 'つぎの番組へ（次に読むのは ' + nameOf(V, g.order[g.round + 1]) + '）', last ? 'flag' : 'skip_next', () => hostAct('next', g.gid, g.step))));
         stage.append(row);
       } else sub = 'だれが書いたか、原稿の中で見てみよう。ホストが次へ進めるのを待っているよ';
     } else if (V.phase === 'end') {
@@ -1339,10 +1341,10 @@
       stage.append(endCard(V));
       if (isHost) {
         const row = el('div', 'kh-actions');
-        row.append(btn('btn btn-primary btn-full', 'もう一回（いまいる人で）', 'replay', async () => {
+        row.append(guarded(btn('btn btn-primary btn-full', 'もう一回（いまいる人で）', 'replay', async () => {
           const out = await hostAct('start', g.gid);
           if (typeof out === 'string') toast(out);
-        }), btn('btn btn-secondary btn-full', '待合室にもどる', 'meeting_room', () => hostAct('relobby', g.gid)));
+        })), guarded(btn('btn btn-secondary btn-full', '待合室にもどる', 'meeting_room', () => hostAct('relobby', g.gid))));
         stage.append(row);
       }
     }
@@ -1425,7 +1427,7 @@
       act('next', { pos: g.pos });
     });
     b.dataset.key = proxy ? 'next-proxy' : 'next';
-    return b;
+    return guarded(b);
   }
 
   // 言葉を書く。who は自分か、端末のない人
@@ -1501,7 +1503,7 @@
     // 人ごとに分ける（1人目の分を出したあと、2人目の同じボタンにフォーカスが移らないように）
     okBtn.dataset.key = 'judge-ok-' + (proxy ? 'p-' + who : 'me');
     laughBtn.dataset.key = 'judge-laugh-' + (proxy ? 'p-' + who : 'me');
-    row.append(okBtn, laughBtn);
+    row.append(guarded(okBtn), guarded(laughBtn));
     card.append(row);
     return card;
   }
@@ -1705,7 +1707,24 @@
     setError('nodev-msg', { '名前': 'その名前は使われているよ', '満員': 'このルームはいっぱいだよ' }[out] || '足せませんでした。もう一度ためしてね');
   }
 
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタン（次の人の判定・次の行の「つぎへ」・「もう一回」など）に
+  // 当たらないようにする。印のあるボタンだけ、前のクリックからすぐ・同じ場所のものを捨てる。キーボードの操作は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  function guardDoubleTap(e) {
+    if (e.detail === 0) return;
+    if (lastTap && e.target.closest('[data-step]') && e.timeStamp - lastTap.at < DOUBLE_TAP_MS
+      && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
+      e.preventDefault();
+      e.stopPropagation();
+      return; // 捨てたクリックは数えない（続けて押していても、500ミリ秒ごとには進める）
+    }
+    lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+  }
+
   function bindButtons() {
+    document.addEventListener('click', guardDoubleTap, true);
     $('btnGoCreate').addEventListener('click', () => { setError('createError', ''); showScreen('create'); $('hostName').focus(); });
     $('btnGoJoin').addEventListener('click', () => { setError('joinError', ''); $('joinLinkHint').hidden = true; showScreen('join'); $('guestName').focus(); });
     $('btnGoWatch').addEventListener('click', () => { setError('watchError', ''); showScreen('watch-join'); $('watchCode').focus(); });

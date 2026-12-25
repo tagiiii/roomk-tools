@@ -169,7 +169,12 @@ async function writeAll(c, word, scope = '#stage') {
   for (let i = 0; i < n; i += 1) await c.page.locator(scope + ' .kh-hint__input').nth(i).fill(word + (i ? i : ''));
   await c.page.locator(scope + ' button', { hasText: '出す' }).first().click();
 }
-const clickText = (c, scope, label) => c.page.locator(scope + ' button', { hasText: label }).first().click();
+// 二度押しの守りがあるボタン（data-step）は、同じ場所をすぐ押すと捨てられるので、間をあけてから押す
+async function clickText(c, scope, label) {
+  const b = c.page.locator(scope + ' button', { hasText: label }).first();
+  if ((await b.getAttribute('data-step')) !== null) await sleep(500);
+  await b.click();
+}
 const words = (c) => c.page.$$eval('#stage .kh-word', (els) => els.map((e) => e.textContent));
 const lineCount = (c) => c.page.$$eval('#stage .kh-line', (els) => els.length);
 const lineWith = (c, w) => c.page.locator('#stage .kh-line', { hasText: w }).first();
