@@ -935,6 +935,7 @@ function bindTargetButtons(className, handlerFn) {
 function buildChoosingUI(room, players) {
   const c = state.choosing;
   const targets = computeEligibleTargets(players, null, state.nickname);
+  if (c.targetNick && !targets.includes(c.targetNick)) c.targetNick = null; // 選んだ相手が抜けた・通信が切れた
   const cardHint = c.cardKind ? '' : '<p class="ozk-hint">① 上の「あなたの手札」から送るカードをタップしてね</p>';
   return `
     <div class="card ozk-action-card">
@@ -975,6 +976,7 @@ function buildPassingUI(room, players) {
   const turn = room.match.turn;
   const targets = computeEligibleTargets(players, turn.seenBy, state.nickname);
   const p = state.passing;
+  if (p.targetNick && !targets.includes(p.targetNick)) p.targetNick = null; // 選んだ相手が抜けた・通信が切れた
   return `
     <div class="card ozk-action-card">
       <p class="ozk-step-label">① 新しい宣言を選ぶ</p>
