@@ -823,7 +823,7 @@ const state = {
   doneTimer: null,
   expectedRoomRemoval: false, confirmAction: null, voteAction: null, guessAction: null, drawAction: null,
   // みんなにみせる画面（role: 'spectator'。ルームには一切書き込まない）
-  specRoom: null, specTimer: null, specTickInterval: null, specDoneShown: false,
+  specRoom: null, specTimer: null, specTickInterval: null, specDoneShown: false, specScene: '',
 };
 
 // ── セッション管理 ──
@@ -1845,7 +1845,7 @@ function resetRoomState() {
     myVote: null, roleRevealed: false, resultTriggered: false,
     orphanTimer: null, doneTimer: null,
     expectedRoomRemoval: false, confirmAction: null, voteAction: null, guessAction: null, drawAction: null,
-    specRoom: null, specTimer: null, specTickInterval: null, specDoneShown: false,
+    specRoom: null, specTimer: null, specTickInterval: null, specDoneShown: false, specScene: '',
   });
   document.title = BASE_TITLE;
   showOverlay('spec-host-off-overlay', false);
@@ -2527,7 +2527,7 @@ function handleResult(room, players) {
 
   const outcome = result.outcome;
   const judged = result.reversalJudge; // null | 'win' | 'lose'
-  const finalPhase = resultIsFinal(result);
+  const finalPhase = settled;
 
   // バナー
   document.getElementById('rs-banner').innerHTML = resultBannerHtml(result);
@@ -2540,7 +2540,11 @@ function handleResult(room, players) {
 
   // お題の表示
   // - 決着後（にげきり / 逆転判定済み / 中断）: 全員に公開
+  // 逆転の答えのあと、勝ち負けが決まったら、発表の見出しから見せる（結果に入ったときは showScreen が先頭へ戻す）
+  const settled = resultIsFinal(result);
   // - 逆転当ての最中: まぎれ絵師本人には見せない。
+  else if (settled && !state.resultSettled) window.scrollTo(0, 0);
+  state.resultSettled = settled;
   //   ホスト画面は画面共有されうるので折りたたみ（タップで見る）にする
   if (finalPhase) {
     parts.push(resultTopicCardHtml(g));
@@ -2879,6 +2883,9 @@ function showSpecCanvas(room, players) {
   if (timed && !state.specTickInterval) state.specTickInterval = setInterval(specTick, 250);
   if (!timed) { clearInterval(state.specTickInterval); state.specTickInterval = null; }
   specTick();
+  // 1つの画面の中で場面が変わる。絵を見せるために下まで送っていても、新しい場面は先頭から見せる（線がふえた・票が届いたなどの描き直しでは動かさない）
+  const scene = `${room.status}|${room.round || 0}|${room.status === STATUS.RESULT && resultIsFinal(room.game?.result || {})}`;
+  if (state.specScene !== scene) { state.specScene = scene; window.scrollTo(0, 0); }
 }
 
 function specTick() {
