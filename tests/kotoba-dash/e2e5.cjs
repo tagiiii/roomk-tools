@@ -104,6 +104,13 @@ const word = (w, path = 'rtl') => ({ kind: path === 'rtl' ? 'plain' : 'dir', inp
   check('D 英語の選択肢がはみ出さない 320', out.length === 0 && (await L.overflow(guest)) <= 0, { out, over: await L.overflow(guest) });
   await L.shot(guest, '22-choices-320');
 
+  // 途中参加の案内（最後の問題のときは、つぎの回から）
+  const late = await L.newClient('late', { viewport: { width: 375, height: 812 } });
+  await L.joinRoom(late, 'あとから', code);
+  await L.waitVisible(late, '#qWait');
+  check('E 最後の問題で入った人への案内', (await L.text(late, '#qWait')) === 'つぎの回から参加できるよ', await L.text(late, '#qWait'));
+  await L.shot(late, '23-late-last-375');
+
   // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
   guest.errors = guest.errors.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
   await L.finishAll(server);

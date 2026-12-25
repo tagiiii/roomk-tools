@@ -1029,6 +1029,7 @@ function renderQuestion(room) {
   $('qMeBox').hidden = !plays;
   $('qMe').textContent = String(hitsOf(room).get(state.nickname) || 0);
   $('qWait').hidden = !plays || inRound;
+  $('qWait').textContent = Q.idx + 1 < room.qs.length ? 'つぎの問題から参加できるよ' : 'つぎの回から参加できるよ';
 
   // 流す（問題が変わった・もう一回流した・こたえが出た）
   const key = `${room.game}:${Q.idx}:${Q.showAt}`;
