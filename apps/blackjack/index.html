@@ -1364,7 +1364,7 @@ async function submitHitInner() {
     const next = advanceIfReady(patch);
     settled = next.phase === 'settled';
     return { ...room, match: next };
-  });
+  }, undefined, false); // 確定した値だけを描く（同時に引くと、先の人と同じカードが一瞬出るため）
   // 利用回数: この操作でラウンドの結果まで進んだ
   if (committed && settled) window.RoomkStats?.count('finish');
   if (!committed) showMsg('引けなかったよ');
