@@ -647,7 +647,7 @@ function withHostLifecycle(task) {
 }
 async function cancelReservations(ref) {
   // 共通helperは失敗をログ化してresolveするため、削除前は失敗を伝播するcancelを使う。
-  await ref.onDisconnect().cancel();
+  await afterWork(ref.onDisconnect().cancel());
 }
 async function registerHostReservation(ref) {
   await ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP });
@@ -844,7 +844,7 @@ function stopGuestPresence() {
 }
 async function clearPendingGuestReservations() {
   for (const pending of pendingGuestCleanup) {
-    for (const ref of pending.refs) { await ref.onDisconnect().cancel(); await ref.remove(); }
+    for (const ref of pending.refs) { await afterWork(ref.onDisconnect().cancel()); await ref.remove(); }
     pendingGuestCleanup.delete(pending);
   }
 }
