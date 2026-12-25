@@ -1127,7 +1127,9 @@
     clearSession();
     goToTop();
     // 自分の席を片づける（ページを閉じないので、切断の予約では消えない）。同じ名前で入った別の端末の席は消さない
-    if (seatRef) seatRef.transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null)).catch(() => {});
+    // 送ったあとに通信が切れると、transaction は捨てられて、席が「いる」のまま残る。つながったら、もう一度送る
+    const dropSeat = () => seatRef.transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null));
+    if (seatRef) dropSeat().catch(() => dropSeat()).catch(() => {});
     removeIfExpired(expiredRef);
     if (message) alert(message);
   }
