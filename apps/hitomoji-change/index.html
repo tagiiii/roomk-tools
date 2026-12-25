@@ -43,7 +43,7 @@
     <!-- ===== 1台の画面: お題を選ぶ ===== -->
     <section class="hmc-screen" id="screen-local" hidden>
       <section class="hmc-panel card" aria-labelledby="hmc-local-title">
-        <button type="button" class="btn btn-ghost btn-sm hmc-back" id="btnLocalBack">トップへ戻る</button>
+        <button type="button" class="btn btn-ghost btn-sm hmc-back" id="btnLocalBack" data-step>トップへ戻る</button>
         <h2 class="hmc-panel__title" id="hmc-local-title">1台の画面であそぶ</h2>
         <p class="hmc-panel__lead">1台の画面をみんなで見てあそぶ。文字を押すのは、画面を動かす人。</p>
         <h3 class="hmc-field-name">お題</h3>
@@ -64,7 +64,7 @@
           <p class="hmc-custom__error" id="customError" role="alert"></p>
         </div>
         <div class="hmc-panel__actions">
-          <button class="btn btn-primary btn-lg" id="btnStart" type="button" disabled>
+          <button class="btn btn-primary btn-lg" id="btnStart" data-step type="button" disabled>
             <span class="material-symbols-rounded">play_arrow</span>
             スタート
           </button>
@@ -75,7 +75,7 @@
     <!-- ===== ルームを作る ===== -->
     <section class="hmc-screen" id="screen-create" hidden>
       <section class="hmc-panel card" aria-labelledby="hmc-create-title">
-        <button type="button" class="btn btn-ghost btn-sm hmc-back" id="btnCreateBack">トップへ戻る</button>
+        <button type="button" class="btn btn-ghost btn-sm hmc-back" id="btnCreateBack" data-step>トップへ戻る</button>
         <h2 class="hmc-panel__title" id="hmc-create-title">ルームを作る</h2>
         <label class="form-label" for="hostName">ホストの名前（8文字まで）</label>
         <input class="form-input" id="hostName" aria-describedby="createError" maxlength="8" autocomplete="nickname" />
@@ -87,7 +87,7 @@
     <!-- ===== ルームに参加する ===== -->
     <section class="hmc-screen" id="screen-join" hidden>
       <section class="hmc-panel card" aria-labelledby="hmc-join-title">
-        <button type="button" class="btn btn-ghost btn-sm hmc-back" id="btnJoinBack">トップへ戻る</button>
+        <button type="button" class="btn btn-ghost btn-sm hmc-back" id="btnJoinBack" data-step>トップへ戻る</button>
         <h2 class="hmc-panel__title" id="hmc-join-title">ルームに参加する</h2>
         <p class="hmc-linkhint" id="joinLinkHint" hidden>リンクからひらいたので、ルームコードは入っているよ。名前を入れて「参加する」を押してね。</p>
         <label class="form-label" for="guestName">名前（8文字まで）</label>
@@ -105,7 +105,7 @@
       <button type="button" class="btn btn-ghost btn-sm" id="btnCopyCode">コードをコピー</button>
       <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
       <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
-      <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
     </div>
 
     <!-- ===== 待合室 ===== -->
@@ -158,7 +158,7 @@
         <p class="hmc-alert" id="proxyError" role="alert" hidden></p>
 
         <div class="hmc-panel__actions">
-          <button type="button" class="btn btn-primary btn-lg btn-full" id="btnStartGame">はじめる</button>
+          <button type="button" class="btn btn-primary btn-lg btn-full" id="btnStartGame" data-step>はじめる</button>
         </div>
         <p class="hmc-note hmc-note--center" id="startNote"></p>
       </section>
@@ -171,12 +171,12 @@
         <div class="hmc-play__meta">
           <span class="badge badge-primary" id="playLevel"></span>
           <div class="hmc-play__meta-actions">
-            <button class="btn btn-ghost btn-sm" id="btnSkip" type="button">
+            <button class="btn btn-ghost btn-sm" id="btnSkip" data-step type="button">
               <span class="material-symbols-rounded">swap_horiz</span>
               <span id="btnSkipLabel">お題を変える</span>
             </button>
-            <button class="btn btn-ghost btn-sm" id="btnToWaiting" type="button" hidden>待合室にもどる</button>
-            <button class="btn btn-ghost btn-sm" id="btnPlayTop" type="button" aria-label="はじめの画面へ">
+            <button class="btn btn-ghost btn-sm" id="btnToWaiting" data-step type="button" hidden>待合室にもどる</button>
+            <button class="btn btn-ghost btn-sm" id="btnPlayTop" data-step type="button" aria-label="はじめの画面へ">
               <span class="material-symbols-rounded">home</span>
             </button>
           </div>
@@ -198,7 +198,7 @@
         <!-- 番（ルーム） -->
         <div class="hmc-turn" id="turnBar" hidden>
           <p class="hmc-turn__text" id="turnText" role="status" aria-live="polite"></p>
-          <button class="btn btn-ghost btn-sm" id="btnPass" type="button" hidden>パス</button>
+          <button class="btn btn-ghost btn-sm" id="btnPass" data-step type="button" hidden>パス</button>
         </div>
 
         <!-- ここまでのことば -->
@@ -209,16 +209,16 @@
           <p class="hmc-judge__text" id="judgeText" role="status" aria-live="polite"></p>
           <div class="hmc-tiles" id="judgeWord" aria-hidden="true"></div>
           <div class="hmc-judge__actions" id="judgeHostActions" hidden>
-            <button class="btn btn-primary" id="btnJudgeOk" type="button">
+            <button class="btn btn-primary" id="btnJudgeOk" data-step type="button">
               <span class="material-symbols-rounded">check</span>
               OK
             </button>
-            <button class="btn btn-ghost" id="btnJudgeNo" type="button">
+            <button class="btn btn-ghost" id="btnJudgeNo" data-step type="button">
               <span class="material-symbols-rounded">replay</span>
               やりなおし
             </button>
           </div>
-          <button class="btn btn-ghost btn-sm" id="btnJudgeRetry" type="button" hidden>えらびなおす</button>
+          <button class="btn btn-ghost btn-sm" id="btnJudgeRetry" data-step type="button" hidden>えらびなおす</button>
         </div>
 
         <!-- いまのことば -->
@@ -246,7 +246,7 @@
         </div>
 
         <div class="hmc-play__actions" id="playActions">
-          <button class="btn btn-ghost" id="btnUndo" type="button">
+          <button class="btn btn-ghost" id="btnUndo" data-step type="button">
             <span class="material-symbols-rounded">undo</span>
             1つ戻す
           </button>
@@ -263,11 +263,11 @@
           <p class="hmc-clear__sub" id="clearSub"></p>
           <p class="hmc-clear__other" id="clearOther" hidden></p>
           <div class="hmc-clear__actions" id="clearActions">
-            <button class="btn btn-primary btn-lg" id="btnNext" type="button">
+            <button class="btn btn-primary btn-lg" id="btnNext" data-step type="button">
               <span class="material-symbols-rounded">arrow_forward</span>
               <span id="btnNextLabel">次のお題</span>
             </button>
-            <button class="btn btn-ghost btn-lg" id="btnTop" type="button">
+            <button class="btn btn-ghost btn-lg" id="btnTop" data-step type="button">
               <span class="material-symbols-rounded" id="btnTopIcon">home</span>
               <span id="btnTopLabel">はじめの画面へ</span>
             </button>
@@ -283,7 +283,7 @@
     <div class="hmc-overlay__panel">
       <h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2>
       <p>しばらく待っても戻らないときは退出してね。</p>
-      <button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button>
+      <button type="button" class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button>
     </div>
   </div>
 
