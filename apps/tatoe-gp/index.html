@@ -2206,9 +2206,12 @@
     const orderedNames = getOrderedAnswerNames(players, answerOrder);
     const answersByName = Object.fromEntries(getAnsweredEntries(players).map((entry) => [entry.name, entry.answer]));
     const list = document.getElementById('vote-list');
-    list.innerHTML = '';
-
-    orderedNames.forEach((name, index) => {
+    // ほかの人の票が届いただけのときは作り直さない（押している途中の投票や、キーボードで選んでいる位置が消えないように）
+    const listKey = JSON.stringify([state.roomCode, state.nickname, theme, orderedNames, answersByName, myVote, facilitator]);
+    const sameList = list.dataset.key === listKey;
+    if (!sameList) list.innerHTML = '';
+    list.dataset.key = listKey;
+    if (!sameList) orderedNames.forEach((name, index) => {
       const isSelf = name === state.nickname;
       const isLocked = Boolean(myVote);
       const card = document.createElement('div');
