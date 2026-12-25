@@ -1,4 +1,4 @@
-// ババ抜きの E2E その3: 番になったら引くカードが見える所に来る。
+// ババ抜きの E2E その3: 番になったら引くカードが見える所に来る・ホストの通信が切れてもどると考える時間がはじめから。
 // 手札と番は game を REST で直接入れて作る。
 const L = require('./lib.cjs');
 const { check, sleep, rest, roomOf, roomWhen, visible, waitScreen, waitText } = L;
@@ -43,6 +43,19 @@ const game = (room) => (room && typeof room.game === 'string' ? JSON.parse(room.
     return !!at && b.contains(at);
   }));
   check('cards to draw are visible at turn start', seen.length === 11 && seen.every(Boolean), seen);
+  await put(gi, G4, H4);
+  const url = host.page.url();
+  await host.page.goto('about:blank');
+  await L.waitVisible(guest, '#hostOffOverlay');
+  const old = game(await roomOf(code));
+  await rest('PUT', L.ROOMS + '/' + code + '/game', JSON.stringify({ ...old, deadline: Date.now() - 1000 }));
+  await host.page.goto(url);
+  await waitScreen(host, 'game');
+  await sleep(1500);
+  const back = game(await roomOf(code));
+  check('host back: no time-up', back.s.seq === old.s.seq && !Object.keys(back.timeouts).length, [back.s.seq, back.timeouts]);
+  check('host back: clock restarted', back.deadline > Date.now() + 40000, back.deadline - Date.now());
+  check('host back: overlay closed', !(await visible(guest, '#hostOffOverlay')));
 
   await host.page.click('#btnLeave');
   await waitScreen(guest, 'top');

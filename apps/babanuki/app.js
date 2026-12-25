@@ -501,6 +501,8 @@ function hostTick() {
   const room = state.room;
   const R = state.view;
   if (state.role !== 'host' || !room || !R || R.phase !== 'play' || state.hostBusy || state.leaving || !state.isConnected) return;
+  // もどった直後は、考える時間を入れなおす（ensurePresence）まで進めない。古い締め切りで時間切れにしないように
+  if (room.hostConnected === false) return;
   const g = R.game;
   const G = R.G;
   if (g.over) return;
@@ -774,7 +776,14 @@ async function ensurePresence(force = false) {
       await ref.transaction((room) => {
         if (!room || room.hostUid !== uid || isExpired(room)) return;
         if (room.hostConnected === true && room.hostDisconnectedAt == null) return;
-        return { ...room, hostConnected: true, hostDisconnectedAt: null };
+        const next = { ...room, hostConnected: true, hostDisconnectedAt: null };
+        // 切れていた間はだれも引けなかったので、いまの番の考える時間をはじめからにする（時間切れに数えない）
+        const G = room.hostConnected === false && room.status === STATUS.PLAYING ? parseGame(room.game, true) : null;
+        if (G && G.deadline && !G.s.over) {
+          resetClock(G, settingsOf(room));
+          next.game = JSON.stringify(G);
+        }
+        return next;
       });
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
