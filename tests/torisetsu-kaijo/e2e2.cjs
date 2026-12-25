@@ -241,6 +241,7 @@ async function solve(c, code, slot) {
   await join2.page.fill('#guestName', 'ゆき');
   await join2.page.click('#btnJoinRoom');
   await waitScreen(join2, 'game');
+  check('next defuser label follows the players', await waitFor(async () => (await text(host, '#resultBox')).includes('つぎに解除する人: ゆき')), await text(host, '#resultBox'));
 
   // もう一回: いなくなった人は入らない。この回をやめて待合室へ
   await host.page.click('#resultBox .tk-result__actions .btn-primary');

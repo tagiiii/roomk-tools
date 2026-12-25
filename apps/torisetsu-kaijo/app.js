@@ -1514,7 +1514,10 @@ function renderResult(room, game, solved, total) {
   const box = $('resultBox');
   const G = game.G;
   box.hidden = !G.out;
-  const key = game.id + ':' + G.out + ':' + isHostHere(room);
+  // つぎに解除する人は、結果の画面の間の出入りで変わる（変わったら描きなおす）
+  const next = isHostHere(room) ? nextDefuser(room, seatList(room)) : -1;
+  const who = next >= 0 ? seatList(room)[next] : '';
+  const key = game.id + ':' + G.out + ':' + isHostHere(room) + ':' + who;
   if (!G.out) { box.dataset.key = ''; return; }
   if (box.dataset.key === key) return;
   box.dataset.key = key;
@@ -1529,8 +1532,6 @@ function renderResult(room, game, solved, total) {
     box.append(el('p', 'tk-result__text', (G.why === 'time' ? '時間が0になった。' : 'まちがいが3回になった。') + 'しかけは ' + solved + ' / ' + total + ' まで解除できていた。もう一回やってみよう。'));
   }
   if (isHostHere(room)) {
-    const next = nextDefuser(room, seatList(room));
-    const who = next >= 0 ? seatList(room)[next] : '';
     if (who) box.append(el('p', 'tk-result__next', 'つぎに解除する人: ' + who));
     const actions = el('div', 'tk-result__actions');
     actions.append(btn('btn btn-primary btn-lg btn-full', 'もう一回（解除する人を交代）', againGame));
