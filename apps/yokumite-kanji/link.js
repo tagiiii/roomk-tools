@@ -24,6 +24,7 @@ const TX_RETRY_MAX = 3;
 const CREATE_TRIES = 5;
 const TICK_MS = 5000;
 const PRESENCE_RETRY_MS = 5000;
+const CANCEL_WAIT_MS = 3000;
 const PIECE_MAX = 12;               // 見る側が受け取る部品の数の上限
 const PID_RE = /^[a-z0-9]{4,20}$/;  // パスに使うので、形を確かめる
 
@@ -143,6 +144,12 @@ export async function createRoom() {
   throw new Error('no free room code');
 }
 
+// 切断時の予約の取り消しを頼んだ返事は、届く前に通信が切れると、もう来ない。待ちつづけると先へ進めないので、3秒までにする
+const cancelReservation = (ref) => Promise.race([
+  ref.onDisconnect().cancel(),
+  new Promise((done) => setTimeout(done, CANCEL_WAIT_MS)),
+]);
+
 // ── 席を取る（見せる側） ──
 // 見せる人は1人。だれかが見せていても、あとから入った側に切りかえる（同じ人がリンクをひらき直しても詰まらない）
 async function claimSeat(code, pid) {
@@ -168,7 +175,7 @@ async function claimSeat(code, pid) {
       return { ...meta, player: pid, seats: { [pid]: { uid, joinedAt: serverTimestamp() } } };
     });
     if (!result.committed) {
-      await Promise.all([seatRef.onDisconnect().cancel(), liveRef.onDisconnect().cancel()]).catch(warn('cancel failed'));
+      await Promise.all([cancelReservation(seatRef), cancelReservation(liveRef)]).catch(warn('cancel failed'));
       return false;
     }
     return true;
@@ -513,7 +520,7 @@ function makeLink(code, role, pid) {
         if (presenceRun) await presenceRun; // 走っている在室の確認が張った予約まで、まとめて取り消す
         // 削除の前に切断時の予約を取り消す（残っていると、消したあとの切断でルームのかけらが作り直される）。
         // 取り消しに失敗したら消さずにやめるので、失敗を握りつぶす共通の cancelRoomOnDisconnect は使わない
-        await roomRef.onDisconnect().cancel();
+        await cancelReservation(roomRef);
         await roomRef.remove();
       } catch (error) {
         warn('finish failed')(error);

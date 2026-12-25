@@ -1,15 +1,16 @@
-// E2E その3: 作成・席の取得の transaction を送ったあとに通信が切れる（Error('disconnect')）→ やり直して1つだけできる
+// E2E その3: 作成・席の取得の transaction を送ったあとに通信が切れる（Error('disconnect')）→ やり直して1つだけできる。とじるの直後に切れてもとじられる
 const L = require('./lib.cjs');
 const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, title, waitTitle, text, stats, pidOf, waitBar, waitWatch } = L;
 
-// transaction の送信をサーバーへ通したあと、応答を捨ててページ側の接続を閉じる（1回だけ）
+// transaction の送信（state.cancel のときは、切断時の予約の取り消し）をサーバーへ通したあと、応答を捨ててページ側の接続を閉じる（1回だけ）
 async function armDrop(page, state) {
   await page.routeWebSocket(/127\.0\.0\.1:9492/, (ws) => {
     const server = ws.connectToServer();
     let drop = false;
     ws.onMessage((msg) => {
       server.send(msg);
-      if (state.armed && typeof msg === 'string' && msg.includes('"a":"p"') && msg.includes('"h"')) {
+      const hit = typeof msg === 'string' && (state.cancel ? msg.includes('"a":"oc"') : msg.includes('"a":"p"') && msg.includes('"h"'));
+      if (state.armed && hit) {
         state.armed = false;
         state.fired += 1;
         drop = true;
@@ -68,6 +69,19 @@ async function armDrop(page, state) {
   room = await roomWhen(code, (r) => r.meta.hostConnected === false, 20000);
   check('create: marked disconnected on close', room.meta.hostConnected === false);
   await rest('DELETE', `${L.ROOMS}/${code}`);
+
+  // ── とじる: 予約の取り消しの返事が来る前に切れても、つながり直してルームが消える
+  const H2 = await L.newClient('host2');
+  H2.offlineOk = true;
+  const cs = { armed: false, fired: 0, cancel: true };
+  await armDrop(H2.page, cs);
+  const code2 = await L.createWatch(H2);
+  await roomWhen(code2, (r) => r.meta.hostConnected === true, 20000);
+  cs.armed = true;
+  await H2.page.click('#btnCloseWatch');
+  await waitTitle(H2, '単元を選ぶ', 20000);
+  check('close: the drop happened', cs.fired === 1, cs);
+  check('close: room removed', (await roomWhen(code2, (r) => r === null)) === null);
 
   await L.finishAll(server);
 })().catch((error) => { console.error(error); process.exit(2); });
