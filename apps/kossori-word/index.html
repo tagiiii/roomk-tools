@@ -600,6 +600,7 @@ const state = {
   timerEndsAt: null,
   room: null,         // 最後に受け取ったルーム
   busy: false,
+  answerRound: null,  // 答えの欄を整えた回
 };
 
 const $ = id => document.getElementById(id);
@@ -1731,7 +1732,9 @@ function handleAnswering(room, players) {
   const isHost = state.role === 'host';
   const iListen = isPlaying(room, me) && !iSpeak;
   const mine = players[me];
-  if (state.currentScreen !== 'answering') {
+  // 通信が切れている間に次の回の答える時間まで進むと、画面は同じまま回だけが変わる。そのときも欄を整えなおす
+  if (state.currentScreen !== 'answering' || state.answerRound !== room.round) {
+    state.answerRound = room.round;
     // 再読み込みでもどったときは、答えた言葉を欄にもどす
     $('a-input').value = hasAnswer(mine) ? mine.answer : '';
     $('btn-answer').disabled = false;
