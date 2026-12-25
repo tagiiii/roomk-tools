@@ -344,8 +344,27 @@ function handleRoom(room) {
     clearTimeout(state.orphanTimer);
     state.orphanTimer = null;
   }
+  renderFromRoom();
+}
+// 押している間（指やマウスを下ろしてから離すまで）は、ほかの人の操作が届いても描きなおさない
+// （押した所のボタンが作り直されると、離しても「押した」にならない）。離したあとに描きなおす
+let pressing = false;
+let renderWaiting = false;
+let pressTimer = null;
+function renderFromRoom() {
+  if (pressing) { renderWaiting = true; return; }
   render();
 }
+function endPress() {
+  if (!pressing) return;
+  pressing = false;
+  clearTimeout(pressTimer);
+  if (renderWaiting) { renderWaiting = false; render(); }
+}
+document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
+// 離したあとの「押した」（click）が届いてから、描きなおす
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
+window.addEventListener('blur', endPress);
 
 // ══════════════════════════════════════════════
 // 作成・参加・退出
@@ -987,7 +1006,7 @@ async function sendMap(name) {
       state.bases[key] = m;
       state.picks[key] = cleanMap(mergeMap(sent, d, m, max), max);
       if ((state.edits[key] || 0) === ver) state.synced[key] = ver;
-      render();
+      renderFromRoom();
     }
   } catch (error) {
     console.warn('[suki-mono-map] map send failed', error);

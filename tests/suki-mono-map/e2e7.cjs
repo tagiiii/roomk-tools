@@ -1,0 +1,60 @@
+// 好きなものマップ E2E その7: 操作が重なるとき・せまい画面（2026-12-25）
+const L = require('./lib.cjs');
+const { check, sleep, roomOf } = L;
+
+const arr = (v) => (Array.isArray(v) ? v : (v ? Object.values(v) : []));
+const itemsOf = (r, name, gid) => arr(r?.maps?.[name]?.items?.[gid]);
+const leaves = (c) => c.page.evaluate(() => [...document.querySelectorAll('#p-map .mp-node--leaf .mp-leaf__text')].map((n) => n.textContent));
+const tap = (c, sel, label) => c.page.evaluate(([s, t]) => [...document.querySelectorAll(s)].find((n) => (n.getAttribute('aria-label') || n.textContent).includes(t)).dispatchEvent(new MouseEvent('click', { bubbles: true })), [sel, label]);
+const item = (c, label) => tap(c, '#p-items .sm-item', label);
+const node = (c, label) => tap(c, '#p-map .mp-node.is-tap', label);
+const tab = (c, label) => tap(c, '#p-switch button', label);
+async function waitFor(fn, timeout = 10000) {
+  const until = Date.now() + timeout;
+  while (Date.now() < until) { if (await fn()) return true; await sleep(100); }
+  return !!(await fn());
+}
+
+(async () => {
+  await L.loadRules();
+  const server = await L.startServer();
+  await L.launch();
+  const host = await L.newClient('host');
+  const yu = await L.newClient('yu');
+  const code = await L.createRoom(host, 'ホスト');
+  await L.joinRoom(yu, 'ゆう', code);
+  await L.waitText(host, '#lobbyPlayers', 'ゆう');
+  await L.rest('PATCH', `${L.ROOMS}/${code}/proxies`, { たろう: { addedAt: 1 } });
+  await L.waitText(host, '#lobbyPlayers', 'たろう');
+  await host.page.click('#btnStart');
+  await L.waitVisible(yu, '#screen-pick');
+  await L.waitVisible(host, '#screen-pick');
+  const setTaro = (m) => L.rest('PUT', `${L.ROOMS}/${code}/maps/${encodeURIComponent('たろう')}`, { r: 1, genres: ['animal'], items: { animal: ['猫'] }, done: false, share: true, ...m });
+  await node(yu, 'ジャンルを足す');
+  await tap(yu, '#p-genres .sm-genre', '動物');
+
+  // ── 押している間に、ほかの人の変化が届く ──
+  const pressed = (t) => yu.page.evaluate((x) => [...document.querySelectorAll('#p-items .sm-item')].find((n) => n.textContent.includes(x)).getAttribute('aria-pressed'), t);
+  let hit = 0;
+  for (const [i, t] of ['犬', '猫', '鳥'].entries()) {
+    await sleep(600);
+    const box = await yu.page.locator('#p-items .sm-item', { hasText: t }).first().boundingBox();
+    await yu.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await yu.page.mouse.down();
+    await setTaro({ done: i % 2 === 0 });
+    await sleep(250);
+    await yu.page.mouse.up();
+    if (await waitFor(async () => (await pressed(t)) === 'true', 1500)) hit += 1;
+  }
+  check('press: click works while others change', hit === 3, hit);
+  await waitFor(async () => { const r = await roomOf(code); return ['犬', '猫', '鳥'].every((t) => itemsOf(r, 'ゆう', 'animal').includes(t)); });
+  await setTaro({ done: false });
+  await waitFor(async () => (await L.text(host, '#p-progress')).includes('0 / 3'));
+  await host.page.mouse.move(5, 5);
+  await host.page.mouse.down();
+  await setTaro({ done: true });
+  await host.page.mouse.up();
+  check('press: screen updates after release', await waitFor(async () => (await L.text(host, '#p-progress')).includes('1 / 3')));
+
+  await L.finishAll(server);
+})().catch((e) => { console.error(e); process.exit(1); });
