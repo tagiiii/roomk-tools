@@ -476,12 +476,14 @@
 
     function bindGridEvents() {
       const grid = document.getElementById('nwGrid');
+      const lastPoints = new Map(); // 指（ポインター）ごとの、ひとつ前の位置
 
       grid.addEventListener('pointerdown', (e) => {
         const cell = e.target.closest('.nw-cell');
         if (!cell) return;
         e.preventDefault();
         state.isDrawing = true;
+        lastPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
         try { grid.setPointerCapture(e.pointerId); } catch {}
         paintCell(cell);
       });
@@ -495,11 +497,17 @@
       // pointer events では capture 中 pointermove で coord から要素を拾う方が確実
       grid.addEventListener('pointermove', (e) => {
         if (!state.isDrawing) return;
-        const el = document.elementFromPoint(e.clientX, e.clientY);
-        if (el && el.classList.contains('nw-cell')) paintCell(el);
+        // はやく動かすと届く点がまばらになるので、ひとつ前の点からの間もたどって塗る
+        const x = e.clientX, y = e.clientY;
+        const from = lastPoints.get(e.pointerId) || { x, y };
+        lastPoints.set(e.pointerId, { x, y });
+        const steps = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / 8));
+        for (let i = 1; i <= steps; i++) {
+          paintCell(document.elementFromPoint(from.x + (x - from.x) * i / steps, from.y + (y - from.y) * i / steps));
+        }
       });
 
-      const endDraw = () => { state.isDrawing = false; };
+      const endDraw = () => { state.isDrawing = false; lastPoints.clear(); };
       document.addEventListener('pointerup', endDraw);
       document.addEventListener('pointercancel', endDraw);
       window.addEventListener('blur', endDraw);
