@@ -1567,7 +1567,17 @@ function primaryAction() {
   stagedAt = Date.now(); setMark(st === 'reveal' ? 'reveal' : 'answerShown', curStep(room).id, true);
 }
 const toggleAnswer = () => { const s = ctx?.data && curStep(ctx.data); if (s?.type === 'choice') return setMark('answerShown', s.id, !ctx.data.answerShown?.[s.id]); };
-function editSteps(fn) { return hostUpdate((room) => { const steps = stepsOf(room); const r = fn(steps, room); if (r === false) return false; room.steps = steps; if (!steps.some((s) => s.id === room.cur && !s.hidden)) room.cur = (steps.find((s) => !s.hidden) || steps[0])?.id || null; }); }
+function editSteps(fn) {
+  return hostUpdate((room) => {
+    const steps = stepsOf(room); const r = fn(steps, room); if (r === false) return false;
+    room.steps = steps;
+    // いまの画面を飛ばすことにしたら、その次の画面へ（表紙から）。後ろに出す画面がなければ、前の画面の中身へ
+    const i = steps.findIndex((s) => s.id === room.cur);
+    if (i >= 0 && !steps[i].hidden) return;
+    const next = steps.slice(i + 1).find((s) => !s.hidden), to = next || steps.slice(0, Math.max(i, 0)).reverse().find((s) => !s.hidden) || steps[0];
+    room.cur = to?.id || null; room.view = next && hasCover(next) ? 'cover' : null;
+  });
+}
 const toggleHidden = (id) => editSteps((steps) => { const s = steps.find((x) => x.id === id); if (!s) return false; s.hidden = !s.hidden; });
 const moveStep = (id, delta) => editSteps((steps) => { const i = steps.findIndex((x) => x.id === id), j = i + delta; if (i < 0 || j < 0 || j >= steps.length) return false; [steps[i], steps[j]] = [steps[j], steps[i]]; });
 const addChoiceStep = (title, options) => editSteps((steps, room) => { const i = steps.findIndex((s) => s.id === room.cur); steps.splice(i + 1, 0, { id: uid(), type: 'choice', title, sub: '', options, answer: null, note: '', mode: 'hide', adhoc: true }); });

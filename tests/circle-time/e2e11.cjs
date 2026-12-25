@@ -52,5 +52,18 @@ const DAILY = {
   check('B3 間をおいて押せば、答えが出る', JSON.stringify(await marks()) === '[true,true,true]');
   await sleep(550);
 
+  // ── C. いま出している画面を飛ばす ──
+  await L.goMain(H, code, karada);
+  const next = steps[steps.findIndex((s) => s.id === karada) + 1], last = steps.at(-1).id;
+  const hide = (x) => H.page.evaluate((v) => document.querySelector(`[data-hide="${v}"]`).click(), x);
+  await hide(karada);
+  let r = await L.waitRoom(code, (x) => x.cur !== karada);
+  check('C1 次の画面の表紙へ進む', r.cur === next.id && r.view === 'cover', [r.cur, r.view]);
+  await H.page.click(`#steplist [data-go="${last}"]`);
+  await L.waitRoom(code, (x) => x.cur === last);
+  await hide(last);
+  r = await L.waitRoom(code, (x) => x.cur !== last);
+  check('C2 後ろに画面がなければ、1つ前の画面の中身へ', r.cur === steps.at(-2).id && !r.view, [r.cur, r.view]);
+
   await L.finishAll(server);
 })().catch((e) => { console.error('例外', e); process.exit(1); });
