@@ -885,7 +885,9 @@
     const t0 = Date.now();
     toolPoll = setInterval(() => {
       const r = S.room;
-      if (!toolWin || toolWin.closed || !r || !r.tool || r.tool.href !== href || Date.now() - t0 > 30 * 60 * 1000) { clearInterval(toolPoll); toolPoll = null; return; }
+      if (!toolWin || toolWin.closed || !r || Date.now() - t0 > 30 * 60 * 1000) { clearInterval(toolPoll); toolPoll = null; return; }
+      // 「候補にもどす」のあいだは、やめずに待つ（同じツールを選びなおしたとき、開いてあるタブで作ったルームのリンクを送れるように）
+      if (!r.tool || r.tool.href !== href) return;
       let code = null;
       try {
         if (!toolWin.location.pathname.endsWith(new URL(href, location.href).pathname)) return;

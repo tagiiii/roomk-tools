@@ -35,5 +35,14 @@ const { check, sleep } = L;
   check('K2 「取り消す」のあと、同じリンクが自動で送りなおされない', !(await tool()).join && !(await A.page.$('#guest a.btn')), await tool());
   await made('GHJKLM');
   check('K3 作りなおしたルームのリンクは届く', await until(async () => (await tool()).code === 'GHJKLM'), await tool());
+
+  // 「候補にもどす」のあと、同じツールを選びなおす
+  await act('#h-ops [data-act=untool]');
+  await sleep(1500);
+  await made('NPQRST');
+  await sleep(1300);
+  check('K4 「候補にもどす」のあいだは、リンクを送らない', !(await L.roomOf(code)).tool);
+  await pick();
+  check('K5 同じツールを選びなおすと、開いてあるタブで作ったルームのリンクが届く', await until(async () => (await tool()).code === 'NPQRST'), await tool());
   await L.finish(server);
 })().catch((e) => { console.error(e); process.exit(2); });
