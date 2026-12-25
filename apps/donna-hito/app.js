@@ -96,6 +96,7 @@ function placeRing(value) {
 }
 
 function renderQuestion() {
+  markMoved();
   const review = state.mode === 'review';
   const i = currentQuestionIndex();
   const q = QUESTIONS[i];
@@ -244,6 +245,7 @@ function openDetail(i) {
 }
 
 function goToSummary(focusIndex = null) {
+  markMoved();
   if (!state.counted) {
     state.counted = true;
     window.RoomkStats?.count('finish');
@@ -326,6 +328,28 @@ function resetAll() {
   state.detailIndex = null;
   state.counted = false;
 }
+
+// ── 二度押しの守り ──
+// 画面や問いを切り替えたクリックから500ミリ秒以内の、同じ場所のクリックは捨てる
+// （2回目が、切り替わったあとの「パス」「つぎへ」・一覧の行に当たるため）。
+// 続けて押してもどる「ひとつ前にもどる」と、キーボードの操作（detail が 0）は対象にしない
+let lastClick = { x: 0, y: 0 };
+let movedAt = -Infinity;
+
+function markMoved() {
+  movedAt = performance.now();
+}
+
+document.addEventListener('click', e => {
+  if (e.detail === 0) return;
+  const samePlace = Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) <= 12;
+  if (samePlace && performance.now() - movedAt < 500 && !e.target.closest('#btn-back')) {
+    e.preventDefault();
+    e.stopPropagation();
+    return;
+  }
+  lastClick = { x: e.clientX, y: e.clientY };
+}, true);
 
 // ── イベント ──
 $('btn-start').addEventListener('click', () => {
