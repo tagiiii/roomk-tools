@@ -1967,13 +1967,16 @@ async function guestGoToTop(msg) {
   clearSession();
   const roomRef = state.roomRef;
   const nick = state.nickname;
+  let again = false;
   if (roomRef) {
     state.leaving = true;
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef); // players/{nick} の remove 予約も取り消す
-    if (nick) await removeSelfFromRoom(roomRef, nick).catch(() => {});
+    if (nick) await removeSelfFromRoom(roomRef, nick).catch(() => { again = true; });
   }
   resetLocalStateAndShowTop(msg);
+  // 送ったあとに通信が切れると捨てられて、席が残る。つながったら届くように、もう一度送る（上の片づけが購読を外すので、そのあとで）
+  if (again) entryLast = removeSelfFromRoom(roomRef, nick).catch(() => {});
 }
 
 function leaveLobby() {
