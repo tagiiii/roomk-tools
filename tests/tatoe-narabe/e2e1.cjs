@@ -170,9 +170,11 @@ const path = require('path');
     await sora.page.click('#btn-declare');
     await sora.page.click('#declare-confirm button:has-text("宣言する")');
     await roomWhen(code, (r) => r.players['そら'].declaredAt != null);
+    // 宣言の時刻は、端末ごとに見積もったサーバーの時計でつける。見積もりのずれ（数十ミリ秒）で順番が入れかわらないように、間をあける
+    await new Promise((r) => setTimeout(r, 400));
     await host.page.click('#playing-proxy-list button:has-text("代わりに宣言する")');
     room = await roomWhen(code, (r) => r.players['あお'].declaredAt != null);
-    check('C16 代わりに宣言', room.players['あお'].declaredAt > room.players['そら'].declaredAt);
+    check('C16 代わりに宣言', room.players['あお'].declaredAt > room.players['そら'].declaredAt, room.players['あお'].declaredAt - room.players['そら'].declaredAt);
     await waitText(host, '#playing-proxy-list', '宣言ずみ');
     await sleep(3100);
     await midori.page.fill('#chat-input', 'ぞうのせなか');
