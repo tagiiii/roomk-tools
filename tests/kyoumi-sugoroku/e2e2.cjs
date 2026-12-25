@@ -42,6 +42,7 @@ const { check, sleep } = L;
   for (const name of PROXIES) {
     await H.page.click(`#waitingPlayers li:has-text("${name}") button`);
     await L.roomWhen(code, (r) => !r.proxies?.[name]);
+    await sleep(560); // 「外す」を続けて押したものは、二度押しとして捨てる（0.5秒）
   }
   await L.waitText(H, '#waitingCount', '遊ぶ人 3人');
   check('A5 端末なしの参加者を外せる', true);
