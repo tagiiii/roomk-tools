@@ -768,6 +768,9 @@
   const HOST_PRESENCE_RETRY_MS = 3000;
   let _hostPresence = null;
   let _hostPresenceWork = Promise.resolve();
+  // 前の処理が終わってから続ける。ただし待つのは3秒まで（切断の予約の返事は、届く前に通信が切れると、もう来ない。
+  // 待ちつづけると、つながり直しても「切断」のままになり、2分後にルームが消える）
+  const afterHostWork = () => Promise.race([_hostPresenceWork, new Promise(done => setTimeout(done, 3000))]);
 
   function canRestoreHostPresence(room, nickname) {
     return !!room && room.host === nickname && !isRoomExpired(room)
@@ -784,7 +787,7 @@
     presence.flagRef.off('value', presence.flagListener);
     clearInterval(presence.timer);
     // 進行中の予約が完了した後で取り消す。次のルームの登録もこの後に並ぶ。
-    _hostPresenceWork = _hostPresenceWork.then(() => RoomkRTDB.cancelRoomOnDisconnect(presence.roomRef));
+    _hostPresenceWork = afterHostWork().then(() => RoomkRTDB.cancelRoomOnDisconnect(presence.roomRef));
     return _hostPresenceWork;
   }
 
@@ -794,7 +797,7 @@
     const presence = {
       roomRef: state.roomRef, nickname: state.nickname,
       connectionRef: db.ref('.info/connected'), connected: false, generation: 0,
-      flagRef: state.roomRef.child('hostConnected'), flag: true, pending: 0, at: 0,
+      flagRef: state.roomRef.child('hostConnected'), flag: true, pending: false, at: 0,
     };
     _hostPresence = presence;
     const restore = () => {
@@ -803,9 +806,9 @@
       const isCurrent = () => _hostPresence === presence && presence.connected
         && presence.generation === generation && state.role === 'host'
         && state.roomRef === presence.roomRef && state.nickname === presence.nickname;
-      presence.pending += 1;
+      presence.pending = true;
       presence.at = Date.now();
-      _hostPresenceWork = _hostPresenceWork.then(async () => {
+      _hostPresenceWork = afterHostWork().then(async () => {
         if (!isCurrent()) return;
         const snapshot = await presence.roomRef.get();
         if (!isCurrent()) return;
@@ -834,7 +837,7 @@
       }).catch(async () => {
         await RoomkRTDB.cancelRoomOnDisconnect(presence.roomRef);
         if (isCurrent()) RoomkRTDB.showToast('再接続に失敗しました。ページを読み直してください');
-      }).finally(() => { presence.pending -= 1; });
+      }).finally(() => { if (presence.generation === generation) presence.pending = false; });
     };
     presence.listener = snapshot => {
       presence.connected = snapshot.val() === true;
@@ -1590,6 +1593,7 @@
       watch.connected = snap.val() === true;
       if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
       watch.connection += 1;
+      watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
       watch.needs = true;
       restore();
     };
