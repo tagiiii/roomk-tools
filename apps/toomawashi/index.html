@@ -1483,7 +1483,8 @@ function startHostWatch() {
         if (!current()) return;
         if (room === null) return null;           // 手元が空のときは、サーバーの値で計算し直させる（ルームがなければ何も起きない）
         if (room.host !== me) return;
-        if (isRoomExpired(room)) return null;     // 期限切れのルームは復活させない（共通規約）
+        // 期限切れのルームは復活させない（共通規約）。ふりかえり中は消さない（読んでいる人がトップに戻されないように）
+        if (room.status !== 'finished' && isRoomExpired(room)) return null;
         if (room.hostConnected === true && room.hostDisconnectedAt == null) return;
         return { ...room, hostConnected: true, hostDisconnectedAt: null };
       }, undefined, false);
