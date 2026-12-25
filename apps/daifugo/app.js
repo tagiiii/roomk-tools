@@ -674,7 +674,8 @@ function hostTick() {
     const seq = g.seq;
     const deadline = R.deadline;
     hostRun((rm, GG, settings) => {
-      if (GG.s.seq !== seq || GG.deadline !== deadline) return false;
+      // もどった直後（hostConnected がまだ false）は時間切れにしない。ensurePresence が考える時間を数えなおす
+      if (GG.s.seq !== seq || GG.deadline !== deadline || rm.hostConnected === false) return false;
       humans.forEach((i) => { if (dueSeats(GG.s).includes(i) && !seatState(rm, GG, i, true).cpu) timeUp(rm, GG, i, settings); });
       return true;
     }, R.round);
@@ -881,7 +882,14 @@ async function ensurePresence(force = false) {
       await ref.transaction((room) => {
         if (!room || room.hostUid !== uid || isExpired(room)) return;
         if (room.hostConnected === true && room.hostDisconnectedAt == null) return;
-        return { ...room, hostConnected: true, hostDisconnectedAt: null };
+        const next = { ...room, hostConnected: true, hostDisconnectedAt: null };
+        // 切れている間は、参加する人の画面がおおわれて出せない。その分は数えず、いまの番の人の考える時間をはじめからにする
+        const G = room.hostConnected === false && room.status === STATUS.PLAYING ? parseGame(room.game, true) : null;
+        if (G && !G.s.over) {
+          restartClock(G, settingsOf(room));
+          next.game = JSON.stringify(G);
+        }
+        return next;
       });
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
@@ -2111,11 +2119,11 @@ function renderMine(R, g, myIdx, actor, dir) {
   $('btnClearGive').hidden = !state.sel.length;
 }
 
-// 残り時間（ホストの決めた締め切りまで）
+// 残り時間（ホストの決めた締め切りまで。ホストの通信が切れている間は数えないので出さない）
 function updateTimer() {
   const R = state.view;
   const g = R && R.game;
-  const show = !!(R && R.phase === 'play' && g && !g.over && R.deadline && R.time.limit && dueSeats(g).some((i) => !cpuSeat(R, i)));
+  const show = !!(R && R.phase === 'play' && g && !g.over && R.deadline && R.time.limit && state.room?.hostConnected !== false && dueSeats(g).some((i) => !cpuSeat(R, i)));
   $('timer').hidden = !show;
   const seatTimers = document.querySelectorAll('#players .df-player__time');
   seatTimers.forEach((t) => { t.hidden = !show; });
