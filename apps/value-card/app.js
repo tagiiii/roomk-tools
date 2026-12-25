@@ -61,6 +61,7 @@ const btnQuitRanking = document.getElementById('btn-quit-ranking');
 function showScreen(id) {
   screens.forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
+  window.scrollTo(0, 0);
 }
 
 // ── ゲーム開始 ──
