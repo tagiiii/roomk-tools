@@ -1996,7 +1996,12 @@
       state.myAnswer = room.players?.[state.nickname]?.answer || '';
       state.myVote = room.players?.[state.nickname]?.vote || null;
 
-      if (state.role === 'guest') {
+      // 最終結果が出たあとは、ホストが閉じても結果をそのまま見せる（待つ・トップへ戻すのは、ゲームの途中だけ）
+      if (state.role === 'guest' && room.status === STATUS.FINISHED) {
+        showHostDisconnectOverlay(false);
+        // ホストが閉じるとルームを片づける人がいなくなるので、参加者も同じ時刻に片づける（何人で重なっても、消えるのは1回）
+        if (state.currentScreen !== 'final' && room.deleteAt) scheduleFinishedCleanup(state.roomRef, room.deleteAt);
+      } else if (state.role === 'guest') {
         if (isRoomExpired(room)) {
           if (state.roomRef) state.roomRef.remove().catch(() => {});
           leaveGame('ホストが再接続できなかったためゲームが終了しました');
