@@ -1568,6 +1568,13 @@ function startRoomListener() {
   });
 }
 
+// 期限切れのルームを消す。通信が切れているあいだに頼んだ分は、つながったときに届くので、サーバーの値で期限を
+// 確かめなおす（そのあいだにホストが戻って続けているルームは消さない。2026-12-25）
+function removeIfExpired(ref) {
+  if (!ref) return;
+  ref.transaction(room => (room === null || isRoomExpired(room) ? null : undefined), undefined, false).catch(() => {});
+}
+
 function handleRoom(room) {
   const players = room.players || {};
 
@@ -1577,17 +1584,20 @@ function handleRoom(room) {
     const hostGone = room.hostConnected === false;
     showOverlay('host-off-overlay', hostGone);
     if (hostGone) {
+      const dt = getHostDisconnectedAt(room);
+      // 切れたままのあいだに切れた時刻だけが新しくなったら、期限のタイマーを仕掛けなおす
+      if (state.orphanTimer && state.orphanAt !== dt) { clearTimeout(state.orphanTimer); state.orphanTimer = null; }
       if (isRoomExpired(room)) {
         clearTimeout(state.orphanTimer);
         state.orphanTimer = null;
-        if (state.roomRef) state.roomRef.remove().catch(() => {});
+        removeIfExpired(state.roomRef);
       } else if (!state.orphanTimer) {
-        const dt = getHostDisconnectedAt(room);
         const delay = dt == null ? ORPHAN_TTL_MS : Math.max(0, dt + ORPHAN_TTL_MS - serverNow());
+        state.orphanAt = dt;
         state.orphanTimer = setTimeout(() => {
           state.orphanTimer = null;
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
-        }, delay);
+          removeIfExpired(state.roomRef);
+        }, delay + 50);
       }
     } else {
       clearTimeout(state.orphanTimer);

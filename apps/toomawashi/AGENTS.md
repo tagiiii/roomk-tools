@@ -324,7 +324,9 @@ toomawashi_rooms/{roomCode}/
 | ホスト切断 | `roomRef.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TIMESTAMP })`。ゲストにはオーバーレイ「ホストの戻りを待っています」 |
 | ゲスト切断 | `players/{nick}` への `onDisconnect().remove()` |
 
-- `ORPHAN_TTL_MS = 2 * 60 * 1000`（共通規約どおり2分）。TTL 超過でゲストが `remove()` を試みる
+- `ORPHAN_TTL_MS = 2 * 60 * 1000`（共通規約どおり2分）。TTL 超過でゲストの端末がルームを消す。`removeIfExpired()` がサーバーの値で期限を
+  確かめなおしてから消し、切れた時刻が変わったら `orphanTimer` を仕掛けなおす（2026-12-25。直す前は、切れているあいだに時間になった端末が
+  戻ると、ホストが戻って続けているルームまで消えた）
 - 時刻判定は `RoomkRTDB.now()` / `isRoomExpired()`（サーバー時刻補正）。`status` を持たないルームは
   ゴースト（削除後に onDisconnect が発火して部分再生成されたもの）として TTL を待たず期限切れ扱いにする
 - ホスト再接続時は `hostConnected: true` / `hostDisconnectedAt: null` に戻し、onDisconnect を張り直す
