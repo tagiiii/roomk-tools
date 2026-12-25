@@ -1204,6 +1204,7 @@ function showScreen(id) {
 }
 function overlay(title, text, onClose) {
   $('overlay-title').textContent = title; $('overlay-text').textContent = text;
+  delete $('overlay').dataset.kind; $('overlay-btn').textContent = 'トップへ戻る'; // 「進行役の戻りを待っています」の上から出すとき
   $('overlay').hidden = false;
   $('overlay-btn').onclick = () => { $('overlay').hidden = true; onClose?.(); };
 }
@@ -1680,6 +1681,14 @@ async function guestHand(stepId, value) {
 
 // ── 変化への反応 ──
 let lastRoom = null;
+// 進行役が切れているあいだ、参加者とみんなにみせる画面は、2分の期限にもう一度確かめる（ルームに変化が届かないと終わらないため）。
+// 切れた時刻が変わったら仕掛けなおす
+function armOrphan(c, room) {
+  const at = c.session?.role !== 'host' && room.hostConnected === false ? Number(room.hostDisconnectedAt) || null : null;
+  if (at === (c.orphanAt ?? null)) return;
+  clearTimeout(c.orphanTimer); c.orphanAt = at;
+  if (at) c.orphanTimer = setTimeout(() => { c.orphanAt = null; if (ctx === c) onRoomChange(c); }, Math.max(0, at + ORPHAN_TTL_MS - now()) + 300);
+}
 function onRoomChange(c) {
   const room = c.data;
   if (!room) {
@@ -1697,6 +1706,7 @@ function onRoomChange(c) {
   // 切断の予約が、入れなおしたあとに遅れて動くことがある（そのままだと、2分で期限切れになる。作戦会議で見つかった）
   if (!c.watch && c.session?.role === 'host' && online && room.hostConnected === false && !c.pending && !c.leaving) { c.ready = false; ensurePresence(c).catch(() => {}); }
   if (expired(room)) { cleanup(c.ref).catch(() => {}); return; }
+  armOrphan(c, room);
   lastRoom = room;
   render();
 }

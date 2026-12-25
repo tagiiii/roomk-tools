@@ -142,5 +142,18 @@ const DAILY = {
   check('G2 新しい端末はそのまま使える', (await L.screenActive(A2)) === 'screen-player' && Object.keys(now.connections || {}).length === 1);
   A.errors.length = 0; // 通信を切ったあいだのエラー
 
+  // ── H. 進行役が2分戻らない（最後に置く。進行役のタブを閉じる） ──
+  L.clients.splice(L.clients.indexOf(H), 1);
+  await H.context.close();
+  await L.waitRoom(code, (x) => x.hostConnected === false, 60000);
+  await L.waitText(A2, '#overlay-title', '進行役の戻りを待っています');
+  await L.rest('PUT', `${ROOM}/hostDisconnectedAt`, Date.now() - 115000);
+  await sleep(1500);
+  check('H1 期限の前は待っている', (await L.text(A2, '#overlay-title')).includes('待っています'));
+  await L.waitText(A2, '#overlay-title', 'おしまい', 15000);
+  await L.waitText(W, '#overlay-title', 'おしまい');
+  check('H2 期限が来ると、だれも触らなくても終わる', (await L.screenActive(A)) === 'screen-top' && !(await L.roomOf(code)));
+  check('H3 ボタンは「トップへ戻る」', (await L.text(A2, '#overlay-btn')) === 'トップへ戻る');
+
   await L.finishAll(server);
 })().catch((e) => { console.error('例外', e); process.exit(1); });
