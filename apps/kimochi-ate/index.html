@@ -83,14 +83,14 @@
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnOpenWatch" hidden>みんなにみせる画面</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
       </div>
 
       <section class="ka-screen" id="screen-waiting">
         <div class="ka-phase"><h2 class="ka-phase__title">みんながそろうのを待っています</h2><p class="ka-phase__sub" id="waitingLead"></p></div>
         <div class="ka-panel"><h3 class="ka-panel__title">参加者</h3><ul class="ka-people" id="waitingPlayers"></ul></div>
         <div id="hostWaitingTools" hidden>
-          <button type="button" class="btn btn-primary btn-full" id="btnStartGame">はじめる</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnStartGame" data-step>はじめる</button>
           <p class="ka-note" id="startNote"></p>
         </div>
         <div class="ka-proxyslot" id="proxySlotWaiting"></div>
@@ -105,7 +105,7 @@
             <div class="ka-cast" id="castChoices" role="group" aria-label="主役をえらぶ"></div>
             <p class="ka-note" id="castNote"></p>
           </div>
-          <button type="button" class="btn btn-primary btn-full" id="btnConfirmStar">この人で始める</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnConfirmStar" data-step>この人で始める</button>
           <button type="button" class="btn btn-secondary btn-full ka-gap" id="btnRerollScene">別の場面にする</button>
         </div>
         <div class="ka-proxyslot" id="proxySlotCasting"></div>
@@ -123,28 +123,28 @@
         <div id="starGroupPanel" hidden>
           <p class="ka-question">この場面なら、どんな気持ちになりそう？</p>
           <div class="ka-groups" id="starGroups" role="group" aria-label="気持ちの系"></div>
-          <div class="ka-alt"><button type="button" class="btn btn-secondary" id="btnPass">この場面はパス</button></div>
+          <div class="ka-alt"><button type="button" class="btn btn-secondary" id="btnPass" data-step>この場面はパス</button></div>
         </div>
 
         <div id="starWordPanel" hidden>
           <h3 class="ka-wordhead" id="starWordHead" tabindex="-1"></h3>
           <p class="ka-question">いちばん近いことばは？</p>
           <div class="ka-words" id="starWords" role="group" aria-label="ことば"></div>
-          <div class="ka-alt"><button type="button" class="btn btn-secondary" id="btnGroupOnly">ことばは選ばない（系だけ）</button></div>
-          <button type="button" class="btn btn-primary btn-full" id="btnSubmitStar" disabled>きめた</button>
+          <div class="ka-alt"><button type="button" class="btn btn-secondary" id="btnGroupOnly" data-step>ことばは選ばない（系だけ）</button></div>
+          <button type="button" class="btn btn-primary btn-full" id="btnSubmitStar" data-step disabled>きめた</button>
           <div class="ka-alt"><button type="button" class="ka-quiet-btn" id="btnBackToGroups">ほかの系を見る</button></div>
         </div>
 
         <div id="guessPanel" hidden>
           <p class="ka-question" id="guessQuestion"></p>
           <div class="ka-groups" id="guessGroups" role="group" aria-label="気持ちの系"></div>
-          <button type="button" class="btn btn-primary btn-full" id="btnSubmitGuess" disabled>きめた</button>
-          <div class="ka-alt"><button type="button" class="btn btn-secondary" id="btnSkipGuess">今回は予想しない</button></div>
+          <button type="button" class="btn btn-primary btn-full" id="btnSubmitGuess" data-step disabled>きめた</button>
+          <div class="ka-alt"><button type="button" class="btn btn-secondary" id="btnSkipGuess" data-step>今回は予想しない</button></div>
         </div>
 
         <div class="ka-panel ka-center" id="donePanel" hidden>
           <p id="doneText"></p>
-          <button type="button" class="btn btn-secondary" id="btnWithdraw">えらびなおす</button>
+          <button type="button" class="btn btn-secondary" id="btnWithdraw" data-step>えらびなおす</button>
         </div>
 
         <div class="ka-panel ka-center" id="infoPanel" hidden><p id="infoText"></p></div>
@@ -159,9 +159,9 @@
         <div id="hostAnswerTools" hidden>
           <div class="ka-panel" id="proxyAnswerPanel" hidden><h3 class="ka-panel__title">端末なしの参加者（代わりに選ぶ）</h3><ul class="ka-people" id="proxyAnswerList"></ul></div>
           <div class="ka-panel"><h3 class="ka-panel__title">えらんだ人</h3><ul class="ka-people" id="answerProgress"></ul></div>
-          <button type="button" class="btn btn-primary btn-full" id="btnReveal">公開する</button>
-          <button type="button" class="btn btn-primary btn-full" id="btnChangeScene" hidden>場面をかえる</button>
-          <div class="ka-alt"><button type="button" class="ka-quiet-btn" id="btnRecast">主役をえらびなおす</button></div>
+          <button type="button" class="btn btn-primary btn-full" id="btnReveal" data-step>公開する</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnChangeScene" data-step hidden>場面をかえる</button>
+          <div class="ka-alt"><button type="button" class="ka-quiet-btn" id="btnRecast" data-step>主役をえらびなおす</button></div>
         </div>
       </section>
 
@@ -178,7 +178,7 @@
           <ul class="ka-guesses" id="revealGuesses"></ul>
           <p class="ka-note" id="revealEmpty" hidden>今回は予想した人はいなかったよ。</p>
         </div>
-        <div id="hostRevealTools" hidden><button type="button" class="btn btn-primary btn-full" id="btnNextScene">つぎの場面へ</button></div>
+        <div id="hostRevealTools" hidden><button type="button" class="btn btn-primary btn-full" id="btnNextScene" data-step>つぎの場面へ</button></div>
         <p class="ka-note" id="revealWait" hidden>つぎの場面を待ってね。</p>
         <div class="ka-proxyslot" id="proxySlotReveal"></div>
       </section>
@@ -197,11 +197,11 @@
 
       <section class="ka-screen" id="screen-watch-end">
         <div class="ka-phase"><h2 class="ka-phase__title" id="watchEndTitle">このルームは終わりました</h2><p class="ka-phase__sub">遊んでくれてありがとう。</p></div>
-        <button type="button" class="btn btn-secondary btn-full" id="btnWatchEndTop">トップへ戻る</button>
+        <button type="button" class="btn btn-secondary btn-full" id="btnWatchEndTop" data-step>トップへ戻る</button>
       </section>
     </main>
   </div>
-  <div class="ka-overlay" id="hostOffOverlay" role="alertdialog" aria-modal="true" aria-labelledby="hostOffTitle" aria-describedby="hostOffText" hidden><div class="ka-overlay__panel"><h2 id="hostOffTitle">ホストの戻りを待っています</h2><p id="hostOffText">しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
+  <div class="ka-overlay" id="hostOffOverlay" role="alertdialog" aria-modal="true" aria-labelledby="hostOffTitle" aria-describedby="hostOffText" hidden><div class="ka-overlay__panel"><h2 id="hostOffTitle">ホストの戻りを待っています</h2><p id="hostOffText">しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button></div></div>
   <script type="module" src="app.js?v=20261225"></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
   <script src="../shared/js/howto.js"></script>
