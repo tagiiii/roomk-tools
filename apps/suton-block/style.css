@@ -223,6 +223,9 @@ button.sb-mini.sb-target { width: 100%; }
   .sb-pad { grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 360px; }
   .sb-keys { display: none; }
   .sb-bar__name { display: none; }
+  /* みんなの盤を見る画面のバー: 横に入らないので、ホストの通信の知らせは下の行に出す */
+  #screen-watch .sb-bar { flex-wrap: wrap; gap: 0 12px; }
+  #screen-watch .sb-bar__note { order: 1; flex-basis: 100%; margin-bottom: 6px; }
   .sb-appbar { padding: 10px 16px; }
   .sb-roombar { gap: 4px; padding: 6px 8px; }
   .sb-roombar .btn { padding: 4px 8px; font-size: 13px; min-height: 36px; }

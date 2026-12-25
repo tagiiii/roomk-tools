@@ -699,6 +699,8 @@ function cleanupRoom() {
   state.jamaSeen.clear();
   clearSession();
   $('hostOffOverlay').hidden = true;
+  $('playHostOff').hidden = true;
+  $('watchHostOff').hidden = true;
   $('btnOpenWatch').hidden = true;
   $('barMe').hidden = true;
   $('barMe').textContent = '';
@@ -1191,6 +1193,8 @@ function stopWatch() {
   if (state.roomRef && state.roomCallback) state.roomRef.off('value', state.roomCallback);
   Object.assign(state, { role: null, roomCode: null, roomRef: null, room: null, roomCallback: null, watchTimer: null, timerInterval: null });
   $('hostOffOverlay').hidden = true;
+  $('playHostOff').hidden = true;
+  $('watchHostOff').hidden = true;
   document.title = DEFAULT_TITLE;
   document.body.classList.remove('is-watch');
   $('watchBadge').hidden = true;
@@ -1414,6 +1418,7 @@ function updateHostOverlay(room) {
   const playing = room.status === STATUS.PLAY && !!state.run;
   $('hostOffOverlay').hidden = !off || playing;
   $('playHostOff').hidden = !off || !playing;
+  $('watchHostOff').hidden = !off || !playing; // 「みんなの盤を見る」で観戦している間のバー
   if (off) {
     // 回が進むと期限が変わるので、そのたびに張りなおす
     clearTimeout(state.orphanTimer);
