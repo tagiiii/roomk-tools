@@ -150,9 +150,11 @@ const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, 
   await P.page.mouse.move(firstReal.home.x + 6, firstReal.home.y + 5, { steps: 6 });
   // 動かしている途中も映る
   await sleep(250);
-  const mid = await viewerPieces(H);
+  const near = (list) => list.filter((p) => Math.abs(p.x) < 12 && Math.abs(p.y) < 12 && !p.l).length;
+  let mid = await viewerPieces(H);
+  for (let k = 0; k < 20 && near(mid) !== 3; k++) { await sleep(100); mid = await viewerPieces(H); } // 押したままなので、届くまで待ってよい
   // わくの近くにあって、まだはまっていない部品が3つ（にせもの2つ＋動かしている途中の1つ）
-  check('drag: viewer sees the piece moving before the drop', mid.filter((p) => Math.abs(p.x) < 12 && Math.abs(p.y) < 12 && !p.l).length === 3, mid);
+  check('drag: viewer sees the piece moving before the drop', near(mid) === 3, mid);
   await P.page.mouse.up();
   await waitText(P, '.yk-puzzle-status', 'あと2つ');
   await waitText(H, '.yk-watch-body .yk-puzzle-status', 'あと2つ');
