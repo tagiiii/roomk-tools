@@ -34,5 +34,23 @@ const DAILY = {
   await L.waitRoom(code, (r) => r.steps.find((s) => s.id === karada).title === 'からだの調子');
   check('A3 開いた画面の文だけが変わる', (await L.roomOf(code)).steps.find((s) => s.id === kokoro).title === 'ジブンチェック　心');
 
+  // ── B. 「せーので見せる」を続けて押す ──
+  await L.goMain(H, code, day);
+  const marks = async () => { const r = await L.roomOf(code); return [!!r.reveal?.[day], !!r.answerShown?.[day], r.cur === day]; };
+  await H.page.dblclick('#btn-next');
+  await sleep(700);
+  check('B1 ダブルクリックしても、見せるだけ', JSON.stringify(await marks()) === '[true,false,true]', await marks());
+  await L.rest('PUT', `${ROOM}/reveal`, null);
+  await L.waitText(H, '#btn-next', 'せーので見せる');
+  await H.page.click('#btn-next');
+  await sleep(150);
+  await H.page.click('#btn-next');
+  await sleep(700);
+  check('B2 少しあけて2回押しても、答えまでは出ない', JSON.stringify(await marks()) === '[true,false,true]', await marks());
+  await H.page.click('#btn-next');
+  await L.waitRoom(code, (r) => r.answerShown?.[day]);
+  check('B3 間をおいて押せば、答えが出る', JSON.stringify(await marks()) === '[true,true,true]');
+  await sleep(550);
+
   await L.finishAll(server);
 })().catch((e) => { console.error('例外', e); process.exit(1); });

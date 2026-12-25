@@ -258,6 +258,7 @@ async function nextMain(c, code) {
     await c.page.click('#btn-next');
     r1 = await waitRoom(code, (r) => key(r) !== before);
     if (r1.cur !== r0.cur || (r1.view || null) !== (r0.view || null)) break;
+    await sleep(550); // 段を進めた直後の押しは、二度押しとして受けない（primaryAction）
   }
   if (r1.view === 'cover') { await waitText(c, '#host-step-type', '表紙'); await c.page.click('#btn-next'); await waitRoom(code, (r) => r.cur === r1.cur && !r.view); await waitNoText(c, '#host-step-type', '表紙'); }
 }

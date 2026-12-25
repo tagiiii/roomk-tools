@@ -73,6 +73,7 @@ const DAILY = {
   await H.page.click('#btn-next');
   await W.page.waitForFunction(() => document.querySelectorAll('#watch-stage .choice .chip').length === 1);
   await L.waitText(H, '#btn-next', '答えを見せる');
+  await sleep(550); // 見せた直後の押しは、二度押しとして受けない
   await H.page.click('#btn-next');
   await W.page.waitForFunction(() => document.querySelectorAll('#watch-stage .choice.ok').length === 3);
   const sw = await L.stage(W);
