@@ -1192,11 +1192,14 @@ async function leaveReview(changes) {
 // ── review: 名前表示トグル(ホストのみ、ローカル state) ──
 function toggleShowNames() {
   state.showNames = !state.showNames;
+  renderNamesToggle();
+  renderReviewTiles();
+}
+function renderNamesToggle() {
   const icon = document.getElementById('r-toggle-icon');
   const label = document.getElementById('r-toggle-label');
   icon.textContent = state.showNames ? 'visibility' : 'visibility_off';
   label.textContent = state.showNames ? '名前を隠す' : '名前を表示';
-  renderReviewTiles();
 }
 
 // ── 退出 ──
@@ -1236,6 +1239,9 @@ function resetRoomState() {
     expectedRoomRemoval: false, answerAction: null, currentStatus: null,
     hostPlays: true, hostPlaysBusy: false,
   });
+  // 次に作るルームに、前のルームの「名前を隠す」とお題を残さない
+  renderNamesToggle();
+  document.getElementById('w-theme-input').value = '';
   showOverlay('host-off-overlay', false);
   showOverlay('reconnect-overlay', false);
   showOverlay('guest-off-overlay', false);
