@@ -1,7 +1,7 @@
 // しるしでヒント：伝える人がアイコン（しるし）を1つずつ出してお題を伝え、ほかの人が12個の候補から当てる個人戦。
 // ルーム（Realtime Database）で進める。ルームの出入り・切断・再接続・みんなにみせる画面の作りはスタンプあてゲームにそろえている。
 // お題とだれが何を選んだかはゲームの間だけルームに置き、「もう一回あそぶ」とルームを閉じたときに消える。
-import { ICON_GROUPS, TOPICS, TOPIC_KINDS, BLOCKED } from './data.js?v=20261019b';
+import { ICON_GROUPS, TOPICS, TOPIC_KINDS, BLOCKED } from './data.js?v=20261225';
 
 const CANDS = 3;           // 伝える人が選ぶお題の候補の数
 const BOARD = 12;          // 当てる人に並べる候補の数（お題をふくむ）
@@ -944,6 +944,11 @@ function handleRoom(room) {
       leaveLocally('同じ名前の人が参加したので、ルームから外れました');
       return;
     }
+    // 切れている間に、ホストが同じ名前の端末なしの参加者を足していたとき（この画面からは押せないので外れる）
+    if (!me && room.proxies?.[state.nickname]) {
+      leaveLocally('同じ名前の「端末なしの参加者」が足されたので、ルームから外れました');
+      return;
+    }
   }
   if (state.presenceDirty) ensurePresence(true);
   else if (needsPresence(room)) ensurePresence();
@@ -1100,6 +1105,18 @@ function renderOrder(room, game) {
   }));
 }
 
+// 伝える人が切れている・抜けたときの案内（お題を選ぶ画面・しるしの画面）
+function renderTellerAway(id, room, game, q) {
+  const away = !present(room, game, q.teller);
+  $(id).hidden = !away;
+  $(id).textContent = away
+    ? (state.role === 'host'
+      ? q.teller + 'さんの接続が切れています。戻るのを待つか、下の「この問を終えて次の人へ」で交代できます。'
+      : q.teller + 'さんの接続が切れています。戻るのを待ってね。')
+    : '';
+  return away;
+}
+
 /* ── お題を選ぶ ── */
 function renderPick(room) {
   showScreen('pick');
@@ -1108,6 +1125,7 @@ function renderPick(room) {
   $('pickRound').textContent = roundLabel(game);
   const me = actsAsTeller(room);
   const forProxy = me && q.teller !== state.nickname;
+  const away = renderTellerAway('pickAwayNote', room, game, q);
   $('pickPanel').hidden = !me;
   if (me) {
     $('pickTitle').textContent = forProxy ? q.teller + 'さんが伝える番（代わりに選ぶ）' : 'あなたが伝える番だよ';
@@ -1120,8 +1138,8 @@ function renderPick(room) {
       return button;
     }));
   } else {
-    $('pickTitle').textContent = q.teller + 'さんがお題を選んでいるよ';
-    $('pickLead').textContent = '選んだら、しるしが出てくるよ。';
+    $('pickTitle').textContent = q.teller + (away ? 'さんが伝える番だよ' : 'さんがお題を選んでいるよ');
+    $('pickLead').textContent = away ? '' : '選んだら、しるしが出てくるよ。';
     $('pickCands').replaceChildren();
   }
 }
@@ -1168,13 +1186,7 @@ function renderHint(room) {
   const canTap = guesser && !solved && !picked && open && !timeUpNow;
   $('hintRound').textContent = roundLabel(game);
 
-  const away = !present(room, game, q.teller);
-  $('tellerAwayNote').hidden = !away;
-  $('tellerAwayNote').textContent = away
-    ? (state.role === 'host'
-      ? q.teller + 'さんの接続が切れています。戻るのを待つか、下の「この問を終えて次の人へ」で交代できます。'
-      : q.teller + 'さんの接続が切れています。戻るのを待ってね。')
-    : '';
+  renderTellerAway('tellerAwayNote', room, game, q);
 
   $('hintTopicBox').hidden = !me;
   if (me) {
