@@ -545,6 +545,9 @@ const state = {
 };
 let guestPresence = null;
 let guestPresenceWork = Promise.resolve();
+// 前の処理が終わってから続ける。ただし待つのは3秒まで（切断の予約の返事は、届く前に通信が切れると、もう来ない。
+// 待ちつづけると、つながり直しても、読み込み直すまで「切断」のままになる）
+const afterGuestWork = () => Promise.race([guestPresenceWork, new Promise(done => setTimeout(done, 3000))]);
 const scheduledDone = new WeakMap();
 const ORPHAN_TTL_MS = 2 * 60 * 1000;
 const ORPHAN_TTL_INGAME_MS = 30 * 60 * 1000;
@@ -651,7 +654,7 @@ function stopGuestPresence() {
   if (!presence) return guestPresenceWork;
   presence.generation++;
   presence.connectionRef.off('value', presence.listener);
-  guestPresenceWork = guestPresenceWork.then(async () => {
+  guestPresenceWork = afterGuestWork().then(async () => {
     for (const ref of presence.refs) {
       await ref.onDisconnect().cancel(); await ref.remove();
     }
@@ -673,7 +676,7 @@ function startGuestPresence() {
     const current = () => guestPresence === presence && presence.connected && presence.generation === generation
       && state.roomRef === presence.roomRef && state.nickname === presence.nickname
       && !state.isHost && !state.expectedRoomRemoval;
-    guestPresenceWork = guestPresenceWork.then(async () => {
+    guestPresenceWork = afterGuestWork().then(async () => {
       if (!current()) return;
       const ref = presence.roomRef.child(`players/${presence.nickname}/connections`).push();
       presence.refs.push(ref);
@@ -1091,6 +1094,7 @@ function startHostWatch() {
     watch.connected = snap.val() === true;
     if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
     watch.connection += 1;
+    watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
     watch.needs = true;
     restore();
   };
