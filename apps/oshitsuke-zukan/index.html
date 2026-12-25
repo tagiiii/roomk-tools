@@ -2174,9 +2174,9 @@ async function rejoinWaitingRoom(roomRef, roomCode, nickname) {
   const warm = await warmRoomCache(roomRef);
   let abortReason = null;
   const joinId = newJoinId();
-  const { committed, snapshot } = await roomRef.transaction(
-    joinRoomUpdate(nickname, joinId, (reason) => { abortReason = reason; }),
-  ).finally(warm.release);
+  const join = () => roomRef.transaction(joinRoomUpdate(nickname, joinId, (reason) => { abortReason = reason; }));
+  // 送ったあとに通信が切れると、足せたかどうかの返事が来ずに、例外で終わる。足せていた席を片づけてから、もう一度足す（つながるまで待つ）
+  const { committed, snapshot } = await join().catch(() => dropSeat(roomRef, nickname, joinId).then(join)).finally(warm.release);
   // 期限切れのルームを transaction の中で消した（return null）ときも committed になる
   const expiredRemoved = committed && abortReason === 'expired' && !snapshot?.val();
   if (!committed || expiredRemoved) {
