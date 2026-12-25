@@ -133,6 +133,7 @@ const LONG2 = 'たちつてとなにぬねのはひ';
   await A.page.click('button[onclick="goGuestJoin()"]');
   await A.page.fill('#guest-nickname', 'かわ');
   await A.page.fill('#guest-code', code2);
+  await sleep(600); // 開いてすぐ・同じ場所の押しは、二度押しの守りが捨てる
   await A.page.click('#guest-join-btn');
   await L.waitVisible(A, '#waiting-guest-msg', 10000);
   await joinRoom(B, 'もも', code2);

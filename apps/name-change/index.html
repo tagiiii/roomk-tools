@@ -181,10 +181,10 @@
     <h1 class="app-title">名前変えゲーム</h1>
     <p class="app-catch">変わった名前は誰のもの？</p>
     <div class="app-entry__actions">
-      <button class="btn btn-primary btn-lg" onclick="goHostSetup()">
+      <button data-step class="btn btn-primary btn-lg" onclick="goHostSetup()">
         <span class="material-symbols-rounded" aria-hidden="true">add_home</span>ルームを作る（GM）
       </button>
-      <button class="btn btn-secondary" onclick="goGuestJoin()">
+      <button data-step class="btn btn-secondary" onclick="goGuestJoin()">
         <span class="material-symbols-rounded" aria-hidden="true">login</span>ルームに参加する
       </button>
     </div>
@@ -202,10 +202,10 @@
       <label class="form-label" for="host-nickname">ニックネーム（1〜8文字）</label>
       <input id="host-nickname" class="form-input" type="text" maxlength="8" placeholder="例：GM">
     </div>
-    <button id="host-create-btn" class="btn btn-primary" onclick="hostCreateRoom()">
+    <button data-step id="host-create-btn" class="btn btn-primary" onclick="hostCreateRoom()">
       <span class="material-symbols-rounded" aria-hidden="true">add_circle</span>ルームを作成する
     </button>
-    <button class="btn btn-ghost" onclick="showScreen('top')">
+    <button data-step class="btn btn-ghost" onclick="showScreen('top')">
       <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>戻る
     </button>
   </div>
@@ -230,10 +230,10 @@
         style="text-transform:uppercase;letter-spacing:.15em;font-size:1.2rem;text-align:center;">
     </div>
     <p id="join-form-error" class="alert alert-error" role="alert" hidden></p>
-    <button id="guest-join-btn" class="btn btn-primary" onclick="guestJoin()">
+    <button data-step id="guest-join-btn" class="btn btn-primary" onclick="guestJoin()">
       <span class="material-symbols-rounded" aria-hidden="true">login</span>参加する
     </button>
-    <button class="btn btn-ghost" onclick="showScreen('top')">
+    <button data-step class="btn btn-ghost" onclick="showScreen('top')">
       <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>戻る
     </button>
   </div>
@@ -250,7 +250,7 @@
     <div class="rc-code" id="waiting-code">----</div>
     <button type="button" class="btn btn-ghost btn-full" onclick="RoomkRTDB.copyRoomCode(state.roomCode, this)"><span class="material-symbols-rounded" aria-hidden="true">content_copy</span>コードをコピー</button>
     <button type="button" class="btn btn-ghost btn-full" id="btnCopyLink" onclick="copyJoinLink(this)"><span class="material-symbols-rounded" aria-hidden="true">link</span>リンクをコピー</button>
-    <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="showJoinQr()"><span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>QRコードを出す</button>
+    <button data-step type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="showJoinQr()"><span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>QRコードを出す</button>
   </div>
   <div class="card">
     <div class="section-title">参加者</div>
@@ -265,17 +265,17 @@
     <p class="nc-note">チェックすると、GMも名前を変える側か投票する側を選んで遊びます</p>
   </div>
   <div id="waiting-host-ctrl" style="display:none">
-    <button class="btn btn-primary btn-lg" id="waiting-start-btn" onclick="hostStartNaming()" disabled>
+    <button data-step class="btn btn-primary btn-lg" id="waiting-start-btn" onclick="hostStartNaming()" disabled>
       <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>ゲームを始める
     </button>
     <p class="status-text" id="waiting-count-msg">2人以上で開始できます</p>
-    <button type="button" class="btn btn-ghost" id="waiting-close-btn" onclick="hostCloseRoom()">
+    <button data-step type="button" class="btn btn-ghost" id="waiting-close-btn" onclick="hostCloseRoom()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>ルームを閉じる
     </button>
   </div>
   <div id="waiting-guest-msg" style="display:none">
     <p class="status-text">GMがゲームを始めるまで待ってね<span class="dots"></span></p>
-    <button type="button" class="btn btn-ghost" id="waiting-leave-btn" onclick="goToTop()">
+    <button data-step type="button" class="btn btn-ghost" id="waiting-leave-btn" onclick="goToTop()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>退出する
     </button>
   </div>
@@ -300,12 +300,12 @@
       <div class="form-group" style="padding: 0 4px;">
         <input id="changed-name-input" class="form-input" type="text" maxlength="16"
           placeholder="変更後の名前を入力" aria-label="変更後の名前" style="margin-bottom:8px;">
-        <button class="btn btn-primary" onclick="submitChangedName()">
+        <button data-step class="btn btn-primary" onclick="submitChangedName()">
           <span class="material-symbols-rounded" aria-hidden="true">check</span>この名前で参加
         </button>
       </div>
       <hr class="divider">
-      <button type="button" class="choice-card" onclick="submitAsVoter()" style="margin-bottom:0">
+      <button data-step type="button" class="choice-card" onclick="submitAsVoter()" style="margin-bottom:0">
         <span class="material-symbols-rounded choice-icon" aria-hidden="true">how_to_vote</span>
         <span>
           <span class="choice-label">名前を変えていない</span>
@@ -326,7 +326,7 @@
       <div id="naming-progress-list" class="player-list"></div>
     </div>
     <div id="naming-host-ctrl" class="mt-md" style="display:none">
-      <button class="btn btn-primary" onclick="hostStartVoting()">
+      <button data-step class="btn btn-primary" onclick="hostStartVoting()">
         <span class="material-symbols-rounded" aria-hidden="true">how_to_vote</span>投票フェーズへ進む
       </button>
       <p class="status-text" id="naming-host-status"></p>
@@ -352,26 +352,26 @@
       <div class="section-title">みんなの入力状況</div>
       <div id="naming-gm-list" class="player-list"></div>
     </div>
-    <button class="btn btn-primary mt-md" onclick="hostStartVoting()">
+    <button data-step class="btn btn-primary mt-md" onclick="hostStartVoting()">
       <span class="material-symbols-rounded" aria-hidden="true">how_to_vote</span>投票フェーズへ進む
     </button>
     <p class="status-text" id="naming-gm-status"></p>
     <div class="nc-wait" id="naming-gm-wait" hidden>
       <p class="nc-wait-note" id="naming-gm-wait-text"></p>
-      <button type="button" class="btn btn-secondary" id="naming-skip-btn" onclick="hostSkipOffline('naming')">
+      <button data-step type="button" class="btn btn-secondary" id="naming-skip-btn" onclick="hostSkipOffline('naming')">
         <span class="material-symbols-rounded" aria-hidden="true">fast_forward</span>待たずに投票へ進む
       </button>
     </div>
     <div class="nc-wait" id="naming-gm-short" hidden>
       <p class="nc-wait-note">遊ぶ人が足りないので、ここで終わりにできるよ</p>
-      <button type="button" class="btn btn-secondary" id="naming-short-end-btn" onclick="hostEndEarly('naming')">
+      <button data-step type="button" class="btn btn-secondary" id="naming-short-end-btn" onclick="hostEndEarly('naming')">
         <span class="material-symbols-rounded" aria-hidden="true">stop_circle</span>ここでおわる
       </button>
     </div>
     <details class="nc-more" id="naming-gm-more">
       <summary>そのほかの操作</summary>
       <div class="nc-more__body">
-        <button type="button" class="btn btn-secondary btn-sm" id="naming-end-btn" onclick="hostEndEarly('naming')">ここでおわる</button>
+        <button data-step type="button" class="btn btn-secondary btn-sm" id="naming-end-btn" onclick="hostEndEarly('naming')">ここでおわる</button>
         <p class="nc-more__note">結果発表をせずに、ゲームを終わりにします</p>
       </div>
     </details>
@@ -391,7 +391,7 @@
       同じ人を複数の名前に選ぶことはできません。ほかの名前で選んだ人を押すと、こちらに移ります
     </div>
     <div id="voting-cards"></div>
-    <button class="btn btn-primary btn-lg" id="voting-submit-btn" onclick="submitVotes()" disabled>
+    <button data-step class="btn btn-primary btn-lg" id="voting-submit-btn" onclick="submitVotes()" disabled>
       <span class="material-symbols-rounded" aria-hidden="true">send</span>投票する
     </button>
     <p id="voting-done-msg" class="status-text" style="display:none">
@@ -438,25 +438,25 @@
     <div class="card">
       <p id="voting-gm-status" class="status-text" style="margin:0"></p>
     </div>
-    <button class="btn btn-primary btn-lg" onclick="hostStartRevealing()">
+    <button data-step class="btn btn-primary btn-lg" onclick="hostStartRevealing()">
       <span class="material-symbols-rounded" aria-hidden="true">celebration</span>結果発表へ進む
     </button>
     <div class="nc-wait" id="voting-gm-wait" hidden>
       <p class="nc-wait-note" id="voting-gm-wait-text"></p>
-      <button type="button" class="btn btn-secondary" id="voting-skip-btn" onclick="hostSkipOffline('voting')">
+      <button data-step type="button" class="btn btn-secondary" id="voting-skip-btn" onclick="hostSkipOffline('voting')">
         <span class="material-symbols-rounded" aria-hidden="true">fast_forward</span>待たずに結果発表へ進む
       </button>
     </div>
     <div class="nc-wait" id="voting-gm-short" hidden>
       <p class="nc-wait-note">遊ぶ人が足りないので、ここで終わりにできるよ</p>
-      <button type="button" class="btn btn-secondary" id="voting-short-end-btn" onclick="hostEndEarly('voting')">
+      <button data-step type="button" class="btn btn-secondary" id="voting-short-end-btn" onclick="hostEndEarly('voting')">
         <span class="material-symbols-rounded" aria-hidden="true">stop_circle</span>ここでおわる
       </button>
     </div>
     <details class="nc-more" id="voting-gm-more">
       <summary>そのほかの操作</summary>
       <div class="nc-more__body">
-        <button type="button" class="btn btn-secondary btn-sm" id="voting-end-btn" onclick="hostEndEarly('voting')">ここでおわる</button>
+        <button data-step type="button" class="btn btn-secondary btn-sm" id="voting-end-btn" onclick="hostEndEarly('voting')">ここでおわる</button>
         <p class="nc-more__note">結果発表をせずに、ゲームを終わりにします</p>
       </div>
     </details>
@@ -481,7 +481,7 @@
 
   <!-- GM操作 -->
   <div id="revealing-gm-ctrl" class="mt-md" style="display:none;">
-    <button class="btn btn-primary btn-lg" onclick="hostFinish()">
+    <button data-step class="btn btn-primary btn-lg" onclick="hostFinish()">
       <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>ゲーム終了
     </button>
   </div>
@@ -496,7 +496,7 @@
   <div class="done-circle"><span class="material-symbols-rounded" aria-hidden="true">celebration</span></div>
   <h2 style="font-size:1.4rem;font-weight:700;color:var(--color-primary);margin-bottom:8px;">ゲーム終了！</h2>
   <p style="color:var(--color-muted);margin-bottom:32px;">お疲れ様でした！</p>
-  <button class="btn btn-primary" style="max-width:480px;margin:0 auto;" onclick="goToTop()">
+  <button data-step class="btn btn-primary" style="max-width:480px;margin:0 auto;" onclick="goToTop()">
     <span class="material-symbols-rounded" aria-hidden="true">home</span>トップへ戻る
   </button>
 </div>
@@ -506,7 +506,7 @@
   <div class="overlay-box">
     <h3>GMが一時的に切断されました</h3>
     <p>再接続を待っています</p>
-    <button class="btn btn-primary" onclick="goToTop()">トップへ戻る</button>
+    <button data-step class="btn btn-primary" onclick="goToTop()">トップへ戻る</button>
   </div>
 </div>
 
@@ -515,7 +515,7 @@
   <div class="overlay-box">
     <h3 id="guest-off-overlay-title">接続を確認しています</h3>
     <p>参加情報と送信済みの内容は残っています。接続が戻るまでお待ちください。未送信の投票は選び直してください。</p>
-    <button class="btn btn-secondary" onclick="goToTop()">退出してトップへ戻る</button>
+    <button data-step class="btn btn-secondary" onclick="goToTop()">退出してトップへ戻る</button>
   </div>
 </div>
 
@@ -554,6 +554,25 @@ const ORPHAN_TTL_INGAME_MS = 30 * 60 * 1000;
 const SESSION_KEY = 'nc_session';
 
 // ===== Utils =====
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「参加する」の2回目が、接続を確認している間の「退出してトップへ戻る」に当たって、入ってすぐ出てしまわないように）。
+// どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 const esc = RoomkRTDB.esc;
 function toast(msg, d = 2500) {
   const t = document.getElementById('toast');
