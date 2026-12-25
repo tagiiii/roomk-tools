@@ -1487,7 +1487,8 @@ async function leaveRoom() {
         if (!data) return;
         const next = { ...data, players: { ...(data.players || {}) }, scores: { ...(data.scores || {}) } };
         delete next.players[nickname];
-        delete next.scores[nickname];
+        // 結果発表のあいだは点数を残す（消すと、全員の画面の順位と表彰が書きかわる）。次の開始・パックのえらび直しで作り直す
+        if (data.status !== ROOM_STATUS.FINAL) delete next.scores[nickname];
         return next;
       });
     }
