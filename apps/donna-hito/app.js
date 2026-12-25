@@ -36,7 +36,8 @@ const state = {
   mode: 'answer',
   index: 0, // 答える位置（QUESTIONS.length に達したら全部答えた）
   answers: QUESTIONS.map(() => null), // null（まだ・パス） | 1〜4
-  seen: QUESTIONS.map(() => false), // 答える画面で一度出したか（「パス」と「まだ」を分ける）
+  seen: QUESTIONS.map(() => false), // 答える画面で一度出したか（進み具合の点に使う）
+  passed: QUESTIONS.map(() => false), // 「パス」を押した問い（「まだ」と分けて表示する）
   pending: null, // 答える画面で選んでいる値（「つぎへ」で answers に入る）
   reviewList: [], // ふりかえる問いの位置
   reviewPos: 0,
@@ -165,7 +166,7 @@ function renderValue() {
   // 答える画面は選ぶまで進めない（答えないときは「パス」で）。ふりかえりはいつでも進める
   btnNext.disabled = state.mode === 'answer' && value === null;
   const i = currentQuestionIndex();
-  qNote.textContent = state.seen[i] ? `${PASS_LABEL}した。いま選んでもOK` : 'まだ答えていない。いま選んでもOK';
+  qNote.textContent = state.passed[i] ? `${PASS_LABEL}した。いま選んでもOK` : 'まだ答えていない。いま選んでもOK';
   qNote.hidden = !(state.mode !== 'answer' && value === null);
 }
 
@@ -180,11 +181,17 @@ function advanceAnswer() {
   }
 }
 
-// 今日はここまで: いまの問いは、選んでいればふりかえりに入れる
+// いまの問いで選んでいる値を答えに入れる（選ぶ前にもどしたときは、空にする）
+function commitPending() {
+  state.answers[state.index] = state.pending;
+  if (state.pending !== null) state.passed[state.index] = false;
+}
+
+// 今日はここまで: 答えた問い・パスした問いの、いちばん後ろまでをふりかえる
 function finishAnswering() {
-  const i = state.index;
-  if (state.pending !== null) state.answers[i] = state.pending;
-  const end = state.answers[i] !== null ? i + 1 : i;
+  commitPending();
+  let end = QUESTIONS.length;
+  while (end > 0 && state.answers[end - 1] === null && !state.passed[end - 1]) end -= 1;
   startReview(end);
 }
 
@@ -205,13 +212,13 @@ function startReview(to) {
 }
 
 // ── まとめ（一覧） ──
-function buildMiniScale(value, seen) {
+function buildMiniScale(value, passed) {
   const scale = document.createElement('span');
   scale.className = 'dh-mini';
   if (value === null) {
     const skipped = document.createElement('span');
     skipped.className = 'dh-mini__skipped';
-    skipped.textContent = seen ? PASS_LABEL : 'まだ';
+    skipped.textContent = passed ? PASS_LABEL : 'まだ';
     scale.appendChild(skipped);
     return scale;
   }
@@ -262,7 +269,7 @@ function goToSummary(focusIndex = null) {
     row.className = 'dh-row';
     row.dataset.index = String(i);
     row.setAttribute('aria-label', (value === null
-      ? `${q.title} ${state.seen[i] ? PASS_LABEL : 'まだ'}`
+      ? `${q.title} ${state.passed[i] ? PASS_LABEL : 'まだ'}`
       : `${q.title} ${value}（1は「${q.left}」、4は「${q.right}」）`) + '。押すと大きく出す');
     row.addEventListener('click', () => openDetail(i));
 
@@ -275,7 +282,7 @@ function goToSummary(focusIndex = null) {
 
     const line = document.createElement('span');
     line.className = 'dh-row__line';
-    line.append(left, buildMiniScale(value, state.seen[i]), right);
+    line.append(left, buildMiniScale(value, state.passed[i]), right);
     line.setAttribute('aria-hidden', 'true');
 
     row.append(title, line);
@@ -297,7 +304,7 @@ function buildResultText() {
   QUESTIONS.forEach((q, i) => {
     const value = state.answers[i];
     if (value === null) {
-      lines.push(`・${q.title} ${state.seen[i] ? PASS_LABEL : 'まだ'}`);
+      lines.push(`・${q.title} ${state.passed[i] ? PASS_LABEL : 'まだ'}`);
       return;
     }
     const marks = VALUES.map(v => (v === value ? `[${v}]` : String(v))).join(' ');
@@ -322,6 +329,7 @@ function resetAll() {
   state.index = 0;
   state.answers = QUESTIONS.map(() => null);
   state.seen = QUESTIONS.map(() => false);
+  state.passed = QUESTIONS.map(() => false);
   state.pending = null;
   state.reviewList = [];
   state.reviewPos = 0;
@@ -388,13 +396,14 @@ btnNext.addEventListener('click', () => {
     return;
   }
   if (state.pending === null || state.index >= QUESTIONS.length) return;
-  state.answers[state.index] = state.pending;
+  commitPending();
   advanceAnswer();
 });
 
 btnSkip.addEventListener('click', () => {
   if (state.mode !== 'answer' || state.index >= QUESTIONS.length) return;
   state.answers[state.index] = null;
+  state.passed[state.index] = true;
   advanceAnswer();
 });
 
@@ -405,6 +414,7 @@ btnBack.addEventListener('click', () => {
     state.reviewPos -= 1;
   } else {
     if (state.index === 0) return;
+    commitPending();
     state.index -= 1;
   }
   renderQuestion();
