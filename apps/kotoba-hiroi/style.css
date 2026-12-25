@@ -74,7 +74,8 @@
 .khi-board__head { margin: 0 0 12px; font-size: 1.15rem; font-weight: 700; color: var(--color-primary); }
 .khi-slots { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .khi-slot { display: inline-flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 8px; border-radius: 12px; background: var(--color-surface); border: 2px dashed var(--g); }
-.khi-slot.is-found { border-style: solid; background: var(--g-pale); animation: khi-pop .3s ease-out both; }
+.khi-slot.is-found { border-style: solid; background: var(--g-pale); }
+.khi-slot.is-new { animation: khi-pop .3s ease-out both; }
 .khi-slot.is-mine { background: var(--color-accent-soft); border-color: var(--color-accent); }
 .khi-slot.is-open { border-style: solid; border-color: var(--color-border); }
 .khi-slot__word { padding: 0 8px; font-family: 'Zen Maru Gothic', var(--font-base); font-size: 1.7rem; font-weight: 700; letter-spacing: .06em; color: var(--color-text); }
@@ -160,6 +161,6 @@
   .khi-roombar #btnLeave { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .khi-slot.is-found, .khi-done.is-clear, .khi-feedback.is-hit { animation: none; }
+  .khi-slot.is-new, .khi-done.is-clear, .khi-feedback.is-hit { animation: none; }
   .khi-timer__bar, .khi-tile { transition: none; }
 }

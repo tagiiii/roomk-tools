@@ -55,5 +55,25 @@ const PUZ = Object.fromEntries(ctx.window.KOTOBA_HIROI_PUZZLES.map((p) => [p.id,
   const top = await host.page.evaluate(() => [scrollY, document.querySelector('#pBoardHead').getBoundingClientRect().top]);
   check('B2 はじまったら、ボードが見える', top[0] === 0 && top[1] > 0 && top[1] < 812, top);
 
+  // ── 見つかった言葉は、ほかの操作のたびに出なおさない ──
+  const p = PUZ[(await roomOf(code)).order[0]];
+  const found = (w) => rest('PUT', `${L.ROOMS}/${code}/found/0/${encodeURIComponent(w)}`, { by: 'ほすと', at: 1 });
+  await guest.page.evaluate(() => {
+    window.__pop = [];
+    document.addEventListener('animationstart', (e) => { if (e.target.matches('.khi-slot')) window.__pop.push(e.target.textContent); });
+  });
+  await found(p.answers[0]);
+  await L.waitText(guest, '#pSlots', p.answers[0]);
+  await found(p.answers[1]);
+  await L.waitText(guest, '#pSlots', p.answers[1]);
+  await sleep(500);
+  await guest.page.locator('#pTiles button').first().click();
+  await host.page.click('#btnHint');
+  await guest.page.waitForFunction(() => document.querySelectorAll('#pSlots .khi-cell.is-hint').length === 1);
+  await sleep(300);
+  const pop = await guest.page.evaluate(() => window.__pop);
+  check('C1 出てくる動きは、見つかったときの1回だけ', pop.join() === [p.answers[0], p.answers[1]].join(), pop);
+  await guest.page.click('#btnClear');
+
   await L.finishAll(server);
 })().catch((e) => { console.log(e.stack); process.exit(1); });

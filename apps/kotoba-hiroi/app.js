@@ -70,6 +70,7 @@ const state = {
   order: [],       // 並べている文字の番号（「文字をまぜる」で変わる）
   compose: [],     // 押した文字の番号
   who: null,       // ホストが代わりに押すときの名前
+  board: null,     // いま描いてあるボード（{ pkey, sig: 中身, words: 見つかった言葉 }）
   fb: '',          // 出した言葉への返事
   fbKind: '',
   sending: false,
@@ -181,7 +182,7 @@ function cleanupRoom() {
     role: null, nickname: null, roomCode: null, roomRef: null, room: null,
     connectedRef: null, connectedCallback: null, roomCallback: null,
     presenceTimer: null, isConnected: false, presenceAt: 0, leaving: false,
-    pkey: null, order: [], compose: [], who: null, fb: '', fbKind: '', sending: false,
+    pkey: null, order: [], compose: [], who: null, board: null, fb: '', fbKind: '', sending: false,
   });
   sessionStorage.removeItem(SESSION_KEY);
   $('hostOffOverlay').hidden = true;
@@ -864,14 +865,21 @@ function renderPlay(room) {
   // ボード
   const nFound = p.answers.filter((w) => found[w]).length;
   $('pBoardHead').textContent = `${p.len}文字の言葉　${nFound} / ${p.answers.length} こ見つかった`;
-  const slots = $('pSlots');
-  slots.textContent = '';
-  p.answers.slice().sort(byKana).forEach((w) => {
+  const items = p.answers.slice().sort(byKana).map((w) => {
     const f = found[w];
-    if (f) slots.append(slotItem(w, race && f.by === state.nickname ? 'is-found is-mine' : 'is-found', true));
-    else if (Q.ended) slots.append(slotItem(w, 'is-open', true));
-    else slots.append(slotItem(w, '', false, !!hints[w]));
+    if (f) return [w, race && f.by === state.nickname ? 'is-found is-mine' : 'is-found', true, false];
+    if (Q.ended) return [w, 'is-open', true, false];
+    return [w, '', false, !!hints[w]];
   });
+  // 中身が同じなら作りなおさない。出てくる動きは、新しく見つかった言葉にだけ付ける（作りなおすたびに全部がちらつかないように）
+  const sig = JSON.stringify([pkey, items]);
+  if (state.board?.sig !== sig) {
+    const before = state.board?.pkey === pkey ? state.board.words : [];
+    const slots = $('pSlots');
+    slots.textContent = '';
+    items.forEach(([w, cls, shown, hint]) => slots.append(slotItem(w, found[w] && !before.includes(w) ? cls + ' is-new' : cls, shown, hint)));
+    state.board = { pkey, sig, words: Object.keys(found) };
+  }
   const extras = Object.keys(extra).sort(byKana);
   $('pExtraBox').hidden = !extras.length;
   const ex = $('pExtra');
