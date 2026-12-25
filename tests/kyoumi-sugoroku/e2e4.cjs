@@ -1,0 +1,79 @@
+// 興味スゴロク E2E その4: 直した不具合が、もう起きないこと（道中すごろくのルーム）
+const L = require('./lib.cjs');
+const { check, sleep } = L;
+
+(async () => {
+  const server = await L.startServer();
+  await L.launch();
+  const H = await L.newClient('host', { viewport: { width: 1280, height: 720 } });
+  const A = await L.newClient('ao', { viewport: { width: 375, height: 812 } });
+  const B = await L.newClient('midori');
+  let code = '';
+  const set = (body) => L.rest('PATCH', `${L.ROOMS}/${code}/game`, body);
+  const soon = (wait) => wait.then(() => true, () => false);
+  const shows = (c, sel, part) => soon(L.waitText(c, sel, part, 2500));
+  const shot = (c, name) => c.page.screenshot({ path: `${L.OUT}/${name}.png` });
+  // 道中すごろくのルームをはじめる（順番は ほすと・あお・みどり）
+  const start = async (...guests) => {
+    code = await L.createRoom(H, 'ほすと');
+    for (const [c, name] of guests) await L.joinRoom(c, name, code);
+    await H.page.click('#roomMode [data-value="life"]');
+    await L.roomWhen(code, (r) => r.mode === 'life');
+    await H.page.click('#roomRank [data-value="true"]').catch(() => {});
+    await L.roomWhen(code, (r) => r.rank === true, 2000);
+    await H.page.click('#btnStartGame');
+    for (const [c] of guests) await L.waitScreen(c, 'game');
+    return L.roomOf(code);
+  };
+  const close = async (...others) => {
+    await H.page.click('#btnLeave');
+    for (const c of [H, ...others]) await L.waitScreen(c, 'top');
+  };
+  // トップから、1台の画面（テーマで話す）をはじめる
+  const startLocal = async (c) => {
+    await c.page.click('#btnGoLocal');
+    await c.page.click('#btn-start');
+    await L.waitScreen(c, 'game');
+  };
+  let room;
+
+  // ── A. ルームを出たあとの1台の画面に、前のルームの欄が残らない ──
+  await start([A, 'あお']);
+  await set({ step: 'life5-pick', turn: 1, rollNo: 5, dice: [2, 5], q: null });
+  await L.waitVisible(A, '#dicePick');
+  await close(A);
+  await startLocal(A);
+  check('A1 「どっちの目で進む？」が残らない', !(await L.visible(A, '#dicePick')));
+  await shot(A, 'e4-a1');
+
+  await start([A, 'あお']);
+  await set({ step: 'life5-roll', turn: 1, rollNo: 5, dice: null, q: null, cards: { 1: 2 } });
+  await L.waitVisible(A, '#btnHelp');
+  await A.page.click('#btnHelp');
+  await L.waitText(A, '#modal-question', 'だれを2マス進める？');
+  await close(A);
+  await startLocal(A);
+  check('A2 「おたすけカードを使う」が残らない', !(await L.visible(A, '#btnHelp')));
+  await A.page.click('#btn-roll');
+  await L.waitVisible(A, '#modal #questionCard');
+  const before = await L.text(A, '#modal-question');
+  await A.page.click('#btn-skip');
+  check('A3 「別の質問」が1回目から効く', (await L.text(A, '#modal-question')) !== before, before);
+
+  await start([A, 'あお']);
+  await set({ step: 'life5-talk', turn: 1, rollNo: 5, q: { kind: 'erabu', scene: 'chiisai', idx: 0, n: 1 } });
+  await L.waitVisible(A, '.ks-choice--free');
+  await A.page.click('.ks-choice--free');
+  await A.page.fill('#writeText', 'まえのへやの文');
+  await close(A);
+  await startLocal(A);
+  await A.page.click('#btn-roll');
+  await L.waitVisible(A, '#modal #questionCard');
+  check('A4 書きかけの欄が残らない', !(await L.visible(A, '#modal-write')) && await L.visible(A, '#btn-skip'));
+  await shot(A, 'e4-a4');
+
+  await L.finishAll(server);
+})().catch((error) => {
+  console.error('例外', error.stack);
+  process.exit(1);
+});

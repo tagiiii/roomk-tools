@@ -3,7 +3,7 @@
 // ルームの決まりは logic.js。質問はテーマのキーと QUESTIONS の中の番号で共有するので、
 // QUESTIONS は並べ替え・途中の削除をしない（足すのは末尾だけ）。
 import { shuffle, popIn } from '../shared/js/utils.js';
-import * as L from './logic.js?v=20261118rank';
+import * as L from './logic.js?v=20261225fix';
 import { SCENE_W, sceneHeight, squarePoints, squareWidth, rowCenters, sceneElement } from './art.js?v=20261118more';
 
 const NUMBERS = ['①', '②', '③', '④', '⑤'];
@@ -1202,16 +1202,21 @@ function startLocalLife(names) {
   trackRoll(room);
   renderRoom(room);
 }
+// 番の途中の欄（進む目・おたすけカード・書く欄）を片付ける。次のゲームに持ちこさない（1台の画面・ルーム共通）
+function clearTurnParts() {
+  Object.assign(net, { helpOpen: null, voteFor: null, pickKey: null, arrivedKey: null });
+  $('lifeLegend').hidden = true;
+  $('btnHelp').hidden = true;
+  $('dicePick').hidden = true;
+  closeWrite();
+}
 function endLocalLife() {
   if (!net.offline) return;
   stopAnim();
   Object.assign(net, { offline: false, role: null, room: null, seen: null, shownKey: null });
   $('roomStage').hidden = true;
   $('diceArea').hidden = false;
-  $('lifeLegend').hidden = true;
-  $('btnHelp').hidden = true;
-  $('dicePick').hidden = true;
-  closeWrite();
+  clearTurnParts();
   placeCards(false);
 }
 
@@ -1430,6 +1435,7 @@ function cleanupRoom() {
   $('lastPick').hidden = true;
   $('turnNote').hidden = true;
   $('diceArea').hidden = false;
+  clearTurnParts();
   setDiceRolling(false);
   setDice('?');
   placeCards(false);
