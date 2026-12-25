@@ -91,7 +91,9 @@
     showWords: false,
     wordsAt: null,  // 「届いた言葉」をひらいた番組（gid:round）
     composing: false,
+    pressing: false, // ボタンなどを押している間（離すまで描きなおさない）
     pending: false,
+    shown: null,    // 画面に出ているゲーム（描きなおしを待っている間は、届いたもの（raw）より古い）
     lastLine: null, // 動かした「今の行」（同じ行を何度も動かさないため）
     stageKey: null, // 書く画面を作りなおさないための印（作りなおすと iPhone のキーボードが閉じる）
     toolsKey: null,
@@ -546,7 +548,7 @@
   }
 
   function resetView() {
-    Object.assign(S, { room: null, raw: null, view: null, mine: null, lastKey: null, drafts: {}, showWords: false, composing: false, pending: false, lastLine: null, stageKey: null, toolsKey: null, hostMenuOpen: false });
+    Object.assign(S, { room: null, raw: null, view: null, mine: null, lastKey: null, drafts: {}, showWords: false, composing: false, pending: false, shown: null, lastLine: null, stageKey: null, toolsKey: null, hostMenuOpen: false });
     $('lobby-opts')._key = null;
     $('stage').replaceChildren();
     $('players').replaceChildren();
@@ -1033,7 +1035,8 @@
     const lockKey = type + ':' + (body.as || '') + ':' + (body.idx == null ? '' : body.idx);
     // 「読まない」は、続けて切りかえても最後に選んだほうが残るように、二度押しよけを使わない（hostAct の NO_LOCK と同じ）
     if (!S.roomRef || S.mode === 'watch' || (type !== 'noread' && S.acting[lockKey])) return;
-    const msg = Object.assign({ type, step: S.raw ? S.raw.step : 0, gid: S.raw ? S.raw.gid : 0, from: S.me }, body);
+    // 段階は、押した画面のものを送る（押している間に次の段階が届いていたら、transaction の照合で止まる）
+    const msg = Object.assign({ type, step: S.shown ? S.shown.step : 0, gid: S.shown ? S.shown.gid : 0, from: S.me }, body);
     const uid = currentUid();
     let absent = false;
     let committed = false;
@@ -1117,7 +1120,9 @@
     const V = S.view;
     if (!V) return;
     // 日本語の変換中に作りなおすと、入れている文字がこわれるので、確定まで待つ
-    if (S.composing) { S.pending = true; return; }
+    // 押している間に作りなおすと、押していたボタンがなくなって「押した」が届かないので、離すまで待つ
+    if (S.composing || S.pressing) { S.pending = true; return; }
+    S.shown = S.raw;
     const isHost = S.mode === 'host';
     const active = document.activeElement;
     const focus = active && active.dataset ? active.dataset.key : null;
@@ -1785,8 +1790,23 @@
       S.composing = false;
       const k = e.target.dataset && e.target.dataset.key;
       if (k) S.drafts[k] = e.target.value;
-      if (S.pending) { S.pending = false; render(); }
+      flushRender();
     });
+    // 押している間は描きなおさない。離したあとの「押した」（click）が届いてから、まとめて描きなおす
+    let pressTimer = null;
+    const endPress = () => {
+      if (!S.pressing) return;
+      S.pressing = false;
+      clearTimeout(pressTimer);
+      flushRender();
+    };
+    document.addEventListener('pointerdown', () => { S.pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
+    ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
+    window.addEventListener('blur', endPress);
+  }
+  // 待っていた描きなおしをする（変換中・押している間なら、render がもう一度待たせる）
+  function flushRender() {
+    if (S.pending) { S.pending = false; render(); }
   }
 
   // 参加用のリンクでひらいたとき: コードを入れた状態で参加画面を開き、名前だけ入れてもらう（コード欄は直せるように残す）
