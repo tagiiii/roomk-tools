@@ -225,10 +225,14 @@ const at = (s) => E.COLS.indexOf(s[0]) + (Number(s.slice(1)) - 1) * E.SIZE;
     await waitScreen(C, 'top');
     room = await roomWhen(code, (r) => !r.players?.['きいろ']);
     check('C left', !room.players['きいろ']);
+    // 参加者が QR コードを出したまま、ホストが閉じる
+    await A.page.click('#btnShowQr');
+    await A.page.waitForSelector('.roomk-qr.show');
     await H.page.click('#btnLeave');
     await waitScreen(H, 'top');
     check('room removed', (await roomWhen(code, (r) => r === null)) === null);
     for (const c of [A, B]) await waitScreen(c, 'top');
+    check('QR closed with the room', (await A.page.locator('.roomk-qr.show').count()) === 0);
     await waitScreen(W, 'watch-end');
     check('watch end', (await text(W, '#watchEndTitle')).includes('閉じられ'));
     // 観戦画面はルームに書かない（players に入らない）

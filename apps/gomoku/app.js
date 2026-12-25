@@ -389,6 +389,8 @@ function resetBoxes() {
   state.pick = -1;
   state.pickKey = null;
   if ($('aidDialog').open) $('aidDialog').close();
+  // 出したままのQRコード（終わったルームのもの）も閉じる
+  RoomkQR.close();
 }
 
 function startClock() {
@@ -1388,6 +1390,8 @@ const hostOffInert = new Set();
 function setHostOff(show) {
   const o = $('hostOffOverlay');
   if (o.hidden === !show) return;
+  // 出したままのQRコードは、待つ画面の上に重なって閉じられなくなるので、先に閉じる
+  if (show) RoomkQR.close();
   o.hidden = !show;
   if (show) {
     for (const el of document.body.children) {
