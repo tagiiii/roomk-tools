@@ -72,7 +72,7 @@ apps/blackjack/
 - CSS 接頭辞: **`bj-`**（BEM）。画面切替は共通パターンの `.screen` / `.active`
 - スート表示は素の文字 `♠ ♥ ♦ ♣`（**絵文字化する VS16 (U+FE0F) を付けない**。lint CONTENT-1 対策）
 - viewport `maximum-scale=1`、`const state = {...}`、`showScreen()`、`esc()`（RTDB アプリ共通ルール）
-- howto.js（title「あそびかた」）・stats.js 組み込み。stats は起動回数（`open`）のほか、
+- focus-keep.js（描きなおしても、キーボードで選んでいた位置を残す）・howto.js（title「あそびかた」）・stats.js 組み込み。stats は起動回数（`open`）のほか、
   ルームの進み方の回数を数える（下記「利用回数」。以前からの `round` も残している）
 
 ## ニックネーム制約
