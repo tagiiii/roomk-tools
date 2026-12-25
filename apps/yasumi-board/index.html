@@ -256,7 +256,7 @@ function viewYasumi(ph) {
   const t = nowMin();
   let next, prevEnd;
   if (ph.kind === 'break') { next = S.slots[ph.next]; prevEnd = S.slots[ph.prev].end; }
-  else { const i = S.slots.findIndex((s) => s.start > t); next = S.slots[i >= 0 ? i : 0]; prevEnd = next ? next.start - 15 : t; }
+  else { const i = S.slots.findIndex((s) => s.start > t); next = i >= 0 ? S.slots[i] : undefined; prevEnd = next ? next.start - 15 : t; }
   if (!next) return viewMsg('つぎのプログラムはありません', '');
   const lunch = next.start - prevEnd >= 40;
   const dense = next.items.length > 3;
