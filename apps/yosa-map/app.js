@@ -368,8 +368,24 @@ function handleRoom(room) {
     clearTimeout(state.orphanTimer);
     state.orphanTimer = null;
   }
+  if (pressing) { renderWaiting = true; return; }
   render();
 }
+
+// 押しているあいだにほかの人の操作が届いて描きなおすと、押しているボタンが作り直されて「押した」が届かない。離すまで待つ
+let pressing = false;
+let renderWaiting = false;
+let pressTimer = null;
+function endPress() {
+  if (!pressing) return;
+  pressing = false;
+  clearTimeout(pressTimer);
+  if (renderWaiting) render();
+}
+document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
+// click は離したあとに届くので、描きなおしはその次にする
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
+window.addEventListener('blur', endPress);
 
 // ══════════════════════════════════════════════
 // 作成・参加・退出
@@ -1404,6 +1420,7 @@ function ruleText(room) {
 }
 
 function render() {
+  renderWaiting = false;
   const room = state.room;
   if (!room || !state.roomRef) return;
   // 画面が変わった・作るマップが変わったら、ポップアップを閉じて上にもどす

@@ -95,5 +95,32 @@ async function waitRoom(code, test, timeout = 3000) {
   await L.shot(mio, '41-scroll', false);
   await closePop(mio);
 
+  // [press] ボタンを押しているあいだに、ほかの人の札が届いても、押した1回が効く
+  for (const c of [sora, host]) { await node(c, 'よさを足す').click(); await pickYosa(c, 'やさしい'); }
+  await sleep(400);
+  const press = async (i, meanwhile) => {
+    const box = await sora.page.locator('#p-items .ym-item').nth(i).boundingBox();
+    await sora.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await sora.page.mouse.down();
+    if (meanwhile) await host.page.locator('#p-items .ym-item').nth(i).click();
+    await sleep(250);
+    await sora.page.mouse.up();
+    await sleep(250);
+    return sora.page.evaluate((k) => document.querySelectorAll('#p-items .ym-item')[k].getAttribute('aria-pressed'), i);
+  };
+  check('press: alone', (await press(0, false)) === 'true');
+  check('press: while another person adds', (await press(1, true)) === 'true');
+  // 押しているあいだに届いた変化は、離したあとに描かれる
+  const title = await sora.page.locator('#p-panel-title').boundingBox();
+  await sora.page.mouse.move(title.x + 10, title.y + 10);
+  await sora.page.mouse.down();
+  await L.rest('PUT', `${L.ROOMS}/${code}/maps/${encodeURIComponent('そら')}/items/kind/2`, { t: await sora.page.evaluate(() => window.YOSA_MAP_DATA.yosa.find((y) => y.id === 'kind').items[4]), self: true });
+  await sleep(400);
+  await sora.page.mouse.up();
+  await sleep(250);
+  check('press: later updates are drawn', (await sora.page.evaluate(() => document.querySelectorAll('#p-items .ym-item')[4].getAttribute('aria-pressed'))) === 'true');
+
+  await closePop(sora);
+
   await L.finishAll(server);
 })().catch((error) => { console.error(error); process.exit(1); });
