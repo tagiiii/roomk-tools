@@ -1131,7 +1131,8 @@ function startListener() {
     if (state.isHost && room.status === 'done') scheduleDoneCleanup(ref, room.deleteAt);
     if (!state.isHost) {
       const hostGone = room.hostConnected === false;
-      document.getElementById('host-gone-overlay').classList.toggle('show', hostGone);
+      // 終了の画面では、待つものがないので出さない
+      document.getElementById('host-gone-overlay').classList.toggle('show', hostGone && room.status !== 'done');
       const disconnectedAt = getHostDisconnectedAt(room);
       const deadline = hostGone && disconnectedAt != null ? disconnectedAt + ttlFor(room) : null;
       if (state.orphanDeadline !== deadline || isRoomExpired(room)) {

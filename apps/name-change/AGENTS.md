@@ -87,7 +87,7 @@ namechange_rooms/{roomCode}/
 - GM が遊ぶとき、GM の画面には**ほかの人がだれを名前変え役に選んだかを出さない**（入力状況は「入力済み／入力中」と件数だけ。投票は件数だけ）。GM 自身の参加方法の選択・入力済みの内容・投票欄は折りたたみ（`<details>`、タップで表示）の中に置き、フェーズに入るたび・送信が通るたびに閉じる。進行だけのときは従来どおり、GM 画面に名前変え／投票のバッジを出す
 - ゲストの「みんなの入力状況」は従来どおり役割のバッジを出す（GM が遊ぶときは GM の行も入る）
 - 設定は待合室だけで変えられる（`waiting` の room transaction）。このゲームは1ゲームで終わる単方向5フェーズで「もう一度」はない
-- GM 切断時は `onDisconnect().update()` で `hostConnected=false` と `hostDisconnectedAt=ServerValue.TIMESTAMP` を保存し、参加者側にオーバーレイを表示する
+- GM 切断時は `onDisconnect().update()` で `hostConnected=false` と `hostDisconnectedAt=ServerValue.TIMESTAMP` を保存し、参加者側にオーバーレイを表示する（終了の画面では出さない）
 - 孤立ルームの TTL は通常2分（`ORPHAN_TTL_MS`）。ただし `naming` / `voting` / `revealing` 中は、ゲーム進行中の一時切断を吸収するため30分（`ORPHAN_TTL_INGAME_MS`）に延長する
 - GM 再接続時は `hostConnected=true` / `hostDisconnectedAt=null` に戻し、`sessionStorage: nc_session` から復帰する
 - **GMの在室**: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、GMがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す
