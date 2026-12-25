@@ -89,6 +89,7 @@ apps/shogi/
 - 駒の字は Noto Serif JP（Google Fonts）。駒の形は CSS の clip-path の五角形
 - アイコン: Material Symbols Rounded（ポータルは `chess`）
 - RTDB パス: `shogi_rooms/{roomCode}`、sessionStorage キー: `shogi_session`（`{role, nickname, roomCode, uid, joinedAt}` だけ）・`shogi_local`（1台の画面の対局。読み込み直しで続きから。終わった対局も結果のまま戻る）
+- **二度押しの守り（2026-12-25）**: `data-step` の印（か、その中）のボタンは、前のクリックから500ミリ秒以内・12px以内で、押した物が別のボタンに変わっているクリックを捨てる（`lastTap`。直す前は設定の「閉じる」の二度押しで「もう一回」に当たり、結果が消えて次の対局がはじまった）。同じボタンの続けての押しと、キーボードの操作は止めない。進行・退出のボタンを足すときは印を付ける
 
 ### 横断更新
 
