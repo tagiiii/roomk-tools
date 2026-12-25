@@ -2243,6 +2243,20 @@
       }
     }
 
+    // 入れたあと、待合室が出る前に「もどる」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
+    // 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく（つながったときに、待合室へ変わらないように）
+    function entryBack() {
+      const { roomRef, role, nickname } = state;
+      if (roomRef && !state.currentStatus) {
+        clearSession();
+        roomRef.off();
+        resetState();
+        RoomkRTDB.cancelRoomOnDisconnect(roomRef);
+        (role === "host" ? roomRef : roomRef.child(`players/${nickname}`)).remove().catch(() => {});
+      }
+      showScreen("top");
+    }
+
     async function leaveGame() {
       const roomRef = state.roomRef;
       const role = state.role;
