@@ -22,7 +22,8 @@ const SAY_SHOW_MS = 10000;   // 出しておく時間
 const PIC_SHOW_MS = 20000;   // 解除する人が見せた、しかけ・手がかりの絵を出しておく時間
 const PIC_KEY = /^(s[0-5]|left|right|top|bottom)$/;
 const BOOM_MS = 2400;
-const STRIKE_GUARD_MS = 800;
+const STRIKE_GUARD_MS = 800; // まちがいになった操作を、またまちがいになるなら受けない間
+const DOUBLE_TAP_MS = 300;   // まちがいになった操作を、正しくても受けない間（指の二度打ち）
 const CALM = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const { authReady, db } = RoomkRTDB.initFirebase(firebase);
@@ -1076,12 +1077,15 @@ async function commitGame(game, change) {
 function act(a) {
   const live = liveGame();
   if (!live || selfSeat(live.game) !== live.game.def) return;
-  // まちがいになった操作を、すぐにもう一度押しても受けない（二度押しで、まちがいが2回つかないように）
+  // まちがいになった操作を、すぐにもう一度押しても受けない（二度押しで、まちがいが2回つかないように）。
+  // 0.3秒をすぎたら、正しい操作は受ける（やじるしを、はじめから押しなおしたとき）
   const key = a.s + ':' + a.k + ':' + (a.v ?? '');
-  if (key === state.strikeKey && Date.now() - state.strikeAt < STRIKE_GUARD_MS) return;
+  const now = roomNow(live.room);
+  const since = key === state.strikeKey ? Date.now() - state.strikeAt : Infinity;
+  if (since < DOUBLE_TAP_MS) return;
+  if (since < STRIKE_GUARD_MS && E.act(live.game.bomb, live.game.G, a, now)?.ev === 'strike') return;
   state.lastAct = key;
   playSfx(a.k === 'cut' ? 'cut' : 'press');
-  const now = roomNow(live.room);
   commitGame(live.game, (G) => E.act(live.game.bomb, G, a, now))
     .catch((error) => writeFailed(error, '押せなかったよ。もう一度ためしてね'));
 }
@@ -1420,7 +1424,8 @@ function renderGame() {
     playSfx(game.G.out === 'boom' ? 'boom' : 'safe');
   } else if (game.G.x > seen.x) {
     state.strikeAt = Date.now();
-    state.strikeKey = state.lastAct;
+    // 導火線がまにあわなかったまちがいは、押した操作のせいではない
+    state.strikeKey = game.G.fz > seen.fz ? '' : state.lastAct;
     flash('まちがい！', false);
     playSfx('strike');
     if (!CALM.matches) {

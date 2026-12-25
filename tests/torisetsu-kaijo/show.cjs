@@ -155,6 +155,38 @@ function pickSeed() {
   await sleep(300);
   check('result kept after leave and rejoin', before.includes('ドカーン') && (await text('#resultBox')) === before, await text('#resultBox'));
 
+  // ── やじるし: まちがえた直後に、はじめから正しく押しなおす（はじめの1回が捨てられない） ──
+  const findArrow = (level, sol) => {
+    for (let s = 1; s < 5000; s++) {
+      const slot = E.makeBomb(s, level, false).slots.findIndex((m) => m && m.type === 'arrow' && m.sol === sol);
+      if (slot >= 0) return { seed: s, slot };
+    }
+    throw new Error('arrow not found');
+  };
+  const openArrow = async (id, level, found, G) => {
+    await M.putGame(page, id, found.seed, level, G);
+    await page.evaluate((s) => document.querySelector(`.tk-slot[data-slot="${s}"]`).click(), found.slot);
+    await page.waitForSelector('#zoomBody .tk-mod--big');
+  };
+  const dirs = async (seq) => { for (const d of seq) { await page.evaluate((x) => document.querySelector(`#zoomBody [data-a="dir:${x}"]`)?.click(), d); await sleep(60); } };
+  const waitX = (n) => page.waitForFunction((x) => window.__tk.state.seen?.x === x, n);
+  const e1 = findArrow('easy', 'URDR');
+  await openArrow(3, 'easy', e1, E.newState('easy', false, startAt()));
+  await dirs('UU');
+  await waitX(1);
+  await dirs('U');   // 指の二度打ちは受けない
+  check('arrow: double tap ignored', !(await M.readDb(page, 'game/m/s' + e1.slot))?.p && (await M.readDb(page, 'game/x')) === 1);
+  await sleep(300);
+  await dirs('URDR');
+  check('arrow: retry right after a strike', (await M.readDb(page, 'game/x')) === 1 && (await M.readDb(page, 'game/ok/s' + e1.slot)) === true, await M.readDb(page, 'game'));
+  // 導火線がまにあわなかったまちがいの直後は、続きの操作がそのまま入る
+  const e2 = findArrow('normal', 'LLUD');
+  await openArrow(4, 'normal', e2, E.newState('normal', false, Date.now() - 48500));
+  await dirs('L');
+  await waitX(1);
+  await dirs('LUD');
+  check('arrow: goes on after a fuse miss', (await M.readDb(page, 'game/x')) === 1 && (await M.readDb(page, 'game/ok/s' + e2.slot)) === true, await M.readDb(page, 'game'));
+
   check('no console errors', errors.length === 0, errors.slice(0, 5));
   check('no production access', bad.length === 0, bad.slice(0, 5));
   console.log(`pass ${pass} / fail ${failures.length}`);
