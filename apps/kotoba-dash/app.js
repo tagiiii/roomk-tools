@@ -698,6 +698,7 @@ async function startGame() {
       qs: buildQuestions(settings),
       inRound: Object.fromEntries(players.map((n) => [n, true])),
       answers: null,
+      hits: null,
     };
     next.q = newQ(next, 0, 'count');
     return next;
@@ -731,7 +732,8 @@ async function reveal() {
     const revealAt = now() + REVEAL_LAG;
     const q = { ...room.q, revealed: true, revealAt, hold: false };
     q.nextAt = settingsOf(room).auto === 'on' ? revealAt + flowUnits(room.qs[room.q.idx]) * slowTravel(room) + AUTO_GAP : 0;
-    return { ...room, q };
+    // hits は、2026-12-25 より前の画面を開いたままの参加者のために書く（いまの画面は読まない。hitsOf で数える）
+    return { ...room, q, hits: Object.fromEntries(hitsOf({ ...room, q })) };
   });
   revealing = false;
 }
@@ -761,7 +763,7 @@ function next() {
 }
 async function backToLobby() {
   const result = await hostTx((room) => (room.status === STATUS.RESULT
-    ? { ...room, status: STATUS.WAITING, qs: null, q: null, inRound: null, answers: null }
+    ? { ...room, status: STATUS.WAITING, qs: null, q: null, inRound: null, answers: null, hits: null }
     : undefined), '進めませんでした。もう一度ためしてね');
   if (result?.committed) window.RoomkStats?.count('again');
 }
