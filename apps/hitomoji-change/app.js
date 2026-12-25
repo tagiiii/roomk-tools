@@ -36,7 +36,7 @@ const PAD_ROWS = [
   'がぎぐげご', 'ばびぶべぼ',
   'ざじずぜぞ', 'ぱぴぷぺぽ',
   'だぢづでど', 'ぁぃぅぇぉ',
-  'ゃゅょっー', '     ',
+  'ゃゅょっー', 'ゔ    ',
 ];
 
 /* ── 画面 ── */
@@ -1037,7 +1037,7 @@ function handleRoom(room) {
     const g = L.gameOf(room);
     const p = g.pending;
     const prev = net.lastPending;
-    if (prev && prev.actor === net.nickname && prev.id === g.id && !p && g.ladder.length === prev.n && net.role !== 'host') {
+    if (prev && prev.actor === net.nickname && prev.id === g.id && !p && g.ladder.length === prev.n && net.role !== 'host' && L.canMove(room, net.nickname)) {
       toast('もう一度、変える文字を選んでね', false);
     }
     net.lastPending = p ? { actor: p.actor, n: p.n, id: g.id } : null;
