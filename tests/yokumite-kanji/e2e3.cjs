@@ -2,14 +2,15 @@
 const L = require('./lib.cjs');
 const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, title, waitTitle, text, stats, pidOf, waitBar, waitWatch } = L;
 
-// transaction の送信（state.cancel のときは、切断時の予約の取り消し）をサーバーへ通したあと、応答を捨ててページ側の接続を閉じる（1回だけ）
+// transaction の送信（state.cancel のときは、切断時の予約の取り消し。state.reserve のときは、切断時の予約）をサーバーへ通したあと、応答を捨ててページ側の接続を閉じる（1回だけ）
 async function armDrop(page, state) {
   await page.routeWebSocket(/127\.0\.0\.1:9492/, (ws) => {
     const server = ws.connectToServer();
     let drop = false;
+    state.cut = () => ws.close();
     ws.onMessage((msg) => {
       server.send(msg);
-      const hit = typeof msg === 'string' && (state.cancel ? msg.includes('"a":"oc"') : msg.includes('"a":"p"') && msg.includes('"h"'));
+      const hit = typeof msg === 'string' && (state.reserve ? /"a":"om?"/.test(msg) : state.cancel ? msg.includes('"a":"oc"') : msg.includes('"a":"p"') && msg.includes('"h"'));
       if (state.armed && hit) {
         state.armed = false;
         state.fired += 1;
@@ -82,6 +83,42 @@ async function armDrop(page, state) {
   await waitTitle(H2, '単元を選ぶ', 20000);
   check('close: the drop happened', cs.fired === 1, cs);
   check('close: room removed', (await roomWhen(code2, (r) => r === null)) === null);
+
+  // ── 切断時の予約の返事が来る前に切れる: 「見せる」を押した直後（子ども）と、つながり直した直後（メンター・子ども）
+  const H3 = await L.newClient('host3');
+  const P3 = await L.newClient('player3');
+  H3.offlineOk = P3.offlineOk = true;
+  const hs3 = { armed: false, fired: 0, reserve: true };
+  const ps3 = { armed: false, fired: 0, reserve: true };
+  await armDrop(H3.page, hs3);
+  await armDrop(P3.page, ps3);
+  const code3 = await L.createWatch(H3);
+  await roomWhen(code3, (r) => r.meta.hostConnected === true, 20000);
+  await L.openInvite(P3, code3);
+  ps3.armed = true;
+  await P3.page.click('#btnShow');
+  await L.waitBar(P3, 'メンターに見せています', 20000);
+  check('reserve: the drop happened right after showing', ps3.fired === 1, ps3);
+  await waitWatch(H3, '単元を選んでいます', 10000);
+  const twice = async (s) => { // 切れて、つながり直した直後にもう一度切れる
+    s.armed = true;
+    s.cut();
+    const until = Date.now() + 30000;
+    const from = s.fired;
+    while (s.fired === from && Date.now() < until) await sleep(100);
+    await sleep(1500);
+    return s.fired === from + 1;
+  };
+  check('reserve: dropped twice (mentor)', await twice(hs3), hs3);
+  check('reserve: the mentor is back', (await roomWhen(code3, (r) => r.meta.hostConnected === true, 30000)).meta.hostConnected === true);
+  check('reserve: dropped twice (child)', await twice(ps3), ps3);
+  check('reserve: the child is back', !emptySeats(await roomWhen(code3, (r) => !emptySeats(r), 30000)));
+  await L.pickUnit(P3, '身のまわりの物質');
+  await waitWatch(H3, '語を選んでいます', 10000);
+  check('reserve: the viewer follows again', true);
+  await H3.page.click('#btnCloseWatch');
+  await waitTitle(H3, '単元を選ぶ', 20000);
+  check('reserve: room removed', (await roomWhen(code3, (r) => r === null)) === null);
 
   await L.finishAll(server);
 })().catch((error) => { console.error(error); process.exit(2); });

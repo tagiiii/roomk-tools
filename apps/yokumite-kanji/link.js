@@ -144,11 +144,10 @@ export async function createRoom() {
   throw new Error('no free room code');
 }
 
-// 切断時の予約の取り消しを頼んだ返事は、届く前に通信が切れると、もう来ない。待ちつづけると先へ進めないので、3秒までにする
-const cancelReservation = (ref) => Promise.race([
-  ref.onDisconnect().cancel(),
-  new Promise((done) => setTimeout(done, CANCEL_WAIT_MS)),
-]);
+// 切断時の予約（と、その取り消し）を頼んだ返事は、届く前に通信が切れると、もう来ない。待ちつづけると先へ進めないので、3秒までにする
+// （予約は、つながり直すたびに張り直す）
+const reply = (asked) => Promise.race([asked, new Promise((done) => setTimeout(done, CANCEL_WAIT_MS))]);
+const cancelReservation = (ref) => reply(ref.onDisconnect().cancel());
 
 // ── 席を取る（見せる側） ──
 // 見せる人は1人。だれかが見せていても、あとから入った側に切りかえる（同じ人がリンクをひらき直しても詰まらない）
@@ -167,8 +166,8 @@ async function claimSeat(code, pid) {
     }
     // 席と中身は自分の pid の下なので、先に切断時の予約を張っても、ほかの人の分は消えない。
     // 先に張っておけば、席を取った直後に閉じても席が残らない
-    await seatRef.onDisconnect().remove();
-    await liveRef.onDisconnect().remove();
+    await reply(seatRef.onDisconnect().remove());
+    await reply(liveRef.onDisconnect().remove());
     const result = await transactRetry(metaRef, (meta) => {
       if (!meta || meta.status !== STATUS_OPEN || isExpired(meta)) return undefined;
       if (meta.player === pid && meta.seats?.[pid]) return meta; // 入り直し・やり直し
@@ -302,7 +301,7 @@ function makeLink(code, role, pid) {
   // （退出や終了と重なったときに、古い実行が席を作り直さないよう、待つたびに closed を見る）
   async function recoverPresence() {
     if (role === 'viewer') {
-      await metaRef.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: serverTimestamp() });
+      await reply(metaRef.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: serverTimestamp() }));
       if (closed) return;
       await metaRef.transaction((m) => {
         if (closed || !m || !m.status || m.hostUid !== uid || isExpired(m)) return undefined;
@@ -311,8 +310,8 @@ function makeLink(code, role, pid) {
       });
       return;
     }
-    await seatRef.onDisconnect().remove();
-    await myLiveRef.onDisconnect().remove();
+    await reply(seatRef.onDisconnect().remove());
+    await reply(myLiveRef.onDisconnect().remove());
     if (closed) return;
     let lost = false;
     let rejoined = false;
