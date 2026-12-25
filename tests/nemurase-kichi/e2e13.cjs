@@ -1,4 +1,4 @@
-// その13: 2026-12-25 の点検で直したこと（数字だけの名前（待合室の人数・待ち時間・投票でねむる・勝ち））
+// その13: 2026-12-25 の点検で直したこと（数字だけの名前（待合室の人数・待ち時間・投票でねむる・勝ち）・マップを変えた次の回のドアの部屋の一覧）
 const L = require('./lib.cjs');
 const { E, check, sleep } = L;
 
@@ -54,6 +54,35 @@ const part = async (label, fn) => {
     const end = await L.roomWhen(code, (x) => x.game.stage === 'end', 20000);
     check('みんなに選ばれた「1」がねむる', JSON.stringify(end.game.asleep || null).includes('voted'), end.game.asleep);
     check('隊員の勝ちでおわる', end.game.stage === 'end' && end.game.winner === 'crew', [end.game.stage, end.game.winner]);
+  });
+
+  await part('マップを変えた次の回の「ドアをしめる」', async () => {
+    const host = await L.newClient('door-host');
+    const code = await L.createRoom(host, 'ホスト', { keepMap: true });
+    await addBots(host, 3);
+    const openDoors = async () => {
+      await host.page.click('#btnStart');
+      await L.waitScreen(host, 'game');
+      await setRoles(code, ['ホスト']);
+      await sleep(400);
+      await okRole(host);
+      await host.page.click('#actSab');
+      await host.page.click('#sabDoor');
+      return host.page.$$eval('#sabRooms .nk-word', (xs) => xs.map((b) => b.dataset.room));
+    };
+    const park = await openDoors();
+    E.useMap(1);
+    check('パークの部屋が出る', JSON.stringify(park) === JSON.stringify(E.DOOR_ROOMS), park);
+    await host.page.click('#btnSabClose');
+    await toLobby(host);
+    await host.page.selectOption('#set-map', '0');
+    await L.roomWhen(code, (r) => r.settings.map === 0);
+    const kichi = await openDoors();
+    E.useMap(0);
+    check('次の回は、ひみつ基地の部屋に変わる', JSON.stringify(kichi) === JSON.stringify(E.DOOR_ROOMS), kichi);
+    await L.shot(host, 'e2e13-doors');
+    await host.page.click('#sabRooms .nk-word');
+    check('押すとドアがしまる', !!(await L.roomWhen(code, (r) => r.game.doors, 3000)).game.doors);
   });
 
   await L.finishAll(server);

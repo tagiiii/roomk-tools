@@ -4443,8 +4443,10 @@ function renderSabBox(g, now) {
   door.setAttribute('aria-expanded', String(state.sabDoor));
   const rooms = $('sabRooms');
   rooms.hidden = !state.sabDoor || dcd > 0;
-  if (!rooms.hidden && rooms.childElementCount === 0) {
-    rooms.appendChild(makeElement('span', 'nk-words__lead', 'どの部屋？'));
+  // 部屋の一覧はマップごとにちがうので、マップが変わったら作りなおす
+  if (!rooms.hidden && rooms.dataset.map !== E.mapKey()) {
+    rooms.dataset.map = E.mapKey();
+    rooms.replaceChildren(makeElement('span', 'nk-words__lead', 'どの部屋？'));
     E.DOOR_ROOMS.forEach((key) => {
       const b = makeElement('button', 'nk-word', E.roomName(key));
       b.type = 'button';
