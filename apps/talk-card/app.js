@@ -317,11 +317,23 @@ function showTopic(topic) {
   // お題表示（M-5: popIn）
   const area = document.querySelector('#topicArea');
   document.querySelector('#topicText').textContent = topic;
+  renewCopyButton();
   area.classList.add('visible');
   popIn(area);
 
   // 引き直しボタン非表示
   document.querySelector('#redrawArea').style.visibility = 'hidden';
+}
+
+// 前のお題の「コピーしました！」と連打防止が残らないよう、お題を出すたびに新しいボタンにする
+function renewCopyButton() {
+  const btn = document.createElement('button');
+  btn.className = 'btn btn-primary';
+  btn.id = 'btnCopy';
+  btn.textContent = 'コピーする';
+  // M-2: ボタンフィードバック付きコピー
+  btn.addEventListener('click', () => copyToClipboard(document.querySelector('#topicText').textContent, btn));
+  document.querySelector('#btnCopy').replaceWith(btn);
 }
 
 // ── お題の一覧から選ぶ ──
@@ -539,11 +551,6 @@ document.addEventListener('click', (e) => {
   }
   lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
 }, true);
-
-document.querySelector('#btnCopy').addEventListener('click', function () {
-  // M-2: ボタンフィードバック付きコピー
-  copyToClipboard(document.querySelector('#topicText').textContent, this);
-});
 
 document.querySelector('#btnNext').addEventListener('click', startNew);
 document.querySelector('#btnRedraw').addEventListener('click', drawNew);
