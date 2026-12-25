@@ -1127,6 +1127,7 @@
     changingWord: false,
     specTimer: null,          // みんなにみせる画面: ホスト切断の TTL を見るローカルタイマー（退出時に必ず clearTimeout）
     specDoneShown: false,     // みんなにみせる画面: おしまいの画面を出したか（ルームが消えても表示を残す）
+    specScene: '',            // みんなにみせる画面: 表示中の場面（変わったら画面の先頭に戻す）
     closingRoom: false,       // ホストが「ルームを閉じる」を押して消している間（自分の画面に「ホストが退出した」を出さない）
     leavingRoom: false,       // ゲストが「退出する」を押して抜けている間（連打で二重に送らない）
   };
@@ -1384,6 +1385,7 @@
     if (!target) return;
     target.classList.add('active');
     state.currentScreen = name;
+    window.scrollTo(0, 0); // 前の画面で下まで送っていても、本物の意味・お題が見えるように
   }
 
   function validateNickname(value) {
@@ -2875,6 +2877,9 @@
     }
 
     state.specDoneShown = false;
+    const scene = `${room.status}:${room.round || 0}`;
+    const sceneChanged = state.specScene !== scene;
+    state.specScene = scene;
     switch (room.status) {
       case STATUS.WAITING: renderSpecWaiting(room); break;
       case STATUS.WRITING: renderSpecWriting(room); break;
@@ -2883,6 +2888,7 @@
       case STATUS.DONE: renderSpecDone(room); state.specDoneShown = true; break;
       default: renderSpecPending(); break; // 知らない status は安全な待機表示
     }
+    if (sceneChanged) window.scrollTo(0, 0);
   }
 
   function setSpecContent(html) {
