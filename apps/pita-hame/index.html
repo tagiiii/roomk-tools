@@ -3024,6 +3024,20 @@
       RoomkRTDB.showToast('ルームは終わったよ');
     }
 
+    // 作れた・入れたあと、待合室が出る前に入口の画面から戻ったとき（通信が切れて、ルームの中身がまだ届いていない）。
+    // 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく。
+    // 残しておくと、つながったときに、ひとりで練習している画面が待合室に変わる
+    function abandonEntry() {
+      const { roomRef: ref, role, nickname: nick } = net;
+      if (!ref || net.status) return false;
+      RoomkRTDB.cancelRoomOnDisconnect(ref);
+      if (hostWatch) stopHostWatch(hostWatch);
+      stopGuestWatch();
+      teardownToTop();
+      (role === 'host' ? ref : ref.child(`players/${nick}`)).remove().catch(() => {});
+      return true;
+    }
+
     async function leaveRoom() {
       const ref = net.roomRef;
       const role = net.role;
@@ -3149,7 +3163,7 @@
 
     return {
       createRoom, joinRoom, startRound, endRound, hostNext, finishEarly, playAgain, closeRoom,
-      restartRound, leaveRoom, tryReconnect, takeReconnectMiss, onLocalComplete, copyCode, updateSetting,
+      restartRound, leaveRoom, abandonEntry, tryReconnect, takeReconnectMiss, onLocalComplete, copyCode, updateSetting,
       getSeg, showRoundBrokenIfHost, saveBoard,
       copyLink, showQr, normalizeRoomCode, ROOM_CODE_PATTERN, loadSession, clearSession,
       _net: net,
@@ -3160,8 +3174,7 @@
   el('btnCreate').addEventListener('click', () => { el('createError').textContent = ''; el('createNick').value = ''; showScreen('create'); });
   // トップの「ルームに参加する」では、参加用のリンクの案内を隠す
   el('btnJoin').addEventListener('click', () => { el('joinError').textContent = ''; el('joinCode').value = ''; el('joinNick').value = ''; el('joinLinkHint').hidden = true; showScreen('join'); });
-  el('btnCreateBack').addEventListener('click', () => showScreen('top'));
-  el('btnJoinBack').addEventListener('click', () => showScreen('top'));
+  ['btnCreateBack', 'btnJoinBack'].forEach((id) => el(id).addEventListener('click', () => { if (!Net.abandonEntry()) showScreen('top'); }));
   el('btnCreateGo').addEventListener('click', Net.createRoom);
   el('btnJoinGo').addEventListener('click', Net.joinRoom);
   el('btnCopyCode').addEventListener('click', Net.copyCode);
