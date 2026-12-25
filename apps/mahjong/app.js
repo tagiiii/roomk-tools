@@ -1757,8 +1757,10 @@ function renderGame(R) {
   // 自分の番になったのに、手牌・ヒント・操作のボタンが画面の外か、右下の丸ボタン（意見・？）の下なら、見える所まで動かす
   // （せまい画面で、相手の席の下や丸ボタンの下に隠れないように。丸ボタンの分は 2026-11-15）
   if (becameDue && state.currentScreen === 'game') revealMyArea(true);
+  // 局が終わったとき、手牌のあたりを見ていて結果が上に隠れていたら、結果が見える所まで動かす
+  if (over && prev && !prev.over && state.currentScreen === 'game') revealResult();
   if (!watch) playSounds(prev, R, g, myDue, over);
-  state.shown = { round: R.round, rev: g.rev, disc: g.disc, drawn: drawnNow, logLen: g.log.length, doraN: g.doraN || 0, myDue };
+  state.shown = { round: R.round, rev: g.rev, disc: g.disc, drawn: drawnNow, logLen: g.log.length, doraN: g.doraN || 0, myDue, over };
 }
 
 // 手牌・ヒント・操作のボタンが画面の外か、右下の丸ボタン・下から出したルールの板の下なら、見える所まで動かす。
@@ -1775,6 +1777,14 @@ function revealMyArea(smooth) {
   if (sheetOpen && bottom - delta > limit) delta = Math.min(bottom - limit + 8, box.top);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.scrollBy({ top: delta, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+}
+
+// 結果のカードの上のはしが画面より上なら、見える所まで動かす
+function revealResult() {
+  const top = $('result').getBoundingClientRect().top;
+  if (top >= 0) return;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollBy({ top: top - 12, behavior: reduce ? 'auto' : 'smooth' });
 }
 
 // 局の終わりの1行（結果の文と同じ言い方）

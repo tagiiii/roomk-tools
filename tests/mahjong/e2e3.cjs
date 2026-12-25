@@ -134,8 +134,15 @@ const F = (k0, n, copy) => Array.from({ length: n }, (_, i) => id(k0 + i, copy))
   check('still 14 tiles after first tap', (await guest.page.$$('#me .mj-hand button')).length === 14);
   await guest.page.keyboard.press('Escape');
   check('Esc unpicks', (await guest.page.$$('#me .mj-hand .is-picked')).length === 0);
+  // ほかの人が手牌のあたりを見ていても、終わったら結果のカードが見える所まで動く（2026-12-25）
+  await host.page.setViewportSize({ width: 375, height: 667 });
+  await host.page.evaluate(() => window.scrollTo(0, window.scrollY + document.getElementById('gameStatus').getBoundingClientRect().top));
   await guest.page.click('#actions button:text-is("ツモ（あがる）")');
   await Promise.all([L.waitVisible(host, '#result'), L.waitVisible(guest, '#result')]);
+  await sleep(900);
+  const resTop = await host.page.evaluate(() => document.getElementById('result').getBoundingClientRect().top);
+  check('375: result card is on screen after the round ends', resTop >= 0 && resTop < 200, resTop);
+  await host.page.setViewportSize({ width: 1100, height: 900 });
   const yk = await host.page.$$eval('#resultYaku .mj-yaku__name', (xs) => xs.map((x) => x.textContent));
   check('yaku listed', yk.includes('門前清自摸和') && yk.includes('合計') && yk.some((x) => /立直/.test(x)), yk);
   check('han shown', /翻$/.test(await L.text(host, '#resultYaku .mj-yaku__total .mj-yaku__han')));
