@@ -105,6 +105,7 @@ Firebase Realtime Database + 匿名認証。単一 `index.html` にCSS/JSを収�
 - `theme`: `{name, low, high}`・`presenter`・`secret`（1〜5）・`hint`（最大60文字）。
 - `answers/{id}`: 1〜5、パスは0。未回答はキーなし（RTDBのnullは削除になるため）。公開時の表示用データで0をnullへ変換する。
 - `scores/{id}`（合計点）・`roundPoints/{id}`（今回の点。公開時に確定）。
+- `unanswered/{id}: true`（公開した時に未回答だった人）。結果の「未回答」はここから出す。結果の画面で入ってきた人・足した端末なしの参加者は入らない（2026-12-25）。
 
 ## 操作と検査
 

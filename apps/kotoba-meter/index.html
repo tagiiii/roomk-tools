@@ -734,6 +734,7 @@ window.MeterCloud = (() => {
       // 個人戦の点（2026-10-21 オーナー判断）。合計はいまいる人の分だけ、今回の点は公開した時に確定した分
       scores: Object.fromEntries(players.map(p => [p.id, room.scores?.[p.id] || 0])),
       roundPoints: result ? (room.roundPoints || {}) : null,
+      unanswered: result ? (room.unanswered || {}) : {},
       proxyAnswers: me === room.host && !result ? Object.fromEntries(players.filter(p => p.proxy && p.answered)
         .map(p => [p.id, answers[p.id] === 0 ? null : answers[p.id]])) : {},
       mine: answers[me] === 0 ? null : answers[me] ?? null,
@@ -848,7 +849,7 @@ window.MeterCloud = (() => {
         if (!reachable(room, data.presenter)) { reason = '出題者の接続を待ってね。'; return; }
         room.status = 'hint'; room.round++; room.theme = randomTheme(room.round > 1 ? room.theme : null, themeDraw); room.presenter = data.presenter;
         room.hintSeconds = data.hintSeconds; room.hintStartedAt = stamp(); delete room.timedOut; delete room.pendingPresenter;
-        room.secret = secret; delete room.hint; delete room.answers; delete room.roundPoints;
+        room.secret = secret; delete room.hint; delete room.answers; delete room.roundPoints; delete room.unanswered;
       } else if (action === 'timeout') {
         if (!hintExpired(room)) { reason = 'まだ制限時間内だよ。'; return; }
         room.rotationAfter = room.presenter;
@@ -901,13 +902,17 @@ window.MeterCloud = (() => {
         room.scores = { ...(room.scores || {}) };
         Object.entries(points).forEach(([id, pt]) => { room.scores[id] = (room.scores[id] || 0) + pt; });
         room.roundPoints = points;
+        // 未回答の人は公開した時に決める（結果の画面で入ってきた人や、予想しない進行役を数えない）
+        const proxyPresenting = isProxy(room, room.presenter);
+        room.unanswered = Object.fromEntries(Object.keys(room.players)
+          .filter(id => id !== room.presenter && !(proxyPresenting && id === room.host) && !Object.hasOwn(room.answers || {}, id)).map(id => [id, true]));
         room.rotationAfter = room.presenter; room.status = 'result'; delete room.pendingPresenter;
       } else if (action === 'finish') {
         // おしまい: 最後の順位を出す。点（scores）は残し、ルームは消さない
         if (!['lobby', 'result'].includes(room.status)) { reason = 'ラウンドの前か結果の画面で、おしまいにしてね。'; return; }
         room.status = 'finished'; room.round++;
         delete room.pendingPresenter; delete room.presenter; delete room.secret; delete room.hint; delete room.answers;
-        delete room.hintStartedAt; delete room.timedOut; delete room.roundPoints;
+        delete room.hintStartedAt; delete room.timedOut; delete room.roundPoints; delete room.unanswered;
       } else if (action === 'replay') {
         // もう一回あそぶ: 点を0にして、参加した順の最初から
         if (room.status !== 'finished') { reason = 'おしまいの画面から始めてね。'; return; }
@@ -1260,7 +1265,7 @@ function render(next) {
       return col;
     }));
     const skipped = voters.filter(p => state.answers[p.id] === null).map(p => p.name);
-    const pending = voters.filter(p => !Object.hasOwn(state.answers, p.id)).map(p => p.name);
+    const pending = state.players.filter(p => state.unanswered[p.id]).map(p => p.name);
     $('other-answers').textContent = [skipped.length ? `パス：${skipped.join('、')}` : '', pending.length ? `未回答：${pending.join('、')}` : ''].filter(Boolean).join(' ／ ');
   }
   // 点数の順位表（同点は同じ順位で次をとばす 1,1,3 方式。ピッタリメーターと同じ）
