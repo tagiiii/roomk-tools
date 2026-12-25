@@ -327,6 +327,7 @@ async function startShowing(code) {
     result.link.set('', copyOf(live)); // 今の画面を送る
     result.link.onOrder(onOrder);
     renderShareBar();
+    document.getElementById('btnCreateWatch')?.remove(); // 読み直しのときは、つなぐ前にトップを出している
     return true;
   } finally {
     share.busy = false;

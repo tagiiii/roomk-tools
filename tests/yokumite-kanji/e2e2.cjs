@@ -22,6 +22,7 @@ const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, 
   await P.page.reload();
   await waitBar(P, 'メンターに見せています', 15000);
   check('player reload: top screen', (await title(P)) === '単元を選ぶ');
+  check('player reload: no mentor button while showing', (await P.page.$$('#btnCreateWatch')).length === 0);
   let room = await roomWhen(code, (r) => seatOf(r) && liveOf(r) && liveOf(r).view && liveOf(r).view.name === 'top', 10000);
   check('player reload: same seat', seatOf(room) === pid && (await pidOf(P)) === pid, room.meta);
   await waitWatch(H, '単元を選んでいます', 10000);
