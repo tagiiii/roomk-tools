@@ -71,5 +71,19 @@ async function waitFor(fn, timeout = 10000) {
   await L.waitVisible(host, '#screen-pick');
   check('show: picks stay after going back', await waitFor(async () => (await leaves(yu)).includes('恐竜')), await leaves(yu));
 
+  // ── ホストが直した直後に、本人が読み直す ──
+  await tab(host, 'ゆう');
+  await node(host, '動物に足す');
+  await item(host, 'うさぎ');
+  await yu.page.reload();
+  await L.waitVisible(yu, '#screen-pick', 20000);
+  await waitFor(async () => host.page.evaluate(() => [...document.querySelectorAll('#p-switch button')].some((n) => n.textContent.includes('ゆう'))));
+  await tab(host, 'ゆう');
+  await node(yu, '動物に足す');
+  await item(yu, 'カメ');
+  await item(yu, '犬');
+  const same = async () => { const a = (await leaves(host)).sort().join(); const b = (await leaves(yu)).sort().join(); const c = itemsOf(await roomOf(code), 'ゆう', 'animal').sort().join(); return a === b && b === c && a.includes('カメ') && !a.includes('犬'); };
+  check('leave: host shows the same map after return', await waitFor(same), [await leaves(host), await leaves(yu)]);
+
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });

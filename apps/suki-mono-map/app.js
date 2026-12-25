@@ -929,7 +929,17 @@ function draftOf(room, name) {
 // ほかの端末（本人・ホスト）が編集した分を、作っている途中のマップに取りこむ（まだ送っていない編集があるときは待つ）
 function syncDrafts(room) {
   const max = settingsOf(room).maxGenres;
-  pickTargets(room).forEach((name) => {
+  const targets = pickTargets(room);
+  // ホストが直した分を送る前に、本人が抜けたとき（読み直し・切断）。送れないので捨てて、もどってきたらルームの分から作り直す
+  const prefix = draftKey(room, '');
+  Object.keys(state.picks).forEach((key) => {
+    const name = key.slice(prefix.length);
+    if (!key.startsWith(prefix) || targets.includes(name)) return;
+    clearTimeout(state.sendTimers[name]);
+    delete state.sendTimers[name];
+    [state.picks, state.bases, state.edits, state.synced].forEach((box) => { delete box[key]; });
+  });
+  targets.forEach((name) => {
     const key = draftKey(room, name);
     if (!state.picks[key] || isDirty(key)) return;
     const remote = cleanMap(mapOf(room, name), max);
