@@ -136,12 +136,12 @@ const state = {
   presenceTimer: null,
 };
 // 遊んでいるあいだの、この端末だけの状態（札の途中の手順はルームに書かない）
-const P = { game: null, slots: [], claiming: false, seenDone: -1, news: null, newsUntil: 0, ending: false, zukanGame: null, fresh: [], partSt: {} };
+const P = { game: null, slots: [], claiming: false, seenDone: null, news: null, newsUntil: 0, ending: false, zukanGame: null, fresh: [], partSt: {} };
 function resetPlay(game) {
   P.game = game == null ? null : game;
   P.slots = Array.from({ length: SLOT_COUNT }, () => null);
   P.claiming = false;
-  P.seenDone = -1;
+  P.seenDone = null;
   P.news = null;
   delete $('playNews').dataset.order; // 残すと、次の回の同じ番号の注文で、知らせが前の回のままになる
   P.newsUntil = 0;
@@ -1182,11 +1182,12 @@ function drawBoard(room) {
     if (completed.length > 0) replay($('hudCount'), 'is-bump');
   }
   // そろったときの知らせ（読み直した直後は、前のぶんを出しなおさない）
-  if (P.seenDone < 0) P.seenDone = completed.length;
-  if (completed.length > P.seenDone) {
-    P.seenDone = completed.length;
-    const latest = completed.reduce((a, b) => (a.order > b.order ? a : b));
-    P.news = latest;
+  if (!P.seenDone) P.seenDone = new Set(doneSet);
+  // 番号の順にそろうとは限らないので、まだ知らせていない注文を番号で見分ける
+  const fresh = completed.filter((o) => !P.seenDone.has(o.order));
+  if (fresh.length) {
+    fresh.forEach((o) => P.seenDone.add(o.order));
+    P.news = fresh[fresh.length - 1];
     P.newsUntil = Date.now() + NEWS_MS;
   }
   const nums = Object.keys(claim).map(Number);

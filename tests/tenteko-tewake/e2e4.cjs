@@ -58,5 +58,12 @@ const newsIs = async (c, title) => { await waitText(c, '#newsTitle', title, 3000
   check('A2 2回目の知らせは、2回目の注文', await newsIs(host, second) && await newsIs(guest, second), { want: second, host: await text(host, '#newsTitle'), guest: await text(guest, '#newsTitle') });
 
 
+  // ── 番号の大きい注文が先にそろっても、あとからそろったほうを知らせる ──
+  const late = await finishOrder(code, 2, false);
+  check('B1 3つめが先にそろった', await newsIs(host, late), await text(host, '#newsTitle'));
+  const back = await finishOrder(code, 1, true);
+  check('B2 あとからそろった2つめを知らせる', await newsIs(host, back) && await newsIs(guest, back), { want: back, host: await text(host, '#newsTitle'), guest: await text(guest, '#newsTitle') });
+
+
   await L.finishAll(server);
 })().catch((e) => { console.log(e.stack); process.exit(1); });
