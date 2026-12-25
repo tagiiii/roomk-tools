@@ -1,4 +1,4 @@
-// ババ抜きの E2E その3: 番になったら引くカードが見える所に来る・ホストの通信が切れてもどると考える時間がはじめから・まかせている間は自分の番の合図を出さない。
+// ババ抜きの E2E その3: 番になったら引くカードが見える所に来る・ホストの通信が切れてもどると考える時間がはじめから・まかせている間は自分の番の合図を出さない・選んで読み込み直すと続きから・「自分でやる」は選び直し。
 // 手札と番は game を REST で直接入れて作る。
 const L = require('./lib.cjs');
 const { check, sleep, rest, roomOf, roomWhen, visible, waitScreen, waitText } = L;
@@ -59,6 +59,21 @@ const game = (room) => (room && typeof room.game === 'string' ? JSON.parse(room.
   await put(gi, G4, H4, { auto: { 'p:げすと': true } });
   await waitText(guest, '#gameStatus', 'CPUが代わりに引くよ');
   check('auto: no my-turn mark', !(await visible(guest, '#myTurnMark')) && !(await guest.page.title()).startsWith('●'));
+  await put(gi, G4, H4);
+  await guest.page.click('#spread button >> nth=3');
+  await roomWhen(code, (r) => r.aim?.pos === 3);
+  await guest.page.reload();
+  await waitScreen(guest, 'game');
+  await sleep(500);
+  check('reload keeps pick', (await visible(guest, '#spread .is-aim')) && (await visible(guest, '#btnDraw')));
+  await guest.page.click('#spread button >> nth=3');
+  await roomWhen(code, (r) => game(r).s.turn !== gi);
+  check('reload then press again draws', game(await roomOf(code)).s.last.card === 'H9');
+  await put(gi, G4, H4, { auto: { 'p:げすと': true } });
+  await guest.page.waitForSelector('#spread .is-aim');
+  await guest.page.click('#btnSelf');
+  await guest.page.waitForSelector('#spread button');
+  check('take back clears cpu pick', !(await visible(guest, '#spread .is-aim')) && !(await visible(guest, '#btnDraw')));
 
   await host.page.click('#btnLeave');
   await waitScreen(guest, 'top');

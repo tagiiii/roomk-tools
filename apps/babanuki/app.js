@@ -481,7 +481,10 @@ async function takeBack() {
     G.auto[id] = false;
     G.timeouts[id] = 0;
     pushLog(G, G.seats[i].name + 'が自分で引くのにもどった');
-    if (dueSeats(G.s).includes(i)) resetClock(G, settings);
+    if (dueSeats(G.s).includes(i)) {
+      resetClock(G, settings);
+      room.aim = null; // CPUが選んでいたカードは引きつがない
+    }
     return true;
   }, 'もどせませんでした。もう一度ためしてね', round);
 }
@@ -1425,6 +1428,8 @@ function renderGame(R) {
 
   // 真ん中: 引かれる人の手札（裏向き）。引く人の画面では押せる
   const mine = drawer === myIdx && myIdx >= 0 && !cpuSeat(R, myIdx);
+  // 読み込み直したあとも、選んでいたカードの続きから（「このカードを引く」を出す）
+  if (mine && !state.pick && R.aim) state.pick = { round: R.round, seq: g.seq, pos: R.aim.pos, mix: g.mix[target] || 0 };
   const aimPos = mine && state.pick ? state.pick.pos : R.aim ? R.aim.pos : -1;
   if (target >= 0) {
     $('centerHead').textContent = (target === myIdx ? 'あなた' : seatName(R, target)) + 'の手札'
