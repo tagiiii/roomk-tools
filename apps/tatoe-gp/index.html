@@ -2157,6 +2157,16 @@
     }
   }
 
+  const hasVoted = (player) => typeof player.vote === 'string' && !!player.vote;
+  // 投票の人数に数える人。投票先がない人（回答が自分の1つだけ）は待たない。だれも投票できないときは、これまでどおり全員
+  function votingPlayers(players) {
+    const answeredNames = getAnsweredEntries(players).map(({ name }) => name);
+    const voters = Object.entries(players || {})
+      .filter(([name, player]) => hasVoted(player) || answeredNames.some((answered) => answered !== name))
+      .map(([, player]) => player);
+    return voters.length ? voters : Object.values(players || {});
+  }
+
   function handleVoting(players, theme, answerOrder) {
     if (state.currentScreen !== 'voting') {
       showScreen('voting');
@@ -2165,8 +2175,9 @@
 
     document.getElementById('vote-theme-text').textContent = formatTheme(theme);
 
-    const total = Object.keys(players || {}).length;
-    const voted = Object.values(players || {}).filter((player) => typeof player.vote === 'string' && player.vote).length;
+    const voters = votingPlayers(players);
+    const total = voters.length;
+    const voted = voters.filter(hasVoted).length;
     document.getElementById('vote-status-text').textContent = `${voted} 人 / ${total} 人が投票済み`;
 
     // 進行だけのホストには投票ボタンを出さず、回答の一覧（匿名）と進行の操作だけを出す
