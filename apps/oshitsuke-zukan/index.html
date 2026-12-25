@@ -1112,10 +1112,11 @@ async function hostCreateRoomInner() {
   state.roomCode = roomCode;
   state.roomRef = roomRef;
 
-  await roomRef.onDisconnect().update({
+  // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
+  roomRef.onDisconnect().update({
     hostConnected: false,
     hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP,
-  });
+  }).catch(() => {});
   saveSession();
   startRoomListener();
 }
@@ -1240,7 +1241,7 @@ async function guestJoinInner() {
   state.roomRef = roomRef;
   state.armedPlayingDisconnect = false;
 
-  await roomRef.child(`players/${nickname}`).onDisconnect().remove();
+  roomRef.child(`players/${nickname}`).onDisconnect().remove().catch(() => {}); // 返事は待たない（ルームを作るときと同じ）
   saveSession();
   startRoomListener();
 }
@@ -2135,7 +2136,7 @@ async function rejoinWaitingRoom(roomRef, roomCode, nickname) {
   state.roomCode = roomCode;
   state.roomRef = roomRef;
   state.armedPlayingDisconnect = false;
-  await roomRef.child(`players/${nickname}`).onDisconnect().remove();
+  roomRef.child(`players/${nickname}`).onDisconnect().remove().catch(() => {}); // 返事は待たない（ルームを作るときと同じ）
   showReconnectOverlay(false);
   startRoomListener();
   return true;
