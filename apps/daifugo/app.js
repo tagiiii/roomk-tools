@@ -773,6 +773,7 @@ function cleanupRoom() {
     acting: false,
   });
   clearSession();
+  window.RoomkQR?.close(); // 開いたままだと、もうないルームのQRコードがトップに残る
   resetBoxes();
   $('hostOffOverlay').hidden = true;
   $('btnOpenWatch').hidden = true;
