@@ -93,6 +93,26 @@ const mySlots = (c) => c.page.$$eval('#guessSlots .hbw-peg', (xs) => xs.map((x) 
   await sleep(400);
   check('P19 送ったあとに、古い色を書きなおさない', (await L.roomOf(code)).draft == null, (await L.roomOf(code)).draft);
 
+  // 続けて押しても（1つめがルームに届いて描きなおす間に2つめを押しはじめても）、両方置ける
+  const centerOf = async (sel) => { const r = await A.page.locator(sel).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const placed = [];
+  for (let k = 0; k < 3; k += 1) {
+    await A.page.locator(palSel('red')).scrollIntoViewIfNeeded();
+    const [red, blue] = [await centerOf(palSel('red')), await centerOf(palSel('blue'))];
+    for (const [px, py] of [red, blue]) {
+      await A.page.mouse.move(px, py);
+      await A.page.mouse.down();
+      await sleep(90);
+      await A.page.mouse.up();
+      await sleep(80);
+    }
+    await sleep(400);
+    placed.push((await mySlots(A)).filter(Boolean).length);
+    await A.page.click('#btnGuessClear');
+    await sleep(300);
+  }
+  check('P32 続けて押した2つの色が、どちらも置ける', eq(placed, [2, 2, 2]), placed);
+
   // 参加者がならべる → ホストとみんなにみせる画面に出る
   await A.page.click(palSel('green'));
   await A.page.click(palSel('yellow'));

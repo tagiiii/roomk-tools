@@ -1752,10 +1752,17 @@ function slideFrom(node, from) {
   );
 }
 
+// 前に作った入力の中身。同じなら作りなおさない（自分がならべた色がルームに届いた・だれかが入ったなどの更新のたびに
+// ボタンを作りなおすと、押している途中のボタンが消えて「押した」が届かない）
+const inputDrawn = {};
+
 function buildInput(slotsBox, palBox, okBtn, key, S, enabled) {
   const L = E.levelOf(S.level);
   const pick = slotsOf(key, S);
   const target = targetSlot(key, pick);
+  const drawn = [S.level, S.dup, enabled, target, draftText(pick)].join('|');
+  if (inputDrawn[key] === drawn) return;
+  inputDrawn[key] = drawn;
   slotsBox.replaceChildren(...pick.map((id, i) => {
     const b = peg(id, 'button');
     b.type = 'button';
@@ -1829,6 +1836,7 @@ function cancelDrag() {
   const d = drag;
   drag = null;
   d.ghost?.remove();
+  if (d.active) delete inputDrawn[d.key];   // ドラッグ中の印を消すため、次は作りなおす
   document.body.classList.remove('is-dragging-peg');
   return d.active;
 }
