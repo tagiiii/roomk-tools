@@ -510,10 +510,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
           <div id="proxy-row" hidden>
             <div class="km-proxyadd">
               <label class="km-label" for="proxy-name">端末なしの参加者を足す（8文字まで）</label>
-              <div class="km-proxyadd__row">
+              <form id="proxy-form" class="km-proxyadd__row">
                 <input class="km-input" id="proxy-name" maxlength="8" autocomplete="off">
-                <button id="proxy-add" class="btn btn-secondary" type="button">足す</button>
-              </div>
+                <button id="proxy-add" class="btn btn-secondary" type="submit">足す</button>
+              </form>
               <p class="km-note km-note--left">チャットや声で答える子の分を、進行役が代わりに入力します。その子が出題者の番は、進行役が代わりにヒントを出します。</p>
             </div>
           </div>
@@ -1176,9 +1176,10 @@ function render(next) {
   $('phase-title').textContent = lobby ? 'みんながそろったら始めよう' : finished ? finishedTitle : hint ? 'どんなことばにしよう？' : vote ? 'このヒント、どれくらい？' : 'みんなには、こう感じた！';
   $('phase-title').classList.toggle('km-phase__title--final', finished);
   $('phase-note').textContent = finished ? 'あそんでくれてありがとう。' : lobby ? (host ? '制限時間と出題者を選んで始めてね。' : watch ? 'スマホやパソコンで、ルームに入ってね。' : '進行役が始めるまで待ってね。') : hint ? (acting ? '' : `${playerName(state.presenter)}さんがヒントを考えているよ。`) : '';
+  // 「ヒントを考えよう」は出す人にだけ。準備の画面での操作の案内は進行役にだけ出す
   if (state.timedOut && (hint || lobby)) $('phase-note').textContent = hint
-    ? '前のラウンドは時間切れ。新しいお題でヒントを考えよう。'
-    : '時間切れになったよ。出題者の接続を確認して、次のラウンドを始めてね。';
+    ? '前のラウンドは時間切れ。' + (acting ? '新しいお題でヒントを考えよう。' : `${playerName(state.presenter)}さんがヒントを考えているよ。`)
+    : '時間切れになったよ。' + (host ? '出題者の接続を確認して、次のラウンドを始めてね。' : '次のラウンドが始まるまで待ってね。');
   show('hint-timer', hint);
   const secondsLeft = state.hintSeconds && typeof state.hintStartedAt === 'number'
     ? Math.max(0, Math.ceil((state.hintStartedAt + state.hintSeconds * 1000 - RoomkRTDB.now()) / 1000)) : null;
@@ -1395,7 +1396,8 @@ $('proxy-rows').addEventListener('click', event => {
   if (!button) return;
   act('answer', { as: button.dataset.proxy, value: button.dataset.value === 'pass' ? null : Number(button.dataset.value) });
 });
-$('proxy-add').addEventListener('click', async () => {
+$('proxy-form').addEventListener('submit', async event => {
+  event.preventDefault();
   const name = $('proxy-name').value;
   const before = state?.players.length;
   await act('proxy-add', { name });
