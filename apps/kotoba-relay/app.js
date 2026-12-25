@@ -186,8 +186,26 @@ function renderHistory() {
     .join('');
 }
 
+// ── 二度押しの2回目を捨てる ──
+// はじめる・おしまいで画面が切り替わったあと、すぐ（500ミリ秒以内）同じ場所（12px以内）を
+// もう一度押したクリックが、次の画面のボタンに当たらないようにする
+let lastSwitch = null;
+function noteSwitch(e) {
+  lastSwitch = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+}
+document.querySelector('.wrapper').addEventListener('click', (e) => {
+  if (lastSwitch === null || e.detail === 0) return; // キーボードの操作は対象にしない
+  if (e.timeStamp - lastSwitch.t < 500
+    && Math.abs(e.clientX - lastSwitch.x) <= 12 && Math.abs(e.clientY - lastSwitch.y) <= 12) {
+    e.stopPropagation();
+  }
+}, true);
+
 // ── イベント ──
-btnStart.addEventListener('click', start);
+btnStart.addEventListener('click', (e) => {
+  noteSwitch(e);
+  start();
+});
 document.querySelectorAll('input[name="starterMode"]').forEach((r) => {
   r.addEventListener('change', () => {
     updateStartButton();
@@ -199,4 +217,7 @@ updateStartButton();
 document.getElementById('btnDraw').addEventListener('click', draw);
 document.getElementById('btnPass').addEventListener('click', pass);
 document.getElementById('btnAgain').addEventListener('click', start);
-document.getElementById('btnEnd').addEventListener('click', showStart);
+document.getElementById('btnEnd').addEventListener('click', (e) => {
+  noteSwitch(e);
+  showStart();
+});
