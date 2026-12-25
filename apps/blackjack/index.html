@@ -827,7 +827,9 @@ function renderDealer(room) {
       const dv = handValue(dealer);
       html += dv > 21
         ? '<span class="bj-total bj-total--bust">ディーラーはバースト（' + dv + '）</span>'
-        : '<span class="bj-total">ディーラーは ' + dv + '</span>';
+        : isNatural(dealer)
+          ? '<span class="bj-total bj-total--bj">ディーラーはピッタリ21！</span>'
+          : '<span class="bj-total">ディーラーは ' + dv + '</span>';
     }
   }
   el.innerHTML = html;
@@ -905,6 +907,9 @@ function renderMyArea(room) {
       const map = { win: '勝ち！', lose: '負け…', push: '引き分け', bj: 'ピッタリ21！' };
       html += '<div class="bj-outcome bj-outcome--' + o.res + '">'
         + '<p class="bj-outcome__main">' + (map[o.res] || '') + ' ' + deltaLabel(o.delta) + 'ポイント</p>';
+      if (o.res === 'lose' && isNatural(m.dealer) && handValue(myHand) === 21) {
+        html += '<p class="bj-outcome__sub">ディーラーがピッタリ21のときは、引き分けになるのもピッタリ21の人だけだよ</p>';
+      }
       if (o.charged) html += '<p class="bj-outcome__sub">ポイントが0になったから、' + CHARGE_POINTS + 'ポイントチャージしたよ</p>';
       html += '</div>';
     }
@@ -1975,6 +1980,7 @@ if (roomParam !== null) {
         'A（エース）は1でも11でも数えられる。J・Q・Kは10',
         '21を超えたらバーストで負け。ディーラーは合計17以上になるまで引くよ',
         'ディーラーより21に近ければ勝ち！かけたポイントがもらえる。最初の2枚でピッタリ21なら2倍',
+        '同じ数字なら引き分け。ただし、ディーラーも最初の2枚でピッタリ21のときは、ピッタリ21の人だけが引き分けになるよ',
       ] },
       { heading: 'おわりかた', text: '好きなだけラウンドを遊んで、ホストが「ここで終わる」を押すとポイントのまとめが出るよ。ポイントが0になっても10ポイントチャージされるから、最後まで遊べる。' },
     ],
