@@ -1194,7 +1194,7 @@
         lab.append(input, el('span', '', '読まない（書くだけ）'));
         li.append(lab);
       } else if (plays && p.noRead) li.append(tagEl('書くだけ', 'muted', 'edit'));
-      if (isHost && p.nodev) li.append(btn('kh-quiet kh-person__del', '外す', 'close', () => hostAct('removeProxy', p.id)));
+      if (isHost && p.nodev) li.append(guarded(btn('kh-quiet kh-person__del', '外す', 'close', () => hostAct('removeProxy', p.id))));
       return li;
     }));
     $('lobby-noread-note').hidden = watch;
@@ -1459,7 +1459,8 @@
       });
       card.append(el('p', 'kh-write__done', '出した言葉'), ul);
       if (locked) card.append(el('p', 'kh-note', 'ホストが、おまかせの言葉に替えたよ'));
-      else card.append(btn('kh-quiet', '書きなおす', 'edit', () => act('unsubmit', Object.assign({ rev }, proxy ? { as: who } : {}))));
+      // 「出す」の2回目が当たって、出した言葉が引っこまないように
+      else card.append(guarded(btn('kh-quiet', '書きなおす', 'edit', () => act('unsubmit', Object.assign({ rev }, proxy ? { as: who } : {})))));
       return card;
     }
     const inputs = [];
@@ -1725,19 +1726,21 @@
   }
 
   // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタン（次の人の判定・次の行の「つぎへ」・「もう一回」など）に
-  // 当たらないようにする。印のあるボタンだけ、前のクリックからすぐ・同じ場所のものを捨てる。キーボードの操作は止めない
+  // 当たったときは捨てる。どちらかが印のボタンのときだけ。同じボタンの続けての押し（「おまかせ」）と、キーボードの操作は止めない
   const DOUBLE_TAP_MS = 500;
   const DOUBLE_TAP_PX = 12;
   let lastTap = null;
   function guardDoubleTap(e) {
     if (e.detail === 0) return;
-    if (lastTap && e.target.closest('[data-step]') && e.timeStamp - lastTap.at < DOUBLE_TAP_MS
+    const button = e.target.closest('button');
+    const step = !!button?.closest('[data-step]');
+    if (lastTap && (step || lastTap.step) && button !== lastTap.button && e.timeStamp - lastTap.at < DOUBLE_TAP_MS
       && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
       e.preventDefault();
       e.stopPropagation();
       return; // 捨てたクリックは数えない（続けて押していても、500ミリ秒ごとには進める）
     }
-    lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+    lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY, button, step };
   }
 
   function bindButtons() {
