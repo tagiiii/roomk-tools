@@ -740,6 +740,7 @@ function resetRoomState() {
   clearTimeout(state.orphanTimer);
   document.getElementById('host-gone-overlay').classList.remove('show');
   document.getElementById('guest-off-overlay').classList.remove('show');
+  document.getElementById('changed-name-input').value = '';
   Object.assign(state, {
     roomCode:null, nickname:null, isHost:false, gameRole:null, roomRef:null,
     orphanTimer:null, myVotes:{}, votingRendered:false, lastRoom:null, expectedRoomRemoval:false,
