@@ -605,6 +605,7 @@ window.MeterCloud = (() => {
     online = snap.val() === true;
     if (current) {
       current.ready = false;
+      current.giveUp?.();
       if (online) void ensurePresence(current).catch(() => {});
     }
   });
@@ -660,7 +661,7 @@ window.MeterCloud = (() => {
     old.leaving = true;
     old.ref.off('value', old.listener);
     if (online) {
-      await old.pending?.catch(() => {});
+      old.giveUp?.(); // 進んでいる登録は、続きの所で自分の予約と印を片づける
       await RoomkRTDB.cancelRoomOnDisconnect(old.ref);
     }
     if (online && old.connectionRef) {
@@ -688,13 +689,14 @@ window.MeterCloud = (() => {
     if (ctx !== current || !online || ctx.leaving) throw new Error('offline');
     if (ctx.watch) { ctx.ready = true; return; }
     if (ctx.pending) return ctx.pending;
-    ctx.pending = (async () => {
+    const turn = ctx.turn = (ctx.turn || 0) + 1;
+    const work = (async () => {
       const session = ctx.session;
       if (!own(ctx.data || {}, session)) throw fail('参加の情報が見つかりません。もう一度参加してね。', 401);
       const connectionRef = ctx.ref.child(`players/${session.id}/connections`).push();
       // Reserve only a new unique connection node. Existing player data is retained for reconnects.
       await connectionRef.onDisconnect().remove();
-      if (ctx !== current || ctx.leaving || !online) {
+      if (ctx !== current || ctx.leaving || !online || ctx.turn !== turn) {
         await connectionRef.onDisconnect().cancel();
         throw new Error('offline');
       }
@@ -703,19 +705,25 @@ window.MeterCloud = (() => {
       }
       const previous = ctx.connectionRef;
       const result = await transactRetry(ctx.ref, room => {
-        if (ctx !== current || ctx.leaving || !online || !room || expired(room) || !own(room, session)) return;
+        if (ctx !== current || ctx.leaving || !online || ctx.turn !== turn || !room || expired(room) || !own(room, session)) return;
         const player = room.players[session.id];
         player.connections = { ...(player.connections || {}), [connectionRef.key]: true };
         if (session.role === 'host') { room.hostConnected = true; delete room.hostDisconnectedAt; }
         return room;
       });
       if (!result.committed) { await connectionRef.onDisconnect().cancel(); throw fail('ルームに戻れませんでした。終了した可能性があります。', 410); }
+      if (ctx.turn !== turn) { await connectionRef.remove(); throw new Error('offline'); } // 待つあいだに通信が切れた。つながり直した回が書きなおす
       ctx.connectionRef = connectionRef;
       ctx.data = result.snapshot.val();
       if (previous && previous.key !== connectionRef.key) { await previous.onDisconnect().cancel(); await previous.remove(); }
       ctx.ready = online && ctx === current;
     })();
-    try { await ctx.pending; } finally { ctx.pending = null; }
+    // 切断の予約の返事は、届く前に通信が切れると、もう来ない。切れたら待つのをやめる（待ちつづけると、つながり直しても
+    // 「切断」のまま戻らず、画面も更新されない。進行役なら2分後にルームが終わる）
+    const pending = ctx.pending = Promise.race([work, new Promise((_, reject) => {
+      ctx.giveUp = () => { if (ctx.pending !== pending) return; ctx.turn += 1; ctx.pending = null; reject(new Error('offline')); };
+    })]);
+    try { await pending; } finally { if (ctx.pending === pending) ctx.pending = null; }
   }
   function view(ctx) {
     const room = ctx.data, me = ctx.watch ? null : ctx.session.id;
