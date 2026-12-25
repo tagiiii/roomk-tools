@@ -1,16 +1,17 @@
 // 在室のたしかめ（どのルーム型でも同じ手順）。各アプリの lib.cjs と、起動ずみのエミュレーターを使う。README.md を参照
-//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | twice-host | twice-guest | late-host | late-guest | same-name | expire-host | stale-guest | stale-watch | close-host | gone-host | play-host | play-guest | send-guest | leave-guest | leave-lost | kick-guest}
+//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | twice-host | twice-guest | late-host | late-guest | enter-host | enter-guest | back-host | back-guest | reload-host | reload-guest | same-name | expire-host | stale-guest | stale-watch | close-host | gone-host | play-host | play-guest | send-guest | leave-guest | leave-lost | leave-again | close-lost | kick-guest}
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
 const [app, scenario] = process.argv.slice(2);
-if (!app || !['drop-host', 'drop-guest', 'twice-host', 'twice-guest', 'late-host', 'late-guest', 'same-name', 'expire-host', 'stale-guest', 'stale-watch', 'close-host', 'gone-host', 'play-host', 'play-guest', 'send-guest', 'leave-guest', 'leave-lost', 'kick-guest'].includes(scenario)) throw new Error('使い方は README.md を参照');
+if (!app || !['drop-host', 'drop-guest', 'twice-host', 'twice-guest', 'late-host', 'late-guest', 'enter-host', 'enter-guest', 'back-host', 'back-guest', 'reload-host', 'reload-guest', 'same-name', 'expire-host', 'stale-guest', 'stale-watch', 'close-host', 'gone-host', 'play-host', 'play-guest', 'send-guest', 'leave-guest', 'leave-lost', 'leave-again', 'close-lost', 'kick-guest'].includes(scenario)) throw new Error('使い方は README.md を参照');
 // アプリごとの lib.cjs がないもの（と、RP_WORK を指定したとき）は、共通の土台を使う
 const OWN = path.join(__dirname, '..', app, 'lib.cjs');
 const ANY = !!process.env.RP_WORK || !fs.existsSync(OWN);
 const L = require(ANY ? './lib.cjs' : OWN);
 const { check, sleep, roomOf } = L;
+const { atTop, closeRoom, joinHere } = require('./steps.cjs');
 const EIGO = !ANY && app === 'eigo-iro-narabe'; // 名前がなく、こどもの席は guest の1つだけ
 const DB_PORT = Number(L.DB ? new URL(L.DB).port : require(path.join(__dirname, '..', app, 'firebase.json')).emulators.database.port);
 const PROXY_PORT = Number(process.env.PROXY_PORT || DB_PORT + 5000);
@@ -83,9 +84,6 @@ async function join(guest, code) {
 }
 
 const blocked = (c) => c.page.evaluate(() => [...document.querySelectorAll('[data-roomk-blocking]')].some((n) => !n.hidden && n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden'));
-// トップの画面にいるか（アプリごとに画面の名前がちがうので、共通の土台では「ルームを作る」のボタンで見る）
-const atTop = () => (document.querySelector('.active')?.id === 'screen-top')
-  || [...document.querySelectorAll('button')].some((b) => /ルームを(つくる|作る)/.test(b.textContent) && b.getClientRects().length > 0);
 // 回線が何も言わずに切れたまま読み直して戻ったあとに、前の接続の切断がサーバーに届く
 async function late(who) {
   const host = await L.newClient('host');
@@ -171,37 +169,42 @@ async function dropped(who, expire = false, end = null) {
   check('そのあと本当に閉じたら、切断になる', !here(await roomWhen(code, (r) => !here(r))));
 }
 
+// arm() のあと、切断の予約（oc は取り消し）がサーバーに届いたら、その返事を返さずに1回だけ切る。cut() は、いまの接続をすぐ切る
+const RESERVE = /"a":"om?"/;
+async function loseReply(c, pattern = RESERVE) {
+  const line = { armed: false, lost: 0, cut: () => {}, arm: () => { line.armed = true; } };
+  await c.page.routeWebSocket(new RegExp(`:${DB_PORT}/`), (ws) => {
+    const server = ws.connectToServer();
+    let dead = false;
+    const cut = line.cut = () => { dead = true; server.close(); ws.close(); };
+    let mute = false; // 切るまでの間は、返事だけを届けない（同じ操作で続けて出したものは、サーバーに届いている）
+    ws.onMessage((m) => {
+      if (dead) return;
+      server.send(m);
+      if (line.armed && pattern.test(String(m))) { line.armed = false; line.lost += 1; mute = true; setTimeout(cut, 30); }
+    });
+    server.onMessage((m) => { if (!dead && !mute) ws.send(m); });
+  });
+  return line;
+}
+
 // つながり直した直後、切断の予約の返事が届く前に、もう一度切れる（電波の弱い場所）。前の接続で頼んだ予約の返事はもう来ないので、
 // それを待ちつづける作りだと、画面を開いていても「切断」のまま戻らず、ホストなら2分後にルームが消える
 async function twice(who) {
   const host = await L.newClient('host');
   const guest = await L.newClient('guest');
   const target = who === 'host' ? host : guest;
-  let armed = false;
-  let lost = 0;
-  let cutNow = () => {};
-  await target.page.routeWebSocket(new RegExp(`:${DB_PORT}/`), (ws) => {
-    const server = ws.connectToServer();
-    let dead = false;
-    const cut = () => { dead = true; server.close(); ws.close(); };
-    cutNow = cut;
-    ws.onMessage((m) => {
-      if (dead) return;
-      server.send(m);
-      if (armed && /"a":"om?"/.test(String(m))) { armed = false; lost += 1; dead = true; setTimeout(cut, 30); } // 返事は返さない
-    });
-    server.onMessage((m) => { if (!dead) ws.send(m); });
-  });
+  const line = await loseReply(target);
   const code = await create(host);
   await join(guest, code);
   await sleep(1500);
   const here = (room) => (who === 'host' ? hostOn(room) : !!guestOf(room));
   check('はじめは在室', here(await roomWhen(code, here)));
-  armed = true;
-  cutNow();
+  line.arm();
+  line.cut();
   const until = Date.now() + 40000;
-  while (!lost && Date.now() < until) await sleep(100);
-  check('予約の返事が来る前に、もう一度切れた', lost === 1);
+  while (!line.lost && Date.now() < until) await sleep(100);
+  check('予約の返事が来る前に、もう一度切れた', line.lost === 1);
   await sleep(1500);
   await roomWhen(code, here, 30000);
   await sleep(2000);
@@ -213,7 +216,6 @@ async function twice(who) {
 }
 
 // ホストのほかに入る人数。人狼は、はじめの役の数（4人分）に合わせる。moji-soroe は5人まで
-const START = { 'kossori-word': /お題をくばる/ };
 const PLAYERS = { jinro: 3, 'moji-soroe': 4 };
 // ゲームの途中でホストの通信が一度切れて戻る。お題・役・得点などのルームの中身が変わらないこと
 async function playing() {
@@ -224,9 +226,7 @@ async function playing() {
     const c = await L.newClient(name);
     await L.joinRoom(c, name, code);
   }
-  if (app === 'ikutsu-ieru') await host.page.fill('#w-theme-input', '丸いもの');
-  if (app === 'kossori-word') await L.clickText(host, /おまかせでえらぶ$/);
-  await L.clickText(host, START[app] || /(はじめる|始める|スタート|開始)(する)?(（.*）)?$/);
+  await L.pressStart(host, app);
   const started = await roomWhen(code, (r) => r.status !== 'waiting');
   check('ゲームがはじまった', !!started && started.status !== 'waiting', started?.status);
   await sleep(1500);
@@ -253,8 +253,7 @@ async function startGame() {
     if (name === NAME) { guest = c; line = await relay(c); }
     await L.joinRoom(c, name, code);
   }
-  if (app === 'kossori-word') await L.clickText(host, /おまかせでえらぶ$/);
-  await L.clickText(host, START[app] || /(はじめる|始める|スタート|開始)(する)?(（.*）)?$/);
+  await L.pressStart(host, app);
   const started = await roomWhen(code, (r) => r.status !== 'waiting');
   check('ゲームがはじまった', !!started && started.status !== 'waiting', started?.status);
   await sleep(1500);
@@ -476,38 +475,142 @@ async function sameName() {
   check('前の端末を閉じても、新しい端末の在室は残る', !!last && last.uid === uidB, last);
 }
 
-// 退出を押し、切断の予約の取り消しがサーバーに届いて、その返事が来る前に切れる（取り消しを待ちつづけると、退出できず「いる」のまま残る）
-async function leaveLost() {
+// 「ルームを作る」「参加する」の途中で、切断の予約の返事が届く前に切れる。返事を待ちつづける作りだと、席だけできて入口の画面で止まり、
+// 押し直しても「その名前は使われている」になる
+async function entering(who) {
   const host = await L.newClient('host');
   const guest = await L.newClient('guest');
-  let armed = false, lost = 0;
-  await guest.page.routeWebSocket(new RegExp(`:${DB_PORT}/`), (ws) => {
-    const server = ws.connectToServer();
-    let dead = false;
-    const cut = () => { dead = true; server.close(); ws.close(); };
-    ws.onMessage((m) => {
-      if (dead) return;
-      server.send(m);
-      if (armed && /"a":"oc"/.test(String(m))) { armed = false; lost += 1; dead = true; setTimeout(cut, 30); }
-    });
-    server.onMessage((m) => { if (!dead) ws.send(m); });
-  });
+  const target = who === 'host' ? host : guest;
+  const line = await loseReply(target);
+  let code;
+  const t0 = Date.now();
+  if (who === 'host') { line.arm(); code = await create(host); } else {
+    code = await create(host);
+    await sleep(1000);
+    line.arm();
+    await join(guest, code).catch(() => {}); // 入れたかは、このあとの画面で見る
+  }
+  check('予約の返事が失われた', line.lost === 1, line.lost);
+  // ホストはルームコードが、参加者は自分の名前が、待合室に出る
+  const shown = await target.page.waitForFunction((s) => document.body.innerText.includes(s), who === 'host' ? code : NAME, { timeout: 10000 }).then(() => true, () => false);
+  check('そのまま待合室に入れる', shown && !(await target.page.evaluate(atTop)), Date.now() - t0);
+  const here = (room) => (who === 'host' ? hostOn(room) : !!guestOf(room));
+  check('ルームにいる', here(await roomWhen(code, here, 15000)));
+  await sleep(5000);
+  check('そのままいつづける', here(await roomOf(code)));
+  if (who === 'host') {
+    await join(guest, code);
+    check('参加者が入れる', !!guestOf(await roomWhen(code, guestOf)));
+  }
+  await target.context.close();
+  check('本当に閉じたら、切断になる', !here(await roomWhen(code, (r) => !here(r))));
+}
+
+// 読み込み直した直後、切断の予約の返事が届く前に切れる。返事を待ちつづける作りだと、「再接続しています」のまま進めない
+async function reloaded(who) {
+  const host = await L.newClient('host');
+  const guest = await L.newClient('guest');
+  const target = who === 'host' ? host : guest;
+  const line = await loseReply(target);
+  const code = await create(host);
+  await join(guest, code);
+  await sleep(1500);
+  const here = (room) => (who === 'host' ? hostOn(room) : !!guestOf(room));
+  check('はじめは在室', here(await roomWhen(code, here)));
+  line.arm();
+  await target.page.reload();
+  const until = Date.now() + 10000;
+  while (!line.lost && Date.now() < until) await sleep(50);
+  check('予約の返事が失われた', line.lost === 1, line.lost);
+  await sleep(1500);
+  await roomWhen(code, here, 20000);
+  await sleep(4000);
+  check('つながると、自分で在室に戻る', here(await roomOf(code)));
+  const shown = await target.page.evaluate(() => document.body.innerText);
+  check('画面は、ルームの中', !(await target.page.evaluate(atTop)) && shown.includes('ほすと') && !(await blocked(target)), shown.slice(0, 200));
+}
+
+// 入る途中で（切断の予約の返事が届く前に）切れて、入口の画面のまま。「戻る」を押して、別のルームに参加しなおす。
+// 前のルームを見る処理や席が残っていると、つながったあとで前のルームの画面に変わったり、前のルームが閉じたときにトップへ出されたりする
+async function wentBack(who) {
+  const host = await L.newClient('host');
+  const other = await L.newClient('other');
+  const me = await L.newClient('guest');
+  const line = await loseReply(me);
+  let wrong = who === 'guest' ? await create(other) : null;
+  const code = await create(host);
+  const offline = (async () => { while (!line.lost) await sleep(5); await sleep(40); await me.context.setOffline(true); })();
+  line.arm();
+  if (who === 'guest') await join(me, wrong).catch(() => {});
+  else wrong = await create(me);
+  await offline;
+  await me.page.evaluate(() => firebase.database().goOffline()); // つなぎ直しの待ち時間（SDK が決める）を、検査に持ちこまない
+  check('予約の返事が失われた', line.lost === 1, line.lost);
+  await sleep(3500); // 返事を待つのをやめる時間
+  if (await blocked(me)) { console.log('  「接続を待っています」の画面でふさがる（出るのは、その中の「退出する」）。ここでは見ない'); return; }
+  check('切れているあいだは、入口の画面のまま', await me.page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.getClientRects().length && /(戻る|もどる)$/.test(b.textContent.trim()))));
+  await L.clickText(me, /(戻る|もどる)$/);
+  check('「戻る」でトップにもどる', await me.page.evaluate(atTop));
+  await joinHere(me, NAME, code);
+  await me.context.setOffline(false);
+  await me.page.evaluate(() => firebase.database().goOnline());
+  check('つながると、選び直したルームに入れる', !!guestOf(await roomWhen(code, guestOf, 20000)));
+  await sleep(4000);
+  const before = await roomOf(wrong);
+  check(who === 'guest' ? '前のルームに席が残らない' : '作りかけのルームが残らない', who === 'guest' ? !!before && !JSON.stringify(before.players || {}).includes(NAME) : !before, before);
+  if (who === 'guest') { await closeRoom(other); check('前のルームが閉じた', !(await roomWhen(wrong, (r) => !r))); }
+  await sleep(3000);
+  check('前のルームの中身が、あとから作られない', !(await roomOf(wrong)), await roomOf(wrong));
+  check('選び直したルームにいつづける', !!guestOf(await roomOf(code)) && !(await me.page.evaluate(atTop)));
+  const shown = await me.page.evaluate(() => document.body.innerText);
+  check('画面は、選び直したルームのもの', shown.includes('ほすと') && !/閉じられた|終わりました|終わったよ/.test(shown), shown.slice(0, 200));
+}
+
+// 退出を押し、切断の予約の取り消しがサーバーに届いて、その返事が来る前に切れる（取り消しを待ちつづけると、退出できず「いる」のまま残る）
+// again: ルームの予約の取り消しの返事が失われたあと、もう一度押してトップへもどり、すぐ入り直す（1回目の残りが、あとから新しい席を消さないか）
+async function leaveLost(role, again = false) {
+  const host = await L.newClient('host');
+  const guest = await L.newClient('guest');
+  const who = role === 'host' ? host : guest;
+  const line = await loseReply(who, again ? /"a":"oc","b":\{"p":"\/[^"/]+\/[^"/]+"/ : /"a":"oc"/);
   const code = await create(host);
   await join(guest, code);
   await sleep(2500);
   check('はじめは在室', !!guestOf(await roomOf(code)));
-  armed = true;
+  line.arm();
   const press = async () => {
-    const f = await guest.page.evaluate(() => { const f = ['guestLeave', 'guestLeaveRoom', 'guestGoToTop', 'leaveGame', 'goToTop'].find((n) => typeof window[n] === 'function'); if (f) window[f](); return f; });
-    if (!f) await L.clickText(guest, /(退出する|退出|やめる|トップ(へ|に)(戻る|もどる))$/);
+    if (role === 'host') { await closeRoom(host); return; }
+    // 見えているボタンを押す。待合室に退出のボタンが見えていないアプリだけ、ボタンに付いている関数を呼ぶ
+    const LEAVE = /(退出する|退出|やめる|トップ(へ|に)(戻る|もどる))$/;
+    const label = await guest.page.evaluate((src) => [...document.querySelectorAll('button')].some((b) => !b.disabled && b.getClientRects().length && new RegExp(src).test(b.textContent.replace(/\s+/g, ''))), LEAVE.source);
+    if (label) { await L.clickText(guest, LEAVE); return; }
+    await guest.page.evaluate(() => { const f = ['guestLeave', 'guestLeaveRoom', 'guestGoToTop', 'leaveGame', 'goToTop'].find((n) => typeof window[n] === 'function'); window[f](); });
   };
   await press();
   const t0 = Date.now();
-  const top = (ms) => guest.page.waitForFunction(atTop, null, { timeout: ms }).then(() => true, () => false);
+  const top = (ms) => who.page.waitForFunction(atTop, null, { timeout: ms }).then(() => true, () => false);
+  if (again) {
+    await sleep(700);
+    if (!(await guest.page.evaluate(atTop))) await press().catch(() => {});
+    check('トップにもどる（9秒以内）', await top(9000), Date.now() - t0);
+    check('取り消しの返事が失われた', line.lost === 1, line.lost);
+    await joinHere(guest, NAME, code);
+    check('同じ名前で入り直せる', !!(await roomWhen(code, (r) => guestOf(r))), Date.now() - t0);
+    await sleep(Math.max(0, 7000 - (Date.now() - t0)));
+    check('入り直した席は、あとから消えない', !!guestOf(await roomOf(code)));
+    check('入り直した人の画面は、ルームの中のまま', !(await guest.page.evaluate(atTop)));
+    return;
+  }
   let left = await top(9000);
-  check('取り消しの返事が失われた', lost === 1, lost);
+  check('取り消しの返事が失われた', line.lost === 1, line.lost);
   check('退出するとトップにもどる（9秒以内）', left, Date.now() - t0);
   if (!left) { await press(); left = await top(6000); check('もう一度押すとトップにもどる（6秒以内）', left); }
+  if (role === 'host') {
+    check('ホストが閉じたルームは消える', !(await roomWhen(code, (r) => !r)));
+    await sleep(3000);
+    check('中身のないルームができない', !(await roomOf(code)));
+    return;
+  }
   const room = await roomWhen(code, (r) => r && !guestOf(r));
   check('退出した人が「いる」のまま残らない', !!room && !guestOf(room), room?.players?.[NAME]);
 }
@@ -521,7 +624,12 @@ async function leaveLost() {
   else if (scenario === 'play-guest') await playingGuest();
   else if (scenario === 'send-guest') await sending();
   else if (scenario === 'leave-guest') await leaving();
-  else if (scenario === 'leave-lost') await leaveLost();
+  else if (scenario === 'enter-host' || scenario === 'enter-guest') await entering(scenario.slice(6));
+  else if (scenario === 'reload-guest' || scenario === 'reload-host') await reloaded(scenario.slice(7));
+  else if (scenario === 'back-guest' || scenario === 'back-host') await wentBack(scenario.slice(5));
+  else if (scenario === 'leave-lost') await leaveLost('guest');
+  else if (scenario === 'close-lost') await leaveLost('host');
+  else if (scenario === 'leave-again') await leaveLost('guest', true);
   else if (scenario === 'kick-guest') await kicked();
   else if (scenario === 'expire-host') await dropped('host', true);
   else if (scenario === 'stale-guest') await stale();

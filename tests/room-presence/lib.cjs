@@ -4,6 +4,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { clickText, joinHere, closeRoom, atTop, startButton, beforeStart, pressStart } = require('./steps.cjs');
 
 // 検証用の写しと画面の写真は、リポジトリの外（RP_WORK）に置く
 const WORK = process.env.RP_WORK;
@@ -93,7 +94,7 @@ async function newClient(label, opts = {}) {
     client.errors.push(msg.text() + ' @ ' + url);
   });
   page.on('pageerror', (err) => client.errors.push('pageerror: ' + err.message));
-  page.on('dialog', (d) => d.accept());
+  page.on('dialog', (d) => { client.askedAt = Date.now(); return d.accept(); });
   // ホストのたまに使う操作（「そのほかの操作」）と待合室の「くわしい設定」は <details> にたたんである（2026-11-06）。
   // このテストの手順はたたむ前に書いたものなので、操作や表示の確かめの前に、たたんだ欄を開いておく
   const openAll = () => page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; })).catch(() => {});
@@ -145,15 +146,6 @@ async function loadRules() {
   const res = await fetch(`${DB}/.settings/rules.json?ns=${NS}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: rules });
   if (!res.ok) throw new Error('rules load failed ' + res.status);
 }
-// 見えているボタンを、文字で押す（アイコンの文字は数えない）
-async function clickText(c, re) {
-  await c.page.waitForFunction((src) => {
-    const labelOf = (b) => { const n = b.cloneNode(true); n.querySelectorAll('.material-symbols-rounded').forEach((x) => x.remove()); return n.textContent.replace(/\s+/g, ''); };
-    const b = [...document.querySelectorAll('button')].find((x) => !x.disabled && x.getClientRects().length && new RegExp(src).test(labelOf(x)));
-    if (b) b.click();
-    return !!b;
-  }, re.source, { timeout: 10000 });
-}
 async function fillName(c, name) {
   const id = await c.page.waitForFunction(() => {
     const n = [...document.querySelectorAll('input')].find((x) => /nick|name/i.test(x.id) && x.getClientRects().length);
@@ -161,10 +153,10 @@ async function fillName(c, name) {
   }, null, { timeout: 10000 });
   await c.page.fill('#' + (await id.jsonValue()), name);
 }
-async function createRoom(c, base) {
+async function createRoom(c, base, { stay = false } = {}) { // stay: 読み込み直さずに、いまのトップの画面から作る
   const name = base + (PORT % 1000); // 同じアプリの検査を並べて流しても、となりの検査のルームを拾わない
   const before = new Set(Object.keys((await rest('GET', ROOMS)) || {})); // 前の検査のルームが残っている
-  await open(c);
+  if (!stay) { await c.page.evaluate(() => sessionStorage.clear()).catch(() => {}); await open(c); } // 前のルームの記録が残っていると、トップではなく、そのルームへ戻る
   await clickText(c, /^ルームを(つくる|作る)/);
   await fillName(c, name);
   await clickText(c, /^ルームを(つくる|作る|作成)/);
@@ -201,6 +193,6 @@ async function finishAll(server) {
 module.exports = {
   T, check, sleep, startServer, rest, roomOf, launch, newClient, gate, open,
   text, waitText, visible, waitVisible, waitHidden, overflow, stats, waitStats, waitToast, shot,
-  loadRules, clickText, createRoom, joinRoom, finishAll,
+  loadRules, clickText, createRoom, joinRoom, joinHere, closeRoom, atTop, startButton, beforeStart, pressStart, finishAll,
   APP, BASE, OUT, NS, DB, ROOMS, clients,
 };
