@@ -319,7 +319,7 @@
     </div>
 
     <div id="lobby-host-actions" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" id="btn-start" onclick="hostStartGame()" disabled>
+      <button class="btn btn-primary btn-full" id="btn-start" data-step onclick="hostStartGame()" disabled>
         <span class="material-symbols-rounded">play_arrow</span>始める
       </button>
       <p class="ms-hint" id="lobby-hint"></p>
@@ -330,7 +330,7 @@
       <p style="margin-top:12px;font-weight:700;color:var(--color-primary)">ホストが始めるのを待っているよ</p>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveLobby()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveLobby()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -356,7 +356,7 @@
         <span class="ms-hostmenu__note">いまのラウンドはなしになるよ</span>
       </div>
     </details>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" onclick="guestGoToTop()" style="display:none">
+    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" data-step onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -368,14 +368,14 @@
     <div id="result-main"></div>
 
     <div id="result-host-actions" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" id="btn-rematch" onclick="hostRematch()">
+      <button class="btn btn-primary btn-full" id="btn-rematch" data-step onclick="hostRematch()">
         <span class="material-symbols-rounded">replay</span>もう一度
       </button>
-      <button class="btn btn-ghost btn-full" onclick="hostGoToTop()">
+      <button class="btn btn-ghost btn-full" data-step onclick="hostGoToTop()">
         <span class="material-symbols-rounded">home</span>トップへ戻る
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" onclick="guestGoToTop()" style="display:none">
+    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" data-step onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">home</span>退出する
     </button>
   </div>
@@ -394,7 +394,7 @@
   <p class="ms-overlay__sub">戻ってくるのを待っているよ</p>
   <div class="ms-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="ms-overlay__sub">秒後に自動で終わるよ</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestGoToTop()">退出する</button>
+  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" data-step onclick="guestGoToTop()">退出する</button>
 </div>
 
 <script>
@@ -421,6 +421,22 @@ const KANA_BASE  = 'あいうえおかきくけこさしすせそたちつてと
 const KANA_DAKU  = 'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ';
 const KANA_SMALL = 'ゃゅょっー';
 const TILE_CHARS = [...KANA_BASE, ...KANA_BASE, ...KANA_DAKU, ...KANA_SMALL];
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （できていない言葉で「あがる」にしたり、番を飛ばしたりしないように）。文字をえらぶ操作と、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const prev = lastTap;
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (!prev || !event.target.closest?.('[data-step]')) return;
+  if (event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 
 // ══════════════════════════════════════════════════
 // 状態管理
@@ -849,7 +865,7 @@ function renderMyArea(room) {
   if (m.phase === PHASE.TURN) {
     if (isMyTurn && m.step === STEP.DRAW) {
       html += '<div class="ms-actions">'
-        + '<button class="btn btn-primary btn-full" onclick="submitDraw()"><span class="material-symbols-rounded">download</span>山から1枚引く</button>'
+        + '<button class="btn btn-primary btn-full" data-step onclick="submitDraw()"><span class="material-symbols-rounded">download</span>山から1枚引く</button>'
         + '</div>';
       if (m.ruleVersion === 2) {
         const choices = availableDiscards(m);
@@ -858,7 +874,7 @@ function renderMyArea(room) {
         html += choices.map((id, i) => '<button class="ms-pick__tile' + (selected === id ? ' is-selected' : '') + '" aria-pressed="' + (selected === id) + '" aria-label="' + (i + 1) + '番 ' + esc(tileChar(id)) + '" onclick="selectDiscard(' + id + ')"><span class="ms-pick__num">' + ['①','②','③'][i] + '</span><span>' + esc(tileChar(id)) + '</span></button>').join('');
         html += '</div>';
         if (!choices.length) html += '<p class="ms-my__tip">捨てられた文字はまだないよ。山から引こう</p>';
-        if (selected !== null) html += '<button class="btn btn-secondary btn-full" onclick="submitDraw(' + selected + ')">「' + esc(tileChar(selected)) + '」を取る</button>';
+        if (selected !== null) html += '<button class="btn btn-secondary btn-full" data-step onclick="submitDraw(' + selected + ')">「' + esc(tileChar(selected)) + '」を取る</button>';
       }
       html += '<p class="ms-my__tip">タイルは引っぱって好きな場所に動かせるよ（タップで選んで、動かしたい場所をタップしてもOK）</p>';
     } else if (isMyTurn && m.step === STEP.DISCARD) {
@@ -869,7 +885,7 @@ function renderMyArea(room) {
         // 確認ステップ: ここで初めて手番が終わる
         html += '<div class="ms-confirm"><p class="ms-confirm__text">「' + esc(tileChar(hand[sel])) + '」を捨てて、次の人に回す？</p></div>';
         html += '<div class="ms-actions">'
-          + '<button class="btn btn-primary btn-full" onclick="submitDiscard()"><span class="material-symbols-rounded">delete_sweep</span>捨てて、次の人へ</button>'
+          + '<button class="btn btn-primary btn-full" data-step onclick="submitDiscard()"><span class="material-symbols-rounded">delete_sweep</span>捨てて、次の人へ</button>'
           + '<button class="ms-quiet-btn" onclick="cancelDiscard()">やめる（まだ考える）</button>'
           + '</div>';
       } else {
@@ -878,7 +894,7 @@ function renderMyArea(room) {
           + '<span class="material-symbols-rounded">delete_sweep</span>'
           + (selOk ? '「' + esc(tileChar(hand[sel])) + '」を捨てる' : '捨てる文字を選んでね')
           + '</button>'
-          + '<button class="btn btn-secondary btn-full" onclick="submitClaim()"' + (complete ? '' : ' disabled') + '>'
+          + '<button class="btn btn-secondary btn-full" data-step onclick="submitClaim()"' + (complete ? '' : ' disabled') + '>'
           + '<span class="material-symbols-rounded">celebration</span>あがる</button>'
           + '</div>';
         html += '<p class="ms-my__tip">捨てると次の人の番になるよ。タップで選んで「捨てる」。タイルは引っぱって並べかえられるよ</p>';
@@ -893,8 +909,8 @@ function renderMyArea(room) {
       + '<p class="ms-claim__sub">3つとも言葉になっているかな？ 意味や由来も聞いてみよう</p></div>';
     if (state.role === 'host') {
       html += '<div class="ms-actions">'
-        + '<button class="btn btn-primary btn-full" onclick="hostApproveClaim()"><span class="material-symbols-rounded">check_circle</span>OK！あがり</button>'
-        + '<button class="btn btn-secondary btn-full" onclick="hostRejectClaim()"><span class="material-symbols-rounded">undo</span>ちがうみたい（つづける）</button>'
+        + '<button class="btn btn-primary btn-full" data-step onclick="hostApproveClaim()"><span class="material-symbols-rounded">check_circle</span>OK！あがり</button>'
+        + '<button class="btn btn-secondary btn-full" data-step onclick="hostRejectClaim()"><span class="material-symbols-rounded">undo</span>ちがうみたい（つづける）</button>'
         + '</div>';
     } else {
       html += '<p class="ms-my__wait">ホストが「OK！あがり」を押すのを待ってるよ</p>';
@@ -911,8 +927,8 @@ function renderMyArea(room) {
     }
     if (state.role === 'host') {
       html += '<div class="ms-actions">'
-        + '<button class="btn btn-primary btn-full" onclick="hostNextRound()"><span class="material-symbols-rounded">arrow_forward</span>次のラウンド</button>'
-        + '<button class="btn btn-secondary btn-full" onclick="hostFinish(false)"><span class="material-symbols-rounded">flag</span>ここで終わる</button>'
+        + '<button class="btn btn-primary btn-full" data-step onclick="hostNextRound()"><span class="material-symbols-rounded">arrow_forward</span>次のラウンド</button>'
+        + '<button class="btn btn-secondary btn-full" data-step onclick="hostFinish(false)"><span class="material-symbols-rounded">flag</span>ここで終わる</button>'
         + '</div>';
     } else {
       html += '<p class="ms-my__wait">ホストが「次のラウンド」を押すのを待ってるよ</p>';
