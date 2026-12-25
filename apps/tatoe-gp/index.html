@@ -1134,8 +1134,6 @@
     if (message) alert(message);
   }
 
-  function showScreen(name) {
-    if (state.currentScreen !== name) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「次のラウンドへ」の2回目がお題に当たると、選ばないお題で始まる）。
   // どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
   const DOUBLE_TAP_MS = 500;
@@ -1156,8 +1154,10 @@
   }, true);
 
   const ENTRY_SCREENS = ['top', 'host-setup', 'guest-join'];
-    document.querySelectorAll('.screen').forEach((screen) => screen.classList.remove('active'));
+  function showScreen(name) {
     if (ENTRY_SCREENS.includes(name)) { state.entryGen += 1; state.entryBusy = false; } // 途中の作る・参加するは、取りやめる（enterRoom）
+    if (state.currentScreen !== name) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
+    document.querySelectorAll('.screen').forEach((screen) => screen.classList.remove('active'));
     const target = document.getElementById(`screen-${name}`);
     if (!target) return;
     target.classList.add('active');
@@ -1378,9 +1378,9 @@
         },
       };
       const { committed } = await ref.transaction((room) => room ? undefined : initialRoom);
+      if (!isCurrent()) { if (committed) ref.remove().catch(() => {}); return; }
       if (committed) {
         roomCode = code;
-      if (!isCurrent()) { if (committed) ref.remove().catch(() => {}); return; }
         roomRef = ref;
         break;
       }
@@ -1408,9 +1408,9 @@
     document.getElementById('host-room-code-display').textContent = roomCode;
 
     startRoomListener();
+    return true;
   }
 
-    return true;
   function hostCopyCode() {
     copyToClipboard(state.roomCode, document.getElementById('host-copy-btn'));
   }
@@ -1608,9 +1608,9 @@
 
     const roomRef = db.ref(`tatoegp_rooms/${roomCode}`);
     const snapshot = await roomRef.get();
+    if (!isCurrent()) return;
     if (!snapshot.exists()) {
       showError('guest-join-error', 'ルームが見つかりません');
-    if (!isCurrent()) return;
       return;
     }
 
@@ -1644,9 +1644,9 @@
 
     let abortReason = null;
     const { committed, snapshot: txSnapshot } = await roomRef.transaction((currentRoom) => {
+      if (!isCurrent()) return;
       const nextRoom = currentRoom || room;
       if (!nextRoom) {
-      if (!isCurrent()) return;
         abortReason = 'not_found';
         return;
       }
@@ -1676,9 +1676,9 @@
         },
       };
     });
+    if (!isCurrent()) { if (committed) roomRef.child(`players/${nickname}`).remove().catch(() => {}); return; }
 
     if (!committed) {
-    if (!isCurrent()) { if (committed) roomRef.child(`players/${nickname}`).remove().catch(() => {}); return; }
       if (abortReason === 'not_found') {
         showError('guest-join-error', 'ルームが見つかりません');
         return;
@@ -1714,9 +1714,9 @@
 
     showScreen('waiting');
     startRoomListener();
+    return true;
   }
 
-    return true;
   async function submitAnswer() {
     if (isFacilitator()) return;
     const input = document.getElementById('answer-input');
@@ -2386,8 +2386,6 @@
     document.getElementById('final-winner-score').textContent = `${sorted[0].score}pt`;
   }
 
-  function goToTop() {
-    clearSession();
   // 入れたあと、待合室が出る前に「戻る」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
   // 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく（つながったときに、待合室へ変わらないように）
   function entryBack() {
@@ -2398,6 +2396,8 @@
     (role === 'host' ? ref : ref.child(`players/${nickname}`)).remove().catch(() => {});
   }
 
+  function goToTop() {
+    clearSession();
     if (state.roomRef) {
       // 予約済み onDisconnect を取り消してから listener を外す（削除済み room の再生成を防ぐ）
       RoomkRTDB.cancelRoomOnDisconnect(state.roomRef);
@@ -2421,7 +2421,7 @@
       answerOrder: [],
       myAnswer: '',
       myVote: null,
-      currentScreen: 'top',
+      currentScreen: null, // 下の showScreen('top') で、いちばん上から見せる
       answerRound: 0,
       votingTriggered: false,
       resultTriggered: false,
