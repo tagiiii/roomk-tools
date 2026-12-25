@@ -494,6 +494,30 @@ function renderSpectatorShareControls(currentPlayer) {
   `;
 }
 
+// 描き直す前に、打っている途中のヒント（言葉・枚数・カーソル）を控える。欄がなければ null
+function readHintDraft() {
+  const form = appEl.querySelector("#hint-form");
+  if (!form) return null;
+  const { hintWord, hintCount } = form.elements;
+  const active = document.activeElement;
+  return {
+    word: hintWord.value,
+    count: hintCount.value,
+    focus: active === hintWord || active === hintCount ? active.name : "",
+    selection: [hintWord.selectionStart, hintWord.selectionEnd],
+  };
+}
+
+function restoreHintDraft(draft) {
+  const form = appEl.querySelector("#hint-form");
+  if (!draft || !form) return;
+  const { hintWord, hintCount } = form.elements;
+  hintWord.value = draft.word;
+  hintCount.value = draft.count;
+  if (draft.focus) form.elements[draft.focus].focus({ preventScroll: true });
+  if (draft.focus === "hintWord") hintWord.setSelectionRange(...draft.selection);
+}
+
 function renderGame() {
   if (!state.roomId || !state.playerId) {
     if (!restoreSession()) {
@@ -527,6 +551,7 @@ function renderGame() {
   }
   // 進行だけのホストは team / role を持たない視点で描く（未公開カードの正解の色を出さない）
   const currentPlayer = viewerOf(state.room, roomPlayer);
+  const hintDraft = readHintDraft();
 
   appEl.innerHTML = `
     <section class="card cn-panel cn-game-panel">
@@ -550,6 +575,7 @@ function renderGame() {
     ${renderNotification()}
     ${renderCardConfirmModal(currentPlayer)}
   `;
+  restoreHintDraft(hintDraft);
   const hostMenu = appEl.querySelector("#host-menu");
   if (hostMenu) hostMenu.addEventListener("toggle", () => { state.hostMenuOpen = hostMenu.open; });
 }

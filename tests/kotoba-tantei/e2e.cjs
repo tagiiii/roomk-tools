@@ -191,6 +191,22 @@ const see = (page, text) => page.waitForFunction((t) => document.querySelector('
     await host.click('#force-end-turn');
     check('「ターンを進める」の確認中に番が変わったら、次のチームの番を飛ばさない', await see(host, 'ターンが切り替わりました') && await guest.locator('#hint-form').count() === 1);
 
+    // ヒントを打っている途中に、ホストが参加者管理でチームを変える
+    if (await guest.locator('#hint-form').count()) {
+      await guest.fill('[name=hintWord]', 'のりもの');
+      await guest.selectOption('[name=hintCount]', '4');
+      await guest.focus('[name=hintWord]');
+    }
+    await host.evaluate(() => { document.querySelector('#host-menu').open = true; });
+    await host.click('.cn-player:has-text("さいご") [data-team=red]');
+    await last.waitForSelector('.cn-role-chip:has-text("赤チーム")');
+    await guest.waitForTimeout(500);
+    check('打っている途中のヒントが、ホストの操作で消えない', await guest.evaluate(() => {
+      const form = document.querySelector('#hint-form');
+      return Boolean(form) && form.elements.hintWord.value === 'のりもの' && form.elements.hintCount.value === '4' && document.activeElement === form.elements.hintWord;
+    }));
+    if (process.env.SHOT_DIR) await guest.screenshot({ path: `${process.env.SHOT_DIR}/hint.png`, fullPage: true });
+
     check('本番あての通信がない', prod.length === 0, prod.join(' '));
     // このテストで、わざと通信を切ったときの分は数えない
     const unexpected = errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|ERR_FAILED|ERR_TUNNEL_CONNECTION_FAILED|Could not reach Cloud Firestore/.test(e));
