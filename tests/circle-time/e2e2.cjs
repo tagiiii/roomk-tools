@@ -60,7 +60,7 @@ const { check, sleep } = L;
   await A.page.fill('#p-note', 'ゲームがたのしかった');
   check('B1b 送るまでは画面に出ない', (await W.page.evaluate(() => document.querySelectorAll('#watch-stage .rows .chip').length)) === 0);
   await A.page.click('#p-send');
-  await W.page.waitForFunction(() => [...document.querySelectorAll('#watch-stage .rows .row:nth-child(1) .chip')].some((e) => e.textContent.trim() === 'ゆい'));
+  await W.page.waitForFunction(() => [...document.querySelectorAll('#watch-stage .rows .row:nth-child(1) .chip')].some((e) => e.firstChild.textContent === 'ゆい')); // 書いたことがある人は、名前のあとに印が付く
   check('B2 送ると数字の段に名前', true);
   check('B2b ひとこと・自由記述はみんなの画面に出さない', !(await L.stage(W)).includes('たのしかった') && !(await L.stage(W)).includes('わらった'));
   await L.waitText(H, '#plist', 'ゲームがたのしかった');
