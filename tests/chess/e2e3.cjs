@@ -82,6 +82,11 @@ const movesOf = (r) => (r && r.game && r.game.moves ? Object.keys(r.game.moves).
   await L.move(M, sq('b7'), sq('a8'), 'Q');
   check('L20 クイーンになる', (await L.lastLine(M)).includes('クイーンになった') && (await L.lastLine(M)).includes('bxa8=Q'), await L.lastLine(M));
 
+  await M.page.click('#btnUndo');
+  check('L20b もどした知らせ', (await L.text(M, '#gameMsg')) === '1手もどしたよ。', await L.text(M, '#gameMsg'));
+  await M.page.click('#btnReset');
+  check('L20c 最初からやりなおすと、もどした知らせは消える', (await waitFor(async () => (await L.lastLine(M)) === '')) && (await L.text(M, '#gameMsg')) === '', await L.text(M, '#gameMsg'));
+
   // CPU と対戦（1台の画面）
   await M.page.click('#btnQuit');
   await L.waitScreen(M, 'top');

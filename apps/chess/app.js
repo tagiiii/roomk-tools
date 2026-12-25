@@ -1614,9 +1614,11 @@ function undoLocal() {
   stopCpu();
   if (L.clock) L.clock = clockRestart(L.clock, Date.now());
   L.rev += 1;
-  state.msg = '1手もどしたよ。';
   saveLocal();
   renderGame();
+  // 局面が変わったときに知らせは消えるので、描いたあとに出す（次に局面が変わるまで）
+  state.msg = '1手もどしたよ。';
+  $('gameMsg').textContent = state.msg;
 }
 
 function quitLocal() {
@@ -1931,10 +1933,10 @@ function renderGame() {
   const can = V.canPlay();
   const selKey = V.key + ':' + V.rev;
   if (state.selKey !== selKey) {
-    // 局面が変わったら、選んでいる駒・おすすめの手・知らせを消す（自分で「1手もどす」を押したときの知らせは残す）
+    // 局面が変わったら、選んでいる駒・おすすめの手・知らせを消す
     state.sel = null;
     state.hint = null;
-    if (state.selKey && state.msg !== '1手もどしたよ。') state.msg = '';
+    if (state.selKey) state.msg = '';
     state.selKey = selKey;
     if (state.promo && $('promoDialog').open) $('promoDialog').close();
     state.promo = null;
