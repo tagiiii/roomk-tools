@@ -1584,10 +1584,10 @@ function showRanking(rows, mode = 'lines', full = 'out') {
   $('resultBody').replaceChildren(ol);
 }
 
-// 40段タイムの時間（とめていた間は入れない。tick がはじめた時刻をずらす）
+// 40段タイムの時間（とめていた間は入れない。つづけたら tick がはじめた時刻をずらす。とめたまま終えたら、とめた時刻まで）
 function sprintElapsed(R) {
   if (!R || !R.sprint) return 0;
-  return R.sprintMs || Math.max(0, nowOf() - R.sprintFrom);
+  return R.sprintMs || Math.max(0, (R.pausedAt || nowOf()) - R.sprintFrom);
 }
 
 function showSoloResult(g, sprintMs = null) {

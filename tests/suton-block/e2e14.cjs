@@ -1,7 +1,7 @@
 // すとんブロック E2E その14: ひとりであそぶの「40段タイム」（2026-12-04 フィードバック）
 // 通信しないのでエミュレーターなしでも流せる。40段は消さずに、置く前に盤の段の数を差しかえて見る
 const L = require('./lib.cjs');
-const { check, sleep, text, visible, waitScreen, waitFor, key, fitsHeight, overflow } = L;
+const { check, sleep, text, visible, waitScreen, waitFor, key, fitsHeight, overflow, shot } = L;
 
 (async () => {
   const server = await L.startServer();
@@ -53,6 +53,21 @@ const { check, sleep, text, visible, waitScreen, waitFor, key, fitsHeight, overf
   await waitScreen(P, 'result');
   const body2 = await text(P, '#resultBody');
   check('T11 とちゅうで「おわる」と、消した段と時間', body2.includes('消した段') && /時間 0:0\d\.\d/.test(body2), body2);
+  // とめたまま「おわる」: とめていた時間は結果の時間に入れない（2026-12-25）
+  await P.page.click('#btnAgain');
+  await waitScreen(P, 'play');
+  await waitFor(async () => /^0:0[1-9]\.\d$/.test(await text(P, '#playTimer')), 5000);
+  await P.page.click('#btnPause');
+  await sleep(300);
+  const t2 = await text(P, '#playTimer');
+  await sleep(3000);
+  await shot(P, 'e2e14-paused');
+  await P.page.click('#btnPlayEnd');
+  await waitScreen(P, 'result');
+  const body3 = await text(P, '#resultBody');
+  const sec = (s) => { const m = /(\d+):(\d\d\.\d)/.exec(s || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
+  check('T17 とめたまま「おわる」と、時間はとめた所のまま', Math.abs(sec(body3) - sec(t2)) < 1, [t2, body3]);
+  await shot(P, 'e2e14-paused-end');
   // いつものにもどすと、時間の欄と消した段
   await P.page.click('#btnResultTop');
   await waitScreen(P, 'top');
