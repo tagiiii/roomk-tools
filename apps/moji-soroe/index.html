@@ -1168,7 +1168,12 @@ async function guestJoinInner() {
         reason = goneWaiting(cur) ? 'in_round_gone' : 'in_round';
         return;
       }
-      if (m.members && m.members[nickname]) { reason = 'nick_taken'; return; }
+      // 遊んでいて画面を閉じた人（席はあるが、在室がない）は、同じ名前で自分の席に戻る（あがった回数はそのまま）
+      if (m.members && m.members[nickname]) {
+        if (nickname === cur.host) { reason = 'nick_taken'; return; }
+        reason = null;
+        return { ...cur, players: { ...players, [nickname]: { ...newPlayer, seat: m.members[nickname].seat } } };
+      }
       reason = null;
       return {
         ...cur,
