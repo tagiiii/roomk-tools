@@ -222,6 +222,16 @@ assert.strictEqual(seenTypes.size, 4);
   assert.strictEqual(E.pickDefuser([true, false, true], 5), 1);
   assert.strictEqual(E.pickDefuser([false, true, false], 1), 2);
   assert.strictEqual(E.pickDefuser([true, true], 0), -1);
+  // 前の回に解除した人（参加した時刻）の、つぎに参加した人。人が抜けた・増えたあとも、同じ人が続かない
+  const no = (n) => Array(n).fill(false);
+  assert.strictEqual(E.pickDefuser(no(3), 1, [10, 20, 30], 10), 1);
+  assert.strictEqual(E.pickDefuser(no(3), 3, [10, 20, 30], 30), 0);
+  assert.strictEqual(E.pickDefuser(no(2), 2, [20, 30], 20), 1, '10 の人が抜けたあと、20 の人が続いた');
+  assert.strictEqual(E.pickDefuser(no(2), 2, [10, 30], 20), 1, '解除した人が抜けた');
+  assert.strictEqual(E.pickDefuser(no(3), 3, [10, 20, 30], 10), 1, '30 の人が入ったあと、10 の人が続いた');
+  assert.strictEqual(E.pickDefuser([false, true, false], 1, [10, 20, 30], 10), 2);
+  assert.strictEqual(E.pickDefuser([true, true], 1, [10, 20], 10), -1);
+  assert.strictEqual(E.pickDefuser(no(3), 4, [10, 20, 30], undefined), 1);
   for (let seed = 1; seed <= 200; seed++) {
     const bomb = E.makeBomb(seed, 'hard', false);
     const ch = E.bombChapters(bomb);

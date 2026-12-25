@@ -200,6 +200,11 @@ function seatList(room) {
   const hostPlays = normSet(room?.set).hostPlays;
   return memberNames(room).filter((name) => hostPlays || name !== room.host).slice(0, MAX_SEATS);
 }
+// つぎに解除する人の席（seats: 遊ぶ人。いなければ -1）
+const joinedAtOf = (room, name) => Number(room?.players?.[name]?.joinedAt) || 0;
+// 前の回に解除した人が入りなおすと参加した時刻が新しくなるので、その人は前の時刻のまま数える（続けて選ばない）
+const nextDefuser = (room, seats) => E.pickDefuser(seats.map((name) => isRo(room, name)), Number(room.turn) || 0,
+  seats.map((name) => (name === room.lastDefName ? Math.min(joinedAtOf(room, name), Number(room.lastDef) || 0) : joinedAtOf(room, name))), room.lastDef);
 // 遊ぶ人の名前（いる人。あそんでいる間は、通信が切れている人も数える）
 function playerNames(room) {
   const hostPlays = normSet(room?.set).hostPlays;
@@ -947,7 +952,7 @@ function newGameFor(room, seats) {
   if (seats.length < MIN_SEATS || seats.length > MAX_SEATS || new Set(seats).size !== seats.length) return null;
   if (!seats.every((name) => seatable(room, name))) return null;
   const turn = Number(room.turn) || 0;
-  const def = E.pickDefuser(seats.map((name) => isRo(room, name)), turn);
+  const def = nextDefuser(room, seats);
   if (def < 0) return null;
   const id = (Number(room.lastGameId) || 0) + 1;
   const set = normSet(room.set);
@@ -957,7 +962,7 @@ function newGameFor(room, seats) {
     seats: seats.slice(), uids: seats.map((name) => room.players[name].uid), def,
     ...E.toRoom(E.newState(set.level, set.slow, now, set.sec)),
   };
-  return { game, turn: turn + 1 };
+  return { game, turn: turn + 1, lastDef: joinedAtOf(room, seats[def]), lastDefName: seats[def] };
 }
 function countStart(game) {
   window.RoomkStats?.count('start');
@@ -976,7 +981,7 @@ async function startGame() {
     if (room.status !== STATUS.WAITING && !(room.status === STATUS.PLAY && !gameOf(room))) return;
     made = newGameFor(room, seatList(room));
     if (!made) return;
-    return { ...room, status: STATUS.PLAY, lastGameId: made.game.id, turn: made.turn, game: made.game, say: null };
+    return { ...room, status: STATUS.PLAY, lastGameId: made.game.id, turn: made.turn, lastDef: made.lastDef, lastDefName: made.lastDefName, game: made.game, say: null };
   }, 'はじめられませんでした。もう一度ためしてね');
   if (ok && made) countStart(made.game);
   else if (ok === false) toast(START_FAIL);
@@ -996,7 +1001,7 @@ async function againGame() {
   state.busy = true;
   try {
     // ほかの人と取り合いにならない（回を作りなおせるのはホストだけ）ので、要る欄だけをまとめて書く
-    await state.roomRef.update({ lastGameId: made.game.id, turn: made.turn, game: made.game, say: null });
+    await state.roomRef.update({ lastGameId: made.game.id, turn: made.turn, lastDef: made.lastDef, lastDefName: made.lastDefName, game: made.game, say: null });
     window.RoomkStats?.count('again');
     countStart(made.game);
   } catch (error) {
@@ -1295,7 +1300,7 @@ function renderWaiting(room) {
   $('lobbyJoinCode').textContent = state.roomCode || '';
 
   const others = memberNames(room).filter((name) => !seats.includes(name));
-  const next = E.pickDefuser(seats.map((name) => isRo(room, name)), Number(room.turn) || 0);
+  const next = nextDefuser(room, seats);
   const ready = seats.length >= MIN_SEATS && next >= 0 && seats.every((name) => seatable(room, name));
   let note = '';
   if (host && seats.length < MIN_SEATS) note = '2人からはじめられるよ。だれかが入るのを待つか、2人で遊ぶときは「ホストも遊ぶ」をオンにしてね';
@@ -1516,7 +1521,7 @@ function renderResult(room, game, solved, total) {
     box.append(el('p', 'tk-result__text', (G.why === 'time' ? '時間が0になった。' : 'まちがいが3回になった。') + 'しかけは ' + solved + ' / ' + total + ' まで解除できていた。もう一回やってみよう。'));
   }
   if (isHostHere(room)) {
-    const next = E.pickDefuser(seatList(room).map((name) => isRo(room, name)), Number(room.turn) || 0);
+    const next = nextDefuser(room, seatList(room));
     const who = next >= 0 ? seatList(room)[next] : '';
     if (who) box.append(el('p', 'tk-result__next', 'つぎに解除する人: ' + who));
     const actions = el('div', 'tk-result__actions');

@@ -347,8 +347,14 @@
 
   /* ── 役と説明書の配り方 ── */
   // 解除する人の席（ro: 「読むだけ」の人。みんな読むだけなら -1）
-  function pickDefuser(ro, turn) {
+  // at: 席ごとの参加した時刻・last: 前の回に解除した人の参加した時刻。その人より後に参加した最初の人（いなければ先頭）。
+  // 人が抜けたり増えたりしても、同じ人が続かない。last のない（はじめての回・古い）ルームは、turn の番号で決める
+  function pickDefuser(ro, turn, at, last) {
     const cand = ro.map((x, i) => (x ? -1 : i)).filter((i) => i >= 0);
+    if (at && typeof last === 'number' && cand.length) {
+      const next = cand.find((i) => at[i] > last);
+      return next === undefined ? cand[0] : next;
+    }
     return cand.length ? cand[((turn % cand.length) + cand.length) % cand.length] : -1;
   }
   // この爆弾で使う説明書のページ

@@ -229,11 +229,20 @@ async function solve(c, code, slot) {
   check('backup counted on host only', await L.waitStats(host, 'boom-time', 1));
   await waitText(watch, '#resultBox', 'ドカーン');
 
+  // 結果の間に、解除した人が抜けて新しい人が入る: つぎに解除する人は、まだ解除していない新しい人
+  const join2 = await L.newClient('join2'); join2.name = 'ゆき';
+  await L.open(join2, '?room=' + code);
+  await waitScreen(join2, 'join');
+  await join2.page.fill('#guestName', 'ゆき');
+  await join2.page.click('#btnJoinRoom');
+  await waitScreen(join2, 'game');
+
   // もう一回: いなくなった人は入らない。この回をやめて待合室へ
   await host.page.click('#resultBox .tk-result__actions .btn-primary');
   await roomWhen(code, (r) => r.game && r.game.out == null && r.game.id >= 3);
   g = await gameOf(code);
   check('left player not seated', !g.seats.includes(D.name), g.seats);
+  check('new player defuses next', g.seats[g.def] === 'ゆき', { seats: g.seats, def: g.def });
   await host.page.click('#btnLobby');
   for (const c of [host, watch]) await waitScreen(c, 'waiting');
   check('abort does not count finish', (await L.stats(host, 'finish')) === 1, await L.stats(host, 'finish'));
