@@ -93,6 +93,7 @@ apps/chess/
 - 駒の形は国際チェスの記号（U+265A〜265F の中を塗った形）を Noto Sans Symbols 2（Google Fonts の `text=` でその6字だけ）で出し、白は白い字に黒いふち・黒は黒い字に白いふち（CSS）。字は JS のエスケープで書き、絵文字の形にならないよう U+FE0E を付ける
 - アイコン: Material Symbols Rounded（ポータルは `chess_knight`）
 - RTDB パス: `chess_rooms/{roomCode}`、sessionStorage キー: `chess_session`（`{role, nickname, roomCode, uid, joinedAt}` だけ）・`chess_local`（1台の画面の対局。読み込み直しで続きから）
+- **二度押しの守り（2026-12-25）**: `data-step` の印（か、その中）のボタンは、前のクリックから500ミリ秒以内・12px以内で、押した物が別のボタンに変わっているクリックを捨てる（`lastTap`。直す前は設定の「閉じる」の二度押しで「もう一回」に当たり、結果が消えて次の対局がはじまった）。同じボタンの続けての押しと、キーボードの操作は止めない。進行・退出のボタンを足すときは印を付ける
 
 ### 横断更新
 

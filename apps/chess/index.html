@@ -44,7 +44,7 @@
   <!-- ルームを作る -->
   <section class="ch-screen ch-front" id="screen-create">
     <div class="ch-panel">
-      <button type="button" class="ch-quiet ch-back" id="btnCreateBack">トップへ戻る</button>
+      <button type="button" class="ch-quiet ch-back" id="btnCreateBack" data-step>トップへ戻る</button>
       <h2 class="ch-panel__title ch-panel__title--sub">ルームを作る</h2>
       <label class="form-label" for="hostName">ホストの名前（8文字まで）</label>
       <input class="form-input" id="hostName" aria-describedby="createError" maxlength="8" autocomplete="nickname">
@@ -56,7 +56,7 @@
   <!-- ルームに参加する -->
   <section class="ch-screen ch-front" id="screen-join">
     <div class="ch-panel">
-      <button type="button" class="ch-quiet ch-back" id="btnJoinBack">トップへ戻る</button>
+      <button type="button" class="ch-quiet ch-back" id="btnJoinBack" data-step>トップへ戻る</button>
       <h2 class="ch-panel__title ch-panel__title--sub">ルームに参加する</h2>
       <p class="ch-hint" id="joinLinkHint" hidden>リンクから開いたので、ルームコードは入っているよ。名前を入れて「参加する」を押してね。</p>
       <label class="form-label" for="guestName">名前（8文字まで）</label>
@@ -71,7 +71,7 @@
   <!-- みんなにみせる画面をひらく -->
   <section class="ch-screen ch-front" id="screen-watch-join">
     <div class="ch-panel">
-      <button type="button" class="ch-quiet ch-back" id="btnWatchBack">トップへ戻る</button>
+      <button type="button" class="ch-quiet ch-back" id="btnWatchBack" data-step>トップへ戻る</button>
       <h2 class="ch-panel__title ch-panel__title--sub">みんなにみせる画面をひらく</h2>
       <p class="ch-hint">画面共有でみんなに見せるための画面です。ルームには入らず、見るだけです。</p>
       <label class="form-label" for="watchCode">ルームコード（6文字）</label>
@@ -84,7 +84,7 @@
   <!-- 1台の画面であそぶ -->
   <section class="ch-screen ch-front" id="screen-local">
     <div class="ch-panel ch-panel--wide">
-      <button type="button" class="ch-quiet ch-back" id="btnLocalBack">トップへ戻る</button>
+      <button type="button" class="ch-quiet ch-back" id="btnLocalBack" data-step>トップへ戻る</button>
       <h2 class="ch-panel__title ch-panel__title--sub">1台の画面であそぶ</h2>
       <p class="ch-panel__lead">1台の画面をみんなで見てあそぶ。駒を動かすのは、画面を動かす人。相手を CPU にすると、CPU と対戦できる。</p>
       <fieldset class="ch-fieldset">
@@ -134,7 +134,7 @@
         <p class="ch-note">時間が切れたら負け。秒読みは、持ち時間を使い切ったあと、1手ごとに使える時間。</p>
       </fieldset>
       <div id="localAid" class="ch-aid"></div>
-      <button type="button" class="btn btn-primary btn-full mt-lg" id="btnLocalStart">はじめる</button>
+      <button type="button" class="btn btn-primary btn-full mt-lg" id="btnLocalStart" data-step>はじめる</button>
     </div>
   </section>
 
@@ -153,7 +153,7 @@
     <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
     <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
     <button type="button" class="btn btn-ghost btn-sm" id="btnOpenWatch" hidden>みんなにみせる画面</button>
-    <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
   </div>
 
   <!-- 待合室 -->
@@ -207,7 +207,7 @@
         </dl>
         <button id="btnLobbySet" type="button" class="btn btn-secondary btn-full mt-md" hidden>設定を変える</button>
       </div>
-      <button id="btnStartGame" type="button" class="btn btn-primary btn-full btn-lg" hidden>はじめる</button>
+      <button id="btnStartGame" data-step type="button" class="btn btn-primary btn-full btn-lg" hidden>はじめる</button>
       <p id="lobbyWait" class="ch-wait" hidden>ホストがはじめるのを待っているよ</p>
     </div>
   </section>
@@ -229,15 +229,15 @@
 
       <div id="resultBox" class="ch-result" hidden>
         <div id="resultHost" class="ch-result__actions" hidden>
-          <button id="btnAgain" type="button" class="btn btn-primary btn-full"></button>
-          <button id="btnRelobby" type="button" class="btn btn-secondary btn-full"></button>
+          <button id="btnAgain" data-step type="button" class="btn btn-primary btn-full"></button>
+          <button id="btnRelobby" data-step type="button" class="btn btn-secondary btn-full"></button>
         </div>
         <p id="resultWait" class="ch-wait" hidden>ホストが次を決めるのを待っているよ</p>
         <button id="btnCopyKifu" type="button" class="btn btn-ghost btn-full ch-result__copy">棋譜をコピー</button>
       </div>
 
       <div id="tools" class="ch-tools">
-        <button id="btnUndo" type="button" class="ch-quiet">
+        <button id="btnUndo" data-step type="button" class="ch-quiet">
           <span class="material-symbols-rounded" aria-hidden="true">undo</span>1手もどす
         </button>
         <button id="btnFlip" type="button" class="ch-quiet">
@@ -246,11 +246,11 @@
         <button id="btnAid" type="button" class="ch-quiet">
           <span class="material-symbols-rounded" aria-hidden="true">tune</span>補助の設定
         </button>
-        <button id="btnResign" type="button" class="ch-quiet">
+        <button id="btnResign" data-step type="button" class="ch-quiet">
           <span class="material-symbols-rounded" aria-hidden="true">flag</span>投了する
         </button>
-        <button id="btnReset" type="button" class="ch-quiet"></button>
-        <button id="btnQuit" type="button" class="ch-quiet" hidden>トップへ戻る</button>
+        <button id="btnReset" data-step type="button" class="ch-quiet"></button>
+        <button id="btnQuit" data-step type="button" class="ch-quiet" hidden>トップへ戻る</button>
       </div>
     </div>
   </section>
@@ -260,7 +260,7 @@
     <div class="ch-panel">
       <h2 class="ch-panel__title ch-panel__title--sub" id="watchEndTitle">このルームは終わりました</h2>
       <p class="ch-panel__lead">遊んでくれてありがとう。</p>
-      <button type="button" class="btn btn-secondary btn-full" id="btnWatchEndTop">トップへ戻る</button>
+      <button type="button" class="btn btn-secondary btn-full" id="btnWatchEndTop" data-step>トップへ戻る</button>
     </div>
   </section>
 
@@ -307,7 +307,7 @@
     <div class="ch-overlay__panel">
       <h2 id="hostOffTitle">ホストの戻りを待っています</h2>
       <p id="hostOffText">しばらく待っても戻らないときは退出してね。</p>
-      <button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button>
+      <button type="button" class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button>
     </div>
   </div>
 
