@@ -2075,7 +2075,8 @@ $('player-card').addEventListener('click', (e) => {
 $('btn-leave').addEventListener('click', () => { if (confirm('ルームから退出しますか？')) leaveRoom(); });
 
 // ── ホストの画面 ──
-let editing = false;
+// 「文を直す」を開いている画面の id。ほかの画面へ移ったら閉じる（開いたまま移ると、いまの画面が前の画面の文に置きかわる）
+let editing = null;
 function renderHost(room) {
   if (!$('screen-host').classList.contains('active')) guideShow();
   showScreen('host');
@@ -2139,7 +2140,7 @@ function renderHost(room) {
     const more = canAnswer && typeof ans[p.id] === 'object' && ans[p.id] && a.includes('・') ? `<span class="nt">${esc(a)}</span>` : '';
     return `<div class="prow${ans[p.id] != null ? ' got' : ''}"><span class="pn">${esc(p.name)}<span class="st">${st}</span></span>${mid}${p.id === room.host ? '<span></span>' : `<button type="button" class="x" data-remove="${p.id}" title="外す"><span class="material-symbols-rounded">close</span></button>`}${more}${notes[p.id] ? `<span class="nt">${esc(notes[p.id])}</span>` : ''}</div>`;
   }).join('');
-  if (!editing) { $('edit-box').hidden = true; }
+  if (editing !== cur?.id) { editing = null; $('edit-box').hidden = true; }
 }
 function stepName(s) {
   if (s.type === 'closing') return 'このあと（移動の案内）';
@@ -2213,14 +2214,14 @@ $('game-link-save').addEventListener('click', async () => {
   });
   toast(`「${gameName}」を出しました`, false);
 });
-$('btn-edit').addEventListener('click', () => { const cur = ctx?.data && curStep(ctx.data); if (!cur) return; editing = true; $('edit-help').textContent = EDIT_HELP[cur.type] || '1行目: 見出し'; $('edit-text').value = stepToText(cur); $('edit-box').hidden = false; $('edit-text').focus(); });
-$('edit-cancel').addEventListener('click', () => { editing = false; $('edit-box').hidden = true; });
+$('btn-edit').addEventListener('click', () => { const cur = ctx?.data && curStep(ctx.data); if (!cur) return; editing = cur.id; $('edit-help').textContent = EDIT_HELP[cur.type] || '1行目: 見出し'; $('edit-text').value = stepToText(cur); $('edit-box').hidden = false; $('edit-text').focus(); });
+$('edit-cancel').addEventListener('click', () => { editing = null; $('edit-box').hidden = true; });
 $('edit-save').addEventListener('click', async () => {
-  const text = $('edit-text').value;
+  const text = $('edit-text').value, id = editing;
   if (!text.split('\n')[0].trim()) return toast('1行目は見出しです。');
   try {
-    await editSteps((steps, room) => { const s = steps.find((x) => x.id === room.cur); if (!s) return false; textToStep(s, text); });
-    editing = false; $('edit-box').hidden = true; toast('直しました', false);
+    await editSteps((steps, room) => { const s = steps.find((x) => x.id === id); if (!s) return false; textToStep(s, text); });
+    if (editing === id) { editing = null; $('edit-box').hidden = true; } toast('直しました', false);
   } catch (e) { toast(e.message || '直せませんでした'); }
 });
 $('btn-chat').addEventListener('click', (e) => { const room = ctx?.data; const cur = room && curStep(room); RoomkRTDB.copyText(chatText(room, cur), e.currentTarget, 'チャット用の文をコピーしました', 'コピーできませんでした'); });
