@@ -109,7 +109,7 @@ const tryRef = async (page, op, p, value) => page.evaluate(async ({ op, p, value
   await page.click('input[name="kind"][value="bug"]');
   check('種類で例文が変わる', (await page.getAttribute('#fb-text', 'placeholder')).includes('待っている画面'));
   await page.fill('#fb-text', '待合室で「はじめる」を押しても進まなかった（スマホ・Safari）');
-  check('文字数が出る', (await page.textContent('#fb-count')) === [...(await page.inputValue('#fb-text'))].length + ' / 300');
+  check('文字数が出る', (await page.textContent('#fb-count')) === (await page.inputValue('#fb-text')).length + ' / 300');
   await page.click('#fb-send');
   await page.waitForSelector('#done-card:not([hidden])');
   check('完了の表示', (await page.textContent('#done-card')).includes('送信しました'));
@@ -159,6 +159,15 @@ const tryRef = async (page, op, p, value) => page.evaluate(async ({ op, p, value
     const rmb = await tryRef(other, 'remove', 'feedback/' + ids[0]);
     check('別の人も読めない', !rb.ok, rb);
     check('別の人も消せない', !rmb.ok, rmb);
+    // 文字数はルールと同じ数え方（絵文字は2）。画面で300以内なら送れる
+    await other.click('input[name="kind"][value="bug"]');
+    await other.click('#fb-chips .fb-chip');
+    const picked = parseInt(await other.textContent('#fb-count'), 10);
+    await other.fill('#fb-text', 'あ'.repeat(300 - picked - 1 - 10) + '😊'.repeat(5));
+    check('絵文字は2と数える', (await other.textContent('#fb-count')) === '300 / 300', await other.textContent('#fb-count'));
+    await other.click('#fb-send');
+    await other.waitForSelector('#done-card:not([hidden])', { timeout: 10000 });
+    check('ちょうど300なら送れる', Object.keys(await rest('GET', 'feedback')).length === 3);
     await other.context().close();
   } else {
     // 今のルールのままだと、ワイルドカードに当たって誰でも読める・消せる（提案の根拠）

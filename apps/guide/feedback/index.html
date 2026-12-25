@@ -343,7 +343,7 @@
     };
 
     const updateCount = () => {
-      const n = [...compose()].length;
+      const n = compose().length; // ルール（300まで）と同じ数え方。絵文字は2と数える
       count.textContent = n + ' / ' + MAX;
       count.classList.toggle('near', n >= MAX - 30 && n <= MAX);
       count.classList.toggle('over', n > MAX);
@@ -371,7 +371,7 @@
         RoomkRTDB.showToast(chosen().length || (CHIPS[kindOf()] || []).length ? '4の「どんなこと？」を選ぶか、書いてから送信してね' : '4に何があったかを書いてから送信してね');
         text.focus(); return;
       }
-      if ([...body].length > MAX) { RoomkRTDB.showToast(MAX + '字までにしてね'); text.focus(); return; }
+      if (body.length > MAX) { RoomkRTDB.showToast(MAX + '字までにしてね'); text.focus(); return; }
       busy = true; send.disabled = true;
       try {
         if (setupError) throw setupError;
