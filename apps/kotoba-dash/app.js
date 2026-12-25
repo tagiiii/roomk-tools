@@ -791,6 +791,7 @@ function startFlow(key, q, showAt, travel, mode, lead) {
     if (s.real) node.prepend(el('span', 'kd-word__star', '★'));
     node.style.visibility = 'hidden';
     stage.appendChild(node);
+    if (s.path === 'up') fitWord(node, stage.clientWidth);
     return { s, node };
   });
   E.end = flowUnits(q) * travel;
@@ -798,6 +799,14 @@ function startFlow(key, q, showAt, travel, mode, lead) {
   // 画面が隠れて描画が止まっても、走りおわる時刻にはこたえられるようにする
   E.doneTimer = setTimeout(finishFlow, Math.max(0, showAt + E.end - now()));
   render();
+}
+// 下から上へ流れる言葉は左右に動かないので、せまい画面で切れないよう、入りきる大きさまで文字を小さくする
+function fitWord(node, W) {
+  const over = node.offsetWidth - W;
+  if (over <= 0 || !W) return;
+  const css = getComputedStyle(node);
+  const text = node.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+  node.style.fontSize = `${Math.floor(parseFloat(css.fontSize) * (text - over - 2) / text)}px`;
 }
 function stopFlow() {
   cancelAnimationFrame(E.raf);

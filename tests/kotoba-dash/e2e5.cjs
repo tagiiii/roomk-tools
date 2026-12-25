@@ -74,6 +74,22 @@ const word = (w, path = 'rtl') => ({ kind: path === 'rtl' ? 'plain' : 'dir', inp
   check('B2 つぎの問題の欄は空', (await typed()) === '', await typed());
   await L.shot(guest, '20-next-empty-375');
 
+  // 下から上へ流れる長い言葉（ゆっくりもう一度のときに測る。流し方は問題のときと同じ）
+  for (const width of [375, 320]) {
+    await guest.page.setViewportSize({ width, height: 812 });
+    await again([word('ジェットコースター', 'up'), word('たんぽぽ')]);
+    await host.page.click('#btnReveal');
+    const box = await guest.page.waitForFunction(() => {
+      const n = document.querySelector('.kd-word');
+      const s = document.querySelector('#qField').getBoundingClientRect();
+      if (!n || n.style.visibility !== 'visible' || n.getBoundingClientRect().top > s.top + s.height * 0.6) return null;
+      const r = n.getBoundingClientRect();
+      return { text: n.textContent, left: Math.round(r.left - s.left), right: Math.round(s.right - r.right), font: getComputedStyle(n).fontSize };
+    }, null, { polling: 'raf' }).then((h) => h.jsonValue());
+    await L.shot(guest, `21-up-${width}`);
+    check(`C 下から上の9文字が切れない ${width}`, box.text === 'ジェットコースター' && box.left >= 0 && box.right >= 0, box);
+  }
+
   // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
   guest.errors = guest.errors.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
   await L.finishAll(server);
