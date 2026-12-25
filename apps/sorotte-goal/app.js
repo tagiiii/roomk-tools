@@ -963,11 +963,11 @@ async function addProxy() {
 }
 
 // 「外す」を続けて2回押すと、行がつまって、2回目が次の人の「外す」や、下の「ホストも遊ぶ」に当たる。押してから0.5秒は、
-// 次の「外す」（キーボードで続けて押した分も）と、同じ場所（12px以内）のクリックを受けつけない
+// 次の「外す」（キーボードで続けて押した分も）と、同じ場所（12px以内）のクリックを受けつけない。ほかのキーボードの操作は止めない
 let removed = null;
 document.addEventListener('click', (event) => {
   const del = event.target.closest?.('.sg-person__del');
-  if (removed && performance.now() - removed.at < 500 && (del || Math.hypot(event.clientX - removed.x, event.clientY - removed.y) <= 12)) {
+  if (removed && performance.now() - removed.at < 500 && (del || (event.detail && Math.hypot(event.clientX - removed.x, event.clientY - removed.y) <= 12))) {
     event.preventDefault();
     event.stopPropagation();
     return;
