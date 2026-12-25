@@ -1345,6 +1345,9 @@
     $('ph-game').hidden = V.phase === 'lobby';
     if (V.phase === 'lobby') renderLobby(V);
     else renderGame(V);
+    // 本編は1つの画面の中で場面が変わる。前の場面で下まで送っていても、新しい場面は案内が見える所から見せる（見えていれば動かない。同じ場面の描き直しでは動かさない）
+    const scene = V.game ? V.phase + ':' + V.game.gid : V.phase;
+    if (S.drawnScene !== scene) { S.drawnScene = scene; if (V.phase === 'lobby') window.scrollTo(0, 0); else $('banner').scrollIntoView({ block: 'nearest' }); }
     renderSayPick();
     renderSay();
   }
