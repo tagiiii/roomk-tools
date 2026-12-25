@@ -204,6 +204,15 @@ async function main() {
     const segs = await N.page.$$eval('#wheelG path', (a) => a.length);
     check('だれも選ばないときは候補を同じ大きさで入れる', segs >= 2, segs);
     await N.page.keyboard.press(' ');
+    await N.page.waitForTimeout(800);
+    await N.page.mouse.move(800, 450);
+    await N.page.click('#btnBack');
+    await N.page.waitForTimeout(4200);
+    check('回っている途中でもどると、結果は出ない', !(await N.page.$('#result.show')) && (await N.page.$$eval('#flowList li', (a) => a.length)) === 0);
+    await N.page.mouse.move(700, 400);
+    await N.page.click('#btnToWheel');
+    await N.page.waitForTimeout(300);
+    await N.page.keyboard.press(' ');
     check('ルームなしでもルーレットで決まる', !!(await until(() => N.page.$eval('#result.show #resultName', (e) => e.textContent).catch(() => ''), 8000)));
     check('ルームなしの画面は通信していない', await N.page.evaluate(() => firebase.apps.length === 0));
   } finally {

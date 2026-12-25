@@ -49,7 +49,7 @@ import { shuffle } from '../shared/js/utils.js';
   let flow = [];              // 決まったもの
   let segs = [];              // いまのマス
   let omakase = [];           // だれもえらんでいないときのマス
-  let rot = 0, spinning = false, lastWon = null;
+  let rot = 0, spinning = false, spinRun = 0, lastWon = null;
   const colorOf = {}; let colorN = 0;
   function color(id){ if (!colorOf[id]) colorOf[id] = COLORS[colorN++ % COLORS.length]; return colorOf[id]; }
 
@@ -263,8 +263,9 @@ import { shuffle } from '../shared/js/utils.js';
     const dur = reduce ? 1200 : 4000;
     const t0 = performance.now();
     let lastIdx = segAt(r0);
-    const ptr = $('pointer');
+    const ptr = $('pointer'), run = ++spinRun;
     function frame(now){
+      if (run !== spinRun) return;   // 回っている途中で「もどる」を押した
       const p = Math.min(1, (now - t0) / dur);
       const e = 1 - Math.pow(1 - p, 4);
       rot = r0 + (r1 - r0) * e;
@@ -295,7 +296,7 @@ import { shuffle } from '../shared/js/utils.js';
 
   // ───── 画面の切りかえ ─────
   function go(view){
-    closeResult();
+    closeResult(); spinRun++; spinning = false;
     document.body.dataset.view = view;
     const st = { intro:'1', sugoshi:'2', ask:'3', wheel:'3' }[view];
     document.querySelectorAll('.steps .st').forEach(el => el.classList.toggle('on', el.dataset.st === st));
