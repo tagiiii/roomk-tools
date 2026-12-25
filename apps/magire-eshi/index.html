@@ -1816,6 +1816,7 @@ async function leaveGame() {
   if (ref) {
     // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
     await Promise.race([RoomkRTDB.cancelRoomOnDisconnect(ref), new Promise(done => setTimeout(done, 3000))]); // 返事が来なくても、退出は続ける
+    if (state.roomRef !== ref) return; // 待っているあいだに、2回目の「退出」で先にトップへもどったとき。入り直した席を消さない
     ref.off();
     try {
       if (role === 'host') {
