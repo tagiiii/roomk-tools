@@ -1031,10 +1031,12 @@
   // 遊んでいる人の操作。押した時点の段階（step）を添えて、ルーム全体の transaction で確かめて進める
   async function act(type, body = {}) {
     const lockKey = type + ':' + (body.as || '') + ':' + (body.idx == null ? '' : body.idx);
-    if (!S.roomRef || S.mode === 'watch' || S.acting[lockKey]) return;
+    // 「読まない」は、続けて切りかえても最後に選んだほうが残るように、二度押しよけを使わない（hostAct の NO_LOCK と同じ）
+    if (!S.roomRef || S.mode === 'watch' || (type !== 'noread' && S.acting[lockKey])) return;
     const msg = Object.assign({ type, step: S.raw ? S.raw.step : 0, gid: S.raw ? S.raw.gid : 0, from: S.me }, body);
     const uid = currentUid();
     let absent = false;
+    let committed = false;
     S.acting[lockKey] = true;
     try {
       const res = await S.roomRef.transaction((room) => {
@@ -1045,12 +1047,14 @@
         if (!applyMsg(R, msg, uid)) return;
         return R;
       });
-      if (!res.committed && absent) toast('つなぎなおしているところだよ。少し待ってから、もう一度押してね');
+      committed = res.committed;
+      if (!committed && absent) toast('つなぎなおしているところだよ。少し待ってから、もう一度押してね');
     } catch (error) {
       console.warn('[kanpe-housou] action failed', error);
       toast('うまく送れなかったよ。もう一度押してね');
     } finally {
       delete S.acting[lockKey];
+      if (type === 'noread' && !committed) render(); // 送れなかったら、チェックの見た目を実際の設定にもどす
     }
   }
 
