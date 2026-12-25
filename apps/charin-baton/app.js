@@ -644,6 +644,10 @@ function clearSession() {
 function resetBoxes() {
   ['tray', 'answerBox', 'resultBox', 'tools', 'cards', 'lobbyPeople', 'lobbyCommon'].forEach((id) => $(id).replaceChildren());
   $('lobbyCommon')._key = null;
+  // 端末なしの参加者を足す欄（次に作ったルームに、前の名前やエラーの文を残さない）
+  $('proxyName').value = '';
+  setError('proxyError', '');
+  $('proxyMenu').open = false;
   state.input = '';
   state.ngUntil = 0;
   state.renderSig = null;

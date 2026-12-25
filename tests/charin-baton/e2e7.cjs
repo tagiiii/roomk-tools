@@ -1,4 +1,4 @@
-// ちゃりんバトン E2E その7: 2026-12-25 に直した所（押している間の描きなおし・開いた窓の後ろに数字が入らない・進行のボタンの二度押し・先に答える人）
+// ちゃりんバトン E2E その7: 2026-12-25 に直した所（押している間の描きなおし・開いた窓の後ろに数字が入らない・進行のボタンの二度押し・先に答える人・次のルームに残さない）
 const L = require('./lib.cjs');
 const { check, sleep, waitFor } = L;
 
@@ -62,6 +62,18 @@ const { check, sleep, waitFor } = L;
   await H.page.click('#resultBox .btn-primary');
   const g2 = (await L.roomWhen(code, (r) => r.game.seats.length === 2)).game;
   check('D1 前の回に先だった人の次の人から', g2.seats[1] === 'みどり' && g2.duel.settings.first === 1, [g2.seats, g2.duel.settings.first]);
+  // ── E. 端末なしの参加者の欄を、次のルームに残さない ──
+  await H.page.click('#tools .cb-quiet');
+  await L.waitScreen(H, 'waiting');
+  await H.page.fill('#proxyName', 'みどり');
+  await H.page.click('#btnAddProxy');
+  check('E1 同じ名前は足せない', await waitFor(async () => (await L.text(H, '#proxyError')).includes('もういるよ')));
+  await H.page.click('#btnLeave');
+  await L.waitScreen(H, 'top');
+  await H.page.click('#btnGoCreate');
+  await H.page.click('#btnCreateRoom');
+  await L.waitScreen(H, 'waiting');
+  check('E2 前の名前とエラーの文が残らない', (await H.page.inputValue('#proxyName')) === '' && (await L.text(H, '#proxyError')) === '', await L.text(H, '#proxyError'));
   // ── F. 進行のボタンの二度押し ──
   const P = await L.newClient('local', { viewport: { width: 375, height: 812 } });
   await L.open(P);
