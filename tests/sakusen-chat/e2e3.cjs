@@ -1,15 +1,16 @@
-// E2E その3: 作成・参加の transaction を送ったあとに通信が切れる（Error('disconnect')）→ やり直して1つだけできる
+// E2E その3: 作成・参加の transaction を送ったあとに通信が切れる（Error('disconnect')）→ やり直して1つだけできる。終わるの直後に切れても終われる
 const L = require('./lib.cjs');
 const { check, sleep, rest, roomOf, roomWhen, open, screen, waitScreen, text, visible, msgs, waitMsgs, sendText } = L;
 
-// transaction の送信をサーバーへ通したあと、応答を捨ててページ側の接続を閉じる（1回だけ）
+// transaction の送信（state.cancel のときは、切断時の予約の取り消し）をサーバーへ通したあと、応答を捨ててページ側の接続を閉じる（1回だけ）
 async function armDrop(page, state) {
   await page.routeWebSocket(/127\.0\.0\.1:9482/, (ws) => {
     const server = ws.connectToServer();
     let drop = false;
     ws.onMessage((msg) => {
       server.send(msg);
-      if (state.armed && typeof msg === 'string' && msg.includes('"a":"p"') && msg.includes('"h"')) {
+      const hit = typeof msg === 'string' && (state.cancel ? msg.includes('"a":"oc"') : msg.includes('"a":"p"') && msg.includes('"h"'));
+      if (state.armed && hit) {
         state.armed = false;
         state.fired += 1;
         drop = true;
@@ -82,6 +83,21 @@ async function armDrop(page, state) {
   check('leftover: messages without meta are removed by the open client', room === null, room);
   await sleep(500);
   check('leftover: forgotten after it is cleared', (await G.page.evaluate(() => JSON.parse(localStorage.getItem('sakusenchat_my_rooms') || '[]').length)) === 0);
+
+  // ── 終わる: 予約の取り消しの返事が来る前に切れても、つながり直して、会話ごと消える
+  const H3 = await L.newClient('host3');
+  const fs3 = { armed: false, fired: 0, cancel: true };
+  await armDrop(H3.page, fs3);
+  await L.mentorTop(H3);
+  const last = await L.createRoom(H3, 'メンター');
+  await sendText(H3, 'きえる会話');
+  await roomWhen(last.key, (r) => JSON.stringify(r).includes('きえる会話'));
+  await H3.page.click('#btnFinish');
+  fs3.armed = true;
+  await H3.page.click('#btnConfirmOk');
+  await waitScreen(H3, 'end', 20000);
+  check('finish: the drop happened', fs3.fired === 1, fs3);
+  check('finish: room and messages are gone', (await roomWhen(last.key, (r) => r === null)) === null);
 
   await rest('DELETE', 'sakusenchat_rooms');
   for (const c of L.clients) c.errors = c.errors.filter((e) => !/WebSocket|ERR_|disconnect/i.test(e));

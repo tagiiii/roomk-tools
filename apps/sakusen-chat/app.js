@@ -36,6 +36,7 @@ const ORPHAN_TTL_CHAT_MS = 10 * 60 * 1000;
 const HOST_OFF_GRACE_MS = 4000;
 const OFFLINE_NOTE_MS = 1500;
 const PRESENCE_RETRY_MS = 5000;
+const CANCEL_WAIT_MS = 3000;
 const TX_RETRY_MAX = 3;
 const TYPING_MS = 5000;
 const TYPING_SEND_GAP_MS = 2500;
@@ -486,15 +487,21 @@ async function claimSeat(key, name) {
   }
 }
 
+// 切断時の予約の取り消しを頼んだ返事は、届く前に通信が切れると、もう来ない。待ちつづけると先へ進めないので、3秒までにする
+const cancelReservation = (ref) => Promise.race([
+  ref.onDisconnect().cancel(),
+  new Promise((done) => setTimeout(done, CANCEL_WAIT_MS)),
+]);
+
 // 席を取れなかった・失敗したときは、切断時の予約を残さない
 async function enterAsGuest(key, name) {
   const seatRef = roomRefOf(key).child('meta/guests/' + state.mid);
   try {
     const result = await claimSeat(key, name);
-    if (!result.ok) await seatRef.onDisconnect().cancel().catch(() => {});
+    if (!result.ok) await cancelReservation(seatRef).catch(() => {});
     return result;
   } catch (error) {
-    await seatRef.onDisconnect().cancel().catch(() => {});
+    await cancelReservation(seatRef).catch(() => {});
     throw error;
   }
 }
@@ -808,7 +815,7 @@ async function finishRoom() {
     // 削除の前に切断時の予約を取り消す（残っていると、消したあとの切断でルームのかけらが作り直される）。
     // 取り消しに失敗したら消さずにやめるので、失敗を握りつぶす共通の cancelRoomOnDisconnect は使わない。
     // 途中で打ち切らずに、消えるまで待つ（打ち切って会話にもどすと、あとから届いた削除で消える）
-    await roomRef.onDisconnect().cancel();
+    await cancelReservation(roomRef);
     await roomRef.remove();
   } catch (error) {
     console.warn('[sakusen-chat] finish failed', error);
