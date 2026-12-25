@@ -389,7 +389,7 @@
           <option value="600">10分</option>
         </select>
       </div>
-      <button class="btn btn-primary btn-full mt-md" onclick="hostCreateRoom()">
+      <button class="btn btn-primary btn-full mt-md" data-step onclick="hostCreateRoom()">
         <span class="material-symbols-rounded">add_home</span>ルームを作成する
       </button>
       <button class="btn btn-ghost btn-full sep" data-step onclick="goTo('top')">戻る</button>
@@ -438,7 +438,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">link</span>
           リンクをコピー
         </button>
-        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showJoinQr()">
+        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" data-step onclick="showJoinQr()">
           <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
           QRコードを出す
         </button>
@@ -826,9 +826,10 @@ let lastTap = null;
 document.addEventListener('click', (event) => {
   if (event.detail === 0) return;
   const prev = lastTap;
-  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
-  if (!prev || !event.target.closest?.('[data-step]')) return;
-  if (event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX) {
+  const step = !!event.target.closest?.('[data-step]');
+  const near = !!prev && event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, step: step || (near && prev.step) };
+  if (near && (step || prev.step)) {
     event.preventDefault();
     event.stopPropagation();
   }
@@ -1693,7 +1694,7 @@ function handleWaiting(room, players) {
   renderPlayerList('w-player-list', players, (p, nick) => {
     if (p.connected === false && state.isHost) {
       return `<span style="font-size:12px;color:var(--color-muted)">切断中</span>
-              <button class="btn btn-danger btn-sm kick-btn" style="margin-left:8px" data-kick-nick="${esc(nick)}">退出</button>`;
+              <button class="btn btn-danger btn-sm kick-btn" style="margin-left:8px" data-step data-kick-nick="${esc(nick)}">退出</button>`;
     }
     if (p.connected === false) return '<span style="font-size:12px;color:var(--color-muted)">切断中</span>';
     return '';
