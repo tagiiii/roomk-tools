@@ -2455,19 +2455,21 @@ $('btn-create').addEventListener('click', async () => {
     // 読み込みの途中で押されても、天気や今日は何の日が抜けたルームにならないよう、終わるのを少し待つ
     const ready = setupReady;
     btn.textContent = '用意しています…';
-    const filled = await Promise.race([Promise.all([ready, progReady]).then(() => true, () => true), new Promise((res) => setTimeout(res, SETUP_WAIT_MS, false))]);
+    const limit = new Promise((res) => setTimeout(res, SETUP_WAIT_MS, false));
+    let filled = await Promise.race([Promise.all([ready, progReady]).then(() => true, () => true), limit]);
+    if (setupKind === 'pm') filled = await Promise.race([loadGames().then(() => filled), limit]);
     if (ready !== setupReady || !$('screen-setup').classList.contains('active')) { watchWin?.close(); return; } // 待つあいだに「もどる」を押した
     const dayOpts = [0, 1, 2].map((i) => $('day-' + i).value.trim());
     const all = dayMode === 'all';
     const day = dayOpts.every(Boolean) ? { options: dayOpts, answer: all ? 'all' : Number(document.querySelector('input[name="day-ok"]:checked')?.value || 0), note: $('day-note').value.trim(), notes: all ? (dayNotes || null) : null } : null;
     const prog = { lines: $('prog-lines').value.split('\n').map((l) => l.trim()).filter(Boolean), link: progMeta.link, ttl: progMeta.ttl, thumbs: progMeta.thumbs, note: $('prog-note').value.trim() };
-    const list = await loadTopics();
+    // ここから先では読み込みを待たない（返事が来ないものがあると、作れないまま止まる）。届いた分だけで作る
+    const list = topics || FALLBACK_TOPICS;
     let game = null, free = { mode: null, n: 1, at: 0 }, news = [];
-    if (setupKind === 'pm') { await loadGames(); game = poolCache?.find((g) => g.slug === $('game-sel').value) || null; }
+    if (setupKind === 'pm') { game = poolCache?.find((g) => g.slug === $('game-sel').value) || null; }
     else {
-      await Promise.all([loadQuiz(), loadKotoba(), loadNews()]);
       news = newsData?.items || [];
-      const mode = freePick === 'none' || (freePick === 'news' && !news.length) ? null : freePick;
+      const mode = freePick === 'none' || (freePick === 'news' && !news.length) ? null : (freePick === 'quiz' && !quizPool) || (freePick === 'kotoba' && !kotobaData) ? 'talk' : freePick;
       if (mode) free = { mode, n: 1, ...makeFree(mode, null, news), shown: false, at: 0 };
     }
     const topic = $('topic-in').value.trim() || pickTopic(list, null);

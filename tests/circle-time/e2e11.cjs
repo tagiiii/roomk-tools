@@ -83,6 +83,28 @@ const DAILY = {
   const early = await L.roomOf((await L.text(S, '#host-code')).trim());
   check('D2 天気・今日は何の日・ニュースが入る', !!early.weather && early.steps.some((s) => s.type === 'choice') && (early.news || []).length > 0, [!!early.weather, early.steps.map((s) => s.type), (early.news || []).length]);
 
+  // ニュースの返事が来ないままでも、6秒で作れる。待つあいだに「もどる」を押したら、あとで返事が来ても作らない
+  const stuck = async (label) => {
+    const c = await L.newClient(label, { daily: DAILY });
+    let release; const gate = new Promise((res) => { release = res; });
+    await c.context.route(/news\.json/, async (route) => { await gate; return route.fallback().catch(() => {}); });
+    await L.open(c);
+    await c.page.click('#go-create');
+    await L.waitScreen(c, 'setup');
+    await c.page.fill('#host-name', 'まちぼうけ');
+    await c.page.click('#seg-session button[data-v="am"]');
+    await c.page.click('#btn-create');
+    return { c, release };
+  };
+  const [N, B] = await Promise.all([stuck('stuck'), stuck('stuck-back')]);
+  await B.c.page.click('#screen-setup [data-back]');
+  await L.waitScreen(N.c, 'host', 12000);
+  const late = await L.roomOf((await L.text(N.c, '#host-code')).trim());
+  check('D3 ニュースの返事が来なくても、ほかの用意で作れる', late.steps.some((s) => s.type === 'choice') && !late.news, late.news);
+  N.release(); B.release();
+  await sleep(1500);
+  check('D4 「もどる」のあとに返事が来ても、ルームを作らない', (await L.screenActive(B.c)) === 'screen-top' && (await L.text(B.c, '#btn-create')) === 'はじめる', await L.screenActive(B.c));
+
   // ── E. 選択肢の文と名前がカードに収まる ──
   const NAMES = ['ゆうと', 'さくら', 'ペンギン', 'みかん', 'そらまめ', 'たいよう', 'ココア', 'りんごあめ', 'はると', 'ねこすけ', 'あおい', 'まめしば', 'ゆい', 'そうた', 'ひなの', 'たけし', 'りく', 'さくらこ', 'ゆうま', 'ことね', 'けんたろう', 'なおき', 'まゆ'];
   await L.rest('PATCH', `${ROOM}/players`, Object.fromEntries(NAMES.map((name, i) => ['many' + i, { name, proxy: true, isHost: false, adult: false }])));
