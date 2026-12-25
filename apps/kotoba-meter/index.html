@@ -234,6 +234,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ── 進行役の戻りを待つ画面（しるしでヒントのオーバーレイと同じ形） ── */
 .km-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(63, 54, 45, 0.8); }
+.is-connecting > :not(.km-phase, #connection), .is-connecting #phase-note { display: none; }
 .km-overlay[hidden] { display: none; }
 .km-overlay__panel { background: var(--color-surface); border-radius: 14px; padding: 28px; max-width: 420px; text-align: center; }
 .km-overlay__title { color: var(--color-primary); font-size: 1.3rem; margin: 14px 0 8px; }
@@ -824,7 +825,8 @@ window.MeterCloud = (() => {
     if (action === 'leave') {
       ctx.leaving = true;
       await ctx.pending?.catch(() => {});
-      await RoomkRTDB.cancelRoomOnDisconnect(ctx.ref);
+      // 取り消しの返事は、届く前に通信が切れると、もう来ない。3秒で先へ進む（待ちつづけると、つながり直しても全部のボタンが押せないままになる）
+      await Promise.race([RoomkRTDB.cancelRoomOnDisconnect(ctx.ref), new Promise(done => setTimeout(done, 3000))]);
       try {
         const result = await ctx.ref.transaction(room => {
           if (!room) return room;
@@ -1079,6 +1081,8 @@ async function request(path, payload) {
   } finally { clearTimeout(timeout); }
 }
 function connecting() {
+  // 前のルームで遊んだあとは、画面に前のコードやお題・点が入ったまま。中身が届くまで出さない（出すと、つながらないコードを読み上げてしまう）
+  $('game').classList.add('is-connecting');
   show('front', false); show('game', true);
   $('phase-title').textContent = 'ルームにつないでいます';
 }
@@ -1175,6 +1179,7 @@ function render(next) {
   const winners = board.filter(p => p.score === top);
   const finishedTitle = top === 0 || winners.length === board.length ? 'みんな同点！' : `1位は ${winners.map(p => p.name).join('さん・')}さん！`;
   show('front', false); show('watch-end', false); show('game', true);
+  $('game').classList.remove('is-connecting');
   // みんなにみせる画面は進行役が開いて共有する（しるしでヒント・スタンプあてゲームと同じ）
   show('room-actions', !watch); show('watch-link', host); show('show-qr', host); show('leave', !watch); show('my-role', host); show('watch-badge', watch);
   $('room-code').textContent = state.code;
