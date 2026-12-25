@@ -300,7 +300,6 @@ function oshirasePages() {
 function viewOshirase() {
   const pages = oshirasePages();
   if (!pages.length) return viewMsg('きょうのプログラムはおしまい', 'またね');
-  S.page = ((S.page % pages.length) + pages.length) % pages.length;
   const pg = pages[S.page], t = nowMin();
   const dots = pages.length > 1 ? `<div class="dots">${pages.map((_, i) => `<i class="${i === S.page ? 'on' : ''}"></i>`).join('')}</div>` : '';
   const d = mdw(S.date);
@@ -334,6 +333,7 @@ function decide() {
   if (mode === 'auto') mode = (ph.kind === 'break') ? 'yasumi' : 'oshirase';
   if (mode === 'yasumi') return { key: `y:${ph.kind}:${ph.next ?? ''}`, html: () => viewYasumi(ph) };
   const pages = oshirasePages().length;
+  if (pages) S.page = ((S.page % pages) + pages) % pages; // 鍵を作る前に丸める（あとで丸めると、鍵が変わって二度描く）
   return { key: `o:${S.page}:${pages}:${S.slots.filter((s) => s.end > nowMin()).length}:${S.slots.filter((s) => s.start <= nowMin()).length}`, html: viewOshirase };
 }
 function render(force) {
