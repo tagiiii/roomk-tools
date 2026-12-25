@@ -627,6 +627,7 @@ const state = {
   orphanTimer: null,
   cleanupTimer: null,
   specTimer: null,          // 観戦用 TTL ローカルタイマー（退出時に必ず clearTimeout）
+  specOrphanAt: null,       // specTimer が見ている切断時刻（新しくなったら仕掛け直す）
   specFinishedShown: false, // finished サブビュー表示済みフラグ（room 削除後も画面を維持するため）
   lastRoom: null, roundKey: null, operations: {}, expectedRoomRemoval: false,
   expiryAction: null, orphanDeadline: null, legacyNotice: false,
@@ -2421,10 +2422,12 @@ function handleSpectator(room) {
       return;
     }
     showOverlay('spec-host-off-overlay', true);
+    if (state.specTimer && state.specOrphanAt !== getHostDisconnectedAt(room)) { clearTimeout(state.specTimer); state.specTimer = null; }
     if (!state.specTimer) {
       // RTDB 更新が来なくてもローカルタイマーで TTL 到達を再判定する
       const dt = getHostDisconnectedAt(room);
       const delay = dt == null ? ORPHAN_TTL_MS : Math.max(0, dt + ORPHAN_TTL_MS - getEstServerNow());
+      state.specOrphanAt = dt;
       const watchedRef = state.roomRef; // 発火時に別ルームを観戦中なら何もしない
       state.specTimer = setTimeout(() => {
         state.specTimer = null;

@@ -110,7 +110,8 @@ document.title・トースト・aria-label にお題を入れない。ニック�
 ### 切断・終了の扱い（観戦者版）
 - `room.hostConnected === false`: 観戦専用オーバーレイ `#spec-host-off-overlay`（退出ボタンは「トップへ戻る」動作）。
   TTL（`ORPHAN_TTL_MS`）経過後は remove() **せず**「このルームは終了しました」表示に切り替え。
-  RTDB 更新が来なくてもローカルタイマー（`state.specTimer`）で TTL 到達を再判定する（leave 時に必ず clearTimeout）
+  RTDB 更新が来なくてもローカルタイマー（`state.specTimer`）で TTL 到達を再判定する（leave 時に必ず clearTimeout）。
+  切断時刻が新しくなったら仕掛け直す（`state.specOrphanAt`）
 - finished 表示中はホスト切断オーバーレイ・TTL 切り替えの対象外（最終結果の共有画面を維持する）
 - ルーム snapshot が null（削除済み）: finished サブビューを表示済みならその画面を**そのまま維持**
   （画面共有が突然空にならないように）。それ以外は「このルームは終了しました」表示
