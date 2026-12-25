@@ -912,6 +912,7 @@ function renderProxyTools(room) {
       const row = makeElement('li', 'ka-people__item');
       const button = makeElement('button', 'btn btn-ghost btn-sm', '外す');
       button.type = 'button';
+      button.dataset.step = '';
       button.setAttribute('aria-label', name + 'を外す');
       button.addEventListener('click', () => removeProxy(name));
       row.append(makeElement('span', 'ka-people__name', name), button);
