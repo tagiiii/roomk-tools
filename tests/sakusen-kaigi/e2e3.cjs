@@ -59,6 +59,18 @@ const { check, sleep } = L;
     await L.shot(A, 'orphan-guest');
     check('M3 ルームが消える', (await L.roomOf(code)) === null);
   };
+
+  // ── したいことがある: 進行役が「ほかのツールも見せる」を押す ──
+  await act('#h-ops [data-act=undecide]');
+  await act('#h-ops [data-act=decide][data-key=want]');
+  await L.waitText(A, '#guest', 'したいことを聞かせてね');
+  await act('#h-ops [data-act=wide]');
+  check('N1 みんなの画面に候補が出たら、子どもの端末にも出る', await until(async () => (await A.page.$$('#guest [data-act=g-tool]')).length >= 20));
+  await L.shot(A, 'want-guest');
+  await A.page.click('#guest [data-act=g-tool][data-i="1"]', { timeout: 3000 }).catch(() => {});
+  const want = async () => Object.values((await L.roomOf(code)).twant || {})[0] || {};
+  await until(async () => (await want()).name);
+  check('N2 子どもが選んだものが、進行役に伝わる（みんなの画面の並びと同じもの）', !!(await want()).name && (await L.stageText(H, '#h-ops .tscroll--wish')).includes((await want()).name) && (await W.page.evaluate(() => document.querySelectorAll('#watch-wrap .trow .tn')[1].textContent)) === (await want()).name, await want());
   await dead();
   await L.finish(server);
 })().catch((e) => { console.error(e); process.exit(2); });

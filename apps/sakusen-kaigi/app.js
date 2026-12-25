@@ -997,12 +997,14 @@
             ${r.tool.join ? `<a class="btn btn-primary btn-lg" href="${esc(r.tool.join)}" target="_blank" rel="noopener">${esc(r.tool.name)}に入る</a>` : '<p>進行役がひらくよ。画面を見ててね</p>'}</section>`;
         }
         // 「ほかも見る」は自分の画面の中だけで広がる（みんなの画面は変わらない）
-        const all = decidedTools(r, G.wide);
-        if (!all.length && !G.wide) {
+        // 候補のないもの（したいことがある）は、進行役が「ほかのツールも見せる」を押したら、子どもの端末にも一覧を出す
+        const wideOn = G.wide || (!!r.wide && !decidedTools(r, false).length);
+        const all = decidedTools(r, wideOn);
+        if (!all.length && !wideOn) {
           return `<section class="g-cover"><p class="g-cover__no zm">きょうは</p><div class="g-art">${motif(m.motif)}</div><h1 class="zm">${esc(m.label)}</h1><p>したいことを聞かせてね</p></section>`;
         }
         const mine = r.twant[me] ? r.twant[me].href : '';
-        const wide = G.wide ? '' : `<button type="button" class="more" data-act="g-wide"><span class="ti">${ic('apps')}</span><span class="tn">${r.decided === 'game' ? 'ほかのゲームも見る' : 'ほかのツールも見る'}</span></button>`;
+        const wide = wideOn ? '' : `<button type="button" class="more" data-act="g-wide"><span class="ti">${ic('apps')}</span><span class="tn">${r.decided === 'game' ? 'ほかのゲームも見る' : 'ほかのツールも見る'}</span></button>`;
         return `<section class="g-card"><p class="g-kick zm">きょうは</p><h1 class="g-q zm">${esc(m.label)}</h1>
           <div class="tscroll">${all.map((t, i) => `<button type="button" data-act="g-tool" data-i="${i}" aria-pressed="${mine === t.href}">${toolArt(t)}<span class="tn">${esc(t.name)}</span></button>`).join('')}${wide}</div>
           <p class="g-foot">${mine ? 'えらんだよ。進行役に伝わったよ' : '横に動かして見てね。やりたいものを押すと、進行役に伝わるよ'}</p></section>`;
