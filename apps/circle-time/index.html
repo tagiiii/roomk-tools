@@ -1407,20 +1407,21 @@ function newsImg(m) {
   return { src: m.src, credit: m.credit.trim().slice(0, 40), license: m.license.trim().slice(0, 24) };
 }
 const newsCredit = (m) => `写真（イメージ）: ${esc(m.credit)}・${esc(m.license)}・Wikimedia Commons`;
-let newsData = null;
-async function loadNews() {
-  if (newsData) return newsData;
+let newsData = null, newsReady = null;
+// 読んでいる途中に呼ばれたら、同じ読み込みを待つ（途中で空の結果を返さない）
+function loadNews() { return newsReady ||= loadNews0(); }
+async function loadNews0() {
+  let found = { date: '', items: [] };
   const today = jstDate(now()), d0 = new Date(today + 'T12:00:00+09:00'); d0.setDate(d0.getDate() - 1);
-  newsData = { date: '', items: [] };
   for (const date of [today, jstDate(d0.getTime())]) {
     try {
       const res = await fetch(`daily/${date}.news.json`, { cache: 'no-store' });
       if (!res.ok) continue;
       const items = validNews(await res.json());
-      if (items.length) { newsData = { date, items }; break; }
+      if (items.length) { found = { date, items }; break; }
     } catch { /* 次の日付へ */ }
   }
-  return newsData;
+  return newsData = found;
 }
 function makeFree(mode, prev, news) {
   if (mode === 'news' && news?.length) { const i = prev?.mode === 'news' && Number.isInteger(prev.newsAt) ? (prev.newsAt + 1) % news.length : 0; return { news: news[i], newsAt: i }; }
@@ -2286,6 +2287,9 @@ document.addEventListener('keydown', (e) => {
 
 // ── 準備の画面 ──
 let weatherData = null;
+// 準備の画面の読み込み（天気・何の日・お題とニュース／プログラム）。「はじめる」は、終わるのを SETUP_WAIT_MS まで待つ
+let setupReady = null, progReady = null;
+const SETUP_WAIT_MS = 6000;
 // 今日は何の日: 毎朝の定期タスクが daily/YYYY-MM-DD.json に用意する（本当の記念日と作り話2つ。AGENTS.md）
 let daily = null, dayMode = 'one', dayPick = 0, dayNotes = null;
 async function loadDaily() {
@@ -2372,17 +2376,18 @@ function fillSetup() {
   for (let i = 0; i < 3; i++) $('day-' + i).value = '';
   $('day-note').value = ''; dayNotes = null;
   setReady('rd-day', 'wait', '今朝用意した記念日を確かめています…', 'day-status-text');
-  loadDaily();
+  const dayReady = loadDaily();
   setReady('rd-wx', 'wait', '気象庁から取りにいきます…', 'wx-status-text');
-  fetchWeather().then((w) => { const got = w.cities.filter((c) => c.code).length; weatherData = got ? w : null; setReady('rd-wx', got ? 'ok' : 'none', got ? `${got}都市を取りました（気象庁）。` : '取れませんでした。「全国の天気」は飛ばすか、あとで作りなおしてね。', 'wx-status-text'); }).catch(() => setReady('rd-wx', 'none', '取れませんでした。', 'wx-status-text'));
+  const wxReady = fetchWeather().then((w) => { const got = w.cities.filter((c) => c.code).length; weatherData = got ? w : null; setReady('rd-wx', got ? 'ok' : 'none', got ? `${got}都市を取りました（気象庁）。` : '取れませんでした。「全国の天気」は飛ばすか、あとで作りなおしてね。', 'wx-status-text'); }).catch(() => setReady('rd-wx', 'none', '取れませんでした。', 'wx-status-text'));
   setReady('rd-topic', 'wait', 'お題・クイズ・ことばあそび・ニュースを用意しています…', 'topic-status-text');
-  newsData = null; freePick = null; renderFreePick();
-  Promise.all([loadTopics(), loadQuiz(), loadKotoba(), loadNews()]).then(([t, q, , nw]) => {
+  newsData = newsReady = null; freePick = null; renderFreePick();
+  const topicReady = Promise.all([loadTopics(), loadQuiz(), loadKotoba(), loadNews()]).then(([t, q, , nw]) => {
     const nd = nw.date ? dateLabel(new Date(nw.date + 'T12:00:00+09:00').getTime()).replace(/（.*/, '') : '';
     setReady('rd-topic', 'ok', `お題${t.length}・クイズ${q.length}問・ことばあそび・${nw.items.length ? `ニュース${nw.items.length}本（${nd}に用意したもの）` : 'ニュースはまだ用意されていません'}。`, 'topic-status-text');
     if (!$('topic-in').value) $('topic-in').value = pickTopic(t, null);
     renderFreePick();
   });
+  setupReady = Promise.all([dayReady, wxReady, topicReady]);
 }
 // 自由タイムのあそび（準備の画面で決める。前に決めたものを先にえらんでおく。ニュースがなければおしゃべりのお題）
 let freePick = null;
@@ -2396,7 +2401,7 @@ function renderFreePick() {
 $('free-pick').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b || b.disabled) return; freePick = b.dataset.v; renderFreePick(); });
 $('topic-other').addEventListener('click', async () => { $('topic-in').value = pickTopic(await loadTopics(), $('topic-in').value); });
 $('game-sel').addEventListener('change', () => { const g = poolCache?.find((x) => x.slug === $('game-sel').value); $('game-hk').textContent = g ? g.hk : ''; });
-function setKind(k) { setupKind = k; document.querySelectorAll('#seg-session button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === k))); $('am-fields').hidden = k !== 'am'; $('rd-day').hidden = k !== 'am'; $('plan-free').hidden = k !== 'am'; $('plan-topic').hidden = $('plan-game').hidden = k !== 'pm'; loadProgram(k); if (k === 'pm') loadGames(); }
+function setKind(k) { setupKind = k; document.querySelectorAll('#seg-session button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === k))); $('am-fields').hidden = k !== 'am'; $('rd-day').hidden = k !== 'am'; $('plan-free').hidden = k !== 'am'; $('plan-topic').hidden = $('plan-game').hidden = k !== 'pm'; progReady = loadProgram(k); if (k === 'pm') loadGames(); }
 // みんなでゲーム: えらべるものを並べ、はじめは1つをくじで入れておく（前の回と同じものはなるべく避ける）
 let gamesReady = null;
 function loadGames() { if (!gamesReady) gamesReady = loadGames0(); return gamesReady; }
@@ -2419,7 +2424,14 @@ function openWatchBlank() {
 $('btn-create').addEventListener('click', async () => {
   const btn = $('btn-create'); btn.disabled = true; $('setup-error').hidden = true;
   const watchWin = openWatchBlank();
+  const label = btn.textContent;
   try {
+    validateName($('host-name').value);
+    // 読み込みの途中で押されても、天気や今日は何の日が抜けたルームにならないよう、終わるのを少し待つ
+    const ready = setupReady;
+    btn.textContent = '用意しています…';
+    const filled = await Promise.race([Promise.all([ready, progReady]).then(() => true, () => true), new Promise((res) => setTimeout(res, SETUP_WAIT_MS, false))]);
+    if (ready !== setupReady || !$('screen-setup').classList.contains('active')) { watchWin?.close(); return; } // 待つあいだに「もどる」を押した
     const dayOpts = [0, 1, 2].map((i) => $('day-' + i).value.trim());
     const all = dayMode === 'all';
     const day = dayOpts.every(Boolean) ? { options: dayOpts, answer: all ? 'all' : Number(document.querySelector('input[name="day-ok"]:checked')?.value || 0), note: $('day-note').value.trim(), notes: all ? (dayNotes || null) : null } : null;
@@ -2444,8 +2456,9 @@ $('btn-create').addEventListener('click', async () => {
       guideMark('watch');
       window.focus();
     } else if (ctx?.code) toast('みんなにみせる画面を開けませんでした。「みんなにみせる画面を開く」を押してね');
+    if (!filled) toast('まだ用意できていないものがありました。足りないときは、ルームを閉じて作りなおしてね');
   } catch (e) { try { watchWin?.close(); } catch { /* そのまま */ } $('setup-error').textContent = e.message || '作れませんでした'; $('setup-error').hidden = false; }
-  finally { btn.disabled = false; }
+  finally { btn.disabled = false; btn.textContent = label; }
 });
 
 // ── 入口 ──

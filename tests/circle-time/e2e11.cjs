@@ -65,5 +65,23 @@ const DAILY = {
   r = await L.waitRoom(code, (x) => x.cur !== last);
   check('C2 後ろに画面がなければ、1つ前の画面の中身へ', r.cur === steps.at(-2).id && !r.view, [r.cur, r.view]);
 
+  // ── D. 準備の読み込みが終わる前に「はじめる」を押す ──
+  const slow = async (c, ms) => {
+    await c.context.route(/\/(bosai|circle-time\/daily)\//, async (route) => { await sleep(ms); return route.fallback().catch(() => {}); });
+    await L.open(c);
+    await c.page.click('#go-create');
+    await L.waitScreen(c, 'setup');
+    await c.page.fill('#host-name', 'はやおし');
+    await c.page.click('#seg-session button[data-v="am"]');
+    await c.page.click('#btn-create');
+  };
+  const S = await L.newClient('slow', { daily: DAILY, news: L.NEWS_FIX, program: [{ time: '9:30', name: 'おえかき' }] });
+  await slow(S, 700);
+  check('D1 待つあいだは「用意しています…」', (await L.text(S, '#btn-create')) === '用意しています…');
+  await L.shot(S, '113-setup-wait', false);
+  await L.waitScreen(S, 'host', 15000);
+  const early = await L.roomOf((await L.text(S, '#host-code')).trim());
+  check('D2 天気・今日は何の日・ニュースが入る', !!early.weather && early.steps.some((s) => s.type === 'choice') && (early.news || []).length > 0, [!!early.weather, early.steps.map((s) => s.type), (early.news || []).length]);
+
   await L.finishAll(server);
 })().catch((e) => { console.error('例外', e); process.exit(1); });
