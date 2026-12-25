@@ -238,6 +238,9 @@
     miniPicks = {};
     miniRefresh = null;
     busy = false;
+    // 前のゲームの OK 待ちと、ためていた状態を捨てる（残すと、新しいゲームの途中で前のゲームの画面にもどる）
+    if (revealFinish) revealFinish();
+    pendingGame = null;
   }
 
   // ── 保存（このタブの中だけ。1台の画面のとき） ───────────────
