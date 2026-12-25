@@ -40,12 +40,12 @@
         <fieldset class="kr-setting">
           <legend class="kr-setting__label">最初の一文</legend>
           <div class="kr-choice">
-            <label class="kr-choice__item"><input type="radio" name="starterMode" value="random" checked> ランダム</label>
-            <label class="kr-choice__item"><input type="radio" name="starterMode" value="own"> 自分で書く</label>
+            <label class="kr-choice__item"><input type="radio" name="starterMode" value="random" autocomplete="off" checked> ランダム</label>
+            <label class="kr-choice__item"><input type="radio" name="starterMode" value="own" autocomplete="off"> 自分で書く</label>
           </div>
           <div class="kr-own" id="ownStarterBox" hidden>
             <label class="kr-own__label" for="ownStarter">はじめる一文（120文字まで）</label>
-            <textarea class="kr-own__input" id="ownStarter" rows="3" maxlength="120" placeholder="例: 前回の最後の一文"></textarea>
+            <textarea class="kr-own__input" id="ownStarter" rows="3" maxlength="120" autocomplete="off" placeholder="例: 前回の最後の一文"></textarea>
           </div>
         </fieldset>
       </details>
