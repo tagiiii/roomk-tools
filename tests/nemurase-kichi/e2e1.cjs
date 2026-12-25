@@ -162,6 +162,8 @@ const { E, check, sleep } = L;
   check('遠くの人（台所）には届かない', !(await L.text(g3, '#sayTicker')).includes('おーい'));
   await L.teleport(g3, hp.x, hp.y + 1);
   await sleep(300);
+  // 混んでいると、ここまでに5秒をこえることがある。送った時刻が残っていることを見てから、1秒前に送ったことにする
+  check('送った時刻が残っている', await host.page.evaluate(() => { const s = window.__NK__.state; const had = s.sayAt > 0; s.sayAt = Date.now() - 1000; return had; }));
   await host.page.click('#actSay');
   await host.page.click('#sayChips .nk-word[data-say="plaza"]');
   check('5秒に1回まで（続けて送れない）', await L.waitToast(host, '5秒に1回まで') && (await L.roomOf(code)).game.say['ホスト'].n === 1);
