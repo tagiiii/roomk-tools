@@ -362,14 +362,14 @@
           </select>
         </div>
         <div class="error-msg" id="w-error" role="alert"></div>
-        <button id="w-start" class="btn btn-primary btn-full mt-md" onclick="startRound()">
+        <button id="w-start" class="btn btn-primary btn-full mt-md" data-step onclick="startRound()">
           <span class="material-symbols-rounded">play_arrow</span>このお題で始める
         </button>
         <p class="ii-hint" id="w-start-hint" hidden></p>
       </div>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -409,7 +409,7 @@
     <p id="i-host-only" class="ii-answer-empty" hidden>みんなが答えを書いているよ。時間になると、みんなの答えがならぶよ</p>
 
     <div id="i-host-panel" style="display:none" class="mt-md">
-      <button class="btn btn-ghost btn-full" onclick="hostEndInput()">
+      <button class="btn btn-ghost btn-full" data-step onclick="hostEndInput()">
         <span class="material-symbols-rounded">stop</span>時間前に終了する
       </button>
     </div>
@@ -444,14 +444,14 @@
     </div>
 
     <div id="r-host-panel" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" onclick="hostNextRound()">
+      <button class="btn btn-primary btn-full" data-step onclick="hostNextRound()">
         <span class="material-symbols-rounded">navigate_next</span>次のお題
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="hostFinish()">
+      <button class="btn btn-ghost btn-full sep" data-step onclick="hostFinish()">
         <span class="material-symbols-rounded">flag</span>終了する
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -464,7 +464,7 @@
   <div class="page">
     <h2 style="text-align:center">ふりかえり</h2>
     <div id="f-rounds"></div>
-    <button class="btn btn-primary btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-primary btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded">home</span>退出する
     </button>
   </div>
@@ -734,6 +734,21 @@ function openRejoin(code, nickname) {
   document.getElementById('rejoinHint').hidden = false;
   showScreen('guest-join');
 }
+// 進行のボタン（data-step）は、前のクリックから間をおかずに同じ場所を押したときは受けつけない。
+// 二度押しの2回目が、切り替わった次の画面の「終了する」「退出する」などに当たるのを防ぐ。キーボードの操作（detail が 0）は対象にしない
+const DOUBLE_PRESS_MS = 500;
+const DOUBLE_PRESS_PX = 12;
+let lastPress = null;
+document.addEventListener('click', event => {
+  if (event.detail === 0) return;
+  const before = lastPress;
+  lastPress = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (!before || !event.target.closest?.('[data-step]')) return;
+  if (event.timeStamp - before.at < DOUBLE_PRESS_MS
+    && Math.hypot(event.clientX - before.x, event.clientY - before.y) <= DOUBLE_PRESS_PX) {
+    event.preventDefault(); event.stopImmediatePropagation();
+  }
+}, true);
 let pendingRejoin = null; // tryReconnect が「ルームはあるが自分がいない」と分かったときの { code, nickname }
 function showOverlay(id, show) {
   document.getElementById(id).classList.toggle('show', show);
