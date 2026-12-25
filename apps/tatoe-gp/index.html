@@ -920,6 +920,7 @@
     myVote: null,
     roomRef: null,
     currentScreen: 'top',
+    answerRound: 0,       // 回答画面に出している回
     votingTriggered: false,
     resultTriggered: false,
     hostPlays: true,      // 最新 room の settings/hostPlays（キーなしは true）
@@ -2099,8 +2100,10 @@
   }
 
   function handleAnswering(players, theme, round) {
-    if (state.currentScreen !== 'answering') {
+    // 切れているあいだに次の回へ進むと、画面は回答のままお題だけ変わる。そのときも前の回の書きかけを空にする
+    if (state.currentScreen !== 'answering' || state.answerRound !== round) {
       showScreen('answering');
+      state.answerRound = round;
       state.votingTriggered = false;
       document.getElementById('answer-input').value = '';
       document.getElementById('answer-char-count').textContent = '0';
@@ -2347,6 +2350,7 @@
       myAnswer: '',
       myVote: null,
       currentScreen: 'top',
+      answerRound: 0,
       votingTriggered: false,
       resultTriggered: false,
       hostPlays: true,
