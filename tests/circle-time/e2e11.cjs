@@ -126,5 +126,21 @@ const DAILY = {
   await L.shot(A, '111-note', false);
   await L.shot(W, '111-note-watch', false);
 
+  // ── G. 別の端末が同じ名前で入りなおしたあと、前の端末が戻る ──
+  const yui = Object.entries((await L.roomOf(code)).players).find(([, p]) => p.name === 'ゆい')[0];
+  await A.context.setOffline(true);
+  await sleep(500);
+  await L.rest('PUT', `${ROOM}/players/${yui}/connections`, null);
+  const A2 = await L.newClient('yui2', { viewport: { width: 375, height: 812 } });
+  await L.joinRoom(A2, 'ゆい', code);
+  await A.context.setOffline(false);
+  await L.waitText(A, '#overlay-text', '別の端末から同じ名前で', 30000);
+  check('G1 前の端末は外れる', (await L.screenActive(A)) === 'screen-top');
+  await L.shot(A, '112-replaced', false);
+  await sleep(500);
+  const now = (await L.roomOf(code)).players[yui];
+  check('G2 新しい端末はそのまま使える', (await L.screenActive(A2)) === 'screen-player' && Object.keys(now.connections || {}).length === 1);
+  A.errors.length = 0; // 通信を切ったあいだのエラー
+
   await L.finishAll(server);
 })().catch((e) => { console.error('例外', e); process.exit(1); });
