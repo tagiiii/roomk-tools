@@ -63,6 +63,25 @@ const PUZ = Object.fromEntries(ctx.window.KOTOBA_HIROI_PUZZLES.map((p) => [p.id,
   // 戻ったあとは、ふつうに送れる
   const word = await makeWord();
   check('B5 戻ったあとの言葉は届く', wordsOf(await roomOf(code)).join() === word, wordsOf(await roomOf(code)));
+
+  // 同じ回で、切れているあいだに次の問題へ進んだとき
+  await guest.context.setOffline(true);
+  const room1 = await roomOf(code);
+  const late = PUZ[room1.order[0]].answers[1];
+  for (const ch of Array.from(late)) await guest.page.locator('#pTiles button:not([disabled])', { hasText: ch }).first().click();
+  await guest.page.click('#btnSubmit');
+  await sleep(500);
+  await host.page.click('#btnOpen');
+  await L.waitVisible(host, '#btnNext');
+  await sleep(600);
+  await host.page.click('#btnNext');
+  await L.waitText(host, '#pNo', '2 /');
+  await guest.context.setOffline(false);
+  await L.waitText(guest, '#pNo', '2 /', 20000);
+  for (let i = 0; i < 40 && !(await roomOf(code)).found?.[0]?.[late]; i += 1) await sleep(250);
+  await sleep(500);
+  check('C1 言葉は、前の問題のところに入る', !!(await roomOf(code)).found?.[0]?.[late], (await roomOf(code)).found);
+  check('C2 次の問題の画面に、前の言葉の返事を出さない', !(await L.text(guest, '#pFeedback')), await L.text(guest, '#pFeedback'));
   // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
   guest.errors = guest.errors.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
   await L.finishAll(server);

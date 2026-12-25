@@ -708,8 +708,8 @@ async function submitWord() {
   const kind = answer ? 'found' : (gray ? 'extra' : 'pending');
   try {
     const result = await saveWord(room.game, kind, idx, word, { by: who, at: now() });
-    if (state.room?.game !== room.game) {
-      // 次の回がはじまっていた。前の回の言葉の知らせは出さない
+    if (state.room?.game !== room.game || state.room?.q?.idx !== idx) {
+      // 次の回・次の問題がはじまっていた。前の言葉の知らせは出さない
     } else if (gray) {
       if (result.committed) setFeedback(`見つけた！「${word}」（ボードのほかの言葉）`, 'hit');
       else setFeedback(race ? `「${word}」は、ひと足先にだれかが見つけたよ` : `「${word}」は、もう見つかっている言葉だよ`);
