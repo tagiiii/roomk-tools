@@ -33,6 +33,7 @@ const mySlots = (c) => c.page.$$eval('#guessSlots .hbw-peg', (xs) => xs.map((x) 
   await H.page.click('#lobbyModeSeg .hbw-seg__btn:nth-child(2)');
   await L.roomWhen(code, (r) => r.mode === 'party');
   await L.joinRoom(A, 'あおい', code);
+  await sleep(1200);   // 参加した順は時刻で決まる。機械が混んでいると端末ごとの時計のずれで入れかわるので、間をあける
   await H.page.fill('#proxyName', 'はると');
   await H.page.click('#btnAddProxy');
   await L.roomWhen(code, (r) => r.proxies?.['はると']);
@@ -99,6 +100,41 @@ const mySlots = (c) => c.page.$$eval('#guessSlots .hbw-peg', (xs) => xs.map((x) 
   check('P21 みんなにみせる画面にも出る', await liveIs(W, ['green', 'yellow', null]), await live(W));
   check('P22 増えた色に動きが付く', popped[2] === true && popped[0] === false, popped);
   await L.shot(H, 'e5-live-host');
+
+  // 番の参加者が読み込み直しても、代わりに押せるホストの端末が空で上書きしない
+  await A.page.reload();
+  await L.waitScreen(A, 'game');
+  await waitFor(() => L.visible(A, '#guessBox'));
+  await sleep(600);
+  check('P27 番の参加者が読み込み直しても、ならべかけが残る', eq(await mySlots(A), ['green', 'yellow', null]) && (await L.roomOf(code)).draft?.p === 'green,yellow,', [await mySlots(A), (await L.roomOf(code)).draft]);
+
+  // 参加者がいない間は、ホストが続きからならべる
+  await A.page.goto('about:blank');
+  await waitFor(() => L.visible(H, '#guessBox'));
+  await sleep(400);
+  check('P28 代わりに押すホストに、ならべかけが引き継がれる', eq(await mySlots(H), ['green', 'yellow', null]), await mySlots(H));
+  await H.page.click(slotSel(1));
+  await L.roomWhen(code, (r) => r.draft?.p === 'green,,');
+  await L.open(A, '?room=' + code);
+  await waitFor(() => L.visible(A, '#guessBox'));
+  check('P29 戻った参加者は、ホストがならべた続きから', await waitFor(async () => eq(await mySlots(A), ['green', null, null]), 4000), await mySlots(A));
+
+  // 同じ人が2つのタブで入っていても、書き合いにならない
+  const A2tab = await L.newPage(A.context, 'aoi-tab2');
+  await L.open(A2tab, '?room=' + code);
+  await A2tab.page.fill('#guestName', 'あおい');
+  await A2tab.page.click('#btnJoinRoom');
+  await waitFor(() => L.visible(A2tab, '#guessBox'));
+  await sleep(600);
+  await W.page.evaluate(() => { window.__live = 0; new MutationObserver(() => { window.__live += 1; }).observe(document.querySelector('#liveRow'), { childList: true }); });
+  await A2tab.page.click(palSel('blue'));
+  await sleep(1500);
+  const drawn = await W.page.evaluate(() => window.__live);
+  check('P30 2つのタブで書き合わない', drawn <= 3 && eq((await live(W))?.pegs, ['green', 'blue', null]), [drawn, await live(W)]);
+  check('P31 もう1つのタブにも同じならべかけが出る', eq(await mySlots(A), ['green', 'blue', null]) && eq(await mySlots(A2tab), ['green', 'blue', null]), [await mySlots(A), await mySlots(A2tab)]);
+  await A2tab.page.close();
+  await waitFor(async () => !!(await L.roomOf(code)).players?.['あおい']);
+  await waitFor(() => L.visible(A, '#guessBox'));
   await A.page.click('#btnGuessClear');
   await L.guess(A, miss);
   await waitFor(async () => (await L.gameOf(code)).S.log.length === 2);

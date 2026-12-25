@@ -54,6 +54,7 @@ const state = {
   statusKey: null,
   mineShownFor: null,  // ホストが「見る」で自分の答えを出しているゲーム（ゲームが変わると折りたたむ）
   draftTimer: null,    // ならべている途中の色をルームに送るまでの待ち
+  draftDirty: false,   // この端末でならべかけを変えて、まだルームに送っていない
   presenceBusy: false, // 在室を書き戻している途中（その間は、ならべている途中の色を送らない）
   liveSeen: null,      // ほかの人の画面に出した、番の人のならべかけ（増えた色に動きを付ける）
 };
@@ -358,6 +359,7 @@ function resetBoxes() {
   state.liveSeen = null;
   clearTimeout(state.draftTimer);
   state.draftTimer = null;
+  state.draftDirty = false;
   cancelDrag();
   $('boards').replaceChildren();
   $('seats').replaceChildren();
@@ -1167,7 +1169,14 @@ function liveDraft(room, game) {
   return p.length === E.levelOf(S.level).slots ? p : null;
 }
 
-// 自分がならべている色と、ルームにあるものがちがえば、少し待ってから送る
+// この端末で予想の色を置いた・けした・入れかえたときに呼ぶ。少し待ってから送る。
+// 描きなおしのたびに差を見て送ると、同じ人の2つのタブや、代わりに押すホストの端末が、何も触っていないのに書きかえてしまう
+function pickChanged(key) {
+  if (key !== 'pick' || (state.role !== 'host' && state.role !== 'guest')) return;
+  state.draftDirty = true;
+  queueDraft();
+}
+
 function queueDraft() {
   if (state.draftTimer || (state.role !== 'host' && state.role !== 'guest')) return;
   state.draftTimer = setTimeout(flushDraft, DRAFT_SEND_MS);
@@ -1175,6 +1184,8 @@ function queueDraft() {
 
 function flushDraft() {
   state.draftTimer = null;
+  if (!state.draftDirty) return;
+  state.draftDirty = false;
   const ref = state.roomRef;
   const room = state.room;
   if (!ref || !room || state.leaving || (state.role !== 'host' && state.role !== 'guest')) return;
@@ -1187,6 +1198,7 @@ function flushDraft() {
   if (text === draftText(shown || emptySlots(game.S))) return;
   // ルーム全体の transaction の途中に配下へ set すると、その transaction が止まるので、おわるまで待つ
   if (state.sending || state.busy || state.presenceBusy) {
+    state.draftDirty = true;
     queueDraft();
     return;
   }
@@ -1462,11 +1474,14 @@ function renderGame() {
       state.secretPick = [];
       state.cursor.secretPick = null;
     }
-    // 読み込み直したときは、ルームにある自分のならべかけから続ける（番が変わったときは、ルームにないので空になる）
-    state.pick = (!local && V.can(S.turn) && liveDraft(state.room, V.game)) || [];
+    state.pick = [];
     state.cursor.pick = null;
     state.pickKey = pickKey;
+    state.draftDirty = false;
   }
+  // ルームにあるならべかけから続ける（読み込み直した・同じ人の別のタブでならべた・切れた人の代わりにホストが押すとき）。
+  // この端末で変えて、まだ送っていない間は、自分のほうを残す
+  if (!local && !state.draftDirty && V.can(S.turn)) state.pick = liveDraft(state.room, V.game) || state.pick;
 
   // 結果の動きは、このタブでゲームがおわるのを見たときに1回だけ（読み込み直し・途中から入ったときは動かさない）。
   // 描きなおしても途中から続くよう、はじまった時刻からのずれ（--t0）を渡す
@@ -1533,7 +1548,6 @@ function renderGame() {
     else if (V.me === S.turn) title = 'あなたの予想をならべよう';
     $('guessTitle').textContent = title;
     buildInput($('guessSlots'), $('guessPalette'), $('btnGuessOk'), 'pick', S, !state.sending);
-    if (!local && draftText(slotsOf('pick', S)) !== draftText(liveDraft(state.room, V.game) || emptySlots(S))) queueDraft();
   }
 
   // 待つ表示
@@ -1717,6 +1731,7 @@ function placeColor(key, S, at, id) {
   p[at] = id;
   state[key] = p;
   state.cursor[key] = null;
+  pickChanged(key);
   return true;
 }
 
@@ -1755,6 +1770,7 @@ function buildInput(slotsBox, palBox, okBtn, key, S, enabled) {
         p[i] = null;
         state[key] = p;
         state.cursor[key] = i;
+        pickChanged(key);
         rerender();
       });
     } else {
@@ -1888,6 +1904,7 @@ function dropPeg(d, x, y) {
     p[to] = d.color;
     state[d.key] = p;
     state.cursor[d.key] = null;
+    pickChanged(d.key);
     rerender();
     // 入れかわった色は、元の場所からすべってくる
     if (moved) slideFrom(box.children[d.from], toRect);
@@ -2015,7 +2032,7 @@ $('btnSetupOk').addEventListener('click', async () => {
   if (!code || V.me < 0) return;
   await sendRoom('secret', V.me, code);
 });
-$('btnGuessClear').addEventListener('click', () => { state.pick = []; state.cursor.pick = null; rerender(); });
+$('btnGuessClear').addEventListener('click', () => { state.pick = []; state.cursor.pick = null; pickChanged('pick'); rerender(); });
 $('btnGuessOk').addEventListener('click', async () => {
   const V = viewModel();
   const code = fullPick(state.pick, V.S);
