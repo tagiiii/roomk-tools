@@ -187,6 +187,9 @@ function cleanupRoom() {
   sessionStorage.removeItem(SESSION_KEY);
   $('hostOffOverlay').hidden = true;
   $('roomBar').hidden = true;
+  // 端末なしの参加者の欄に、前のルームで入れた名前とエラーを残さない
+  $('proxyName').value = '';
+  setError('proxyError', '');
 }
 
 function connectToRoom(role, nickname, code, ref) {

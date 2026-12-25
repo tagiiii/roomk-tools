@@ -107,5 +107,16 @@ const PUZ = Object.fromEntries(ctx.window.KOTOBA_HIROI_PUZZLES.map((p) => [p.id,
   // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
   guest.errors = guest.errors.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
 
+  // ── 端末なしの参加者の欄に、前のルームの名前とエラーを残さない ──
+  await host.page.fill('#proxyName', 'あおい');
+  await host.page.click('#btnAddProxy');
+  await L.waitText(host, '#proxyError', '使われている');
+  await host.page.click('#btnLeave');
+  await L.waitVisible(host, '#screen-top');
+  await host.page.click('#btnGoCreate');
+  await host.page.click('#btnCreateRoom');
+  await L.waitVisible(host, '#screen-lobby');
+  check('F1 新しいルームでは、エラーも名前も空', !(await L.visible(host, '#proxyError')) && (await host.page.inputValue('#proxyName')) === '', await L.text(host, '#proxyError'));
+
   await L.finishAll(server);
 })().catch((e) => { console.log(e.stack); process.exit(1); });
