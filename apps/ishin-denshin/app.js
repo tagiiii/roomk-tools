@@ -127,6 +127,7 @@ let pool = [];
 let candidates = [];
 let totalRounds = 5;
 let currentRound = 0;
+let pickTimer = null; // お題を選んでから表示に切り替わるまでの待ち
 
 // ── DOM参照 ──
 const $topScreen     = document.getElementById('screen-top');
@@ -206,7 +207,7 @@ function pickTopic(idx, topic) {
     c.disabled = true;
   });
 
-  setTimeout(() => {
+  pickTimer = setTimeout(() => {
     showTopicScreen(topic);
   }, 400);
 }
@@ -239,6 +240,7 @@ function handleNext() {
 
 // ── 途中でおしまい（お題選択・お題表示の画面から。選んだラウンド数を最後まで送らなくてよい）──
 function finishEarly() {
+  clearTimeout(pickTimer); // 選んだ直後に押したとき、あとからお題の画面に戻されないように
   // お題選択の画面ではそのラウンドはまだ遊んでいない
   const onSelect = document.getElementById('screen-select').classList.contains('active');
   const played = onSelect ? currentRound - 1 : currentRound;
