@@ -1026,6 +1026,8 @@ function titleFor(room, game) {
 
 function renderGame(room, game) {
   showScreen('game');
+  // 準備・あそび・終わりは同じ画面。変わったときだけ、見出しから見せる（番が変わるだけでは動かさない）
+  if (state.drawnStatus !== room.status) { state.drawnStatus = room.status; window.scrollTo(0, 0); }
   const [title, lead] = titleFor(room, game);
   $('gameTitle').textContent = title;
   $('gameLead').textContent = lead;
