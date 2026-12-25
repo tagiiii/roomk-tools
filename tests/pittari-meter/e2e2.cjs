@@ -1,5 +1,6 @@
 // ピッタリメーター E2E その2: 通信が切れた出題者と、結果発表の札（2026-12-24）
 //  F. 切れているあいだに送ったヒント: 出題者の交代・終了・ルームの削除のあとなら捨てる。同じ回のままなら届く
+//  G. 結果発表のメーター: 札が重ならない・画面からはみ出さない・名前と数字を省略しない（1280・375・320px）
 const L = require('./lib.cjs');
 const { check, sleep } = L;
 
@@ -99,6 +100,38 @@ async function changeSpeaker(H, code, from) {
     await sleep(1500);
     check('F4 ルームが消えたあとに届いても、作り直さない', (await L.roomOf(code)) === null);
     check('F4 出題者はトップへ戻る', (await screenOf(G[speaker])) === 'top');
+  }
+
+  // G. 結果発表の札
+  for (const width of [1280, 375, 320]) {
+    const c = await L.newClient('w' + width, { viewport: { width, height: 720 } });
+    await L.open(c);
+    const bad = await c.page.evaluate(() => {
+      showScreen('reveal');
+      const cases = [
+        [0,   { 'たろう': 3, 'さくら': 40, 'みどり': 56 }, 'さくら'],
+        [92,  { 'さくらもちこ': 30, 'たろう': 47, 'あいうえおかきく': 64, 'けんた': 81 }, 'たろう'],
+        [100, { 'あいうえおかきく': 0, 'かきくけこさしす': 1, 'さしすせそたちつ': 99, 'たちつてとなにぬ': 100, 'は': 50 }, 'たちつてとなにぬ'],
+      ];
+      const found = [];
+      for (const [target, results, me] of cases) {
+        renderRevealMeter('reveal-meter', target, results, me);
+        const labels = [...document.querySelectorAll('#reveal-meter .ptm-meter__flag, #reveal-meter .ptm-pin__name')];
+        const boxes = labels.map((n) => n.getBoundingClientRect());
+        labels.forEach((n, i) => {
+          const b = boxes[i];
+          if (b.left < 0 || b.right > innerWidth) found.push('はみ出し ' + n.textContent);
+          if (n.scrollWidth > n.clientWidth) found.push('省略 ' + n.textContent);
+          boxes.slice(0, i).forEach((a, j) => {
+            if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) found.push('重なり ' + labels[j].textContent + ' と ' + n.textContent);
+          });
+        });
+      }
+      return found;
+    });
+    check('G 結果発表の札が読める ' + width + 'px', bad.length === 0, bad);
+    check('G 横にはみ出さない ' + width + 'px', (await L.overflow(c)) <= 0);
+    await L.shot(c, 'g-reveal-' + width);
   }
 
   await L.finishAll(server);

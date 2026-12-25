@@ -131,14 +131,14 @@
       background: var(--color-primary); border-radius: 2px;
     }
     .ptm-meter__flag {
-      position: absolute; top: 0; transform: translateX(-50%);
+      position: absolute; top: 0; transform: translateX(calc(-50% + var(--shift, 0px)));
       background: var(--color-primary); color: #fff;
       font-size: 16px; font-weight: 700; line-height: 1;
       padding: 8px 12px; border-radius: 10px;
       white-space: nowrap;
     }
     .ptm-meter__flag::after {
-      content: ''; position: absolute; left: 50%; bottom: -6px;
+      content: ''; position: absolute; left: calc(50% - var(--shift, 0px)); bottom: -6px;
       transform: translateX(-50%);
       border: 6px solid transparent; border-bottom: none;
       border-top: 6px solid var(--color-primary);
@@ -149,10 +149,10 @@
       font-size: 11px; font-weight: 700; color: var(--color-muted);
     }
     .ptm-meter__pins { position: relative; margin-top: 2px; }
+    /* 幅は0（中身はまんなかからはみ出して置く）。札を寄せても、元の幅の箱が画面の外に残って横スクロールが出ないように */
     .ptm-pin {
-      position: absolute; transform: translateX(-50%);
+      position: absolute; width: 0;
       display: flex; flex-direction: column; align-items: center;
-      max-width: 110px;
     }
     .ptm-pin__tri {
       width: 0; height: 0;
@@ -164,8 +164,8 @@
       font-size: 11px; font-weight: 700; color: var(--color-primary);
       background: var(--color-primary-soft); border: 1px solid var(--color-border);
       border-radius: 8px; padding: 2px 7px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      max-width: 110px;
+      white-space: nowrap;
+      transform: translateX(var(--shift, 0px));
     }
 
     /* ── スライダー（回答用）── */
@@ -1645,19 +1645,10 @@
       return `<div class="ptm-meter__zone ${cls}" style="left:${lo}%; width:${hi - lo}%"></div>`;
     };
 
-    // ピンのレーン割り当て（近い位置は下の段へずらす）
+    // 位置の小さい順に置く（重ならないようにずらすのは layoutRevealMeter）
     const pins = Object.entries(results || {})
       .map(([name, guess]) => ({ name, guess: Number(guess) }))
       .sort((a, b) => a.guess - b.guess);
-    const laneEnds = [];
-    for (const pin of pins) {
-      let lane = laneEnds.findIndex(end => pin.guess - end >= 16);
-      if (lane === -1) { lane = laneEnds.length; laneEnds.push(pin.guess); }
-      else laneEnds[lane] = pin.guess;
-      pin.lane = lane;
-    }
-    const laneHeight = 40;
-    const pinsHeight = Math.max(1, laneEnds.length) * laneHeight + 6;
 
     let html = '';
     html += `<div class="ptm-meter ptm-meter--flagged">`;
@@ -1668,11 +1659,11 @@
     html += zone(5,  'ptm-meter__zone--z3');
     html += `<div class="ptm-meter__targetline" style="left:${t}%"></div>`;
     html += `</div>`;
-    html += `<div class="ptm-meter__pins" style="height:${pinsHeight}px">`;
+    html += `<div class="ptm-meter__pins">`;
     for (const pin of pins) {
       const left = Math.min(97, Math.max(3, pin.guess));
       const meMark = pin.name === myName ? '（あなた）' : '';
-      html += `<div class="ptm-pin" style="left:${left}%; top:${pin.lane * laneHeight}px">`;
+      html += `<div class="ptm-pin" style="left:${left}%">`;
       html += `<div class="ptm-pin__tri"></div>`;
       html += `<div class="ptm-pin__name">${esc(pin.name)}${meMark}・${pin.guess}</div>`;
       html += `</div>`;
@@ -1681,7 +1672,39 @@
     html += `<div class="ptm-meter__ticks" style="margin-top:0">${ticksHTML()}</div>`;
     html += `</div>`;
     el.innerHTML = html;
+    layoutRevealMeter();
   }
+
+  // 札の実際の幅で並べる: 端からはみ出す札は内側へ寄せ（三角は位置に残す）、重なる札は下の段へずらす。
+  // 画面の幅が変わったときも並べ直す
+  function layoutRevealMeter() {
+    const meter = document.querySelector('#reveal-meter .ptm-meter');
+    const width = meter?.clientWidth;
+    if (!width) return;
+    // center を中心に置いた札を、メーターの端から over まではみ出してよいとして、寄せる量を返す
+    const shiftOf = (center, w, over) =>
+      Math.max(-over, Math.min(width + over - w, center - w / 2)) - (center - w / 2);
+
+    const flag = meter.querySelector('.ptm-meter__flag');
+    flag.style.setProperty('--shift', shiftOf(flag.offsetLeft, flag.offsetWidth, 14) + 'px');
+
+    const laneHeight = 40;
+    const laneEnds = [];
+    for (const pin of meter.querySelectorAll('.ptm-pin')) {
+      const label = pin.querySelector('.ptm-pin__name');
+      const w = label.offsetWidth;
+      const shift = shiftOf(pin.offsetLeft, w, 8);
+      const start = pin.offsetLeft - w / 2 + shift;
+      let lane = laneEnds.findIndex(end => start - end >= 4);
+      if (lane === -1) lane = laneEnds.length;
+      laneEnds[lane] = start + w;
+      label.style.setProperty('--shift', shift + 'px');
+      pin.style.top = lane * laneHeight + 'px';
+    }
+    meter.querySelector('.ptm-meter__pins').style.height =
+      Math.max(1, laneEnds.length) * laneHeight + 6 + 'px';
+  }
+  window.addEventListener('resize', layoutRevealMeter);
 
   function renderAxis(containerId, axis) {
     const el = document.getElementById(containerId);
