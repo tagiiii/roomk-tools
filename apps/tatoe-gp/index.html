@@ -1131,6 +1131,7 @@
   }
 
   function showScreen(name) {
+    if (state.currentScreen !== name) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
     document.querySelectorAll('.screen').forEach((screen) => screen.classList.remove('active'));
     const target = document.getElementById(`screen-${name}`);
     if (!target) return;
