@@ -797,7 +797,7 @@ const ORPHAN_TTL_MS = 2 * 60 * 1000;
 
 const ROLES = [
   { id: '村人',       faction: 'village', desc: '夜の行動はありません',                              nightAction: false },
-  { id: '占い師',     faction: 'village', desc: '毎晩1人を占って、人狼チームかどうか調べられます',     nightAction: true  },
+  { id: '占い師',     faction: 'village', desc: '毎晩1人を占って、人狼かどうか調べられます',           nightAction: true  },
   { id: '霊媒師',     faction: 'village', desc: '追放された人が人狼だったかわかります',                nightAction: true  },
   { id: '騎士',       faction: 'village', desc: '夜に1人を守って、人狼から守ります（自分も守れます／初日はお休み）', nightAction: true  },
   { id: 'パン屋',     faction: 'village', desc: '元気なあいだは毎朝パンが届きます',                   nightAction: false },
@@ -2163,10 +2163,10 @@ function handleMorning(room, players) {
   if (seerPanel && seerText) {
     if (state.myRole === '占い師' && mySeerResult?.target) {
       const resultLabel = mySeerResult.result === 'black'
-        ? '人狼チームでした'
+        ? '人狼でした'
         : mySeerResult.result === 'dead'
           ? '妖狐でした（占いで退場）'
-          : '人狼チームではありませんでした';
+          : '人狼ではありませんでした';
       seerPanel.style.display = 'block';
       seerText.textContent = `昨夜占った${mySeerResult.target}は${resultLabel}`;
     } else {
