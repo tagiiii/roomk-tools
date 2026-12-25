@@ -101,7 +101,7 @@ const allPos = (c) => c.page.$$eval('.sg-piece--player', (ps) => ps
   check('C11 あそびかたを開いている間は動かない', JSON.stringify((await L.gameOf(code)).S.players[1]) === p2);
   await A.page.keyboard.press('Escape');
 
-  // ── C4. 小さい画面でも、クリアの札がわくの中に入る ──
+  // ── C4. 小さい画面でも、クリアの札がわくの中に入る。クリアした時刻がないとき（同時のゴール）は、ホストが書く ──
   await H.page.setViewportSize({ width: 320, height: 568 });
   const G3 = await L.gameOf(code);
   const T3 = L.E.staticOf(G3.spec);
@@ -112,6 +112,8 @@ const allPos = (c) => c.page.$$eval('.sg-piece--player', (ps) => ps
   const inside = await H.page.evaluate(() => { const b = document.getElementById('boardHost').getBoundingClientRect(); const k = document.querySelector('#clearBox .sg-clear__card'); return k.offsetHeight <= b.height; });
   check('C12 小さい画面でも、クリアの札が切れない', inside);
   await H.page.setViewportSize({ width: 1280, height: 800 });
+  check('C13 クリアした時刻がなければ、ホストが書く', !!(await L.roomWhen(code, (r) => r.play[G3.id].doneAt > 0)));
+  check('C14 どの画面にも「時間内にクリア」', await waitFor(async () => (await L.text(H, '#clearSub')).includes('時間内にクリア') && (await L.text(A, '#clearSub')).includes('時間内にクリア')));
 
   // ── D. 12人・13人目は入れない ──
   await H.page.click('#btnLobby');

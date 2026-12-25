@@ -1143,7 +1143,16 @@ function handleRoom(room) {
   if (state.presenceDirty) ensurePresence(true);
   else if (needsPresence(room)) ensurePresence();
   updateHostOverlay(room);
+  fillDoneAt(room);
   renderRoom(room);
+}
+
+// さいごの2人が同時にゴールに入ると、どちらの端末も「クリアにした1歩」と気づかず、クリアした時刻が残らない。そのときはホストが書く
+function fillDoneAt(room) {
+  if (state.role !== 'host' || !state.isFresh || room.status !== STATUS.PLAY) return;
+  const game = gameOf(room);
+  if (!game || !game.limit || !game.S.cleared || game.doneAt) return;
+  state.roomRef.child('play/' + game.id + '/doneAt').set(RoomkRTDB.now()).catch((error) => console.warn('[sorotte-goal] doneAt failed', error));
 }
 
 function renderRoom(room) {
