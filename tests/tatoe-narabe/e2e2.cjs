@@ -62,6 +62,14 @@ const { check, sleep, roomOf, roomWhen, text, waitText, visible, waitScreen, cre
     check('6 結果の画面で足すとホストは進行役', r1.settings.hostPlays === false);
     await sleep(400);
     check('7 その回のホストの結果は残る', (await text(sora, '#result-score')) === score && (await sora.page.$$('#result-rows .ito-result-row')).length === 2);
+    // 足した人を外すと、ホストも遊ぶ設定に戻って、もう一度プレイできる
+    await host.page.click('#result-proxy-list button[data-proxy="あお"]');
+    const r1b = await roomWhen(code, (r) => !r.players['あお']);
+    check('7b 外すとホストは遊ぶ人に戻る', r1b.settings.hostPlays === true, r1b.settings);
+    await host.page.waitForFunction(() => !document.getElementById('btn-play-again').disabled);
+    await host.page.fill('#result-proxy-name', 'あお');
+    await host.page.click('#result-proxy-add');
+    await roomWhen(code, (r) => r.players['あお']);
     await host.page.click('#btn-play-again');
     await waitScreen(sora, 'revealing');
     const r2 = await roomOf(code);

@@ -1952,7 +1952,13 @@
           if ((room.status !== "waiting" && room.status !== "result") || room.host !== me || !isProxy(room.players?.[name])) return;
           const players = { ...room.players };
           delete players[name];
-          return { ...room, players };
+          const next = { ...room, players };
+          // 結果の画面には「自分もプレイヤーとして参加する」がないので、この回にホストが遊んでいて、
+          // 端末なしの人がいなくなったら、足す前（ホストも遊ぶ）に戻す
+          if (room.status === "result" && proxyNames(players).length === 0 && Number(players[me]?.number) > 0) {
+            next.settings = { ...(room.settings || {}), hostPlays: true };
+          }
+          return next;
         });
         if (state.roomRef === ref && !committed) showMsg("外せませんでした。画面を見なおしてね");
       } catch (e) {
