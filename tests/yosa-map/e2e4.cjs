@@ -43,5 +43,28 @@ async function waitRoom(code, test, timeout = 3000) {
   const lobbyNames = await host.page.evaluate(() => [...document.querySelectorAll('#lobbyPlayers li')].map((n) => n.textContent));
   check('proxy: name shown once', lobbyNames.filter((n) => n.includes('そら')).length === 1, lobbyNames);
 
+  // みんなで1人のマップ（ホストのマップを、みんなで作る）
+  await L.seg(host, 'mode-opts', 'みんなで1人のマップを作る');
+  await L.seg(host, 'focus-opts', 'ホスト');
+  await host.page.click('#btnStart');
+  await L.waitVisible(mio, '#screen-pick');
+  await node(host, 'よさを足す').click();
+  await pickYosa(host, 'ねばり強い');
+
+  // [long] 16文字をこえる場面も、切れずに選べる
+  const LONG = '作っているものがうまくいかないとき';
+  await pickItem(host, LONG);
+  const l1 = await waitRoom(code, (r) => itemsIn(r, 'ホスト', 'retry').length === 1);
+  check('long: stored whole', itemsIn(l1, 'ホスト', 'retry')[0]?.t === LONG, itemsIn(l1, 'ホスト', 'retry'));
+  check('long: button pressed', (await pressedOf(host, LONG)) === 'true');
+  await L.shot(host, '40-long', false);
+  await node(mio, 'ねばり強いの場面を選ぶ').click();
+  await pickItem(mio, LONG);
+  const l2 = await waitRoom(code, (r) => !!itemsIn(r, 'ホスト', 'retry')[0]?.from);
+  check('long: others can mark it', arr(itemsIn(l2, 'ホスト', 'retry')[0]?.from).length === 1, itemsIn(l2, 'ホスト', 'retry'));
+
+  await closePop(mio);
+  await closePop(host);
+
   await L.finishAll(server);
 })().catch((error) => { console.error(error); process.exit(1); });

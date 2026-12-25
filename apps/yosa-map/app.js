@@ -39,6 +39,8 @@ const modeOf = (room) => (settingsOf(room).mode === 'one' ? 'one' : 'own');
 // マップ: { yosa: [よさのid], items: { よさのid: [札] }, done, share }。札: { t: 場面, self: 本人が選んだ・もらった, from: [見えたと付けた人の名前] }
 const emptyMap = () => ({ yosa: [], items: {}, done: false, share: true });
 const itemsOf = (mp, yid) => (mp && mp.items && mp.items[yid]) || [];
+// 場面の文字。用意した場面はそのまま使い（16文字をこえるものがある）、「自分で書く」だけ文字数で切る
+const itemText = (g, s) => { const t = clean(s, 60); return g.items.includes(t) ? t : clean(t, FREE_MAX); };
 const findItem = (mp, yid, t) => itemsOf(mp, yid).find((x) => x.t === t);
 const isOffer = (it) => !it.self && it.from.length > 0;   // ほかの人から見えた札（本人はまだもらっていない）
 const hasFrom = (mp) => !!mp && mp.yosa.some((yid) => itemsOf(mp, yid).some((x) => x.from.length));
@@ -54,7 +56,7 @@ function cleanMap(m) {
     const seen = new Set();
     let free = 0;
     out.items[id] = arr(m.items && m.items[id]).map((x) => ({
-      t: clean(x && x.t, FREE_MAX),
+      t: itemText(g, x && x.t),
       self: !!(x && x.self),
       from: arr(x && x.from).map((n) => clean(n, 8)).filter((n, i, a) => n && a.indexOf(n) === i),
     })).filter((x) => {
@@ -1035,10 +1037,10 @@ function removeYosa(name, yid, by) {
 }
 // 札を押す。本人: 無ければ足す・見えた札ならもらう・自分の札なら外す。ほかの人: 「見えた」の印を付ける・外す
 function toggleItem(name, yid, text, by) {
-  const t = clean(text, FREE_MAX);
+  const g = yosaOf(yid);
+  const t = itemText(g, text);
   return editMap(name, (mp, who) => {
     if (!t || !mp.yosa.includes(yid)) return false;
-    const g = yosaOf(yid);
     const list = mp.items[yid] || (mp.items[yid] = []);
     const it = list.find((x) => x.t === t);
     const self = asSelfOf(who, by);
