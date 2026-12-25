@@ -1807,6 +1807,7 @@ function renderWaiting(room) {
     if (host && proxy) {
       const del = makeElement('button', 'ch-quiet ch-person__del', '外す');
       del.type = 'button';
+      del.dataset.step = '';
       del.addEventListener('click', () => removeProxy(name));
       li.append(del);
     }
