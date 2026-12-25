@@ -1033,9 +1033,8 @@ function buildRoleConfigGrid() {
 
 function changeRoleCount(roleId, delta) {
   const cur = state.roleCounts[roleId] || 0;
-  const next = Math.max(0, cur + delta);
-  // 共有者は0か2のみ許可
-  if (roleId === '共有者' && next !== 0 && next !== 2) return;
+  // 共有者は2人で1組なので、0か2だけ
+  const next = roleId === '共有者' ? (delta > 0 ? 2 : 0) : Math.max(0, cur + delta);
   state.roleCounts[roleId] = next;
   document.getElementById(`rc-${roleId}`).textContent = next;
   updateRoleTotalUI();
