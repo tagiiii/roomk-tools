@@ -1009,9 +1009,12 @@ async function startGame() {
 
 // ステージを作りなおす。mode: 'next'（クリアのあと、次の番号へ）・'again'（同じ番号をもう一回）・'skip'（途中で、次の番号へ）
 // 遊ぶ人は、いま参加している人で決めなおす（途中から入った人が入り、いなくなった人は外れる）
+// だれも動いていないステージは確かめずに作りなおすので、作りなおした直後の1秒は、続けて押した2回目とみなして捨てる
+const RESTART_GUARD_MS = 1000;
+let restartedAt = -Infinity;
 async function restartGame(mode) {
   const cur = gameOf(state.room);
-  if (!cur) return;
+  if (!cur || performance.now() - restartedAt < RESTART_GUARD_MS) return;
   const gid = cur.id;
   const moving = cur.S.rev > 0 && !cur.S.cleared;
   if (mode === 'again' && moving && !window.confirm('このステージを、はじめからやりなおす？ みんなのコマが、はじめの場所にもどるよ。')) return;
@@ -1034,6 +1037,7 @@ async function restartGame(mode) {
   try {
     // play は、新しい番号のものだけにする（前のステージの分を消す）
     await state.roomRef.update({ lastGameId: made.game.id, 'set/stage': seed, game: made.game, play: { [made.game.id]: made.play } });
+    restartedAt = performance.now();
     window.RoomkStats?.count(mode);
     if (left.length) toast(left.join('・') + 'は、いないのでこのステージには入っていないよ', false);
   } catch (error) {
