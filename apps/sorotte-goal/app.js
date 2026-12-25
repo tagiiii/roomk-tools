@@ -71,6 +71,7 @@ const state = {
   connectedCallback: null,
   roomCallback: null,
   isConnected: false,
+  isFresh: false,      // つながっていて、手元の盤が最新か（つなぎ直した直後は、まだ古い）
   presenceDirty: false,
   presenceAt: 0,
   leaving: false,
@@ -408,6 +409,7 @@ function cleanupRoom() {
     connectedCallback: null,
     roomCallback: null,
     isConnected: false,
+    isFresh: false,
     presenceDirty: false,
     presenceAt: 0,
     leaving: false,
@@ -468,6 +470,7 @@ function connectToRoom(role, nickname, code, ref, joinedAt) {
   state.connectedRef = db.ref('.info/connected');
   state.connectedCallback = (snap) => {
     state.isConnected = snap.val() === true;
+    state.isFresh = false;
     if (state.isConnected && state.roomRef === ref) {
       state.presenceDirty = true;
       ensurePresence(true);
@@ -490,6 +493,11 @@ function needsPresence(room) {
   return false;
 }
 
+// つなぎ直すと、SDK はルームの読み直しを先に頼むので、切断時の予約の返事が来た時点で、手元の盤は最新になっている
+function markFresh(ref) {
+  if (state.roomRef === ref && state.isConnected) state.isFresh = true;
+}
+
 // 接続のたびに切断時の予約を張り直し、自分の在室を確かめる。
 // 古い接続の切断予約が遅れて発火した場合も、ここで在室に戻す
 async function ensurePresence(force = false) {
@@ -508,6 +516,7 @@ async function ensurePresence(force = false) {
         hostConnected: false,
         hostDisconnectedAt: serverTimestamp(),
       });
+      markFresh(ref);
       // 手元の値で確かめてから、2つの欄だけを書く（ルーム全体の transaction は、みんなが動いている間は通りにくい）
       const room = state.room;
       if (room.hostUid === uid && !isExpired(room) && !(room.hostConnected === true && room.hostDisconnectedAt == null)) {
@@ -520,6 +529,7 @@ async function ensurePresence(force = false) {
       }
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
+      markFresh(ref);
       let full = false;
       let taken = false;
       // ルームの様子は手元の値で確かめ、書くのは自分の在室だけ（ほかの人が入っていたら書かない）
@@ -1067,18 +1077,27 @@ function sendStep(game, who, next) {
   }
   ref.child('play/' + game.id).update(write).catch((error) => {
     console.warn('[sorotte-goal] step failed', error);
-    // 続けて失敗しても、知らせるのは5秒に1回まで
-    if (Date.now() - state.stepFailAt > 5000) {
-      state.stepFailAt = Date.now();
-      toast('動かせなかったよ。通信を確かめてね');
-    }
+    stepFailToast('動かせなかったよ。通信を確かめてね');
   });
+}
+
+// 書けなかったときの知らせ。続けて起きても、5秒に1回まで
+function stepFailToast(message) {
+  if (Date.now() - state.stepFailAt <= 5000) return;
+  state.stepFailAt = Date.now();
+  toast(message);
 }
 
 function step(dir) {
   const room = state.room;
   const game = gameOf(room);
-  if (!room || !game || state.currentScreen !== 'game' || room.hostConnected === false || game.S.cleared) return;
+  if (!room || !game || state.currentScreen !== 'game' || game.S.cleared) return;
+  // 切れている間の1歩は書かない。つながったあとにまとめて届くと、その間にホストが動かした分（とったカギなど）を古い値で消してしまう
+  if (!state.isFresh) {
+    if (!state.isConnected && movableSeats(room, game).length) stepFailToast('通信が切れているよ。つながるまで動かせないよ');
+    return;
+  }
+  if (room.hostConnected === false) return;
   // 「時間だよ」が出ている間は動かせない（ホストがえらぶまで）
   if (timeUp(room, game)) return;
   const who = state.picked;

@@ -80,6 +80,19 @@ const allPos = (c) => c.page.$$eval('.sg-piece--player', (ps) => ps
   check('C6 また動かせる', await waitFor(async () => (await L.gameOf(code)).S.rev > s.rev));
   H.offlineOk = false;
 
+  // ── C2. 自分の通信が切れている間の1歩は、つながったあとにも届かない（その間にホストが動かした分を消さない） ──
+  A.offlineOk = true;
+  await A.page.evaluate(() => window.firebase.database().goOffline());
+  check('C7 いなくなった人のコマを、ホストがえらべる', await waitFor(async () => (await H.page.$$('#pick .sg-pick__btn')).length === 2));
+  const p1 = JSON.stringify((await L.gameOf(code)).S.players[1]);
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) await A.page.keyboard.press(key);
+  check('C8 切れている間に押すと、動かせない理由が出る', await waitFor(async () => (await L.text(A, '#roomk-toast')).includes('通信が切れているよ')));
+  await A.page.evaluate(() => window.firebase.database().goOnline());
+  check('C9 つながると在室がもどる', !!(await L.roomWhen(code, (r) => r.players?.['あおい'])));
+  await sleep(600);
+  check('C10 切れている間に押した分は書かれない', JSON.stringify((await L.gameOf(code)).S.players[1]) === p1);
+  A.offlineOk = false;
+
   // ── D. 12人・13人目は入れない ──
   await H.page.click('#btnLobby');
   await L.waitScreen(H, 'waiting');
