@@ -257,11 +257,11 @@
       <h1 class="top-title app-title">ドまんなか</h1>
       <p class="top-sub app-catch">数字でいいセンをいこう！みんなで遊べるパーティーゲーム</p>
       <div class="app-entry__actions">
-        <button class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
+        <button data-step class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
           <span class="material-symbols-rounded" aria-hidden="true">add_home</span>
           ルームを作る（ホスト）
         </button>
-        <button class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
+        <button data-step class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>
           ルームに参加する
         </button>
@@ -286,8 +286,8 @@
                placeholder="例：たろう" autocomplete="off">
       </div>
       <div class="error-msg" id="host-nickname-error" role="alert"></div>
-      <button class="btn btn-primary btn-full" onclick="hostCreateRoom()">ルームを作る</button>
-      <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+      <button data-step class="btn btn-primary btn-full" onclick="hostCreateRoom()">ルームを作る</button>
+      <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
     </div>
 
     <!-- Step 2: ルーム待機 -->
@@ -304,7 +304,7 @@
         <span class="material-symbols-rounded" aria-hidden="true">link</span>
         リンクをコピー
       </button>
-      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
+      <button data-step type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
         <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
         QRコードを出す
       </button>
@@ -319,7 +319,7 @@
       </label>
 
       <div class="mt-lg">
-        <button class="btn btn-primary btn-lg btn-full" id="btn-start-game"
+        <button data-step class="btn btn-primary btn-lg btn-full" id="btn-start-game"
                 disabled onclick="hostStartGame()">
           <span class="material-symbols-rounded" aria-hidden="true">sports_esports</span>
           ゲームを始める
@@ -351,8 +351,8 @@
              maxlength="6" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXXXX" autocomplete="off">
     </div>
     <div class="error-msg" id="guest-join-error" role="alert"></div>
-    <button class="btn btn-primary btn-full" onclick="guestJoin()">参加する</button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button data-step class="btn btn-primary btn-full" onclick="guestJoin()">参加する</button>
+    <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
   </div>
 </div>
 
@@ -416,7 +416,7 @@
                type="number" min="0" step="1" placeholder="数字を入力" inputmode="numeric">
       </div>
       <div class="error-msg" id="answer-error" role="alert"></div>
-      <button class="btn btn-primary btn-full btn-lg" onclick="submitAnswer()">回答を送信</button>
+      <button data-step class="btn btn-primary btn-full btn-lg" onclick="submitAnswer()">回答を送信</button>
     </div>
 
     <!-- 送信済み -->
@@ -433,8 +433,8 @@
 
     <!-- ホスト用：回答を締め切って結果へ -->
     <div id="answer-host-actions" style="display:none; margin-top:24px">
-      <button class="btn btn-ghost btn-full" id="btn-force-close-answer" onclick="hostCloseAnswering()">回答を締め切って結果へ</button>
-      <button class="btn btn-ghost btn-full" id="btn-end-no-players" style="display:none" onclick="hostEndGame()">ゲームを終了する</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-force-close-answer" onclick="hostCloseAnswering()">回答を締め切って結果へ</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-end-no-players" style="display:none" onclick="hostEndGame()">ゲームを終了する</button>
       <p class="text-muted text-center" id="answer-host-hint" style="margin-top:8px"></p>
     </div>
   </div>
@@ -459,8 +459,8 @@
 
     <!-- ホストのみ -->
     <div id="result-host-actions" style="display:none; margin-top:24px">
-      <button class="btn btn-primary btn-full" onclick="hostNextRound()">次の問題へ →</button>
-      <button class="btn btn-ghost btn-full" onclick="hostEndGame()">ゲームを終了する</button>
+      <button data-step class="btn btn-primary btn-full" onclick="hostNextRound()">次の問題へ →</button>
+      <button data-step class="btn btn-ghost btn-full" onclick="hostEndGame()">ゲームを終了する</button>
     </div>
     <!-- ゲストのみ -->
     <div id="result-guest-waiting" class="text-center text-muted mt-lg" style="display:none">
@@ -487,7 +487,7 @@
     <div id="final-ranking"></div>
 
     <div class="mt-lg">
-      <button class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
+      <button data-step class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>
         もう一度遊ぶ
       </button>
@@ -509,7 +509,7 @@
   <!-- 残り秒数は表示時に deadline から算出して埋める（数値の直書きはしない） -->
   <div class="overlay-countdown" id="host-disconnect-countdown"></div>
   <p class="overlay-sub">秒後に自動終了します</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px"
+  <button data-step class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px"
           onclick="leaveGame()">退出する</button>
 </div>
 
@@ -1331,6 +1331,25 @@
     });
     if (committed) scheduleFinishedCleanup(finishedRoomRef, deleteAt);
   }
+
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「ゲームを終了する」の2回目が「もう一度遊ぶ」に当たって、最終順位が消えないように）。
+  // どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  document.addEventListener('click', (event) => {
+    if (event.detail === 0) return;
+    const button = event.target.closest?.('button');
+    const prev = lastTap;
+    const step = !!button?.closest('[data-step]');
+    const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+      && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+    // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+    if (!slipped) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   // ════════════════════════════════════
   // 問題をランダムで3問選ぶ
