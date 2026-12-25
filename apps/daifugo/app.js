@@ -62,6 +62,11 @@ const FX_KIND = {
   revolution: 'rev', 'revolution-back': 'rev', back: 'back', eight: 'cut', queen: 'cut', four: 'cut', spade3: 'cut',
   gekilock: 'lock', lock: 'lock', numlock: 'lock', five: 'info',
 };
+// いちばん新しい手で起きたこと。出したとたんに場が流れたとき（8切りなど）は、しばりはもう効いていないので外す
+function fxOf(g) {
+  const fx = (g.last && g.last.fx) || [];
+  return g.field ? fx : fx.filter((f) => FX_KIND[f] !== 'lock');
+}
 const SPLASH_ORDER = ['revolution', 'revolution-back', 'gekilock', 'eight', 'queen', 'four', 'back', 'spade3', 'five', 'lock', 'numlock'];
 const REASON = {
   shape: (r) => (r.stairs ? '同じ数のカードか、同じマークで続いた3枚以上（階段）を選んでね' : '同じ数のカードを選んでね'),
@@ -418,7 +423,7 @@ function describe(room, G, g, cause) {
   const parts = [];
   if (L.kind === 'play') {
     parts.push(pre + who + 'が ' + L.cards.map(E.cardLabel).join('・') + ' を出した' + (L.as ? '（' + E.rankLabel(L.as) + 'として）' : ''));
-    L.fx.forEach((f) => {
+    fxOf(g).forEach((f) => {
       if (f === 'revolution') parts.push('革命！ 強さが逆になった');
       else if (f === 'revolution-back') parts.push('革命返し！ 強さが元にもどった');
       else if (f === 'eight') parts.push('8切り！');
@@ -1519,7 +1524,7 @@ function centerNews(R, g) {
   else if (L.kind === 'discard') out.push(['info', L.cards.length ? name(L.by) + 'が ' + L.cards.length + '枚 捨てた' : name(L.by) + 'は捨てなかった', '']);
   else if (L.kind === 'give7') out.push(['info', L.cards.length ? name(L.by) + 'が ' + name(L.to) + 'に ' + L.cards.length + '枚 わたした' : name(L.by) + 'はわたさなかった', '']);
   else if (L.kind === 'give' && L.fx.includes('exchanged')) out.push(['info', 'カード交換がおわった', '']);
-  const fx = L.fx || [];
+  const fx = fxOf(g);
   const has = (f) => fx.includes(f);
   if (has('revolution')) out.push(['rev', '革命！', '強さが逆になった（3がいちばん強い）']);
   if (has('revolution-back')) out.push(['rev', '革命返し！', '強さが元にもどった（2がいちばん強い）']);
@@ -1674,7 +1679,7 @@ function renderGame(R) {
     state.fxRound = R.round;
     state.fxSeq = g.seq;
   } else if (g.seq !== state.fxSeq) {
-    const fx = SPLASH_ORDER.find((f) => g.last?.fx?.includes(f));
+    const fx = SPLASH_ORDER.find((f) => fxOf(g).includes(f));
     // 8切りなどで出したとたんに場が流れたときは、カードが場に着いてから出す
     const L = g.last;
     const wait = L && L.kind === 'play' && L.flow && !g.field && motionOK() ? FLY_MS + (L.cards.length - 1) * FLY_STEP : 0;
@@ -2285,7 +2290,7 @@ function playSfx(name, when = 0) {
 function fxSound(g, myIdx) {
   const L = g.last;
   if (!L) return;
-  const fx = L.fx || [];
+  const fx = fxOf(g);
   const has = (f) => fx.includes(f);
   const land = motionOK() && L.kind === 'play' ? (FLY_MS * 0.75 + (L.cards.length - 1) * FLY_STEP) / 1000 : 0;
   if (L.kind === 'play') playSfx('play', land);
