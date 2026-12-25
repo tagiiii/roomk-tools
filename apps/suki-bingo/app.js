@@ -284,6 +284,8 @@ const $ = (id) => document.getElementById(id);
 function showScreen(id) {
   document.querySelectorAll('.sb-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
+  // 前の画面で下まで動かしていたら、いちばん上から見せる（同じ画面の描き直しでは動かさない）
+  if (state.currentScreen !== id) window.scrollTo(0, 0);
   state.currentScreen = id;
   $('roomBar').hidden = !state.roomRef;
   $('wrapper').classList.toggle('is-wide', WIDE_SCREENS.includes(id));
