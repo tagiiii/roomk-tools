@@ -1317,7 +1317,9 @@ async function restoreHostConnection(a) {
     await withHostLifecycle(async () => {
     if (!actionCurrent(a)) return;
     await activateHost(a.ref, room => {
-      if (state.operations.hostReconnect !== a || !canApplyAction(a, room, true)) return;
+      // 復帰と同時に最後の回答・ヒントで場面が進んでも戻れるよう、場面・ラウンドの一致は求めない
+      if (state.operations.hostReconnect !== a || !actionCurrent(a) || !room || isRoomExpired(room)
+        || !ROOM_PHASES.includes(room.status) || room.host !== a.nickname || room.players?.[a.nickname]?.isHost !== true) return;
       return { ...room, hostConnected: true, hostDisconnectedAt: null };
     });
     });
