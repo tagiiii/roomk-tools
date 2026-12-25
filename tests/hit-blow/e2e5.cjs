@@ -240,5 +240,14 @@ const mySlots = (c) => c.page.$$eval('#guessSlots .hbw-peg', (xs) => xs.map((x) 
   room = await L.roomOf(code3);
   check('L2 空きがなくなっていたら、戻った子は「見るだけ」で入り、「はじめる」を押せる', !room.seated?.['りく'] && room.seated?.['ゆい'] === true && !(await H3.page.isDisabled('#btnStartGame')), room.seated);
 
+  await H3.page.fill('#proxyName', 'ゆい');
+  await H3.page.click('#btnAddProxy');
+  await waitFor(() => L.visible(H3, '#proxyError'));
+  const shownBefore = await L.visible(H3, '#proxyError');
+  await H3.page.click('#btnLeave');
+  await L.waitScreen(H3, 'top');
+  await L.createRoom(H3, 'メンター');
+  check('L3 次のルームに、前の「端末なしの参加者を足す」の名前と案内が残らない', shownBefore && !(await L.visible(H3, '#proxyError')) && (await H3.page.inputValue('#proxyName')) === '', [shownBefore, await H3.page.inputValue('#proxyName')]);
+
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });

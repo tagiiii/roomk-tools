@@ -404,6 +404,9 @@ function cleanupRoom() {
   });
   clearSession();
   resetBoxes();
+  // 次のルームの待合室に、前のルームで入れた名前と案内を残さない
+  $('proxyName').value = '';
+  setError('proxyError', '');
   $('hostOffOverlay').hidden = true;
   $('btnOpenWatch').hidden = true;
   $('barMe').hidden = true;
