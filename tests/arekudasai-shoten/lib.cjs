@@ -165,6 +165,11 @@ async function joinRoom(c, name, code) {
   await c.page.click('#btnJoinRoom');
   await waitScreen(c, 'waiting');
 }
+// いまの番: 番の番号 n・時刻 s と、その番にみんなが送った分（r/b{番の番号} の中の h・at・d・q・a・v・m）
+function turnOf(room) {
+  const r = room?.play?.[room?.game?.id]?.r;
+  return r ? { n: r.n, s: r.s, ...(r['b' + r.n] || {}) } : {};
+}
 // いまのステージ（サーバーの値を読んで、ルールの形にもどす）
 async function gameOf(code) {
   const room = await roomOf(code);
@@ -173,7 +178,7 @@ async function gameOf(code) {
   const n = (g.seats || []).length;
   const raw = room.play?.[g.id];
   const S = E.fromRoom(raw, n);
-  return S ? { id: g.id, seats: g.seats, S, r: raw.r || {}, last: raw.last || null, raw: g, room } : null;
+  return S ? { id: g.id, seats: g.seats, S, r: turnOf(room), last: raw.last || null, raw: g, room } : null;
 }
 // 席の名前から、その人の画面
 const clientOf = (list, name) => list.find((c) => c.name === name);
@@ -205,6 +210,6 @@ async function finishAll(server) {
 module.exports = {
   E, T, check, sleep, startServer, rest, roomOf, roomWhen, launch, newContext, newPage, newClient, open,
   text, waitText, visible, waitVisible, screen, waitScreen, overflow, stats, waitStats, waitToast, waitFor,
-  createRoom, joinRoom, gameOf, clientOf, shot, finishAll, closeCards,
+  createRoom, joinRoom, gameOf, turnOf, clientOf, shot, finishAll, closeCards,
   BASE, OUT, NS, DB, ROOMS, clients,
 };

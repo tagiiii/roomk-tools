@@ -4,8 +4,8 @@
    ・みんなにみせる画面（?watch=）: 見るだけ。ルームに書き込まない。お客さんのほしい物は、結果が出るまで出さない
    ルール（品物・ポイント・注文の決め方）は engine.js、絵は art.js。音は鳴らさない。
 
-   あそんでいる間の書き込みは小さく分ける。お客さんのヒント（r/h・r/at）・質問への答え（r/a/{席}）、お店の人の決めたこと（r/d/{席}）・質問（r/q/{席}）は、
-   それぞれの場所へ書く。1回の番を決める（品物を動かし、ポイントを足し、次のお客さんにする）のは、お客さん（いないときはホスト）が
+   あそんでいる間の書き込みは小さく分ける。お客さんのヒント（h・at）・質問への答え（a/{席}）、お店の人の決めたこと（d/{席}）・質問（q/{席}）は、
+   番ごとの場所（r/b{番の番号}/）の中の、それぞれの場所へ書く。おくれて届いた前の番の分は、前の番の場所に入るので使われない。1回の番を決める（品物を動かし、ポイントを足し、次のお客さんにする）のは、お客さん（いないときはホスト）が
    play/{対決の番号} への transaction で1回だけ。同じ番を2回決めないよう、番の番号（r/n）が同じときだけ書く。 */
 const E = window.ArekuEngine;
 const A = window.ArekuArt;
@@ -215,7 +215,11 @@ function gameOf(room) {
   const S = E.fromRoom(raw, n);
   if (!S) return null;
   const uids = asList(g.uids);
-  const r = raw.r && typeof raw.r === 'object' ? raw.r : {};
+  const turnRaw = raw.r && typeof raw.r === 'object' ? raw.r : {};
+  const turnNo = Number.isInteger(turnRaw.n) ? turnRaw.n : 0;
+  // みんなが送った分は、いまの番の場所だけを読む（通信が切れていた人の、前の番の分がおくれて届いても使わない）
+  const sent = turnRaw['b' + turnNo];
+  const r = sent && typeof sent === 'object' ? sent : {};
   const hints = typeof r.h === 'string' && r.h ? r.h.split(',').filter(E.isTag).slice(0, E.HINTS) : [];
   const d = {};
   Object.entries(r.d && typeof r.d === 'object' ? r.d : {}).forEach(([k, v]) => {
@@ -226,7 +230,7 @@ function gameOf(room) {
     const item = v.split(':')[0];
     if (S.players[i].hand.includes(item)) d[i] = { item };
   });
-  // 質問と答え。質問はお店の人が r/q/{席} に "ヒント:?,…"、答えはお客さんが r/a/{席} に "1,0"（1 は、はい）で書く。
+  // 質問と答え。質問はお店の人が q/{席} に "ヒント:?,…"、答えはお客さんが a/{席} に "1,0"（1 は、はい）で書く。
   // yes は true・false・null（まだ答えていない）。旧形式 "ヒント:1"（答えを自動で決めていたころ）も読む
   const q = {};
   const ra = r.a && typeof r.a === 'object' ? r.a : {};
@@ -268,10 +272,10 @@ function gameOf(room) {
     endAt: Number(g.endAt) || 0,
     showAll: g.showAll === true,
     S,
-    n: Number.isInteger(r.n) ? r.n : 0,
+    n: turnNo,
     hints,
     at: Number(r.at) || 0,
-    askAt: Number(r.s) || 0,   // お客さんがヒントをえらびはじめる時刻（前の結果の札を出しおえるころ）
+    askAt: Number(turnRaw.s) || 0,   // お客さんがヒントをえらびはじめる時刻（前の結果の札を出しおえるころ）
     d,
     q,
     last,
@@ -570,7 +574,7 @@ async function ensurePresence(force = false) {
         if (game && at != null && !isOver(room, game)) {
           const gap = Math.max(0, RoomkRTDB.now() - at);
           if (game.limit && game.startAt) back['game/startAt'] = game.startAt + gap;
-          if (game.at) back['play/' + game.id + '/r/at'] = game.at + gap;
+          if (game.at) back['play/' + game.id + '/r/b' + game.n + '/at'] = game.at + gap;
           else if (game.askAt) back['play/' + game.id + '/r/s'] = game.askAt + gap;
         }
         await ref.update(back);
@@ -1090,6 +1094,8 @@ function writeFailed(error, message) {
   }
 }
 const playRef = (game) => state.roomRef.child('play/' + game.id);
+// いまの番に送る分の置き場。通信が切れている間に送った分は、つながったときにおくれて届くので、番ごとに場所を分ける
+const turnRef = (game) => playRef(game).child('r/b' + game.n);
 // いまの対決と、操作できるか（ホストが切れている間は、だれも書かない）
 function liveGame() {
   const room = state.room;
@@ -1112,7 +1118,7 @@ function sendHints(auto = false) {
   }
   if (!picks.length) return;
   state.sending = true;
-  playRef(game).child('r').update({ h: picks.join(','), at: serverTimestamp() })
+  turnRef(game).update({ h: picks.join(','), at: serverTimestamp() })
     .catch((error) => writeFailed(error))
     .finally(() => { state.sending = false; });
 }
@@ -1127,7 +1133,7 @@ function decide(id) {
   if (id !== '-' && !game.S.players[me].hand.includes(id)) return;
   state.asking = false;
   state.offering = null;
-  playRef(game).child('r/d/' + me).set(id).catch((error) => writeFailed(error));
+  turnRef(game).child('d/' + me).set(id).catch((error) => writeFailed(error));
 }
 
 // 品物を出さなかったお店の人: お客さんが箱をえらぶ前に、ぴったりだと思う箱をおすすめする（何度でも変えられる）
@@ -1138,7 +1144,7 @@ function recommend(from) {
   const me = selfSeat(game);
   if (me < 0 || me === game.S.turn || (game.d[me] && game.d[me] !== '-') || phaseOf(room, game) !== 'pick') return;
   if (!game.d[from] || game.d[from] === '-' || game.v[me] === from) return;
-  playRef(game).child('r/v/' + me).set(from).catch((error) => writeFailed(error));
+  turnRef(game).child('v/' + me).set(from).catch((error) => writeFailed(error));
 }
 
 // 箱を出したお店の人: お客さんにコメントを送る（お客さんが箱をえらぶまで、送りなおせる）
@@ -1151,7 +1157,7 @@ function sendComment() {
   const phase = phaseOf(room, game);
   if (me < 0 || !game.d[me] || game.d[me] === '-' || (phase !== 'offer' && phase !== 'pick')) return;
   if (!Number.isInteger(idx) || idx < 0 || idx >= COMMENTS.length || game.m[me] === idx) return;
-  playRef(game).child('r/m/' + me).set(idx).catch((error) => writeFailed(error));
+  turnRef(game).child('m/' + me).set(idx).catch((error) => writeFailed(error));
 }
 // コメントをえらんで送る欄
 function commentPanel(game, me) {
@@ -1183,8 +1189,8 @@ function askTag(tag) {
   if (asked.length >= E.ASK_MAX || asked.some((a) => a.tag === tag || a.yes === null) || game.hints.includes(tag) || !E.isTag(tag)) return;
   const next = asked.concat([{ tag, yes: null }]);
   state.asking = false;
-  // 答えは別の場所（r/a）にお客さんが書くので、ここでは質問だけを書く
-  playRef(game).child('r/q/' + me).set(next.map((a) => a.tag + ':?').join(',')).catch((error) => writeFailed(error));
+  // 答えは別の場所（a）にお客さんが書くので、ここでは質問だけを書く
+  turnRef(game).child('q/' + me).set(next.map((a) => a.tag + ':?').join(',')).catch((error) => writeFailed(error));
 }
 
 // お客さん: お店の人の質問に「はい」「いいえ」で答える（答えたら変えない）
@@ -1196,7 +1202,7 @@ function answerAsk(shop, k, yes) {
   const asked = game.q[shop] || [];
   if (!asked[k] || asked[k].yes !== null) return;
   const out = asked.map((a, j) => (j === k ? (yes ? '1' : '0') : a.yes === true ? '1' : a.yes === false ? '0' : ''));
-  playRef(game).child('r/a/' + shop).set(out.join(',')).catch((error) => writeFailed(error));
+  turnRef(game).child('a/' + shop).set(out.join(',')).catch((error) => writeFailed(error));
 }
 
 // 1回の番を決める。from: えらんだ箱のお店の番号。-1 は「べつの物にする」・この番を飛ばす
