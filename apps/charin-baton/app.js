@@ -2267,6 +2267,8 @@ function keyDigit(event) {
 
 document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || $('zoom').open || !$('hostOffOverlay').hidden) return;
+  // あそびかた・説明スライド・QRコードを開いているときは、後ろの対決に数字や Enter を入れない
+  if (document.querySelector('[aria-modal="true"].show')) return;
   const t = event.target;
   if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && t.closest('.cb-screen.active')) return;
   if (state.currentScreen === 'game') {

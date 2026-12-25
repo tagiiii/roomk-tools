@@ -1,4 +1,4 @@
-// ちゃりんバトン E2E その7: 2026-12-25 に直した所（押している間の描きなおし）
+// ちゃりんバトン E2E その7: 2026-12-25 に直した所（押している間の描きなおし・開いた窓の後ろに数字が入らない）
 const L = require('./lib.cjs');
 const { check, sleep, waitFor } = L;
 
@@ -25,6 +25,14 @@ const { check, sleep, waitFor } = L;
   await H.page.mouse.up();
   check('A1 押している間に「まぜる」が届いても、数字が入る', await waitFor(async () => (await L.text(H, '#displayNum')) === '5'), await L.text(H, '#displayNum'));
   await H.page.keyboard.press('Backspace');
+  // ── B. あそびかたを開いている間は、後ろの対決に数字と Enter を入れない ──
+  await H.page.click('.howto-fab');
+  await H.page.keyboard.type('12');
+  check('B1 後ろの金額の欄に入らない', (await L.text(H, '#displayNum')) === '', await L.text(H, '#displayNum'));
+  await H.page.keyboard.press('Enter');
+  check('B2 「とじる」の Enter で閉じる', await waitFor(() => H.page.evaluate(() => !document.querySelector('.howto-modal').classList.contains('show'))));
+  await H.page.keyboard.type('7');
+  check('B3 閉じたあとは数字が入る', (await L.text(H, '#displayNum')) === '7');
   // ── C. 結果 ──
   const toOver = async (winner) => {
     const d = await L.duelOf(code);
