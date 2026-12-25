@@ -271,6 +271,7 @@
       const next = Object.assign({}, r.state, { rev: (Number(game.rev) || 0) + 1 });
       const out = Object.assign({}, room, { game: JSON.stringify(next) });
       if (next.phase === 'results') out.status = S.FINISHED;
+      if (a.type === 'labels') out.meta = Object.assign({}, room.meta, { labels: next.settings.labels }); // 「同じメンバーでもう一度」にも引き継ぐ
       if (a.type === 'mini' || next.phase === 'results') out.answers = null; // ミニゲームが終わった・結果になったら答えを片付ける
       return { room: out };
     });
