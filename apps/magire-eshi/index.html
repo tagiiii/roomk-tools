@@ -2605,7 +2605,15 @@ function handleResult(room, players) {
   const bodyHtml = parts.join('');
   if (bodyEl.dataset.rendered !== bodyHtml) {
     bodyEl.dataset.rendered = bodyHtml;
+    // 投票結果の一覧だけが変わったとき（ほかの人の退出）も、打ちかけの答えとカーソルを残す
+    const oldInput = document.getElementById('rs-guess-input');
+    const typing = oldInput && { value: oldInput.value, at: document.activeElement === oldInput ? oldInput.selectionStart : null };
     bodyEl.innerHTML = bodyHtml;
+    const newInput = document.getElementById('rs-guess-input');
+    if (typing && newInput) {
+      newInput.value = typing.value;
+      if (typing.at !== null) { newInput.focus({ preventScroll: true }); newInput.setSelectionRange(typing.at, typing.at); }
+    }
   }
 
   document.getElementById('rs-host-actions').style.display = (isHost && finalPhase) ? 'block' : 'none';
