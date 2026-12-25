@@ -2351,7 +2351,12 @@
           clearSession(); resetState(); showOverlay('host-off-overlay', false); showOverlay('guest-off-overlay', false);
           showMsg('参加情報が見つからないため、トップにもどりました'); showScreen('top'); return;
         }
-        if (state.currentRoundId !== (room.roundId ?? null)) state.confirmingNumber = false;
+        if (state.currentRoundId !== (room.roundId ?? null)) {
+          state.confirmingNumber = false;
+          // 前の回で開いたままの宣言の確認と、チャットの書きかけを、次の回に残さない
+          document.getElementById("declare-confirm").style.display = "none";
+          document.getElementById("chat-input").value = "";
+        }
         state.currentRoundId = room.roundId ?? null;
         state.currentStatus = room.status || null;
         state.currentDiscussionEndsAt = room.discussionEndsAt ?? null;

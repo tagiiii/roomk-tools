@@ -67,6 +67,27 @@ const { check, sleep, roomOf, roomWhen, text, waitText, visible, waitScreen, cre
     const r2 = await roomOf(code);
     check('8 次の回はホストに数字を配らない', r2.players['メンター'].number === 0 && r2.players['あお'].number > 0 && r2.players['そら'].number > 0, r2.players);
     check('9 ホストに数字カードを出さない', !(await visible(host, '#flip-wrap')));
+
+    // 宣言の確認とチャットの書きかけを残したまま次の回になったら、どちらも消えている
+    const toPlaying = async () => {
+      await sora.page.click('#flip-card');
+      await sora.page.click('#btn-confirm-number');
+      await host.page.click('#revealing-proxy-list button:has-text("伝えた")');
+      await host.page.click('#revealing-theme-options button >> nth=1');
+      await host.page.waitForSelector('#btn-start-playing', { state: 'visible' });
+      await host.page.click('#btn-start-playing');
+      await waitScreen(sora, 'playing');
+    };
+    await toPlaying();
+    await sora.page.click('#btn-declare');
+    await sora.page.fill('#chat-input', 'かきかけ');
+    await host.page.click('#btn-finish-game');
+    await waitScreen(sora, 'result');
+    await host.page.click('#btn-play-again');
+    await waitScreen(sora, 'revealing');
+    await toPlaying();
+    check('10 次の回は「宣言する！」から始まる', (await visible(sora, '#btn-declare')) && !(await visible(sora, '#declare-confirm')));
+    check('11 次の回にチャットの書きかけを残さない', (await sora.page.inputValue('#chat-input')) === '');
   } catch (e) {
     console.error(e);
     L.T.failures.push('exception: ' + e.message);
