@@ -852,6 +852,8 @@
           seg.style.background = tag.color;
           seg.style.height = `${(score / yMax) * 100}%`;
           seg.title = `${tag.label}: ${score}`;
+          seg.dataset.tagId = tag.id;
+          seg.dataset.score = String(score);
           col.appendChild(seg);
         });
 
@@ -993,6 +995,8 @@
         sw.className = 'kg-input__swatch';
         sw.style.background = tag.color;
         const txt = document.createElement('span');
+        txt.className = 'kg-input__label';
+        txt.dataset.tagId = tag.id;
         txt.textContent = tag.label;
         tagEl.appendChild(sw);
         tagEl.appendChild(txt);
@@ -1015,6 +1019,25 @@
         row.appendChild(tagEl);
         row.appendChild(btns);
         rows.appendChild(row);
+      });
+    }
+
+    // 名前を直した直後にほかのボタンを押すと、押している途中で change が来る。
+    // そこで全体を描きなおしたり行の高さが変わったりすると、押したことが届かないので、離したあとに名前だけを書きかえる
+    let pressing = false;
+    document.addEventListener('pointerdown', () => { pressing = true; }, true);
+    ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { pressing = false; }, true));
+    function afterPress(fn) {
+      if (pressing) document.addEventListener('pointerup', () => setTimeout(fn, 0), { once: true });
+      else setTimeout(fn, 0);
+    }
+
+    function updateTagLabel(tag) {
+      document.querySelectorAll('.kg-input__label').forEach(el => {
+        if (el.dataset.tagId === tag.id) el.textContent = tag.label;
+      });
+      document.querySelectorAll('.kg-chart__seg').forEach(el => {
+        if (el.dataset.tagId === tag.id) el.title = `${tag.label}: ${el.dataset.score}`;
       });
     }
 
@@ -1044,8 +1067,10 @@
             return;
           }
           tag.label = v;
+          input.value = v;
+          rm.setAttribute('aria-label', `${v} を削除`);
           save();
-          renderAll();
+          afterPress(() => updateTagLabel(tag));
         });
 
         li.appendChild(sw);
