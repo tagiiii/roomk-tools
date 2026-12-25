@@ -41,7 +41,7 @@
       </section>
 
       <section class="og-screen" id="screen-create">
-        <div class="og-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack">トップへ戻る</button><h2 class="og-subhead__title">ルームを作る</h2></div>
+        <div class="og-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack" data-step>トップへ戻る</button><h2 class="og-subhead__title">ルームを作る</h2></div>
         <div class="og-form">
           <label class="og-form__label" for="hostName">ホストの名前（8文字まで）</label>
           <input class="og-form__input" id="hostName" maxlength="8" autocomplete="nickname">
@@ -51,7 +51,7 @@
       </section>
 
       <section class="og-screen" id="screen-join">
-        <div class="og-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack">トップへ戻る</button><h2 class="og-subhead__title">ルームに参加する</h2></div>
+        <div class="og-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack" data-step>トップへ戻る</button><h2 class="og-subhead__title">ルームに参加する</h2></div>
         <div class="og-form">
           <p class="og-form__hint og-form__hint--lead" id="joinLinkHint" hidden>リンクから開いたので、ルームコードは入っているよ。名前を入れて「参加する」を押してね。</p>
           <label class="og-form__label" for="guestName">名前（8文字まで）</label>
@@ -70,7 +70,7 @@
       </section>
 
       <section class="og-screen" id="screen-watch-join">
-        <div class="og-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnWatchBack">トップへ戻る</button><h2 class="og-subhead__title">みんなにみせる画面をひらく</h2></div>
+        <div class="og-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnWatchBack" data-step>トップへ戻る</button><h2 class="og-subhead__title">みんなにみせる画面をひらく</h2></div>
         <div class="og-form">
           <p class="og-form__hint og-form__hint--lead">画面共有でみんなに見せるための画面です。ルームには入らず、見るだけです。</p>
           <label class="og-form__label" for="watchCode">ルームコード（6文字）</label>
@@ -86,7 +86,7 @@
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnOpenWatch" hidden>みんなにみせる画面</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
       </div>
 
       <!-- 待合室 -->
@@ -135,7 +135,7 @@
         </div>
         <div id="slot-mode-waiting"></div>
         <div id="lobbyStart" class="og-start" hidden>
-          <button id="btnStart" type="button" class="btn btn-primary btn-full">はじめる</button>
+          <button id="btnStart" data-step type="button" class="btn btn-primary btn-full">はじめる</button>
           <p id="lobbyStartNote" class="og-note"></p>
         </div>
         <div class="card">
@@ -156,7 +156,7 @@
           <h2 class="og-h2">お題を選んでね</h2>
           <div id="pickCands" class="og-cands"></div>
           <div class="og-row mt-md">
-            <button id="btnReroll" type="button" class="btn btn-secondary">
+            <button id="btnReroll" data-step type="button" class="btn btn-secondary">
               <span class="material-symbols-rounded" aria-hidden="true">refresh</span>ほかの候補
             </button>
           </div>
@@ -191,7 +191,7 @@
                     <span class="material-symbols-rounded" aria-hidden="true">thumb_up</span><span id="btnPressLabel">いいね！</span>
                   </button>
                   <span id="stageMine" class="og-tag og-tag--big" hidden>あなたの答え</span>
-                  <button id="btnReject" type="button" class="btn btn-ghost btn-sm og-reject-btn" hidden>却下</button>
+                  <button id="btnReject" data-step type="button" class="btn btn-ghost btn-sm og-reject-btn" hidden>却下</button>
                 </div>
                 <div id="gauge" class="og-gauge" aria-hidden="true">
                   <span class="og-gauge__label">いいねゲージ</span>
@@ -244,13 +244,13 @@
                 <ul id="queueList" class="og-list"></ul>
               </div>
               <div class="og-hostpanel__btns">
-                <button id="btnClose" type="button" class="btn btn-secondary btn-full">答えを締め切る</button>
+                <button id="btnClose" data-step type="button" class="btn btn-secondary btn-full">答えを締め切る</button>
               </div>
               <!-- たまに使う操作（開くと出る） -->
               <details id="playMenu" class="og-hostmenu">
                 <summary>そのほかの操作</summary>
                 <div class="og-hostmenu__row">
-                  <button id="btnEnd" type="button" class="btn btn-secondary btn-sm">ここでおしまい</button>
+                  <button id="btnEnd" data-step type="button" class="btn btn-secondary btn-sm">ここでおしまい</button>
                   <span class="og-hostmenu__note">このお題で終わりにして、おしまいの画面へ</span>
                 </div>
               </details>
@@ -280,12 +280,12 @@
         </div>
         <div id="slot-proxy-result"></div>
         <div id="resultHost" class="og-row og-row--center" hidden>
-          <button id="btnNext" type="button" class="btn btn-primary">次のお題へ</button>
+          <button id="btnNext" data-step type="button" class="btn btn-primary">次のお題へ</button>
           <!-- たまに使う操作（開くと出る） -->
           <details id="resultMenu" class="og-hostmenu">
             <summary>そのほかの操作</summary>
             <div class="og-hostmenu__row">
-              <button id="btnFinish" type="button" class="btn btn-secondary btn-sm">ここでおしまい</button>
+              <button id="btnFinish" data-step type="button" class="btn btn-secondary btn-sm">ここでおしまい</button>
               <span class="og-hostmenu__note">次のお題に進まず、おしまいの画面へ</span>
             </div>
           </details>
@@ -302,7 +302,7 @@
           <h3 class="og-h3 mt-lg">お題ごとの一本</h3>
           <div id="endHistory" class="og-history"></div>
           <div class="og-row og-row--center mt-lg">
-            <button id="btnRestart" type="button" class="btn btn-primary" hidden>もう一回あそぶ</button>
+            <button id="btnRestart" data-step type="button" class="btn btn-primary" hidden>もう一回あそぶ</button>
           </div>
           <p id="endWait" class="og-wait mt-md" hidden>ホストが次を決めるまで待ってね</p>
         </div>
@@ -312,7 +312,7 @@
         <div class="og-panel og-panel--center">
           <h2 class="og-h2 og-h2--center" id="watchEndTitle">このルームは終わりました</h2>
           <p class="og-note">遊んでくれてありがとう。</p>
-          <button type="button" class="btn btn-secondary btn-full" id="btnWatchEndTop">トップへ戻る</button>
+          <button type="button" class="btn btn-secondary btn-full" id="btnWatchEndTop" data-step>トップへ戻る</button>
         </div>
       </section>
 
@@ -341,7 +341,7 @@
 
   <!-- ホストの操作（お題を選んでいる間） -->
   <footer id="hostCtl" class="og-hostctl" hidden>
-    <button id="btnEndPick" type="button" class="btn btn-ghost btn-sm">ここでおしまい</button>
+    <button id="btnEndPick" data-step type="button" class="btn btn-ghost btn-sm">ここでおしまい</button>
   </footer>
 
   <!-- 一本（音は鳴らさない） -->
@@ -353,7 +353,7 @@
     </div>
   </div>
 
-  <div class="og-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="og-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p id="hostOffText">しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
+  <div class="og-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="og-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p id="hostOffText">しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button></div></div>
 
   <script type="module" src="app.js?v=20261225"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>

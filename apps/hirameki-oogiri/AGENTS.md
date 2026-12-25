@@ -68,6 +68,7 @@ apps/hirameki-oogiri/
 - 描画はすべて DOM API（textContent）。innerHTML は使わない
 - アイコン: Material Symbols Rounded（ポータルは `sentiment_very_satisfied`）
 - RTDB パス: `oogiri_rooms/{roomCode}`、sessionStorage キー: `oogiri_session`（`{role, nickname, roomCode, uid, joinedAt, mode}` だけ）
+- **二度押しの守り（2026-12-25）**: `data-step` の印（か、その中）のボタンは、前のクリックから500ミリ秒以内・12px以内で、押した物が別のボタンに変わっているクリックを捨てる（`lastTap`。直す前は「はじめる」「次のお題へ」の二度押しで、お題をえらぶ画面が飛び、1番目のお題ではじまった）。同じボタンの続けての押しと、キーボードの操作は止めない。進行・退出のボタンを足すときは印を付ける
 
 ### 横断更新
 
