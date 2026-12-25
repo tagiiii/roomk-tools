@@ -105,6 +105,7 @@ apps/kakure-kaito/
 - アイコン: Material Symbols Rounded（ポータルは `diamond`）
 - RTDB パス: `kakurekaito_rooms/{roomCode}`、sessionStorage キー: `kakurekaito_session`（`{role, nickname, roomCode, uid, joinedAt}` だけ）
   - 公開時は、かくれナンバーと同じ `kakure_rooms`／`kakure_session` を使っていた。同じタブで続けて開くと、かくれナンバーが怪盗のルームへ入りなおそうとして書き込むため、2026-11-02 に分けた。新しいアプリは、ほかのアプリと重ならない名前にする
+- **二度押しの守り（2026-12-25）**: `data-step` の印（か、その中）のボタンは、前のクリックから500ミリ秒以内・12px以内で、押した物が別のボタンに変わっているクリックを捨てる（`lastTap`。直す前は「次の主任へ」の二度押しで「自分の役を見る」に当たり、画面共有しているホストの役が映った）。同じボタンの続けての押しと、キーボードの操作は止めない。進行・退出のボタンを足すときは印を付ける
 
 ### 横断更新
 
