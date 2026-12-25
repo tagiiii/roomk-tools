@@ -418,6 +418,8 @@
     state.jamaSeen.clear();
     clearSession();
     $('hostOffOverlay').hidden = true;
+    $('playHostOff').hidden = true;
+    $('watchHostOff').hidden = true;
     $('btnOpenWatch').hidden = true;
     $('barMe').hidden = true;
     $('barMe').textContent = '';
@@ -805,6 +807,7 @@
     if (state.roomRef && state.roomCallback) state.roomRef.off('value', state.roomCallback);
     Object.assign(state, { role: null, roomCode: null, roomRef: null, room: null, roomCallback: null, watchTimer: null, timerInterval: null });
     $('hostOffOverlay').hidden = true;
+    $('watchHostOff').hidden = true;
     document.title = DEFAULT_TITLE;
     document.body.classList.remove('is-watch');
     $('watchBadge').hidden = true;
