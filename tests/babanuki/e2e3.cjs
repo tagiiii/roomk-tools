@@ -1,4 +1,4 @@
-// ババ抜きの E2E その3: 番になったら引くカードが見える所に来る・ホストの通信が切れてもどると考える時間がはじめから。
+// ババ抜きの E2E その3: 番になったら引くカードが見える所に来る・ホストの通信が切れてもどると考える時間がはじめから・まかせている間は自分の番の合図を出さない。
 // 手札と番は game を REST で直接入れて作る。
 const L = require('./lib.cjs');
 const { check, sleep, rest, roomOf, roomWhen, visible, waitScreen, waitText } = L;
@@ -56,6 +56,9 @@ const game = (room) => (room && typeof room.game === 'string' ? JSON.parse(room.
   check('host back: no time-up', back.s.seq === old.s.seq && !Object.keys(back.timeouts).length, [back.s.seq, back.timeouts]);
   check('host back: clock restarted', back.deadline > Date.now() + 40000, back.deadline - Date.now());
   check('host back: overlay closed', !(await visible(guest, '#hostOffOverlay')));
+  await put(gi, G4, H4, { auto: { 'p:げすと': true } });
+  await waitText(guest, '#gameStatus', 'CPUが代わりに引くよ');
+  check('auto: no my-turn mark', !(await visible(guest, '#myTurnMark')) && !(await guest.page.title()).startsWith('●'));
 
   await host.page.click('#btnLeave');
   await waitScreen(guest, 'top');

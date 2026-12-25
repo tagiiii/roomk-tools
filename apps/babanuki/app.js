@@ -1428,7 +1428,7 @@ function renderGame(R) {
   const aimPos = mine && state.pick ? state.pick.pos : R.aim ? R.aim.pos : -1;
   if (target >= 0) {
     $('centerHead').textContent = (target === myIdx ? 'あなた' : seatName(R, target)) + 'の手札'
-      + (mine ? '（1枚選んでね）' : aimPos >= 0 ? '（' + (drawer === myIdx ? 'あなた' : seatName(R, drawer)) + 'が選んでいるカード）' : '');
+      + (mine ? '（1枚選んでね）' : aimPos >= 0 ? '（' + (drawer === myIdx ? 'CPU' : seatName(R, drawer)) + 'が選んでいるカード）' : '');
     $('spread').replaceChildren(...g.hands[target].map((c, k) => {
       const b = backEl(mine ? 'button' : 'span');
       if (k === aimPos) b.classList.add('is-aim');
@@ -1462,11 +1462,12 @@ function renderGame(R) {
   let status = '';
   if (g.over) status = 'おしまい！';
   else if (myIdx >= 0 && g.done[myIdx]) status = 'あがり！（' + (g.places.indexOf(myIdx) + 1) + '番）。みんなが終わるまで見ていてね';
-  else if (drawer === myIdx) status = 'あなたが引く番。' + seatName(R, target) + 'の手札から1枚選んでね';
+  else if (drawer === myIdx && !mine) status = 'あなたの番は、CPUが代わりに引くよ';
+  else if (mine) status = 'あなたが引く番。' + seatName(R, target) + 'の手札から1枚選んでね';
   else if (target === myIdx) status = seatName(R, drawer) + 'が、あなたのカードを選んでいるよ' + (cpuSeat(R, drawer) ? '（CPU）' : '');
   else status = seatName(R, drawer) + 'が ' + seatName(R, target) + 'から引く番' + (cpuSeat(R, drawer) ? '（CPUが引くよ）' : '');
   $('gameStatus').textContent = status;
-  const myTurnNow = myIdx >= 0 && drawer === myIdx && !g.over;
+  const myTurnNow = mine; // CPUが代わりに引いている間は、自分の番の合図を出さない
   $('gameStatus').classList.toggle('is-mine', myTurnNow || target === myIdx);
   $('turnBox').hidden = g.over;
   const seatedNow = myIdx >= 0 && !g.over;
