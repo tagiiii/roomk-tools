@@ -3002,7 +3002,9 @@
 
     function onRoomGone() {
       // ルームが消えた（ホストが閉じた／自動削除／期限切れ）。全員トップへ戻す。
-      if (net.roomRef) teardownToTop();
+      if (!net.roomRef) return;
+      teardownToTop();
+      RoomkRTDB.showToast('ルームは終わったよ');
     }
 
     async function leaveRoom() {
