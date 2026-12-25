@@ -1266,6 +1266,7 @@ async function leaveGame() {
   state.doneToken = null;
   clearSession();
   if (state.roomRef) {
+    state.roomRef.off(); // 先に購読を外す（自分で消したルームを「終了しました」と知らせないため）
     // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
     await RoomkRTDB.cancelRoomOnDisconnect(state.roomRef);
     if (state.role === 'host') {
@@ -1273,7 +1274,6 @@ async function leaveGame() {
     } else {
       await state.roomRef.child(`players/${state.nickname}`).remove().catch(() => {});
     }
-    state.roomRef.off();
   }
   resetLocalRoom();
 }
@@ -1482,7 +1482,16 @@ function startRoomListener() {
   if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname);
   state.roomRef.on('value', snap => {
     if (!snap.exists()) {
-      if (state.role !== 'host') {
+      if (state.role === 'host') {
+        // 切れているあいだに、期限切れでルームが消えていた。おしまい画面はそのまま残す
+        //（自分で「退出する」を押したときは、leaveGame が先に購読を外すのでここへ来ない）
+        if (state.currentScreen !== 'done') {
+          clearSession();
+          state.roomRef.off();
+          resetLocalRoom();
+          showMsg('通信が切れていたため、ルームは終了しました');
+        }
+      } else {
         clearTimeout(state.orphanTimer);
         state.orphanTimer = null;
         clearSession();
