@@ -766,6 +766,7 @@
     players:       {},
     room:          null,   // 最新のルームスナップショット
     currentScreen: 'top',
+    hintRoundKey: null,    // hinting 画面の入力欄を空にしたものさしの識別子
     guessRoundKey: null,   // guessing 画面の初期化済みラウンド識別子
     revealRoundKey: null,  // reveal 画面の描画済みラウンド識別子
   };
@@ -2014,16 +2015,23 @@
 
   // ── hinting ──
   function handleHinting(room) {
+    const round = room.round || {};
+    const roundKey = `${round.number}:${round.axisIndex}:${round.speaker}`;
+
     if (state.currentScreen !== 'hinting') {
       showScreen('hinting');
       document.getElementById('hinting-host-menu').open = false;
-      document.getElementById('hint-input').value = '';
-      hideError('hint-error');
+      state.hintRoundKey = null;
       state.guessRoundKey = null;
       state.revealRoundKey = null;
     }
+    // 「出題者を変える」では画面が変わらないので、ものさしと出題者でも見て、書きかけの文字を消す
+    if (state.hintRoundKey !== roundKey) {
+      state.hintRoundKey = roundKey;
+      document.getElementById('hint-input').value = '';
+      hideError('hint-error');
+    }
 
-    const round = room.round || {};
     const axis  = AXES[round.axisIndex] || null;
     document.getElementById('hinting-round-num').textContent = round.number || 1;
     renderAxis('hinting-axis', axis);
@@ -2245,7 +2253,7 @@
     Object.assign(state, {
       role: null, nickname: '', roomCode: '',
       players: {}, room: null,
-      guessRoundKey: null, revealRoundKey: null,
+      hintRoundKey: null, guessRoundKey: null, revealRoundKey: null,
     });
 
     document.getElementById('host-nickname').value   = '';

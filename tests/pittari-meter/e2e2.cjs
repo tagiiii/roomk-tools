@@ -1,6 +1,7 @@
 // ピッタリメーター E2E その2: 通信が切れた出題者と、結果発表の札（2026-12-24）
 //  F. 切れているあいだに送ったヒント: 出題者の交代・終了・ルームの削除のあとなら捨てる。同じ回のままなら届く
 //  G. 結果発表のメーター: 札が重ならない・画面からはみ出さない・名前と数字を省略しない（1280・375・320px）
+//  H. 「出題者を変える」で番が戻ってきたとき、前のものさしで書きかけた文字が残らない
 const L = require('./lib.cjs');
 const { check, sleep } = L;
 
@@ -132,6 +133,28 @@ async function changeSpeaker(H, code, from) {
     check('G 結果発表の札が読める ' + width + 'px', bad.length === 0, bad);
     check('G 横にはみ出さない ' + width + 'px', (await L.overflow(c)) <= 0);
     await L.shot(c, 'g-reveal-' + width);
+  }
+
+  // H. 番が戻ってきたときの入力欄
+  {
+    const { H, G, code, speaker } = await startGame(['あお', 'べに']);
+    await G[speaker].page.fill('#hint-input', 'ふるい文字');
+    const other = Object.keys(G).find((n) => n !== speaker);
+    // 2人では片方が切れると交代できないので、もう1人が切れても足りるように、席だけを足しておく
+    await L.rest('PUT', L.ROOMS + '/' + code + '/players/' + encodeURIComponent('みる'), { isHost: false, decided: false });
+    await drop(G[speaker], code, speaker);
+    await changeSpeaker(H, code, speaker);
+    await online(G[speaker]);
+    await waitRoom(code, (r) => !!r.players[speaker]);
+    await drop(G[other], code, other);
+    const back = await changeSpeaker(H, code, other);
+    await L.waitVisible(G[speaker], '#hinting-speaker');
+    check('H1 番が戻ってきたら、入力欄は空', back === speaker && (await G[speaker].page.inputValue('#hint-input')) === '', back);
+    await G[speaker].page.fill('#hint-input', '書きかけ');
+    await online(G[other]);
+    await waitRoom(code, (r) => !!r.players[other]);
+    await sleep(500);
+    check('H2 同じ番のあいだは、書きかけの文字を消さない', (await G[speaker].page.inputValue('#hint-input')) === '書きかけ');
   }
 
   await L.finishAll(server);
