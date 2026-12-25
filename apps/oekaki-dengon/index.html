@@ -2474,10 +2474,14 @@ function renderEnd(ctl) {
   const view = state.endView;
   const selected = clampInt(view.selected, 0, Math.max(0, order.length - 1));
 
-  $('end-chips').innerHTML = order.map((nick, i) =>
-    '<button type="button" class="oek-chip" aria-pressed="' + (i === selected) + '" onclick="selectEndChain(' + i + ')">'
+  // 並びが同じあいだは作り直さず、選んだ印だけを変える（作り直すと、キーボードで選んでいた位置が外れる）
+  const chips = $('end-chips');
+  const chipsHtml = order.map((nick, i) =>
+    '<button type="button" class="oek-chip" onclick="selectEndChain(' + i + ')">'
     + '<span class="oek-chip__num">' + NUMBERS[i] + '</span>' + esc(nick) + '</button>'
   ).join('');
+  if (chips._html !== chipsHtml) { chips.innerHTML = chipsHtml; chips._html = chipsHtml; }
+  [...chips.children].forEach((chip, i) => chip.setAttribute('aria-pressed', String(i === selected)));
 
   const renderKey = m.matchId + '|' + selected + '|' + (view.art === undefined ? 'L' : 'D');
   if (view.renderKey !== renderKey) {
