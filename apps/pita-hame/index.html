@@ -1893,7 +1893,8 @@
       return [net.roomCode, net.gameId, net.roundNo, net.attemptId, net.puzzle && net.puzzle.id].join('|');
     }
     function saveBoard() {
-      if (state.mode !== 'room' || !net.puzzle) return;
+      // 盤面と現ラウンドの対応が取れているときだけ（前の盤面を、次のラウンドややり直しのキーで保存しない）
+      if (state.mode !== 'room' || !net.puzzle || net.loadedKey !== boardKey()) return;
       try {
         sessionStorage.setItem(BOARD_KEY, JSON.stringify({
           key: boardKey(),
@@ -2470,6 +2471,7 @@
       const key = boardKey();
       const fresh = net.loadedKey !== key;
       if (fresh) {
+        cancelDrag();   // 前の盤面のドラッグは、キーを新しくする前に片付ける（新しいキーで保存されて、下の復元で戻ってしまうため）
         net.loadedKey = key;
         net.myFinished = false; net.completedAt = null;
         state.mode = 'room';

@@ -42,7 +42,7 @@
 
 RTDB パス `pitahame_rooms/{roomCode}`。実装は末尾 `<script>` 内の **`Net` モジュール**（IIFE）に集約。設計 §7〜§10・§8スキーマに準拠。
 
-- **モード分岐**: `state.mode`（`'solo'|'room'`）。パズル画面（`screen-puzzle`）を両モードで再利用し、`applyPuzzleChrome()` で残り時間バー・カバー・フィード・答えボタン表示を切り替える。RTDB 由来の画面遷移・問題切替の直前は必ず `cancelDrag()`（`mountPuzzle` 冒頭で実行）。
+- **モード分岐**: `state.mode`（`'solo'|'room'`）。パズル画面（`screen-puzzle`）を両モードで再利用し、`applyPuzzleChrome()` で残り時間バー・カバー・フィード・答えボタン表示を切り替える。RTDB 由来の画面遷移・問題切替の直前は必ず `cancelDrag()`（`mountPuzzle` 冒頭で実行。みんなでモードは `enterRound` で `loadedKey` を新しくする前に行い、`saveBoard()` は `loadedKey` が今のキーと同じときだけ保存する。2026-12-25。直す前は、ドラッグ中に「このラウンドをやり直す」が届くと、その子だけ前の盤面が残って始まった）。
 - **共有状態のみ同期**: 参加/退出・ラウンド開始・各人の完成1回・status 遷移・削除だけを書く。ピース移動・ドラッグ・タイマー・選択は同期しない。
 - **リスナー分割購読**: ルート `on('value')` は張らない（finishes 更新のたびに puzzle まで再送されるため）。トップは `status`/`currentRound`/`gameId`/`settings`/`players`/`hostConnected`/`hostDisconnectedAt`/`finishedAt` を個別購読。ラウンドは `rounds/{n}` 配下（`attemptId`/`puzzle`/`startAt`/`endsAt`/`closedAt`/`participants`/`resultOrder`/`finishes`）を個別購読。ルーム消滅は `status` が null になったことで検知。
 - **transaction を使う箇所**: 作成（`createRoom` ルート占有）／参加（`joinRoom`）／ラウンド開始（`startRound`）／完成登録（`onLocalComplete`）／ラウンド終了（`endRound`）／最終遷移（`hostNext` → `finishGame`）／やりなおし（`restartRound`）／もういちど（`playAgain`）。すべてルーム全体 transaction。
