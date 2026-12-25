@@ -1969,8 +1969,9 @@ async function guestGoToTop(msg) {
   resetLocalStateAndShowTop(msg);
   // 送ったあとに通信が切れると捨てられて、席が残る。つながったら届くように、もう一度送る（上の片づけが購読を外すので、そのあとで）。
   // 退出は届いていて、返事だけが失われていることもあるので、あとから同じ名前で入った人の席（番号がちがう）があったら、そのままにする。
-  // 見るのは待合室の席（なければゲームの席）。古い画面のホストがはじめたゲームの席には、番号が入っていない
-  if (again) entryLast = removeSelfFromRoom(roomRef, nick, (cur) => seatsOf(cur, nick).slice(0, 1).some((seat) => !mine.includes(seat.joinId))).catch(() => {});
+  // 見るのは待合室の席（なければゲームの席）。古い画面のホストがはじめたゲームの席には、番号が入っていない。
+  // 読み込み直した席にも番号がないので、別の端末の席かどうか（uid）も見る
+  if (again) entryLast = removeSelfFromRoom(roomRef, nick, (cur) => seatTaken(cur, nick) || seatsOf(cur, nick).slice(0, 1).some((seat) => !mine.includes(seat.joinId))).catch(() => {});
 }
 
 function leaveLobby() {
