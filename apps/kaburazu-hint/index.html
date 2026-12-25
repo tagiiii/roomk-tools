@@ -252,7 +252,7 @@
       <h1 class="kbz-hero__title app-title">かぶらずヒント</h1>
       <p class="kbz-hero__sub app-catch">ヒントを出してお題を当てよう！<br>でも被ったら消えちゃう！</p>
       <div class="app-entry__actions">
-        <button class="btn btn-primary btn-full btn-lg" onclick="showScreen('host-setup')">
+        <button class="btn btn-primary btn-full btn-lg" onclick="hideError('host-error'); showScreen('host-setup')">
           <span class="material-symbols-rounded" aria-hidden="true">add_circle</span>
           ルームをつくる
         </button>
@@ -260,7 +260,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">login</span>
           ルームに参加する
         </button>
-        <button class="btn btn-ghost btn-full" onclick="showScreen('spectate-join')">
+        <button class="btn btn-ghost btn-full" onclick="hideError('spectate-error'); showScreen('spectate-join')">
           <span class="material-symbols-rounded" aria-hidden="true">cast</span>
           みんなにみせる画面をひらく
         </button>
@@ -819,6 +819,7 @@ function updateActionControls() {
 function discardInputs() {
   document.getElementById('clue-hint-input').value = '';
   document.getElementById('answer-input').value = '';
+  hideError('clue-error'); hideError('answer-error');
 }
 function showGuestConnection() {
   if (!guestCanAct() && state.role === 'guest') discardInputs();
@@ -2133,6 +2134,7 @@ function showLinkQr() {
 // トップの「ルームに参加する」から: リンク用のヒントは出さない
 function openGuestJoin() {
   document.getElementById('joinLinkHint').hidden = true;
+  hideError('guest-error');
   showScreen('guest-join');
 }
 
