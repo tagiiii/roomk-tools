@@ -60,7 +60,8 @@ function poolOf(room, key) {
   const t = themeOf(room);
   return t ? t[src] : WORDS[src];
 }
-const settingsOf = (room) => ({ ...DEFAULT_SETTINGS, ...(room?.settings || {}) });
+// 足す項目をぜんぶ外すと、空の配列は RTDB に残らない。設定があるのに extra がないときは「足さない」と読む
+const settingsOf = (room) => (room?.settings ? { ...DEFAULT_SETTINGS, extra: [], ...room.settings } : { ...DEFAULT_SETTINGS });
 const extraOf = (room) => (Array.isArray(settingsOf(room).extra) ? settingsOf(room).extra.filter((k) => OPT_KEYS.includes(k)) : []);
 const slotsOf = (room) => (Array.isArray(room?.slots) && room.slots.length ? room.slots : slotKeysOf(extraOf(room)));
 const arr = (v) => (Array.isArray(v) ? v : (v ? Object.values(v) : []));
