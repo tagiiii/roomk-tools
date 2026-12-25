@@ -28,6 +28,17 @@ const { check, sleep, roomOf } = L;
   await L.waitVisible(ki, '#guestRankEditor');
   await L.waitText(host, '#rankProgress', 'きい');
   check('戻った子: このお題の遊ぶ人に入る', (await roomOf(code)).roundOrder.join() === 'あお,みどり,きい', (await roomOf(code)).roundOrder);
+  // ── タイの組: 先頭をランク外にしても、組の間を通っても、選んでいないカードとタイにならない ──
+  const press = (n, label) => mi.page.locator(`#rankList li:nth-child(${n}) button`, { hasText: label }).click();
+  const names = (await rows(mi, 'rankList')).map((s) => s.split(' ')[1]);
+  const order = async () => (await rows(mi, 'rankList')).slice(0, 4).join();
+  await press(3, '上とタイ');
+  await press(2, 'ランク外へ');
+  check('タイの先頭をランク外: 残りは2位のまま', (await order()).startsWith(`1位 ${names[0]},2位 ${names[2]},3位 ${names[3]}`), await order());
+  await press(3, '上とタイ');
+  await press(4, '上へ');
+  check('組をとびこす: タイの組はそのまま', (await order()) === `1位 ${names[0]},2位 ${names[4]},3位 ${names[2]},3位 ${names[3]}`, await order());
+
   // ── 戻った子だけが提出しても、予想・公開・結果に出る ──
   await ki.page.click('#btnSubmitRank');
   await L.waitVisible(ki, '#guestRankSubmitted');

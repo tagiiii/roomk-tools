@@ -866,10 +866,21 @@ function computeRanks(items) {
   return ranks;
 }
 
+// カードを1枚抜く。tied は「すぐ上のカードと同じ順位」の印なので、タイの組の先頭を抜いたら、次のカードを新しい先頭にする
+// （印を残すと、組とは関係のない、その上のカードとタイになる）
+function takeItem(index) {
+  const [item] = state.items.splice(index, 1);
+  if (!item.tied && state.items[index]?.tied) state.items[index].tied = false;
+  return item;
+}
+
 function moveItem(from, to) {
   if (to < 0 || to >= state.items.length || from === to) return;
-  const [item] = state.items.splice(from, 1);
+  const step = to < from ? -1 : 1;
+  const item = takeItem(from);
   item.tied = false;
+  // タイの組の間には入れず、動かす向きに組ごととびこす（間に入れると、下のカードが動かしたカードとのタイに変わる）
+  while (state.items[to]?.tied) to += step;
   state.items.splice(to, 0, item);
   saveDraft();
   renderRankEditor();
@@ -883,7 +894,7 @@ function rankAction(action, index) {
     saveDraft();
     renderRankEditor();
   } else if (action === 'out' && state.items.length > 1) {
-    const [item] = state.items.splice(index, 1);
+    const item = takeItem(index);
     state.out.push(item.text);
     saveDraft();
     renderRankEditor();
