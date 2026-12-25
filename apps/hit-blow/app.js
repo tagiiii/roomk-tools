@@ -1007,6 +1007,10 @@ document.addEventListener('click', (event) => {
   }
   removed = del ? { at: performance.now(), x: event.clientX, y: event.clientY } : null;
 }, true);
+// Enter を押しっぱなしにすると、くり返しの分で、次の人の「外す」まで押される
+document.addEventListener('keydown', (event) => {
+  if (event.repeat && event.key === 'Enter' && event.target.closest?.('.hbw-person__del')) event.preventDefault();
+}, true);
 async function removeProxy(name) {
   await hostTransaction((room) => {
     if (room.status !== STATUS.WAITING || !room.proxies?.[name]) return;
