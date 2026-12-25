@@ -67,5 +67,5 @@ node tests/room-presence/deep-bugs.cjs do-mannaka   # deep.cjs で見つかっ�
 2026-12-24: 最後の結果画面（4本）と、進んだ場面での105秒の切断（32本・110回）を確かめた。在室の不具合はなし。 見つかった oekaki-dengon のお知らせの違いは直し、`deep-bugs.cjs` に足した。
 
 2026-12-25: `twice-host`・`twice-guest` を足し、ルーム型に流した。切断の予約の返事を待ちつづける作りの22本で、つながり直しても在室に戻らない（toomawashi は、あとで本当に閉じても切断にならない）ので直し、直したあとは合格: koedake-theater・uso-jisho・kakure-number・oshitsuke-zukan・tatoe-gp・name-change・ikutsu-ieru・do-mannaka・magire-eshi・word-wolf・pittari-meter・pita-hame・tatoe-narabe・kossori-word・jinro・toomawashi・kaburazu-hint・kotoba-pair・kotoba-meter・career-sugoroku・circle-time・sakusen-kaigi。
-直す前の失敗を見たのは tatoe-narabe・kakure-number・word-wolf・toomawashi・kaburazu-hint・kotoba-pair・kotoba-meter・career-sugoroku・circle-time・sakusen-kaigi（残りは同じ作り）。circle-time と sakusen-kaigi は、それぞれの土台で同じ手順を流した。
+直す前の失敗を見たのは tatoe-narabe・kakure-number・word-wolf・jinro・kossori-word・toomawashi・kaburazu-hint・kotoba-pair・kotoba-meter・career-sugoroku・circle-time・sakusen-kaigi（残りは同じ作り）。circle-time と sakusen-kaigi は、それぞれの土台で同じ手順を流した。
 共通の土台でルームを作れない eigo-iro-narabe・hiroba-roulette・pittari-beat は、つながるたびにやり直す作りであることを、コードで確かめた。do-mannaka の `close-host` は、閉じるボタンの名前が合わず、直す前から流せない。
