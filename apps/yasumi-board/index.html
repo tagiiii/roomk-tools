@@ -205,16 +205,26 @@ const todayJst = () => { const p = jstParts(new Date()); return `${p.year}-${p.m
 
 const S = { date: qs.get('date') || todayJst(), mode: 'auto', program: null, once: [], slots: [], page: 0, shown: '', pageTimer: null, loadError: false };
 
+// ファイルがないときは null、通信などで読めなかったときは undefined を返す
 async function getJson(name) {
+  let failed = false;
   for (const base of DATA_BASES) {
-    try { const r = await fetch(base + name, { cache: 'no-store' }); if (r.ok) return await r.json(); } catch (e) { /* 次の候補へ */ }
+    try {
+      const r = await fetch(base + name, { cache: 'no-store' });
+      if (r.ok) return await r.json();
+      if (r.status !== 404) failed = true;
+    } catch (e) { failed = true; /* 次の候補へ */ }
   }
-  return null;
+  return failed ? undefined : null;
 }
+let loadNo = 0;
 async function load() {
+  const no = ++loadNo;
   S.program = null; S.slots = []; S.shown = ''; S.loadedAt = Date.now();
   const [prog, once] = await Promise.all([getJson(`${S.date}.program.json`), getJson('once.json')]);
-  S.program = prog;
+  if (no !== loadNo) return; // 読んでいるあいだに、別の日を選んだ（あとから頼んだ分で書く）
+  S.program = prog ?? null;
+  S.loadError = prog === undefined;
   S.once = (once && Array.isArray(once.items)) ? once.items : [];
   const items = (prog && Array.isArray(prog.items) ? prog.items : []).filter((it) => it.start && it.end).concat(prog ? EXTRA : []);
   const by = new Map();
@@ -327,6 +337,7 @@ function viewMsg(title, sub) { return `<div class="msg rise"><b>${esc(title)}</b
 
 // ===== 描きかえ =====
 function decide() {
+  if (S.program === null && S.loadError) return { key: 'loaderror', html: () => viewMsg('プログラムを読みこめませんでした', '通信がもどると、自動で読み直します') };
   if (S.program === null) return { key: 'nodata', html: () => viewMsg('この日のプログラムが見つかりません', '下の操作で日付をえらんでください') };
   const ph = phase(nowMin());
   let mode = S.mode;
@@ -394,8 +405,11 @@ addEventListener('resize', fit); fit();
 setInterval(() => {
   document.getElementById('clock').textContent = fmt(nowMin());
   // 前の日から開いたままでも、その日のプログラムにする。朝に用意されるまでは無いので、見つかるまで10分ごとに読み直す
+  // 通信が切れていて読めなかったときは、15秒ごとに読み直す
   const today = todayJst();
-  if (!datePicked && (S.date !== today || (!S.program && Date.now() - S.loadedAt > 600000))) { S.date = today; dateIn.value = today; load(); }
+  const since = Date.now() - S.loadedAt;
+  if (!datePicked && (S.date !== today || (!S.program && since > 600000))) { S.date = today; dateIn.value = today; load(); }
+  else if (S.loadError && !S.program && since > 15000) load();
   render(false);
 }, 1000);
 load();
