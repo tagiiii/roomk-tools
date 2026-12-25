@@ -2270,7 +2270,8 @@ async function cleanupMissingRoom(ref) {
 // 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく（つながったときに、待合室へ変わらないように）
 function entryBack() {
   const { roomRef: ref, role, nickname } = state;
-  if (state.entryBusy && ref && !state.lastRoom && role !== 'spectator') {
+  if (state.entryBusy && ref && role === 'spectator') { spectatorLeave(); return; } // 残すと、つながったあとに、みるだけの画面が勝手に開く
+  if (state.entryBusy && ref && !state.lastRoom) {
     const mine = (guestPresence?.refs || []).map(item => item.key);
     stopGuestPresence().catch(() => {});
     clearSession(); leaveCleanup();
