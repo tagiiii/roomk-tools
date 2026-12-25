@@ -2818,8 +2818,12 @@ function handleSpectator(room) {
       return;
     }
     showOverlay('spec-host-off-overlay', true);
+    const at = getHostDisconnectedAt(room);
+    // 切れたままのあいだに切れた時刻だけが新しくなったら（ホストの通信が短く揺れたとき）、仕掛けなおす。
+    // 古い時刻のまま動くと、ルームは続いているのに終わりの表示になる
+    if (state.specTimer && state.orphanAt !== at) { clearTimeout(state.specTimer); state.specTimer = null; }
     if (!state.specTimer) {
-      const at = getHostDisconnectedAt(room);
+      state.orphanAt = at;
       const delay = at == null ? ORPHAN_TTL_MS : Math.max(0, at + ORPHAN_TTL_MS - getEstimatedServerNow());
       const watchedRef = state.roomRef;
       state.specTimer = setTimeout(() => {
