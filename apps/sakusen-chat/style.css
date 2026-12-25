@@ -112,6 +112,9 @@ body.sc-chatting .howto-fab {
   box-shadow: none;
 }
 
+/* 「フィードバック」の丸ボタンも、書く欄と「送る」に重なるので、チャットの画面では出さない（「？」の窓の中から送れる） */
+body.sc-chatting .howto-feedback-fab { display: none; }
+
 .sc-bar {
   display: flex;
   align-items: center;
