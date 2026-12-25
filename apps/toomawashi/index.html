@@ -364,7 +364,7 @@
       </label>
       <div class="error-msg" id="create-error" role="alert"></div>
     </div>
-    <button class="btn btn-primary btn-full btn-lg" onclick="hostCreate()">
+    <button class="btn btn-primary btn-full btn-lg" data-step onclick="hostCreate()">
       <span class="material-symbols-rounded" aria-hidden="true">meeting_room</span>
       ルームを作る
     </button>
@@ -384,7 +384,7 @@
       <input type="text" id="join-code" class="form-input tw-code-input" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="6文字">
       <div class="error-msg" id="join-error" role="alert"></div>
     </div>
-    <button class="btn btn-primary btn-full btn-lg" onclick="guestJoin()">
+    <button class="btn btn-primary btn-full btn-lg" data-step onclick="guestJoin()">
       <span class="material-symbols-rounded" aria-hidden="true">login</span>
       参加する
     </button>
@@ -408,7 +408,7 @@
         <span class="material-symbols-rounded" aria-hidden="true">link</span>
         リンクをコピー
       </button>
-      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="showRoomQr()">
+      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" data-step onclick="showRoomQr()">
         <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
         QRコードを出す
       </button>
@@ -1084,9 +1084,10 @@ let lastTap = null;
 document.addEventListener('click', (e) => {
   if (e.detail === 0) return;
   const prev = lastTap;
-  lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
-  if (!prev || !e.target.closest('[data-step]')) return;
-  if (e.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= DOUBLE_TAP_PX) {
+  const step = !!e.target.closest('[data-step]');
+  const near = !!prev && e.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= DOUBLE_TAP_PX;
+  lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY, step: step || (near && prev.step) };
+  if (near && (step || prev.step)) {
     e.preventDefault();
     e.stopPropagation();
   }
