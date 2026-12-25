@@ -33,6 +33,12 @@ function showScreen(id) {
   $('screen-' + id).classList.add('active');
 }
 
+// 画面の低い PC で、前の画面のスクロール位置のまま上に隠れたものを、見える位置に出す
+// （いちばん上までは戻さない。戻すと盤の下が切れる）
+function keepInView(id) {
+  $(id).scrollIntoView({ block: 'nearest' });
+}
+
 // ── Settings: Option Toggle ──
 function initOptionGroup(containerId, onChange) {
   const container = $(containerId);
@@ -137,6 +143,7 @@ function startPlay() {
   renderGrid('kanji-grid');
   $('play-target').textContent = `探す字: ${state.currentRound.target}`;
   showScreen('play');
+  keepInView('timer-bar');
   startTimer();
 }
 
@@ -197,6 +204,7 @@ function onTimeUp() {
   $('result-actions-next').style.display = 'none';
   state.revealed = false;
   showScreen('result');
+  keepInView('result-prompt');
 }
 
 // ── Reveal Answers ──
@@ -211,6 +219,7 @@ function revealAnswers() {
 
   $('result-actions-reveal').style.display = 'none';
   $('result-actions-next').style.display = '';
+  keepInView('result-message');
 
   // Staggered highlight
   const cells = $('result-grid').querySelectorAll('.ks-cell');
