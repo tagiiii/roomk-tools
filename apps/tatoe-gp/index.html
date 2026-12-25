@@ -1082,8 +1082,7 @@
           clearInterval(hostDisconnectTimer);
           hostDisconnectTimer = null;
           hostDisconnectDeadline = null;
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
-          leaveGame('ホストが再接続できなかったためゲームが終了しました');
+          leaveGame(HOST_LOST_MESSAGE, state.roomRef);
         }
       }, 1000);
       return;
@@ -1104,7 +1103,10 @@
     }
   }
 
-  function leaveGame(message) {
+  const HOST_LOST_MESSAGE = 'ホストが再接続できなかったためゲームが終了しました';
+
+  // expiredRef: 期限切れで片づけるルーム。見守りを外してから消す（先に消すと、消えた知らせでお知らせが2回出る）
+  function leaveGame(message, expiredRef = null) {
     clearInterval(hostDisconnectTimer);
     hostDisconnectTimer = null;
     hostDisconnectDeadline = null;
@@ -1115,6 +1117,7 @@
     goToTop();
     // 自分の席を片づける（ページを閉じないので、切断の予約では消えない）。同じ名前で入った別の端末の席は消さない
     if (seatRef) seatRef.transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null)).catch(() => {});
+    if (expiredRef) expiredRef.remove().catch(() => {});
     if (message) alert(message);
   }
 
@@ -1981,7 +1984,8 @@
       if (!room) {
         if (state.currentScreen !== 'final') {
           clearSession();
-          alert('ホストが退出したためゲームが終了しました');
+          // ホストを待っているあいだに消えたときは、ほかの端末が期限切れで片づけたもの
+          alert(hostDisconnectTimer ? HOST_LOST_MESSAGE : 'ホストが退出したためゲームが終了しました');
           goToTop();
         }
         return;
@@ -2007,8 +2011,7 @@
         if (state.currentScreen !== 'final' && room.deleteAt) scheduleFinishedCleanup(state.roomRef, room.deleteAt);
       } else if (state.role === 'guest') {
         if (isRoomExpired(room)) {
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
-          leaveGame('ホストが再接続できなかったためゲームが終了しました');
+          leaveGame(HOST_LOST_MESSAGE, state.roomRef);
           return;
         }
         if (room.hostConnected === false) {
