@@ -573,5 +573,23 @@ function playout(n, rules, seed, useCpu) {
   ok(E.newGame(3, {}, () => 0.5).pile.length === 0, 'pile: はじめは空');
 }
 
+// ── CPU と「ジョーカー・2・8ではあがれない」──
+{
+  const F = { forbiddenFinish: true };
+  const mv = (hands, over) => E.cpuMove(state(hands, Object.assign({ rules: F }, over)), 0);
+  ok(mv([['D4', 'C15'], ['H6', 'D13'], ['H7']]).cards.join() === 'C15', 'CPU: 場が空なら、あがれない2を先に出す');
+  ok(E.cpuMove(state([['D4', 'C15'], ['H6', 'D13'], ['H7']]), 0).cards.join() === 'D4', 'CPU: 設定がオフなら弱いカードから');
+  ok(mv([['D4', 'X1'], ['H6'], ['H7']], { field: fieldOf(['C3'], 1) }).cards.join() === 'X1', 'CPU: 場にカードがあっても、ジョーカーだけを残さない');
+  ok(mv([['D4', 'D5', 'X1'], ['H6'], ['H7']], { field: fieldOf(['C3', 'S3'], 1) }).cards.includes('X1'), 'CPU: ジョーカー入りのペアで手放す');
+  ok(mv([['D9', 'C8'], ['H6'], ['H7']], { field: fieldOf(['S8'], 1) }).kind === 'pass', 'CPU: あがれないカードだけが残る手しかなければパス');
+  ok(mv([['C15'], ['H6'], ['H7']]).cards.join() === 'C15', 'CPU: あがれないカード1枚だけなら出す（反則あがり）');
+  const T = Object.assign({ tenDiscard: true, sevenGive: true }, F);
+  const pend = (kind, n, hand) => E.cpuMove(state([hand, ['H6', 'H9'], ['H7']], { rules: T, field: fieldOf(['S10'], 0), pending: { by: 0, kind, n, to: 1, cut: false, skip: 0, then: [] } }), 0);
+  ok(pend('discard', 2, ['S14', 'C15']).cards.join() === 'C15', 'CPU: 10捨てで反則あがりにしない');
+  ok(pend('discard', 1, ['S14', 'C15']).cards.join() === 'C15', 'CPU: 10捨てで2だけを残さない');
+  ok(pend('give7', 1, ['S14', 'X1']).cards.join() === 'X1', 'CPU: 7渡しでジョーカーだけを残さない');
+  ok(pend('discard', 1, ['S4', 'S14', 'C15']).cards.join() === 'S4', 'CPU: ふつうのカードが残るなら弱いカードから捨てる');
+}
+
 console.log(fail ? `NG ${fail} / OK ${pass}` : `OK ${pass}`);
 process.exit(fail ? 1 : 0);

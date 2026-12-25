@@ -516,6 +516,10 @@
   }
 
   // ══ CPU ══
+  // 「ジョーカー・2・8ではあがれない」のとき: このあとの手札が、最後の1手に入れられないカードだけになるか
+  function stuckHand(s, rest) {
+    return !!s.rules.forbiddenFinish && rest.length > 0 && rest.every((c) => forbiddenIn(s, [c]));
+  }
   // 弱いカードから手放し、ジョーカーと強いカードはとっておく。ペアはなるべくくずさない
   function cpuMove(s, p) {
     const hand = s.hands[p];
@@ -530,13 +534,29 @@
     if (s.pending && s.pending.by === p) {
       // 捨てる・わたすのは弱いカード（ジョーカーは手放さない）
       const order = hand.filter((c) => !isJoker(c)).sort((a, b) => power(rankOf(a), dir) - power(rankOf(b), dir));
-      return { kind: s.pending.kind === 'give7' ? 'give7' : 'discard', cards: order.slice(0, s.pending.n) };
+      const kind = s.pending.kind === 'give7' ? 'give7' : 'discard';
+      const cards = order.slice(0, s.pending.n);
+      const rest = removeCards(hand, cards);
+      const foul = !!s.rules.forbiddenFinish && !rest.length && forbiddenIn(s, cards);
+      if ((foul || stuckHand(s, rest)) && !stuckHand(s, hand)) {
+        // 反則あがりになる・あがれないカードだけが残るときは、あがれないカードから先に手放し、ふつうのカードを1枚は残す
+        const last = order.filter((c) => !forbiddenIn(s, [c]));
+        const first = hand.filter((c) => forbiddenIn(s, [c]));
+        return { kind, cards: first.concat(last).slice(0, Math.min(s.pending.n, hand.length - 1)) };
+      }
+      return { kind, cards };
     }
     if (s.over || s.turn !== p) return null;
-    const legal = legalPlays(s, p);
+    let legal = legalPlays(s, p);
     if (!legal.length) return { kind: 'pass' };
     const finish = legal.find((m) => m.cards.length === hand.length);
     if (finish) return { kind: 'play', cards: finish.cards };
+    // あがれないカードだけが残る手は選ばない（ほかになければパス。場が空なら仕方なく出す）
+    if (!stuckHand(s, hand)) {
+      const safe = legal.filter((m) => !stuckHand(s, removeCards(hand, m.cards)));
+      if (!safe.length && s.field) return { kind: 'pass' };
+      if (safe.length) legal = safe;
+    }
     const count = {};
     hand.forEach((c) => { if (!isJoker(c)) count[rankOf(c)] = (count[rankOf(c)] || 0) + 1; });
     const lead = !s.field;
