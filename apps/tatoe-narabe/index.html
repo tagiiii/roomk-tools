@@ -44,7 +44,7 @@
       font-size: 15px;
     }
     .player-item:last-child { border-bottom: none; }
-    .player-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .player-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
     .player-tag {
       font-size: 11px; font-weight: 700;
       background: var(--color-primary); color: #fff;
@@ -60,7 +60,7 @@
       font-size: 15px; font-weight: 500; cursor: pointer;
     }
     .ito-check input { width: 20px; height: 20px; accent-color: var(--color-accent); flex-shrink: 0; }
-    .player-status { font-size: 13px; color: var(--color-muted); }
+    .player-status { font-size: 13px; color: var(--color-muted); flex-shrink: 0; white-space: nowrap; }
     .player-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .player-right .btn-sm { padding: 6px 14px; min-height: 36px; }
     .ito-conn-note { font-size: 13px; color: var(--color-muted); line-height: 1.7; margin-top: 12px; }
