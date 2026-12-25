@@ -1884,6 +1884,8 @@
   }
 
   function stepGame(dt) {
+    // 盤がいっぱいの途中で読み込み直すと、つぎの組を出せない盤から始まる。いっぱいの続きをする
+    if (run.mode === 'play' && !g.piece) { full(); return; }
     if (run.mode === 'play' && g.piece) {
       run.fallAcc += dt;
       const interval = softHeld ? SOFT_MS : run.speed;
