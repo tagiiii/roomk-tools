@@ -881,20 +881,15 @@ const esc = RoomkRTDB.esc;
 const genCode = RoomkRTDB.generateRoomCode;
 
 const showMsg = RoomkRTDB.showToast;
-// 認証待ちの狭いガード。authReady は一度 reject すると固定されるため
-// 再試行は案内せず、ページ再読み込みへ誘導する（B-20）
-let _authWaitBusy = false;
+// 認証を待つ。authReady は一度 reject すると固定されるため
+// 再試行は案内せず、ページ再読み込みへ誘導する（B-20）。続けて押す分は enterRoom が止める
 async function waitAuthOrExplain() {
-  if (_authWaitBusy) return false;
-  _authWaitBusy = true;
   try {
     await authReady;
     return true;
   } catch {
     showMsg('うまくつながらなかったよ。ページを読み込み直してね');
     return false;
-  } finally {
-    _authWaitBusy = false;
   }
 }
 
@@ -1128,18 +1123,34 @@ function validNick(v, reportError = showMsg) {
 
 // 入口の処理（作る・参加するなど）。入口の画面を出すたびに番号を進めて、また押せるようにする（showScreen）。
 // 途中で「戻る」を押したときは番号がちがうので、あとから通っても、できたルームや席を消して、中へは進まない。
-// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）
-async function enterRoom(inner, onError) {
+// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）。
+// 「戻る」のあとすぐに押したときは、前の回の片づけ（entryLast）を3秒まで待つ（まだ残っている自分の席とぶつかって、断られないように）
+let entryLast = null;
+function enterRoom(inner, onError) {
   if (state.entryBusy) return;
   state.entryBusy = true;
   state.roomRef = null; // 前のルームに戻れなかったときの残り
   const gen = state.entryGen;
   const isCurrent = () => gen === state.entryGen;
-  let entered = false;
-  try { entered = await inner(isCurrent); }
-  catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-  finally { if (isCurrent() && !entered) state.entryBusy = false; }
+  const before = Promise.race([entryLast, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  entryLast = (async () => {
+    let entered = false;
+    try { await before; entered = isCurrent() && await inner(isCurrent); }
+    catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+    finally { if (isCurrent() && !entered) state.entryBusy = false; }
+  })();
+  return entryLast;
 }
+// 席・ルームの書き込みを送ったあとに通信が切れると、できたかどうかの返事が来ずに、例外で終わる。できていたら、つながったときに消えるように頼んでおく
+// （残ると、もう一度押したときに自分の席とぶつかる・ルームが2つできる）。次に押したときは、この片づけも待つ
+function undoLost(isCurrent, undo) {
+  return async (error) => {
+    const work = undo();
+    if (isCurrent()) entryLast = work; else await work;
+    throw error;
+  };
+}
+const dropRoom = (ref, nickname) => ref.transaction((room) => (!room || room.host === nickname ? null : undefined)).catch(() => {});
 function hostCreateRoom() {
   return enterRoom(hostCreateRoomInner, (error) => { console.error('[jinro] create failed', error); showMsg('ルーム作成に失敗しました。もう一度お試しください'); });
 }
@@ -1179,8 +1190,9 @@ async function hostCreateRoomInner(isCurrent) {
         },
       },
     };
-    const { committed } = await ref.transaction((room) => room ? undefined : initialRoom);
-    if (!isCurrent()) { if (committed) ref.remove().catch(() => {}); return; }
+    const { committed } = await ref.transaction((room) => room ? undefined : initialRoom)
+      .catch(undoLost(isCurrent, () => dropRoom(ref, nickname)));
+    if (!isCurrent()) { if (committed) await ref.remove().catch(() => {}); return; }
     if (committed) {
       roomCode = code;
       roomRef = ref;
@@ -1331,8 +1343,8 @@ async function guestJoinInner(isCurrent) {
         },
       },
     };
-  }).finally(warm.release);
-  if (!isCurrent()) { if (committed) roomRef.child(`players/${nickname}`).remove().catch(() => {}); return; }
+  }).finally(warm.release).catch(undoLost(isCurrent, () => dropSeat(roomRef, nickname)));
+  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nickname); return; }
 
   if (!committed) {
     if (abortReason === 'not_found')   { reportJoinError('ルームが見つかりません'); return; }
@@ -2931,7 +2943,12 @@ function entryBack() {
   RoomkRTDB.cancelRoomOnDisconnect(ref).catch(() => {});
   if (roomListener) ref.off('value', roomListener);
   resetLocalState();
-  (isHost ? ref : ref.child(`players/${nickname}`)).remove().catch(() => {});
+  entryLast = isHost ? ref.remove().catch(() => {}) : dropSeat(ref, nickname);
+}
+// 参加を取りやめた人の席を消す。GMが「退出」にしたあと、同じ名前で別の端末が入り直していたら、その席は消さない
+function dropSeat(roomRef, nickname) {
+  const drop = () => roomRef.child(`players/${nickname}`).transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null));
+  return drop().catch(drop).catch(() => {}); // 送ったあとに切れると捨てられるので、もう一度だけ送る
 }
 
 // ルームから離れたあとの手元の片付け（タイマー・記録・GM切断のオーバーレイ）とトップへ。
