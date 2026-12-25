@@ -1077,6 +1077,8 @@ function stopWatch() {
   document.title = DEFAULT_TITLE;
   document.body.classList.remove('is-watch');
   $('watchBadge').hidden = true;
+  // 見る画面で隠した「ルール」をもどす（同じタブで続けて1台の画面で遊ぶとき）
+  $('btnRules').hidden = false;
   history.replaceState(null, '', location.pathname);
 }
 
