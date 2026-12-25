@@ -2296,6 +2296,8 @@ $('btnRedoCard').addEventListener('click', redoMyCard);
 $('btnAddProxy').addEventListener('click', openProxy);
 $('btnCancelProxy').addEventListener('click', closeProxy);
 $('btnStartPlaying').addEventListener('click', startPlaying);
+// Enter を押しっぱなしにしたときの自動のくり返しで、次々にひいて結果まで進まないようにする
+$('btnDraw').addEventListener('keydown', (event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); });
 $('btnDraw').addEventListener('click', () => {
   if (!state.room || state.rolling) return;
   if (drawnOf(state.room).length >= drawTotalOf(state.room)) showResult(false);

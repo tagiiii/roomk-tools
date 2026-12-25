@@ -152,8 +152,15 @@ const sorted = (xs) => xs.slice().sort((a, b) => a - b);
     await host.page.waitForSelector('#btnDraw:not([aria-disabled])');
     // はじめの2回はキーボードで: 演出が終わってもボタンにフォーカスが残り、つづけて Enter でひける
     if (i === 0) await host.page.focus('#btnDraw');
-    if (i < 2) await host.page.keyboard.press('Enter');
-    else await host.page.click('#btnDraw');
+    if (i === 0) await host.page.keyboard.press('Enter');
+    else if (i === 1) {
+      // 押しっぱなしにしても、1回しかひかない（自動のくり返しで結果まで進まない）
+      const from = Date.now();
+      while (Date.now() - from < 3000) { await host.page.keyboard.down('Enter'); await host.page.waitForTimeout(40); }
+      await host.page.keyboard.up('Enter');
+      const held = ((await roomOf(code)).drawn || []).length;
+      check('holding Enter draws once', held === 2, held);
+    } else await host.page.click('#btnDraw');
     await roomWhen(code, (r) => (r.drawn || []).length === i + 1);
   }
   room = await roomOf(code);
