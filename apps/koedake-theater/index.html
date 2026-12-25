@@ -734,6 +734,7 @@ const state = {
   currentScreen: null,
   castSelection: null,   // ホストが選択中の演者候補
   voteSelection: null,   // ゲストが選択中の投票先 index
+  voteKey: null,         // 投票画面を、どのラウンド・カード・演じる人で作ったか
   orphanTimer: null,
   doneTimer: null,
   doneToken: null,       // おしまい後の削除予約の識別（新しい予約・退出で古い予約を無効にする）
@@ -1715,7 +1716,11 @@ function handleVoting(room, players) {
   // 当てる側＝遊ぶ人のうち演じる人以外（ホストも遊ぶならホストも投票する）
   const isVoter = isPlaying(room, state.nickname) && !isActor;
 
-  if (state.currentScreen !== 'voting') {
+  // 画面が変わったときのほか、切れているあいだに次のラウンドの投票へ進んでいたときも作り直す。
+  // 選択肢は自分の席がまだ戻っていなくても作っておく（席が戻ったときに、そのまま投票できるように）
+  const voteKey = `${round.number}:${round.cardIndex}:${round.actor}`;
+  if (state.currentScreen !== 'voting' || state.voteKey !== voteKey) {
+    state.voteKey = voteKey;
     state.voteSelection = null;
     document.querySelectorAll('details.kdt-fold').forEach(d => d.removeAttribute('open'));
     showScreen('voting');
@@ -1723,19 +1728,17 @@ function handleVoting(room, players) {
     document.getElementById('vote-round-lbl').textContent = `ラウンド ${round.number || 1}`;
     document.getElementById('vote-serifu').textContent = `「${card?.serifu || ''}」`;
 
-    if (isVoter) {
-      const html = (card?.situations || []).map((text, i) => `
-        <button class="kdt-choice" data-index="${i}">
-          <span class="kdt-choice__num">${NUMBERS[i]}</span>
-          <span class="kdt-choice__text">${esc(text)}</span>
-        </button>`).join('');
-      const wrap = document.getElementById('vote-btns');
-      wrap.innerHTML = html;
-      wrap.querySelectorAll('.kdt-choice').forEach(btn => {
-        btn.onclick = () => selectVote(Number(btn.dataset.index));
-      });
-      document.getElementById('btn-vote-confirm').disabled = true;
-    }
+    const html = (card?.situations || []).map((text, i) => `
+      <button class="kdt-choice" data-index="${i}">
+        <span class="kdt-choice__num">${NUMBERS[i]}</span>
+        <span class="kdt-choice__text">${esc(text)}</span>
+      </button>`).join('');
+    const wrap = document.getElementById('vote-btns');
+    wrap.innerHTML = html;
+    wrap.querySelectorAll('.kdt-choice').forEach(btn => {
+      btn.onclick = () => selectVote(Number(btn.dataset.index));
+    });
+    document.getElementById('btn-vote-confirm').disabled = true;
     if (isActor && Number.isInteger(round.answerIndex)) {
       const text = `${NUMBERS[round.answerIndex]} ${card?.situations?.[round.answerIndex] || ''}`;
       document.getElementById(isHost ? 'vote-host-secret-situ' : 'vote-actor-situ').textContent = text;
