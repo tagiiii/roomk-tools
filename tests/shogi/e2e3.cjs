@@ -70,6 +70,10 @@ const { E, check, cell, waitFor } = L;
   await M.page.locator('#gameStatus').screenshot({ path: require('path').join(L.OUT, 'e2e3-result-narrow.png') });
   await M.page.setViewportSize({ width: 1100, height: 900 });
   check('L16 local-finish を数える', await L.waitStats(M, 'local-finish', 1));
+  // もどした知らせは、つぎの操作で局面が変わったら消える
+  await M.page.click('#btnUndo');
+  await M.page.click('#btnResign');
+  check('L16b 投了すると、もどした知らせは消える', (await L.status(M)).includes('が投了。') && (await L.text(M, '#gameMsg')) === '', await L.text(M, '#gameMsg'));
   check('L17 結果のボタン', (await L.visible(M, '#btnAgain')) && (await L.text(M, '#btnRelobby')) === '盤と補助を変える');
   check('L18 投了のボタンは消える', !(await L.visible(M, '#btnResign')));
   // 棋譜をコピー（2026-11-24）。画面の表記のまま1手1行・名前と結果つき
