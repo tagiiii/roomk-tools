@@ -1247,7 +1247,8 @@
   // ── 操作を送る ──
   // 遊んでいる人の操作。押した時点の段階（step）を添えて、ルーム全体の transaction で確かめて進める
   async function act(type, body) {
-    const lockKey = type + ':' + ((body && body.as) || '');
+    // 二度押しだけを止める。別の人への操作（メンバーを続けて選ぶなど）は止めない
+    const lockKey = type + ':' + ((body && body.as) || '') + ':' + ((body && body.id) || '');
     if (!S.roomRef || !S.raw || S.mode === 'watch' || S.acting[lockKey]) return;
     const msg = Object.assign({ type, step: S.raw.step, from: S.me }, body);
     const uid = currentUid();
@@ -1949,6 +1950,9 @@
   const hiddenNote = (V, kind) => (kind === 'thieves' && V.opts.disguise ? '（変装名人はここに出ない）'
     : kind === 'mates' && V.opts.lone ? '（ひとり怪盗はここに出ない）' : '');
 
+  // 怪盗が1人だけの人数か（仲間が出ないとき、「仲間はいない」のか「ひとり怪盗がいて見えない」のかを分けて伝える）
+  const onlyThief = (V) => E.THIEVES[V.game.players.length] === 1;
+
   // チャットの個別メッセージで送る文（絵文字は入れない）
   function secretText(V, id, sec) {
     const r = E.ROLES[sec.role];
@@ -1959,7 +1963,7 @@
       const names = k.ids.map((x) => nameOf(V, x)).join('・');
       if (k.kind === 'thieves') lines.push('怪盗はこの人たち' + hiddenNote(V, k.kind) + ': ' + (names || 'だれも出ません'));
       else if (k.kind === 'detective') lines.push((k.ids.length > 1 ? '名探偵はこのどちらか: ' : '名探偵はこの人: ') + names);
-      else if (k.kind === 'mates') lines.push(k.ids.length ? '仲間の怪盗' + hiddenNote(V, k.kind) + ': ' + names : '仲間の怪盗はここには出ません');
+      else if (k.kind === 'mates') lines.push(k.ids.length ? '仲間の怪盗' + hiddenNote(V, k.kind) + ': ' + names : onlyThief(V) ? '仲間の怪盗はいません（怪盗はあなた1人）' : '仲間の怪盗はここには出ません');
     });
     (sec.lens || []).forEach((x) => lines.push('ルーペで確かめた結果: ' + nameOf(V, x.id) + 'は' + (x.side === 'guard' ? '警備員チーム' : '怪盗チーム')));
     return lines.join('\n');
@@ -2042,7 +2046,7 @@
       let label = '';
       if (k.kind === 'thieves') label = '怪盗はこの人たち' + hiddenNote(V, k.kind);
       else if (k.kind === 'detective') label = k.ids.length > 1 ? '名探偵はこのどちらか（どちらかは、にせ探偵）' : '名探偵はこの人';
-      else if (k.kind === 'mates') label = k.ids.length ? '仲間の怪盗' + hiddenNote(V, k.kind) : '仲間の怪盗はここには出ない';
+      else if (k.kind === 'mates') label = k.ids.length ? '仲間の怪盗' + hiddenNote(V, k.kind) : onlyThief(V) ? '仲間の怪盗はいない（怪盗はあなた1人）' : '仲間の怪盗はここには出ない';
       const box = el('div', 'kk-role__knows');
       box.append(el('p', 'kk-role__knows-label', label));
       if (k.ids.length) {
