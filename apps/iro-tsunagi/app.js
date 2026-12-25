@@ -1045,6 +1045,7 @@
     const host = state.role === 'host';
     const spectator = state.role === 'spectator';
     const s = settingsOf(room);
+    if (roundPlayers(room).length) setError('startError', '');   // 「あそぶ人がいないよ」は、あそぶ人がいるようになったら消す
     $('lobbyJoin').hidden = !spectator;
     $('lobbySound').hidden = spectator;
     $('lobbyJoinCode').textContent = state.roomCode || '';
