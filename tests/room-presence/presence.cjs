@@ -1,11 +1,11 @@
 // 在室のたしかめ（どのルーム型でも同じ手順）。各アプリの lib.cjs と、起動ずみのエミュレーターを使う。README.md を参照
-//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | late-host | late-guest | same-name | expire-host | close-host | gone-host | play-host | play-guest | send-guest | leave-guest | kick-guest}
+//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | late-host | late-guest | same-name | expire-host | stale-guest | close-host | gone-host | play-host | play-guest | send-guest | leave-guest | kick-guest}
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
 const [app, scenario] = process.argv.slice(2);
-if (!app || !['drop-host', 'drop-guest', 'late-host', 'late-guest', 'same-name', 'expire-host', 'close-host', 'gone-host', 'play-host', 'play-guest', 'send-guest', 'leave-guest', 'kick-guest'].includes(scenario)) throw new Error('使い方は README.md を参照');
+if (!app || !['drop-host', 'drop-guest', 'late-host', 'late-guest', 'same-name', 'expire-host', 'stale-guest', 'close-host', 'gone-host', 'play-host', 'play-guest', 'send-guest', 'leave-guest', 'kick-guest'].includes(scenario)) throw new Error('使い方は README.md を参照');
 // アプリごとの lib.cjs がないもの（と、RP_WORK を指定したとき）は、共通の土台を使う
 const OWN = path.join(__dirname, '..', app, 'lib.cjs');
 const ANY = !!process.env.RP_WORK || !fs.existsSync(OWN);
@@ -65,6 +65,7 @@ async function relay(c) {
   return {
     cut: () => conns.forEach((x) => { x.dead = true; }),
     hold: (on) => { closed = on; }, // つなぎ直しを受けつけない
+    made: () => conns.length,
     drop: (all = false) => conns.filter((x) => all || x.dead).forEach((x) => x.serverSide.destroy()),
   };
 }
@@ -333,6 +334,47 @@ async function kicked() {
   await sleep(4500);
   check('席は戻らない', !seatOf(await roomOf(code)), seatOf(await roomOf(code)));
 }
+// 参加者の通信が切れているあいだに期限が来ても、そのあいだにホストが戻って続けているルームは消さない。
+// 切れた時刻だけが新しくなったら古い時刻では消さない・本当に期限が来たら消す、も見る（時刻は REST で動かすので、2分は待たない）
+const TTL = 120000;
+async function stale() {
+  const host = await L.newClient('host');
+  const guest = await L.newClient('guest');
+  const line = await relay(guest);
+  const code = await create(host);
+  await join(guest, code);
+  await sleep(1000);
+  await host.context.close();
+  check('ホストが閉じると、切断になる', !hostOn(await roomWhen(code, (r) => !hostOn(r))));
+  const raw = await L.rest('GET', room$(code));
+  const at = room$(code) + (raw?.meta ? '/meta' : raw?.ctl ? '/ctl' : '');
+  const goneWithLeft = (ms) => L.rest('PATCH', at, { hostConnected: false, hostDisconnectedAt: Date.now() - TTL + ms }); // あと ms で期限
+  // 1) 切れているあいだに期限が来て、そのあいだにホストが戻っている（読み込み直して、はじめから新しい時刻で待たせる）
+  await goneWithLeft(11000);
+  await guest.page.reload();
+  await sleep(4000);
+  check('ホストを待つ画面になる', await blocked(guest));
+  line.hold(true);
+  line.drop(true);
+  await sleep(9000);
+  await L.rest('PATCH', at, { hostConnected: true, hostDisconnectedAt: null });
+  const made = line.made();
+  line.hold(false);
+  for (let i = 0; i < 400 && line.made() === made; i += 1) await sleep(100); // つなぎ直すまでの間は、SDK が決める
+  await sleep(6000);
+  const room = await roomOf(code);
+  check('つながった参加者の端末が、続いているルームを消さない', !!room && hostOn(room), room && { status: room.status, hostConnected: room.hostConnected });
+  if (!room) return;
+  // 2) 切れたまま、切れた時刻だけが新しくなる
+  if (await guest.page.evaluate(atTop)) await join(guest, code);
+  await goneWithLeft(8000);
+  await sleep(2000);
+  await goneWithLeft(18000);
+  await sleep(8500);
+  check('切れた時刻が新しくなったら、古い時刻の期限では消えない', !!(await roomOf(code)));
+  check('期限が来たら、ルームを消す', !(await roomWhen(code, (r) => !r, 15000)));
+  check('画面にエラーが出ない', guest.errors.filter((e) => /pageerror/.test(e)).length === 0, guest.errors.slice(0, 3));
+}
 const NS_OF = { 'noriai-road': 'demo-roomk-nr' };
 
 // 通信が切れているあいだに、同じ名前で別の端末が入る
@@ -377,6 +419,7 @@ async function sameName() {
   else if (scenario === 'leave-guest') await leaving();
   else if (scenario === 'kick-guest') await kicked();
   else if (scenario === 'expire-host') await dropped('host', true);
+  else if (scenario === 'stale-guest') await stale();
   else if (scenario === 'close-host' || scenario === 'gone-host') await dropped('host', false, scenario.slice(0, -5));
   else if (scenario.startsWith('drop-')) await dropped(scenario.slice(5));
   else await late(scenario.slice(5));
