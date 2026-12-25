@@ -1446,14 +1446,20 @@
   // ════════════════════════════════════
   // 回答送信
   // ════════════════════════════════════
+  // 答えの上限（14桁）。2の48乗から先には、SDK の照合の値がサーバーとずれて、採点の transaction が通らなくなる数がある
+  //（例: 9007199254740991・281474976710655）
+  const MAX_ANSWER = 99999999999999;
   async function submitAnswer() {
     if (state.role === 'host' && !state.hostPlays) return; // 進行だけのホストは答えない
     const raw = document.getElementById('answer-input').value.trim();
     const num = Number(raw);
 
-    // 2^53 を超える数は丸められて、入れた数と出る数がずれるので受けない
-    if (raw === '' || !Number.isSafeInteger(num) || num < 0) {
+    if (raw === '' || !Number.isInteger(num) || num < 0) {
       showError('answer-error', '0以上の整数を入力してください');
+      return;
+    }
+    if (num > MAX_ANSWER) {
+      showError('answer-error', `数が大きすぎます。${String(MAX_ANSWER).length}桁までで入力してください`);
       return;
     }
     hideError('answer-error');
