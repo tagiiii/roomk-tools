@@ -10,7 +10,7 @@ const SITE = process.env.SITE || path.join(__dirname, '..', '..', 'apps');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const daily = {}; // サーバーにある、その日のファイル
 let reads = 0;
-let answer = null; // (名前) => { status, wait }。返事を変えるとき
+let answer = null; // (名前) => { status, wait, until }。返事を変えるとき（until: この約束がかなうまで返事をしない）
 const program = (name) => JSON.stringify({ items: [{ start: '10:30', end: '11:15', name, place: 'A' }] });
 const failures = [];
 const check = (name, ok, got) => { console.log(`${ok ? '  OK' : '  NG'} ${name}${ok ? '' : ' → ' + JSON.stringify(got)}`); if (!ok) failures.push(name); };
@@ -20,8 +20,9 @@ const server = http.createServer((req, res) => {
   const m = p.match(/daily\/(.*)$/);
   if (m) {
     if (/program/.test(m[1])) reads += 1;
-    const { status, wait = 0 } = answer?.(m[1]) || {};
-    setTimeout(() => { res.writeHead(status || (daily[m[1]] ? 200 : 404)); res.end(status ? '' : daily[m[1]] || ''); }, wait);
+    const { status, wait = 0, until } = answer?.(m[1]) || {};
+    const send = () => { res.writeHead(status || (daily[m[1]] ? 200 : 404)); res.end(status ? '' : daily[m[1]] || ''); };
+    if (until) until.then(send); else setTimeout(send, wait);
     return;
   }
   if (p.endsWith('/')) p += 'index.html';
@@ -85,6 +86,47 @@ const server = http.createServer((req, res) => {
   await pass(page, 16000);
   check('一度読めなくても、20秒以内に出る', /金のプログラム/.test(await text(page)), await text(page));
   await page.context().close();
+
+  // 一度読めなかったあと、返事に17秒かかる（頼み直して、前の返事を捨てつづけない）
+  page = await open('2026-12-24T15:00:00+09:00');
+  answer = () => ({ status: 503 });
+  await page.clock.fastForward(minutes(19 * 60 + 20));
+  await pass(page, 1000);
+  let hold = [];
+  answer = (name) => ({ until: new Promise((go) => hold.push([name, go])) });
+  await pass(page, 16000);
+  before = reads;
+  await pass(page, 17000);
+  check('返事を待っているあいだは、頼み直さない', reads === before, reads - before);
+  hold.forEach(([, go]) => go());
+  await page.waitForTimeout(300);
+  await pass(page, 1000);
+  check('遅い返事でも、届いたら出る', /金のプログラム/.test(await text(page)), await text(page));
+  await page.context().close();
+
+  // 読んでいる途中の画面
+  hold = [];
+  page = await open('2026-12-25T09:00:00+09:00');
+  await pass(page, 1000);
+  check('返事を待っているあいだは「読みこんでいます」', /読みこんでいます/.test(await text(page)), await text(page));
+  await pass(page, 62000);
+  check('60秒待っても来なければ、頼み直す', hold.filter(([name]) => /program/.test(name)).length === 2, hold.map(([name]) => name));
+  hold.forEach(([, go]) => go());
+  answer = null;
+  await page.context().close();
+
+  // イベントの一覧だけ読めなかった
+  daily['once.json'] = JSON.stringify({ items: [{ name: 'もうすぐの会', date: '2026-12-26', start: '10:30', end: '11:15' }] });
+  answer = (name) => (/once/.test(name) ? { status: 503 } : null);
+  page = await open('2026-12-25T09:00:00+09:00');
+  await pass(page, 2000);
+  answer = null;
+  await pass(page, 16000);
+  let seen = '';
+  for (let i = 0; i < 6; i += 1) { await pass(page, 10000); seen += await text(page); }
+  check('イベントの一覧だけ読めなかったときも、あとから出る', /もうすぐの会/.test(seen) && /金のプログラム/.test(seen), seen.slice(0, 300));
+  await page.context().close();
+  daily['once.json'] = '{"items":[]}';
 
   // 自動の読み直しの返事が遅いあいだに、別の日を選ぶ
   delete daily['2026-12-25.program.json'];

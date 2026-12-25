@@ -203,7 +203,7 @@ function nowMin() {
 }
 const todayJst = () => { const p = jstParts(new Date()); return `${p.year}-${p.month}-${p.day}`; };
 
-const S = { date: qs.get('date') || todayJst(), mode: 'auto', program: null, once: [], slots: [], page: 0, shown: '', pageTimer: null, loadError: false };
+const S = { date: qs.get('date') || todayJst(), mode: 'auto', program: null, once: [], slots: [], page: 0, shown: '', pageTimer: null, loading: false, loadError: false, onceError: false };
 
 // ファイルがないときは null、通信などで読めなかったときは undefined を返す
 async function getJson(name) {
@@ -217,15 +217,30 @@ async function getJson(name) {
   }
   return failed ? undefined : null;
 }
+function setOnce(once) {
+  S.once = (once && Array.isArray(once.items)) ? once.items : [];
+  S.onceError = once === undefined;
+  S.onceAt = Date.now();
+}
+// イベントの一覧だけ読めなかったときは、一覧だけを読み直す（プログラムの画面は、そのまま出しておく）
+async function reloadOnce() {
+  const no = loadNo;
+  S.onceAt = Date.now();
+  const once = await getJson('once.json');
+  if (no !== loadNo || once === undefined) return;
+  setOnce(once);
+  render(true); // 休み時間の画面の「もうすぐ」は、一覧が変わっただけでは描き直されない
+}
 let loadNo = 0;
 async function load() {
   const no = ++loadNo;
-  S.program = null; S.slots = []; S.shown = ''; S.loadedAt = Date.now();
+  S.program = null; S.slots = []; S.shown = ''; S.loadedAt = Date.now(); S.loading = true;
   const [prog, once] = await Promise.all([getJson(`${S.date}.program.json`), getJson('once.json')]);
   if (no !== loadNo) return; // 読んでいるあいだに、別の日を選んだ（あとから頼んだ分で書く）
+  S.loading = false;
   S.program = prog ?? null;
   S.loadError = prog === undefined;
-  S.once = (once && Array.isArray(once.items)) ? once.items : [];
+  setOnce(once);
   const items = (prog && Array.isArray(prog.items) ? prog.items : []).filter((it) => it.start && it.end).concat(prog ? EXTRA : []);
   const by = new Map();
   for (const it of items) { if (!by.has(it.start)) by.set(it.start, []); by.get(it.start).push(it); }
@@ -338,6 +353,7 @@ function viewMsg(title, sub) { return `<div class="msg rise"><b>${esc(title)}</b
 // ===== 描きかえ =====
 function decide() {
   if (S.program === null && S.loadError) return { key: 'loaderror', html: () => viewMsg('プログラムを読みこめませんでした', '通信がもどると、自動で読み直します') };
+  if (S.program === null && S.loading) return { key: 'loading', html: () => viewMsg('プログラムを読みこんでいます') };
   if (S.program === null) return { key: 'nodata', html: () => viewMsg('この日のプログラムが見つかりません', '下の操作で日付をえらんでください') };
   const ph = phase(nowMin());
   let mode = S.mode;
@@ -405,11 +421,12 @@ addEventListener('resize', fit); fit();
 setInterval(() => {
   document.getElementById('clock').textContent = fmt(nowMin());
   // 前の日から開いたままでも、その日のプログラムにする。朝に用意されるまでは無いので、見つかるまで10分ごとに読み直す
-  // 通信が切れていて読めなかったときは、15秒ごとに読み直す
+  // 通信が切れていて読めなかったときは、15秒ごとに読み直す。返事を待っているあいだは頼み直さない（遅い回線で、来るはずの返事を捨てつづけないように。60秒待っても来なければ、頼み直す）
   const today = todayJst();
   const since = Date.now() - S.loadedAt;
   if (!datePicked && (S.date !== today || (!S.program && since > 600000))) { S.date = today; dateIn.value = today; load(); }
-  else if (S.loadError && !S.program && since > 15000) load();
+  else if (S.loading ? since > 60000 : S.loadError && !S.program && since > 15000) load();
+  else if (S.onceError && !S.loading && Date.now() - S.onceAt > 15000) reloadOnce();
   render(false);
 }, 1000);
 load();
