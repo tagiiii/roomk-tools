@@ -1,0 +1,313 @@
+// もじそろえゲームを、はじめから終わりまで遊ぶ（ホスト・参加者2人・途中から来る1人）
+//  A. 待合室 → 4ラウンド（引く・捨てる・捨て札から取る・並べかえ・あがりの差し戻しと確定・番の人の退出・回数切れ・山切れ）
+//     → ここで終わる → もう一度（配られたままの札）→ 途中で終わる → 解散
+//  B. ホストが進行だけの回（通信が切れた番の人・最後の番の人の退出・遊ぶ人がいなくなる）
+// 手もと・番・残り・捨て札・回数は、apps/moji-soroe/AGENTS.md「ゲームルール」から、この検査の中で別に計算してくらべる。
+// 起きてほしい場面を順に出すため、抽選で決まる札の並びだけを配りなおす。長い途中は、全員が「引いた札をそのまま捨てた」ものとして進める
+const L = require('./lib.cjs')('moji-soroe');
+const { check, sees, hides, press, scene, room } = L;
+
+// 清音45を2まいずつ、濁音・半濁音25と小さい文字・のばし棒5を1まいずつ（「を」はない）
+const SEION = [...'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわん'];
+const TILES = [...SEION, ...SEION, ...'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ', ...'ゃゅょっー'];
+const kana = (ids) => ids.map((i) => TILES[i]).join('');
+// はじめの並びだけを決めた120まい
+function stack(text) {
+  const used = new Set();
+  const top = [...text.replace(/\s/g, '')].map((ch) => { const i = TILES.findIndex((t, k) => t === ch && !used.has(k)); used.add(i); return i; });
+  return [...top, ...TILES.map((_, i) => i).filter((i) => !used.has(i))];
+}
+const esc = (s) => String(s).replace(/\s+/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// 1つのルームの進みぐあい。画面を操作しながら同じことをここで計算し、look() で全員の画面とくらべる
+function table(code, who, watch = []) {
+  const g = { names: Object.keys(who), wins: {}, history: [], round: 0 };
+  const all = () => [...g.names.map((n) => who[n]), ...watch];
+  const next = (n) => g.names[(g.names.indexOf(n) + 1) % g.names.length];
+  const tile = (n, i) => press(who[n], null, { sel: `#game-my .ms-hand .ms-tile[data-index="${i}"]` });
+  // ラウンドの始まり: 席の順に7まいずつ。先手は、ラウンドごとに席の順で1人ずつずれる
+  g.deal = async (text) => {
+    g.round += 1;
+    const m = (await room(code, `${g.round}回目: 配られる`, (r) => r.match?.round === g.round && r.match.phase === 'turn' && r.match.hands)).match;
+    check(`${g.round}回目: 札は120まい`, [...m.deck].sort((a, b) => a - b).join() === TILES.map((_, i) => i).join());
+    g.deck = text ? stack(text) : m.deck;
+    g.hands = Object.fromEntries(g.names.map((n, i) => [n, g.deck.slice(i * 7, i * 7 + 7)]));
+    Object.assign(g, { pos: g.names.length * 7, left: 120 - g.names.length * 7, discards: [], turn: g.names[(g.round - 1) % g.names.length], step: 'draw', end: null });
+    if (text) await L.rest('PATCH', `${L.ROOMS}/${code}/match`, { deck: g.deck, hands: g.hands });
+    await g.look(`${g.round}回目 配る`);
+  };
+  g.look = async (when) => {
+    const row = (n) => new RegExp(esc(n) + '(ホスト)?(あなた)?あがり' + (g.wins[n] || 0) + '回' + (g.turn !== n ? `手もと${g.hands[n].length}枚` : g.step === 'draw' ? '引く番' : '捨てる番'));
+    await sees(all(), `${when}: みんなの番と枚数`, g.names.map(row), { sel: '#game-members' });
+    await Promise.all(all().map((c) => sees(c, `${when}: 番・残り・捨て札`, new RegExp('^' + esc(`ラウンド${g.round}${who[g.turn] === c ? 'あなた' : g.turn + 'さん'}の番だよ山の残り${120 - g.pos}枚${g.left ? `あと${g.left}回、文字を取れるよ` : 'これが最後の番だよ'}捨てられた文字${kana(g.discards) || 'まだないよ'}`) + '$'), { sel: '#game-board' })));
+    for (const n of g.names) {
+      const h = kana(g.hands[n]);
+      const cut = [[0, 2], [2, 5], [5, 8]].map(([a, b]) => `${b - a}文字` + h.slice(a, b).padEnd(b - a, '・')).join('');
+      await sees(who[n], `${when}: 自分の手もと ${n}`, `あなたの手もと（${h.length}枚）${h}${cut}`, { sel: '#game-my' });
+      const mine = g.turn === n;
+      await hides(who[n], `${when}: 番でない操作は出ない ${n}`, [...(mine && g.step === 'draw' ? [] : ['山から1枚引く', '取れる文字']), ...(mine && g.step === 'discard' ? [] : ['あがる', '捨てる文字を選んでね', 'を捨てる'])], { sel: '#game-my' });
+      if (mine && g.step === 'draw') await sees(who[n], `${when}: 取れるのは新しい順に3まいまで`, '取れる文字（新しい順に3枚まで）' + (g.discards.length ? g.discards.slice(-3).reverse().map((id, i) => '①②③'[i] + TILES[id]).join('') + 'タイルは' : '捨てられた文字はまだないよ'), { sel: '#game-my' });
+    }
+  };
+  g.draw = async () => {
+    const n = g.turn;
+    await press(who[n], /^山から1枚引く$/);
+    g.hands[n].push(g.deck[g.pos]); g.pos += 1; g.left -= 1; g.step = 'discard';
+    await g.look(`${g.round}回目 ${n}が引く`);
+  };
+  // 新しい順で k まいめ（1〜3）の捨て札を取る
+  g.take = async (k) => {
+    const n = g.turn;
+    const id = g.discards[g.discards.length - k];
+    await press(who[n], null, { sel: '.ms-pick__tile', nth: k - 1 });
+    await press(who[n], new RegExp(`^「${TILES[id]}」を取る$`));
+    g.discards.splice(g.discards.length - k, 1);
+    g.hands[n].push(id); g.left -= 1; g.step = 'discard';
+    await g.look(`${g.round}回目 ${n}が捨て札を取る`);
+  };
+  g.discard = async (i, { doubt } = {}) => {
+    const n = g.turn;
+    const [ch, c] = [TILES[g.hands[n][i]], who[n]];
+    await tile(n, i);
+    await press(c, new RegExp(`^「${ch}」を捨てる$`));
+    if (doubt) { await press(c, /^やめる（まだ考える）$/); await press(c, new RegExp(`^「${ch}」を捨てる$`)); }
+    await sees(c, '捨てる前に確かめる', `「${ch}」を捨てて、次の人に回す？`, { sel: '#game-my' });
+    await press(c, /^捨てて、次の人へ$/);
+    g.discards.push(...g.hands[n].splice(i, 1));
+    g.turn = next(n); g.step = 'draw';
+    if (g.left && g.pos < 120) await g.look(`${g.round}回目 ${n}が捨てる`); else g.end = g.pos >= 120 ? '山がなくなったよ' : '決めた回数が終わったよ';
+  };
+  // 並べかえ（入れかえではなく、間がつまる）。finger なら引っぱる、そうでなければ2回タップ
+  g.move = async (n, from, to, { finger } = {}) => {
+    if (finger) {
+      const at = async (i) => { const l = who[n].page.locator(`#game-my .ms-hand .ms-tile[data-index="${i}"]`); await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+      const [a, b] = [await at(from), await at(to)];
+      await who[n].page.mouse.move(...a); await who[n].page.mouse.down(); await who[n].page.mouse.move(...b, { steps: 8 }); await who[n].page.mouse.up();
+    } else { await tile(n, from); await tile(n, to); }
+    const [t] = g.hands[n].splice(from, 1);
+    g.hands[n].splice(to, 0, t);
+    await room(code, `${n}の並べかえが届く`, (r) => r.match.hands[n].join() === g.hands[n].join());
+    await g.look(`${g.round}回目 ${n}が並べかえる`);
+  };
+  g.words = (n) => [[0, 2], [2, 5], [5, 8]].map(([a, b]) => kana(g.hands[n].slice(a, b)));
+  g.claim = async () => {
+    const n = g.turn;
+    await press(who[n], /^あがる$/);
+    await sees(all(), `${n}のあがり宣言`, [`${n}さんの言葉${g.words(n).join('')}3つとも言葉になっているかな？`], { sel: '#game-my' });
+    await sees(all(), `${n}があがり宣言中`, [`${n}さんが「あがり」！`, 'あがり宣言中'], { sel: '#screen-game' });
+  };
+  g.settled = async (what, ban) => {
+    await sees(all(), `${g.round}回目: 結果`, what, { sel: '#game-my' });
+    await sees(all(), `${g.round}回目: あがりの回数`, g.names.map((n) => new RegExp(esc(n) + '(ホスト)?(あなた)?あがり' + (g.wins[n] || 0) + '回')), { sel: '#game-members' });
+    await hides(ban, `${g.round}回目: 進めるボタンはホストだけ`, [/次のラウンド(?!」|で)/, 'ここで終わる'], { sel: '#game-my' });
+  };
+  g.won = async (n, ban) => {
+    const words = g.words(n);
+    g.wins[n] = (g.wins[n] || 0) + 1;
+    g.history.push(`ラウンド${g.round}${n}さん:${words.join('・')}`);
+    await sees(who[n], `${g.round}回目: あがった人`, 'あがり！やったね' + words.join(''), { sel: '#game-my' });
+    await sees(all().filter((c) => c !== who[n]), `${g.round}回目: ほかの人`, `${n}さんのあがり！` + words.join(''), { sel: '#game-my' });
+    await g.settled('このラウンドは終わったよ', ban);
+  };
+  // 全員が、引いた札をそのまま捨てたことにして、k 回ぶん進める
+  g.skip = async (k) => {
+    g.discards = g.deck.slice(g.pos, g.pos + k);
+    g.pos += k; g.left -= k;
+    g.turn = g.names[(g.names.indexOf(g.turn) + k) % g.names.length];
+    await L.rest('PATCH', `${L.ROOMS}/${code}/match`, { pos: g.pos, discards: g.discards, turnsRemaining: g.left, turn: g.turn, turnSerial: k });
+    await g.look(`${g.round}回目 終わりが近い`);
+  };
+  g.leave = async (n) => {
+    if (g.turn === n) { g.turn = next(n); g.step = 'draw'; }
+    g.names.splice(g.names.indexOf(n), 1);
+    delete g.hands[n]; delete g.wins[n];
+    await press(who[n], /^退出する$/);
+    await sees(who[n], `${n}は退出できる`, 'ルームに参加する');
+  };
+  g.final = () => {
+    const max = Math.max(...g.names.map((n) => g.wins[n] || 0));
+    return [max ? 'いちばん多くあがったのは' + g.names.filter((n) => g.wins[n] === max).join('さん、') + 'さん！' : 'おつかれさま！',
+      ...g.names.map((n) => new RegExp(esc(n) + `(あなた)?あがり${g.wins[n] || 0}回`)), ...(g.history.length ? ['できた言葉' + g.history.join('')] : [])];
+  };
+  return g;
+}
+
+L.main(async () => {
+  const H = await L.newClient('ホスト');
+  const A = await L.newClient('あお', { viewport: { width: 375, height: 812 } });
+  const B = await L.newClient('みみ', { viewport: { width: 320, height: 640 } });
+  const C = await L.newClient('そら', { viewport: { width: 375, height: 812 } });
+  const knock = async (c, name, code) => { // 入れないとわかっているときに、参加を押す
+    await L.open(c, '?room=' + code);
+    await c.page.fill('#top-guest-nickname', name);
+    await press(c, /^参加する$/);
+  };
+
+  // ── A. 待合室 ──
+  const code = await L.createRoom(H, 'ほすと');
+  const host = (await L.roomOf(code)).host;
+  await sees(H, '1人のあいだは、あと1人とわかる', [code, 'あと1人くると始められるよ']);
+  check('1人では始められない', await H.page.isDisabled('#btn-start'));
+  await L.joinRoom(A, 'あお', code);
+  await L.joinRoom(B, 'みみ', code);
+  await sees([H, A, B], '待合室に3人が並ぶ', [host + 'ホスト', 'あお', 'みみ'], { sel: '#lobby-list' });
+  await hides([A, B], '始める・設定はホストだけ', [/始める(?!の)/, '自分もプレイヤーとして参加する']);
+  await scene('待合室', [H, A, B]);
+
+  // ── A-1. 引く・捨てる・取る・並べかえ・差し戻し・あがり ──
+  await press(H, /^始める$/);
+  const who = { [host]: H, あお: A, みみ: B, そら: C };
+  const g = table(code, who);
+  g.names = [host, 'あお', 'みみ'];
+  await g.deal('そらりんごさく こたぬきすいか まみむめもやゆ ね む め');
+  await g.draw();
+  await scene('引いたところ', [H, A, B]);
+  await g.discard(7, { doubt: true });
+  await g.move('みみ', 0, 4, { finger: true }); // 番でない人も並べかえられる
+  await g.draw();
+  await g.discard(7);
+  await g.take(2);
+  await g.discard(7); // 取った札を、同じ番で捨てなおす
+  await g.draw();
+  await g.discard(0);
+  await scene('捨て札を取るところ', [H, A, B]);
+  await g.take(2);
+  await g.claim();
+  await hides([A, B], '確定と差し戻しは、ホストだけ', [/OK！あがり(?!」)/, 'ちがうみたい（つづける）']);
+  await scene('あがり宣言', [H, A, B]);
+  await press(H, /^ちがうみたい（つづける）$/);
+  await g.look('差し戻し');
+  await g.move('あお', 7, 0);
+  await g.claim();
+  check('並べかえた3つの言葉', g.words('あお').join() === 'ねこ,たぬき,すいか', g.words('あお'));
+  // 「OK！あがり」を二重に押した2回目が、結果と入れかわりに出る「次のラウンド」に当たっても、先へは進まない
+  await H.page.evaluate(() => {
+    const t = setInterval(() => {
+      const b = [...document.querySelectorAll('#game-my button')].find((x) => /次のラウンド/.test(x.textContent));
+      if (b) { clearInterval(t); window.__again = true; b.click(); }
+    }, 10);
+  });
+  await press(H, /^OK！あがり$/);
+  await g.won('あお', [A, B]);
+  check('二重に押しても、結果にとどまる', await H.page.evaluate(() => window.__again) && (await L.roomOf(code)).match.phase === 'settled');
+  await scene('あがり', [H, A, B]);
+
+  // ── A-2. 合間に画面を閉じた人が、同じ名前で自分の席に戻る（あがった回数はそのまま） ──
+  await A.page.evaluate(() => sessionStorage.clear()); // 読み直しではなく、タブを閉じた人にする
+  await A.page.goto('about:blank');
+  await room(code, '画面を閉じても、席は残る', (r) => !r.players.あお && r.match.members.あお);
+  await knock(A, 'あお', code);
+  await sees(A, '合間に、同じ名前で戻れる', 'ホストが「次のラウンド」を押すのを待ってるよ');
+  await room(code, '戻っても、席は増えない', (r) => r.players.あお && Object.keys(r.match.members).length === 3 && r.match.wins.あお === 1);
+
+  // ── A-3. 合間に1人来る。番の人・あがり宣言中の人が抜けても進む ──
+  await L.joinRoom(C, 'そら', code);
+  await sees(C, '合間に来た人は、次から', 'ホストが「次のラウンド」を押すのを待ってるよ');
+  g.names.push('そら');
+  await press(H, /^次のラウンド$/);
+  await g.deal('うみひつじさか かきくけこさし せそたちつてと なすとけいたま ぬ ね ご');
+  await g.draw();
+  await g.discard(7);
+  await g.draw();
+  await g.leave('みみ');
+  await g.look('番の人が退出');
+  await knock(B, 'みみ', code);
+  await sees(B, 'ラウンドの途中は、終わったら入れるとわかる', 'いまのラウンドが終わったら入れるよ');
+  await g.draw();
+  await g.claim();
+  await g.leave('そら');
+  await g.look('宣言した人が退出');
+  await g.draw();
+  await g.move(host, 7, 5);
+  await g.claim();
+  await press(H, /^OK！あがり$/);
+  await g.won(host, [A]);
+  await L.sleep(650); // 結果が出た直後の押しまちがいよけ（0.6秒）を待つ
+
+  // ── A-4. 取れる回数が終わる（捨て札を取ったぶん、山が残る）──
+  await press(H, /^次のラウンド$/);
+  await g.deal('あいうえおかき くけこさしすせ');
+  await g.skip(104);
+  await scene('捨て札がいっぱい', [H, A]);
+  await g.draw();
+  await g.discard(0);
+  await g.take(3);
+  await g.discard(2);
+  await g.settled(['決めた回数が終わったよ', 'このラウンドは引き分け'], [A]);
+  check('回数切れ', g.end === '決めた回数が終わったよ' && 120 - g.pos === 1);
+  await L.sleep(650);
+
+  // ── A-5. 山がなくなる。最後の番でも、あがりを宣言できる ──
+  await press(H, /^次のラウンド$/);
+  await g.deal('あいうえおかき くけこさしすせ');
+  await g.skip(105);
+  await g.draw();
+  await g.claim();
+  await press(H, /^ちがうみたい（つづける）$/);
+  await g.look('最後の番の差し戻し');
+  await g.discard(7);
+  await g.settled(['山がなくなったよ', 'このラウンドは引き分け'], [A]);
+  await L.sleep(650);
+
+  // ── A. まとめ → もう一度 → 途中で終わる ──
+  await press(H, /^ここで終わる$/);
+  await sees([H, A], 'まとめ: 回数・できた言葉', g.final(), { sel: '#result-main' });
+  await hides(A, 'まとめ: もう一度はホストだけ', ['もう一度', 'トップへ戻る']);
+  await scene('まとめ', [H, A]);
+  await press(B, /^参加する$/);
+  await sees(B, 'まとめ中に来た人は、もう一度を待つ', ['ホストが「もう一度」を押すと、あなたも参加できるよ', ...g.final()]);
+  await press(H, /^もう一度$/);
+  const g2 = table(code, who);
+  g2.names = [host, 'あお', 'みみ'];
+  await g2.deal();
+  await g2.draw();
+  await g2.discard(3);
+  await g2.take(1);
+  await hides([A, B], '途中で終わるは、ホストだけ', ['途中で終わる', 'そのほかの操作']);
+  await press(H, /^そのほかの操作/);
+  await press(H, /^途中で終わる$/);
+  await sees([H, A, B], '途中で終わる: あがりは0回', g2.final(), { sel: '#result-main' });
+  await hides([H, A, B], 'もう一度のあとに、前の言葉は残らない', ['できた言葉', 'たぬき', 'いちばん多く']);
+  await press(H, /^トップへ戻る$/);
+  await room(code, 'ホストが戻ると、ルームは消える', (r) => r === null);
+  await sees([A, B], '残っていた人に知らせる', ['ルームが閉じられたよ', 'ルームを作る']);
+
+  // ── B. ホストは進行だけ ──
+  const code2 = await L.createRoom(H, 'しんこ');
+  const host2 = (await L.roomOf(code2)).host;
+  await press(H, null, { sel: '.ms-check' });
+  await L.joinRoom(A, 'あお', code2);
+  await sees(H, 'B 進行役は人数に入らない', ['遊ぶ人1人', 'あと1人くると始められるよ', '進行役']);
+  await L.joinRoom(B, 'みみ', code2);
+  await press(H, /^始める$/);
+  const b = table(code2, { あお: A, みみ: B, そら: C }, [H]);
+  b.names = ['あお', 'みみ'];
+  await b.deal('あかいりんごの しろいうさぎさ む ま');
+  await sees(H, 'B 進行役の案内', /^あおさんの番だよ。あなたは進行役として見守ろう$/, { sel: '#game-my' });
+  await sees([H, A, B], 'B 進行役の札', new RegExp(esc(host2) + 'ホスト進行役'), { sel: '#game-members' });
+  await b.draw();
+  await scene('B 進行だけ', [H, A, B]);
+  await A.page.goto('about:blank'); // 番のあおのタブが閉じた
+  await sees(H, 'B 切れた人を待っていることと、終え方がわかる', ['あおさんを待ってるよ（通信が切れています）', '途中で終わる', 'いまのラウンドはなしになるよ']);
+  await sees([H, B], 'B 切れた人がわかる', '捨てる番通信が切れています', { sel: '#game-members' });
+  await knock(C, 'あお', code2);
+  await sees(C, 'B 切れた人を待つあいだは、入れないとわかる', 'いまは入れないよ。ホストに伝えてね');
+  await press(H, /^途中で終わる$/);
+  await press(H, /^もう一度$/);
+  await sees(H, 'B 1人ではもう一度できない', '遊ぶ人が2人以上つながっていないと、もう一度はできないよ');
+  await L.joinRoom(C, 'そら', code2);
+  await press(H, /^もう一度$/);
+  b.names = ['みみ', 'そら']; b.round = 0;
+  await b.deal('あかいりんごの しろいうさぎさ');
+  await b.skip(105);
+  await b.draw();
+  await b.leave('そら');
+  await b.settled(['山がなくなったよ', 'このラウンドは引き分け'], [B]);
+  await L.sleep(650);
+  await press(H, /^次のラウンド$/);
+  await sees(H, 'B 1人では次のラウンドに進めない', '2人以上いないと次のラウンドは始められないよ');
+  await b.leave('みみ');
+  await sees(H, 'B 遊ぶ人がいなくなったら、まとめへ', '結果がないよ', { sel: '#result-main' });
+  await press(H, /^トップへ戻る$/);
+  await room(code2, 'B ルームは消える', (r) => r === null);
+});
