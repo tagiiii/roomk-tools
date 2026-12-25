@@ -101,6 +101,18 @@ const allPos = (c) => c.page.$$eval('.sg-piece--player', (ps) => ps
   check('C11 あそびかたを開いている間は動かない', JSON.stringify((await L.gameOf(code)).S.players[1]) === p2);
   await A.page.keyboard.press('Escape');
 
+  // ── C4. 小さい画面でも、クリアの札がわくの中に入る ──
+  await H.page.setViewportSize({ width: 320, height: 568 });
+  const G3 = await L.gameOf(code);
+  const T3 = L.E.staticOf(G3.spec);
+  const goals = T3.tiles.map((t, i) => (t === 'G' ? (i % T3.w) + '.' + Math.floor(i / T3.w) : '')).filter(Boolean);
+  await L.rest('PATCH', L.ROOMS + '/' + code + '/game', { limit: 5 });
+  await L.rest('PATCH', L.ROOMS + '/' + code + '/play/' + G3.id, { p: goals.slice(0, 3).map((c) => c + '.0.5') });
+  await L.waitVisible(H, '#clearBox');
+  const inside = await H.page.evaluate(() => { const b = document.getElementById('boardHost').getBoundingClientRect(); const k = document.querySelector('#clearBox .sg-clear__card'); return k.offsetHeight <= b.height; });
+  check('C12 小さい画面でも、クリアの札が切れない', inside);
+  await H.page.setViewportSize({ width: 1280, height: 800 });
+
   // ── D. 12人・13人目は入れない ──
   await H.page.click('#btnLobby');
   await L.waitScreen(H, 'waiting');

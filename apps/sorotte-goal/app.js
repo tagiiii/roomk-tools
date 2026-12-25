@@ -1769,7 +1769,9 @@ function camera() {
   const scale = near ? Math.min(5, NEAR_CELL / cell) : fit;
   const bw = W * scale;
   const bh = boardH * scale;
-  const H = near ? Math.min(avail, bh) : bh;
+  // 「クリア！」「時間だよ」の札を出している間は、札が切れない高さにする
+  const card = [$('clearBox'), $('timeBox')].find((box) => !box.hidden)?.firstElementChild;
+  const H = Math.max(near ? Math.min(avail, bh) : bh, card ? card.offsetHeight + 16 : 0);
   host.style.height = H.toFixed(1) + 'px';
   // わくより小さい向きはまん中に。大きい向きは、動かすコマがまん中に来るように（はしは、はみ出さない）
   const p = near ? game.S.players[who] : null;
