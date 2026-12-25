@@ -44,6 +44,17 @@ const { check, sleep, roomOf } = L;
   await host.page.click('#btnNextReveal');
   await L.waitVisible(mi, '#screen-done');
   check('結果: 3人とも出る', (await rows(mi, 'scoreList')).join() === 'あお 0ポイント,みどり 1ポイント,きい 0ポイント', await rows(mi, 'scoreList'));
+
+  // ── 1人だけ提出した子が、結果のあとに退出しても、残った子のポイントは出たまま ──
+  await ki.page.click('#btnLeave');
+  await L.waitVisible(ki, '#screen-top');
+  await mi.page.waitForFunction(() => !document.querySelector('#scoreList').textContent.includes('きい'));
+  check('結果のあとの退出: 残った子のポイントが出る', (await rows(mi, 'scoreList')).join() === 'あお 0ポイント,みどり 1ポイント', await rows(mi, 'scoreList'));
+  await host.page.click('#btnNextTopic');
+  await L.waitVisible(host, '#screen-waiting');
+  await sleep(300);
+  check('次のお題: 公開の印が消える', (await roomOf(code)).revealed === undefined);
+
   await host.page.click('#btnLeave');
   await L.waitVisible(mi, '#screen-top');
   await L.finishAll(server);

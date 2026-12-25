@@ -829,6 +829,7 @@ async function startRound() {
         submissions: null,
         targets: null,
         targetIndex: 0,
+        revealed: null,
         guesses: null,
         scores: null,
       };
@@ -1163,7 +1164,7 @@ async function reveal() {
       Object.entries(room.guesses?.[target] || {}).forEach(([name, choice]) => {
         if (firsts.includes(choice)) scores[name] = (Number(scores[name]) || 0) + 1;
       });
-      return { ...room, status: STATUS.REVEAL, scores };
+      return { ...room, status: STATUS.REVEAL, revealed: true, scores };
     });
   } catch (error) {
     console.warn('[minna-ranking] reveal failed', error);
@@ -1231,11 +1232,16 @@ async function nextReveal() {
   }
 }
 
+// このお題で、だれかのランキングを公開したか。公開した子が退出すると targets が空になるので、公開の印（revealed）でも見る
+function hasResult(room) {
+  return !!room.targets?.length || !!room.revealed;
+}
+
 function renderDone(room) {
   showScreen('done');
   const names = (room.roundOrder || playerNames(room)).filter((name) =>
     room.players?.[name] || room.submissions?.[name] || room.scores?.[name] != null);
-  if (!room.targets?.length) {
+  if (!hasResult(room)) {
     $('scoreList').replaceChildren(makeElement('li', 'mr-people__item', '提出済みのランキングはありませんでした。'));
   } else {
     renderNames('scoreList', names, (name) => String(Number(room.scores?.[name]) || 0) + 'ポイント');
@@ -1250,7 +1256,7 @@ async function nextTopic() {
   try {
     const result = await state.roomRef.transaction((room) => {
       if (!room || room.status !== STATUS.DONE || room.hostUid !== firebase.auth().currentUser?.uid) return;
-      hadResult = !!room.targets?.length;
+      hadResult = hasResult(room);
       return {
         ...room,
         status: STATUS.WAITING,
@@ -1261,6 +1267,7 @@ async function nextTopic() {
         submissions: null,
         targets: null,
         targetIndex: 0,
+        revealed: null,
         guesses: null,
         scores: null,
       };
