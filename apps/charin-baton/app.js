@@ -1260,7 +1260,15 @@ async function addProxy() {
   else if (ok === false) setError('proxyError', reason || '足せませんでした。もう一度ためしてね');
 }
 
+// 「外す」を続けて2回押すと、行がつまって、2回目が次の人に当たる。押してから0.5秒は受けつけない
+let removedAt = -Infinity;
+function canRemoveNow() {
+  if (performance.now() - removedAt < 500) return false;
+  removedAt = performance.now();
+  return true;
+}
 async function removeProxy(name) {
+  if (!canRemoveNow()) return;
   await hostTransaction((room) => {
     if (room.status !== STATUS.WAITING || !room.proxies?.[name]) return;
     const proxies = { ...room.proxies };
@@ -1525,7 +1533,7 @@ function renderLocalSeats() {
     if (list.length > MIN_SEATS) {
       const del = makeElement('button', 'cb-quiet cb-seat__del', 'この人を外す');
       del.type = 'button';
-      del.addEventListener('click', () => { list.splice(i, 1); renderLocalSeats(); });
+      del.addEventListener('click', () => { if (canRemoveNow()) { list.splice(i, 1); renderLocalSeats(); } });
       card.append(del);
     }
     return card;

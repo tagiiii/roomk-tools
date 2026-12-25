@@ -50,6 +50,7 @@ const { check, sleep, waitFor } = L;
   for (const name of ['ひかり', 'はる']) {
     await H.page.locator('#lobbyPeople .cb-person', { hasText: name }).locator('.cb-person__del').click();
     await L.roomWhen(code, (r) => !r.proxies?.[name]);
+    await L.sleep(560); // 「外す」は、続けて2回押したときの2回目を受けつけない（0.5秒）。人の速さまで間をあける
   }
   await H.page.uncheck('#hostPlays');
   await L.roomWhen(code, (r) => r.set?.hostPlays === false);
