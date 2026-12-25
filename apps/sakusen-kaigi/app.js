@@ -190,6 +190,7 @@
     const old = ctx; ctx = null;
     if (!old) return;
     old.leaving = true;
+    clearTimeout(old.orphanTimer);
     old.ref.off('value', old.listener);
     if (online) {
       if (old.pending) await old.pending.catch(() => {});
@@ -200,7 +201,7 @@
   async function attach(code, s, watch) {
     await detach();
     const ref = db.ref(`${PREFIX}/${code}`);
-    const c = { code, ref, session: s, watch, data: null, ready: false, pending: null, connectionRef: null, listener: null, leaving: false, attached: false };
+    const c = { code, ref, session: s, watch, data: null, ready: false, pending: null, connectionRef: null, listener: null, leaving: false, attached: false, orphanTimer: null, orphanAt: null };
     ctx = c;
     await new Promise((resolve, reject) => {
       c.listener = (snap) => { c.data = snap.val(); resolve(); if (ctx === c && c.attached) onRoomChange(c); };
@@ -386,6 +387,15 @@
   // 答える・予定を入れるなど。子どもは自分の分だけ、進行役はだれの分でも
   function act(kind, body) { return tx((room) => apply(room, kind, body, S.me, S.role === 'host')); }
 
+  // 進行役が切れたまま期限（2分）が来たら、子どもとみんなにみせる画面のほうからルームを消す。
+  // 切れたあとはだれも書きこまず onRoomChange が動かないので、時計で確かめる。切れた時刻が変わったら仕掛けなおす
+  function watchOrphan(c, room) {
+    const at = room.hostConnected === false && (c.watch || c.session.role !== 'host') ? RoomkRTDB.getHostDisconnectedAt(room) : null;
+    if (at === c.orphanAt) return;
+    clearTimeout(c.orphanTimer); c.orphanAt = at;
+    if (at) c.orphanTimer = setTimeout(() => { c.orphanAt = null; if (ctx === c) onRoomChange(c); }, Math.max(0, at + ORPHAN_TTL_MS - now()) + 300);
+  }
+
   // ── 変化への反応 ──
   function onRoomChange(c) {
     const room = c.data;
@@ -402,6 +412,7 @@
     // 古い接続の切断の予約が、入れなおしたあとに遅れて動くことがある（そのままだと、2分で期限切れになる）
     if (!c.watch && c.session.role === 'host' && online && room.hostConnected === false && !c.pending && !c.leaving) { c.ready = false; ensurePresence(c).catch(() => {}); }
     if (expired(room)) { cleanup(c.ref).catch(() => {}); return; }
+    watchOrphan(c, room);
     S.room = norm(room);
     S.code = c.code;
     S.role = c.watch ? 'watch' : c.session.role;

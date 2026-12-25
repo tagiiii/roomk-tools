@@ -44,5 +44,21 @@ const { check, sleep } = L;
   check('K4 「候補にもどす」のあいだは、リンクを送らない', !(await L.roomOf(code)).tool);
   await pick();
   check('K5 同じツールを選びなおすと、開いてあるタブで作ったルームのリンクが届く', await until(async () => (await tool()).code === 'NPQRST'), await tool());
+
+  // ── 進行役が戻らないとき（切れた時刻を115秒前にして、期限をまたぐのを短く見る） ──
+  const dead = async () => {
+    await popup.close();
+    await H.context.close();
+    if (!(await until(async () => (await L.roomOf(code)).hostConnected === false))) throw new Error('進行役が切断にならない');
+    const at = (await L.roomOf(code)).hostDisconnectedAt;
+    await L.rest('PATCH', `${L.ROOMS}/${code}`, { hostDisconnectedAt: at - 115000 });
+    await sleep(1000);
+    check('M1 期限の前は「進行役の戻りを待っています」', (await L.stageText(A, '#overlay')).includes('待っています') && (await L.stageText(W, '#overlay')).includes('待っています'));
+    const ended = (c) => c.page.waitForFunction(() => document.getElementById('overlay-title').textContent === 'おしまい' && !document.getElementById('overlay').hidden && document.getElementById('screen-top').classList.contains('active'), null, { timeout: 10000 }).then(() => true, () => false);
+    check('M2 2分たつと、子どもの画面もみんなにみせる画面も「おしまい」になる', (await ended(A)) && (await ended(W)));
+    await L.shot(A, 'orphan-guest');
+    check('M3 ルームが消える', (await L.roomOf(code)) === null);
+  };
+  await dead();
   await L.finish(server);
 })().catch((e) => { console.error(e); process.exit(2); });
