@@ -241,6 +241,32 @@ const F = (k0, n, copy) => Array.from({ length: n }, (_, i) => id(k0 + i, copy))
     } else await guest.page.screenshot({ path: L.OUT + '/yaku-375-turn.png' });
   }
 
+  // ── 途中流局（あがった人がいない終わり方）も書きこめて、結果が出る（2026-12-25） ──
+  // 九種九牌: ホストが「流す」を押す
+  const ORPHAN = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33].map((k) => id(k, 0));
+  room = await L.roomOf(code);
+  G = L.gameOf(room);
+  rebuild(G.s, [ORPHAN, [...F(0, 9, 1), ...F(27, 4, 1)], [...F(9, 9, 1), ...F(27, 4, 2)], [...F(18, 9, 1), ...F(27, 4, 3)]], 0, id(1, 0));
+  G.s.wall = G.s.wall.filter((x) => x !== id(1, 0));
+  G.s.seats[0].hand.push(id(1, 0));
+  G.s.dealer = 0; G.s.rev += 1;
+  await putGame(code, G);
+  await host.page.click('#actions button:text-is("流す（九種九牌）")');
+  await L.waitVisible(guest, '#result');
+  check('kyushu: result shown', (await L.text(guest, '#resultTitle')) === '途中流局（九種九牌）', await L.text(guest, '#resultTitle'));
+  // 四風連打: 最後の北を CPU が捨てる
+  room = await L.roomOf(code);
+  const winsBefore = room.wins;
+  G = L.gameOf(room);
+  const norths = [0, 1, 2].map((c) => id(30, c));
+  rebuild(G.s, [[...F(0, 9, 1), ...F(18, 4, 1)], [...F(9, 9, 1), ...F(22, 4, 1)], [...F(0, 9, 2), ...F(18, 4, 2)], [...F(1, 6, 0), ...F(10, 6, 0), id(22, 0), id(30, 3)]], 3, id(30, 3));
+  G.s.wall = G.s.wall.filter((x) => !norths.includes(x));
+  norths.forEach((x, i) => { G.s.seats[i].river = [{ id: x, called: false, riichi: false }]; });
+  G.s.opts.level = 'normal'; G.s.result = null; G.s.disc = 3; G.s.last = { seat: 2, id: norths[2] }; G.s.rev += 1;
+  await putGame(code, G);
+  await L.waitText(guest, '#resultTitle', '四風連打');
+  check('abort by CPU discard: result shown, wins unchanged', (await L.roomOf(code)).wins === winsBefore);
+
   await host.page.click('#btnLeave');
   await L.waitScreen(guest, 'top', 10000);
   await L.finishAll(server);

@@ -401,7 +401,7 @@ async function gameTx(mutate, failMessage, round) {
       if (!wasOver && G.s.phase === 'end') {
         finished = true;
         const R = G.s.result;
-        if (R && R.type !== 'draw') {
+        if (R && (R.type === 'tsumo' || R.type === 'ron')) {
           const wins = winsOf(room);
           const id = G.seats[R.winner].id;
           wins[id] = (Number(wins[id]) || 0) + 1;
