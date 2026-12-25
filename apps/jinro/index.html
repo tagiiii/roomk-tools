@@ -1564,7 +1564,11 @@ function startRoomListener() {
   const ref = state.roomRef;
   const listener = snap => {
     if (state.roomRef !== ref) return;
-    if (!snap.exists()) {
+    // GMの通信が切れているあいだに押した進行の書き込みは、ルームが消えたあとにも届き、中身のないルームができる。
+    // ルームには必ず host があるので、host のないものは消えたルームとみなして片付ける
+    const ghost = snap.exists() && !snap.val().host;
+    if (ghost) ref.transaction(room => (room === null || !room.host ? null : undefined), undefined, false).catch(() => {});
+    if (!snap.exists() || ghost) {
       // ルームが消えた（GMの終了・GMの通信が2分切れてゲストの端末が消した）。GM自身の退出は leaveGame が先に購読を外す。
       // 切断の予約を取り消し、タイマー・購読・GM切断のオーバーレイも片付けてから離脱する
       //（オーバーレイが残るとトップのボタンが押せない。削除済み room の再生成も防ぐ）
