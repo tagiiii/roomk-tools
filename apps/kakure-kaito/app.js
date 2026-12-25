@@ -1368,7 +1368,9 @@
       if (p.nodev && isHost) li.append(el('span', 'kk-tag kk-tag--muted', '端末なし')); // 印はホストにだけ出す
       if (p.away) li.append(el('span', 'kk-tag kk-tag--warn', '通信が切れた'));
       if (isHost && p.nodev) {
-        li.append(btn('kk-quiet kk-person__del', '外す', null, () => hostAct('removeProxy', p.id)));
+        const del = btn('kk-quiet kk-person__del', '外す', null, () => hostAct('removeProxy', p.id));
+        del.dataset.step = '';
+        li.append(del);
       }
       return li;
     }));
@@ -2027,9 +2029,9 @@
     front.append(roleCard(V, sec));
     if (S.flipped) {
       const hide = btn('kk-quiet kk-flip__hide', 'カードをふせる', 'visibility_off', () => { S.flipped = false; render(); });
+      hide.dataset.hide = '';
       front.append(hide);
     }
-      hide.dataset.hide = '';
     wrap.append(back, front);
     return wrap;
   }
@@ -2126,9 +2128,9 @@
 
   // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（自分の役を出したり、投票の答えを決めたりしないように）。
   // 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+  // 役をかくすボタン（data-hide）は、出した直後でもすぐ効くように、捨てない
   const DOUBLE_TAP_MS = 500;
   const DOUBLE_TAP_PX = 12;
-  // 役をかくすボタン（data-hide）は、出した直後でもすぐ効くように、捨てない
   let lastTap = null;
   document.addEventListener('click', (event) => {
     if (event.detail === 0) return;
