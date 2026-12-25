@@ -1941,8 +1941,10 @@ function handleSpectator(room) {
   if (hostGone && isRoomExpired(room)) { showSpectatorEnded(); return; }
   setHidden('s-host-off', !hostGone);
   if (hostGone) {
+    // 切れた時刻だけが新しくなったら、期限のタイマーを仕掛けなおす（参加者の orphanTimer と同じ）
+    if (state.specTimer && state.orphanAt !== getHostDisconnectedAt(room)) { clearTimeout(state.specTimer); state.specTimer = null; }
     if (!state.specTimer) {
-      const disconnectedAt = getHostDisconnectedAt(room);
+      const disconnectedAt = state.orphanAt = getHostDisconnectedAt(room);
       const delay = disconnectedAt == null ? ORPHAN_TTL_MS : Math.max(0, disconnectedAt + ORPHAN_TTL_MS - getEstimatedServerNow());
       const watchedRef = state.roomRef;
       state.specTimer = setTimeout(() => {
