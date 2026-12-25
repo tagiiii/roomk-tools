@@ -238,9 +238,15 @@
       .nw-cat-btn__icon {
         font-size: 16px;
       }
+      .nw-grid-wrap {
+        padding: 8px;
+      }
       .nw-grid {
-        grid-template-columns: 44px repeat(7, minmax(48px, 1fr));
-        min-width: 380px;
+        grid-template-columns: 36px repeat(7, minmax(0, 1fr));
+        min-width: 0;
+      }
+      .nw-grid__corner {
+        color: transparent; /* せまくて字が入らない */
       }
       .nw-grid__corner,
       .nw-grid__day {
