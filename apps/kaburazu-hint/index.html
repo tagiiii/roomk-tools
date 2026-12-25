@@ -253,15 +253,15 @@
       <h1 class="kbz-hero__title app-title">かぶらずヒント</h1>
       <p class="kbz-hero__sub app-catch">ヒントを出してお題を当てよう！<br>でも被ったら消えちゃう！</p>
       <div class="app-entry__actions">
-        <button class="btn btn-primary btn-full btn-lg" onclick="hideError('host-error'); showScreen('host-setup')">
+        <button class="btn btn-primary btn-full btn-lg" data-step onclick="hideError('host-error'); showScreen('host-setup')">
           <span class="material-symbols-rounded" aria-hidden="true">add_circle</span>
           ルームをつくる
         </button>
-        <button class="btn btn-secondary btn-full btn-lg" onclick="openGuestJoin()">
+        <button class="btn btn-secondary btn-full btn-lg" data-step onclick="openGuestJoin()">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>
           ルームに参加する
         </button>
-        <button class="btn btn-ghost btn-full" onclick="hideError('spectate-error'); showScreen('spectate-join')">
+        <button class="btn btn-ghost btn-full" data-step onclick="hideError('spectate-error'); showScreen('spectate-join')">
           <span class="material-symbols-rounded" aria-hidden="true">cast</span>
           みんなにみせる画面をひらく
         </button>
@@ -279,7 +279,7 @@
       <input type="text" id="host-nickname" class="form-input" maxlength="8" placeholder="8文字以内">
       <div class="error-msg" id="host-error" role="alert"></div>
     </div>
-    <button class="btn btn-primary btn-full" onclick="hostCreate()">
+    <button class="btn btn-primary btn-full" data-step onclick="hostCreate()">
       <span class="material-symbols-rounded" aria-hidden="true">meeting_room</span>
       ルームを作成
     </button>
@@ -299,7 +299,7 @@
       <input type="text" id="guest-code" class="form-input kbz-code-input" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="6文字のコード">
       <div class="error-msg" id="guest-error" role="alert"></div>
     </div>
-    <button class="btn btn-primary btn-full" onclick="guestJoin()">
+    <button class="btn btn-primary btn-full" data-step onclick="guestJoin()">
       <span class="material-symbols-rounded" aria-hidden="true">login</span>
       参加する
     </button>
@@ -317,7 +317,7 @@
       <input type="text" id="spectate-code" class="form-input kbz-code-input" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="6文字のコード">
       <div class="error-msg" id="spectate-error" role="alert"></div>
     </div>
-    <button class="btn btn-primary btn-full" onclick="spectateJoin()">
+    <button class="btn btn-primary btn-full" data-step onclick="spectateJoin()">
       <span class="material-symbols-rounded" aria-hidden="true">cast</span>
       画面をひらく
     </button>
@@ -334,7 +334,7 @@
       <div class="kbz-room-code" id="waiting-room-code" role="button" tabindex="0" aria-label="コードをコピー" onclick="copyCode(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyCode(this);}"></div>
       <button type="button" class="btn btn-ghost btn-full" onclick="copyCode(this)"><span class="material-symbols-rounded" aria-hidden="true">content_copy</span>コードをコピー</button>
       <button type="button" class="btn btn-ghost btn-full" id="btnCopyLink" onclick="copyLink(this)"><span class="material-symbols-rounded" aria-hidden="true">link</span>リンクをコピー</button>
-      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="showLinkQr()"><span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>QRコードを出す</button>
+      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" data-step onclick="showLinkQr()"><span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>QRコードを出す</button>
     </div>
     <div class="card">
       <p class="section-label">参加者</p>
@@ -350,16 +350,16 @@
         <p class="kbz-fineprint">外すと進行役になります。回答者やヒントを出す番は回ってきません（判定・進行はこれまでどおり）</p>
       </div>
       <p id="waiting-min-msg" class="kbz-info-text">3人以上で開始できます</p>
-      <button class="btn btn-primary btn-full btn-lg" id="btn-start-game" onclick="startGame()" disabled>
+      <button class="btn btn-primary btn-full btn-lg" id="btn-start-game" data-step onclick="startGame()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
         ゲームを始める
       </button>
-      <button class="btn btn-secondary btn-full" onclick="openSpectatorWindow()">
+      <button class="btn btn-secondary btn-full" data-step onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>
         みんなにみせる画面をひらく
       </button>
     </div>
-    <button class="btn btn-ghost btn-full" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+    <button class="btn btn-ghost btn-full" style="margin-top:16px" data-step onclick="leaveGame()">退出する</button>
   </div>
 </div>
 
@@ -379,7 +379,7 @@
           <input type="text" id="clue-hint-input" class="form-input" maxlength="20" placeholder="1語で入力">
           <div class="error-msg" id="clue-error" role="alert"></div>
         </div>
-        <button class="btn btn-primary btn-full" onclick="submitHint()">
+        <button class="btn btn-primary btn-full" data-step onclick="submitHint()">
           <span class="material-symbols-rounded" aria-hidden="true">send</span>
           ヒントを送る
         </button>
@@ -403,8 +403,8 @@
 
     <!-- ホスト用：ヒント入力を締め切って確認画面へ -->
     <div id="clue-host-actions" style="display:none;margin-top:16px">
-      <button class="btn btn-ghost btn-full" id="btn-force-close-clue" onclick="hostCloseClueInput()">ヒントを締め切って確認へ</button>
-      <button class="btn btn-ghost btn-full" id="btn-end-no-players" style="display:none" onclick="hostEndNoPlayers()">ゲームを終了する</button>
+      <button class="btn btn-ghost btn-full" id="btn-force-close-clue" data-step onclick="hostCloseClueInput()">ヒントを締め切って確認へ</button>
+      <button class="btn btn-ghost btn-full" id="btn-end-no-players" style="display:none" data-step onclick="hostEndNoPlayers()">ゲームを終了する</button>
       <p class="kbz-status-text" id="clue-host-hint" style="margin-top:8px"></p>
     </div>
   </div>
@@ -419,7 +419,7 @@
       <h2 class="kbz-page-title">ヒントを確認</h2>
       <p class="kbz-page-sub">重複は自動で除外済み。手動で追加除外もできます。</p>
       <div id="review-hint-list"></div>
-      <button class="btn btn-primary btn-full btn-lg" style="margin-top:16px" onclick="confirmHints()">
+      <button class="btn btn-primary btn-full btn-lg" style="margin-top:16px" data-step onclick="confirmHints()">
         <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
         ヒントを見せる
       </button>
@@ -447,11 +447,11 @@
         <input type="text" id="answer-input" class="form-input" maxlength="20" placeholder="お題は何？">
         <div class="error-msg" id="answer-error" role="alert"></div>
       </div>
-      <button class="btn btn-primary btn-full btn-lg" onclick="submitAnswer()">
+      <button class="btn btn-primary btn-full btn-lg" data-step onclick="submitAnswer()">
         <span class="material-symbols-rounded" aria-hidden="true">lightbulb</span>
         回答する
       </button>
-      <button class="btn btn-ghost btn-full" onclick="passAnswer()">パスする</button>
+      <button class="btn btn-ghost btn-full" data-step onclick="passAnswer()">パスする</button>
     </div>
     <!-- その他 -->
     <div id="answer-others-view" style="display:none">
@@ -463,7 +463,7 @@
 
       <!-- ホスト用：回答者が退出した・通信が切れたままのときの救済（押したときだけ。2026-11-07） -->
       <div id="answer-host-actions" style="display:none;margin-top:16px">
-        <button class="btn btn-ghost btn-full" id="btn-answer-skip-guesser" onclick="hostSkipAbsentGuesser()">この回答者をとばして次へ</button>
+        <button class="btn btn-ghost btn-full" id="btn-answer-skip-guesser" data-step onclick="hostSkipAbsentGuesser()">この回答者をとばして次へ</button>
         <p class="kbz-status-text" id="answer-host-hint" style="margin-top:8px"></p>
       </div>
     </div>
@@ -485,8 +485,8 @@
         <p class="kbz-word-text" id="judge-answer" style="color:var(--color-accent)"></p>
       </div>
       <div class="kbz-judge-btns">
-        <button class="btn btn-primary" onclick="judgeAnswer(true)"><span class="material-symbols-rounded" aria-hidden="true" style="vertical-align:middle;font-size:18px">check_circle</span> 正解</button>
-        <button class="btn btn-danger" onclick="judgeAnswer(false)"><span class="material-symbols-rounded" aria-hidden="true" style="vertical-align:middle;font-size:18px">cancel</span> 不正解</button>
+        <button class="btn btn-primary" data-step onclick="judgeAnswer(true)"><span class="material-symbols-rounded" aria-hidden="true" style="vertical-align:middle;font-size:18px">check_circle</span> 正解</button>
+        <button class="btn btn-danger" data-step onclick="judgeAnswer(false)"><span class="material-symbols-rounded" aria-hidden="true" style="vertical-align:middle;font-size:18px">cancel</span> 不正解</button>
       </div>
     </div>
     <!-- その他 -->
@@ -507,11 +507,11 @@
     <div class="card" id="result-all-hints"></div>
     <p class="kbz-score-text" id="result-score"></p>
     <div id="result-host-controls" style="display:none">
-      <button class="btn btn-primary btn-full btn-lg" id="btn-next-round" onclick="nextRound()">
+      <button class="btn btn-primary btn-full btn-lg" id="btn-next-round" data-step onclick="nextRound()">
         <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
         次のラウンドへ
       </button>
-      <button class="btn btn-secondary btn-full" onclick="endGame()">ゲーム終了</button>
+      <button class="btn btn-secondary btn-full" data-step onclick="endGame()">ゲーム終了</button>
     </div>
   </div>
 </div>
@@ -526,12 +526,12 @@
     </div>
     <div id="final-history"></div>
     <div id="final-host-controls" style="margin-top:24px;display:none">
-      <button class="btn btn-primary btn-full btn-lg" onclick="playAgain()">
+      <button class="btn btn-primary btn-full btn-lg" data-step onclick="playAgain()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>
         もう一度遊ぶ
       </button>
     </div>
-    <button class="btn btn-ghost btn-full" style="margin-top:10px" onclick="leaveGame()">退出する</button>
+    <button class="btn btn-ghost btn-full" style="margin-top:10px" data-step onclick="leaveGame()">退出する</button>
   </div>
 </div>
 
@@ -544,7 +544,7 @@
       <span class="kbz-spec__header-code" id="spec-header-code"></span>
     </div>
     <div id="spec-content"></div>
-    <button class="btn btn-ghost btn-full kbz-spec__leave" onclick="spectatorLeave()">トップへ戻る</button>
+    <button class="btn btn-ghost btn-full kbz-spec__leave" data-step onclick="spectatorLeave()">トップへ戻る</button>
   </div>
 </div>
 
@@ -557,18 +557,18 @@
   <span class="material-symbols-rounded" aria-hidden="true" style="font-size:48px">signal_disconnected</span>
   <p class="overlay-title" id="host-off-overlay-title">ホストが一時的に切断されました</p>
   <p class="overlay-sub">再接続を待っています</p>
-  <button class="btn btn-ghost" onclick="leaveGame()">退出する</button>
+  <button class="btn btn-ghost" data-step onclick="leaveGame()">退出する</button>
 </div>
 <div class="overlay" id="spec-host-off-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="spec-host-off-overlay-title">
   <span class="material-symbols-rounded" aria-hidden="true" style="font-size:48px">signal_disconnected</span>
   <p class="overlay-title" id="spec-host-off-overlay-title">ホストが一時的に切断されました</p>
   <p class="overlay-sub">再接続を待っています</p>
-  <button class="btn btn-ghost" onclick="spectatorLeave()">トップへ戻る</button>
+  <button class="btn btn-ghost" data-step onclick="spectatorLeave()">トップへ戻る</button>
 </div>
 <div class="overlay" id="guest-off-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="guest-off-overlay-title">
   <p class="overlay-title" id="guest-off-overlay-title">接続を確認しています</p>
   <p class="overlay-sub">送信済みの内容は残っています。接続が戻るまでお待ちください。未送信の入力は入れ直してください。</p>
-  <button class="btn btn-ghost" onclick="leaveGame()">退出する</button>
+  <button class="btn btn-ghost" data-step onclick="leaveGame()">退出する</button>
 </div>
 
 <script>
@@ -689,6 +689,28 @@ function resetRoundFlags() {
 
 /* ════════════════════════════════════════════════
    ユーティリティ
+/* ════════════════════════════════════════════════
+   二度押しの守り
+   1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「参加する」の2回目で「QRコードを出す」が開いていた）。
+   見るのは data-step の印のボタンだけ。同じボタンの続けての押しと、キーボードの操作は止めない
+   ════════════════════════════════════════════════ */
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return; // キーボードで押したとき
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
    ════════════════════════════════════════════════ */
 const esc = RoomkRTDB.esc;
 
