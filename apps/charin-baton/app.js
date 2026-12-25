@@ -2095,12 +2095,14 @@ function renderResult(V) {
   if (V.local || state.role === 'host') {
     const again = makeElement('button', 'btn btn-primary btn-full', D.settings.players.length === 1 ? 'もう一回' : 'もう一回（先に答える人をかえる）');
     again.type = 'button';
+    again.dataset.once = '';
     again.addEventListener('click', () => {
       if (V.local) startLocal((D.settings.first + 1) % D.settings.players.length);
       else playAgain();
     });
     const change = makeElement('button', 'btn btn-secondary btn-full', V.local ? '名前や設定を変える' : '待合室へ');
     change.type = 'button';
+    change.dataset.once = '';
     change.addEventListener('click', () => {
       if (V.local) {
         clearLocal();
@@ -2142,11 +2144,13 @@ function renderTools(V) {
   if (V.local) {
     const b = makeElement('button', 'cb-quiet', V.duel.phase === 'over' ? 'トップへ戻る' : 'この対決をやめる');
     b.type = 'button';
+    b.dataset.once = '';
     b.addEventListener('click', quitLocal);
     box.append(b);
   } else if (state.role === 'host' && V.duel.phase !== 'over') {
     const b = makeElement('button', 'cb-quiet', 'この対決をやめる（待合室へ）');
     b.type = 'button';
+    b.dataset.once = '';
     b.addEventListener('click', backToLobby);
     box.append(b);
   }
@@ -2284,6 +2288,21 @@ document.addEventListener('keydown', (event) => {
 });
 
 /* ── ボタン ── */
+// 進行のボタン（data-once）を押すと画面が切り替わる。二度押しの2回目が、切り替わった画面の同じ場所のボタンに当たって、
+// 答えを見ないまま次へ進んだり、対戦する人がふえたりしないよう、すぐあとの同じ場所の1回は捨てる
+// （数字ボタン・「まぜる」のように続けて押すボタンと、キーボードの操作は対象にしない）
+const ONCE_MS = 500;
+const ONCE_PX = 12;
+let onceAt = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  if (onceAt && Date.now() - onceAt.t < ONCE_MS && Math.abs(event.clientX - onceAt.x) <= ONCE_PX && Math.abs(event.clientY - onceAt.y) <= ONCE_PX) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  onceAt = event.target.closest?.('[data-once]') ? { t: Date.now(), x: event.clientX, y: event.clientY } : null;
+}, true);
 function submitOnEnter(input, handler) {
   input.addEventListener('keydown', (event) => {
     // 日本語入力の確定の Enter では送らない（Safari は確定の Enter を isComposing=false・keyCode 229 で届ける）

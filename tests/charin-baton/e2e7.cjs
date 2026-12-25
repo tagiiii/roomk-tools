@@ -1,4 +1,4 @@
-// ちゃりんバトン E2E その7: 2026-12-25 に直した所（押している間の描きなおし・開いた窓の後ろに数字が入らない）
+// ちゃりんバトン E2E その7: 2026-12-25 に直した所（押している間の描きなおし・開いた窓の後ろに数字が入らない・進行のボタンの二度押し）
 const L = require('./lib.cjs');
 const { check, sleep, waitFor } = L;
 
@@ -49,5 +49,14 @@ const { check, sleep, waitFor } = L;
   await H.page.mouse.up();
   const g1 = (await L.roomWhen(code, (r) => r.game.duel.phase !== 'over')).game;
   check('C1 「もう一回」を押している間に人が抜けても始まる', g1.duel.phase !== 'over' && g1.seats.length === 1, [g1.duel.phase, g1.seats]);
+  // ── F. 進行のボタンの二度押し ──
+  const P = await L.newClient('local', { viewport: { width: 375, height: 812 } });
+  await L.open(P);
+  await P.page.click('#btnGoCount');
+  await P.page.dblclick('#btnCountGo');
+  check('F1 「答えを見る」の二度押しで、答えが出たまま', (await L.text(P, '#countAnswer')).includes('ぜんぶで') && (await L.text(P, '#btnCountGo')) === '次の小銭', await L.text(P, '#btnCountGo'));
+  await sleep(600);
+  await P.page.click('#btnCountGo');
+  check('F2 少し待って押すと次の小銭', (await L.text(P, '#btnCountGo')) === '答えを見る');
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });
