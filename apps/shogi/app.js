@@ -291,13 +291,14 @@ function swapAid(aid) {
   return { ...a, who: a.who === 's' ? 'g' : a.who === 'g' ? 's' : a.who };
 }
 
-// 投了できる人。1台の画面は番の人。ルームは自分の席の人（相手の番でもよい）か、ホストが代わりに指している人
+// 投了する人。1台の画面は番の人。ルームは自分の席の人（相手の番でもよい）。
+// ホストが代わりに指している番なら、自分も対戦していても、その番の人（ホストの投了は自分の番に押す）
 function resignSide(V) {
   if (V.over) return null;
   if (state.role === 'local') return V.cpu != null ? 1 - V.cpu : V.G.turn;
+  if (V.canPlay()) return V.G.turn;
   if (V.mine(0) !== V.mine(1)) return V.mine(0) ? 0 : 1;
-  if (V.mine(0) && V.mine(1)) return V.G.turn;
-  return V.canPlay() ? V.G.turn : null;
+  return null;
 }
 
 /* ── 持ち時間・秒読み ──
@@ -2522,7 +2523,8 @@ function resign() {
   const V = viewModel();
   const side = V ? resignSide(V) : null;
   if (side == null) return;
-  const who = state.role === 'local' || !V.mine(side) ? sideLabel(V, side) + 'が' : '';
+  // 1台の画面とホストは、ほかの人の分も押すので、だれの投了かを出す
+  const who = state.role === 'guest' ? '' : sideLabel(V, side) + 'が';
   if (!window.confirm(who + '投了する？（負けを認めて、この対局を終わりにするよ）')) return;
   if (state.role === 'local') actLocal('resign', null, side);
   else actRoom('resign', null, side);
