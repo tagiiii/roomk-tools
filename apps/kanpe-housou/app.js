@@ -89,6 +89,7 @@
     lastKey: null,
     drafts: {},     // 書いている途中の言葉（描きなおしても消えないように）
     showWords: false,
+    wordsAt: null,  // 「届いた言葉」をひらいた番組（gid:round）
     composing: false,
     pending: false,
     lastLine: null, // 動かした「今の行」（同じ行を何度も動かさないため）
@@ -1561,6 +1562,8 @@
     if (S.mode !== 'host' || !S.raw || V.phase === 'end') { tools.replaceChildren(); tools.hidden = true; S.toolsKey = null; return; }
     const g = V.game;
     const rg = S.raw;
+    // 前の番組でひらいたままでも、ホストが読む番になったらとじる（読む前に言葉が見えないように。自分でひらくことはできる）
+    if (S.showWords && g.reader === S.me && S.wordsAt !== g.gid + ':' + g.round) S.showWords = false;
     const early = V.phase === 'write' || (V.phase === 'read' && g.pos < 0);
     const nodevWriters = V.phase === 'write' ? g.writers.filter((id) => nodevOf(V, id)) : [];
     const readerOff = nodevOf(V, g.reader) || awayOf(V, g.reader);
@@ -1626,7 +1629,7 @@
     }
     // 読みはじめる前なら、届いた言葉をたしかめて替えられる
     if (early) {
-      box.append(btn('kh-quiet', S.showWords ? '届いた言葉をかくす' : '届いた言葉をたしかめる', S.showWords ? 'visibility_off' : 'visibility', () => { S.showWords = !S.showWords; S.toolsKey = null; render(); }));
+      box.append(btn('kh-quiet', S.showWords ? '届いた言葉をかくす' : '届いた言葉をたしかめる', S.showWords ? 'visibility_off' : 'visibility', () => { S.showWords = !S.showWords; S.wordsAt = g.gid + ':' + g.round; S.toolsKey = null; render(); }));
       if (S.showWords) {
         const ul = el('ul', 'kh-checkwords');
         rg.blanks.forEach((b, i) => {
