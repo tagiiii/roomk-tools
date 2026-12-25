@@ -120,6 +120,17 @@ function pickSeed() {
   await page.waitForFunction(() => document.querySelector('#shownTitle').textContent.includes('左の側面'));
   check('read: seal picture', (await text('#shownBody')).includes(E.COLOR[bomb.clues.seal] + 'いシール'));
 
+  // 導火線の絵: のこりの棒が、見せた絵でも動く
+  await M.writeDb(page, 'game', { ...game, ...E.toRoom(E.newState('normal', false, Date.now() - 32000)) });
+  await put('b4f', { f: 'みどり', z: 's' + bomb.fuse.slot, at: Date.now() + 3 });
+  await page.waitForSelector('#shownBody [data-fuse-fill]');
+  const fill = () => page.evaluate(() => parseFloat(document.querySelector('#shownBody [data-fuse-fill]').style.width));
+  const w1 = await fill();
+  await sleep(1500);
+  const w2 = await fill();
+  check('read: fuse rope moves', w1 - w2 > 4 && w1 - w2 < 20, { w1, w2 });
+  await M.writeDb(page, 'game', { ...game, ...E.toRoom(G2) });
+
   // スマホ幅
   await put('b5', { f: 'みどり', z: 's0', at: Date.now() + 4 });
   await page.setViewportSize({ width: 375, height: 812 });

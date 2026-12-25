@@ -1503,10 +1503,11 @@ function tickClock() {
     // 火がついた・消えたときは、導火線の絵を描きなおす
     const fk = f ? f.k + ':' + f.flame : '';
     if (state.fuseKey !== fk) { state.fuseKey = fk; updateDef(game); }
-    document.querySelectorAll('[data-fuse-fill]').forEach((node) => { node.style.width = (f ? Math.max(0, f.left / E.FUSE_WINDOW) * 100 : 0) + '%'; });
   }
   renderSays(room, game);
   renderShown(room, game, f);
+  // のこりの棒は、近くで見る欄・箱の面・見せた絵のどれも動かす
+  document.querySelectorAll('[data-fuse-fill]').forEach((node) => { node.style.width = (f ? Math.max(0, f.left / E.FUSE_WINDOW) * 100 : 0) + '%'; });
   tickGame(room, game);
 }
 
