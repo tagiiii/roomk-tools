@@ -831,6 +831,8 @@
     onError: () => toast('うまく送れなかった。通信をたしかめてね'),
   });
 
+  const clearRoomQuery = () => { if (location.search.includes('room=')) history.replaceState(null, '', location.pathname); };
+
   let busy = false;
   $('btnCreateRoom').addEventListener('click', async () => {
     if (busy) return;
@@ -843,6 +845,7 @@
       toast(r.reason);
       return;
     }
+    clearRoomQuery(); // 残っていると、読み直したときに自分のルームへ戻れない
     save();
     renderConnect();
   });
@@ -868,7 +871,7 @@
       return;
     }
     joinOpen = false;
-    if (location.search.includes('room=')) history.replaceState(null, '', location.pathname);
+    clearRoomQuery();
     save();
     renderConnect();
   }

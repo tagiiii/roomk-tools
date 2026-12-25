@@ -59,6 +59,16 @@ const { check, sleep } = L;
   await L.waitToast(guest, 'つながりが終わった');
   check('room gone: the host keeps the game', (await L.screen(host)) === 'screen-henteko');
 
+  // ── 参加用リンクで開いた画面でルームを作っても、読み直したら自分のルームに戻る ──
+  await L.open(slow, '?room=ABCDEF');
+  await slow.page.click('#btnJoinCancel');
+  await slow.page.click('#btnCreateRoom');
+  await slow.page.waitForFunction(() => document.body.dataset.role === 'host', null, { timeout: 15000 });
+  const own = await L.text(slow, '#hostCode');
+  await slow.page.reload();
+  await slow.page.waitForFunction(() => document.body.dataset.role === 'host', null, { timeout: 15000 });
+  check('reload: back to the own room', (await L.text(slow, '#hostCode')) === own);
+
   await L.finishAll(server);
 })().catch(async (e) => {
   console.error(e);
