@@ -2147,11 +2147,12 @@
     connectedRef.on('value', onConnected);
     roomRef.on('value', onRoom);
   }
-  // 答え・票を送る。切れているあいだの書き込みは、つながったときに届く。そのとき次の回がはじまっていたら捨てる。
+  // 票を送る。場面とお題が押したときのままのときだけ入れる（結果が決まったあとに届いた票は、点に入らないので捨てる）。
+  // 切れているあいだの書き込みは、つながったときに届く。ホストは自分の端末で場面を進めるので、そのまま書く。
   // 戻り値: 送れたら true
   async function guestWrite(plain, change) {
     const watch = guestWatch;
-    if (!watch || watch.connected) { await plain(); return true; }
+    if (!watch) { await plain(); return true; }
     const me = state.nickname, key = guestRoundKey(state.roomRef && watch.room);
     const { committed } = await state.roomRef.transaction(room => {
       if (!room) return room;

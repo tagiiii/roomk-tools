@@ -156,7 +156,7 @@ uso_rooms/{roomCode}/
 
 - ルーム作成・参加・開始・各フェーズ遷移は `transaction()` で原子的に行う
 - 参加は `status === 'waiting'` かつ遊ぶ人が8人未満のときのみ（transaction 内で判定。進行だけのホストは数えない）
-- 嘘の提出は `entries/{nickname}` と `entryKeys/{nickname}` への1回の `update()`（キーが分かれるため競合しない）。投票は `votes/{nickname}` への `set()`
+- 嘘の提出は `entries/{nickname}` と `entryKeys/{nickname}` への1回の `update()`（キーが分かれるため競合しない）。投票は、ゲストは `guestWrite()` の transaction で「まだ投票の場面で、同じお題」を確かめて入れ（結果が決まったあとに届いた票は捨てる。2026-12-25。直す前は結果に「+2」と出るのに合計に入らなかった）、遊ぶホストは `votes/{nickname}` への `set()`
 - `entries` / `choices` には**穴の中身だけ**を保存し、表示時に毎回 `composeMeaning()`（pre + 穴 + post）で合成する。提出前に `normalizeEntry()` で空白をまとめ、文末の「。」「、」を取り除く（合成した文が壊れないように）
 - `writing → voting` の transaction 内で `entries` ＋本物の穴の中身（`fill`）から `choices` を構築・シャッフルする。提出が1件もないと遷移しない
 - `voting → reveal` の transaction 内で得点を計算して `players/*/score` に加算する（原子的）。reveal 画面の表示用の得点内訳は `choices` と `votes` からクライアント側で同じロジック（`calcDeltas`）で再計算する
@@ -185,7 +185,7 @@ uso_rooms/{roomCode}/
 | ゲスト切断 | `onDisconnect().remove()` で `players/{nickname}` のみ削除。`entries` / `votes` は残る |
 
 - 再接続: sessionStorage キー `usojisho_session`（nickname / roomCode / role / score）。ホスト復帰時は `hostConnected=true`・`hostDisconnectedAt=null` を戻す。ゲスト復帰時は `players/{nickname}` が消えていれば保存済みスコアで再登録する（提出・投票は `entries` / `votes` に残っているため復元不要）
-- **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。得点は手元の最後の値を戻す（提出・投票は `entries` / `votes` に残っている）。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない。切れているあいだに送った投票は `guestWrite()` が、つながったときに同じ回なら届け、次の回がはじまっていたら捨てる
+- **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。得点は手元の最後の値を戻す（提出・投票は `entries` / `votes` に残っている）。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない。切れているあいだに送った投票は `guestWrite()` が、つながったときにまだ同じ投票の場面なら届け、進んでいたら捨てる
 - サーバー時刻補正: `RoomkRTDB.initServerTime(db)` を初期化直後に開始し、TTL 判定は `RoomkRTDB.now()` / `RoomkRTDB.isRoomExpired()` を使用
 - ゴースト room 対策（2026-07-29）: 30秒後の自動削除では削除の**前**に `cancelRoomOnDisconnect()` で自接続の onDisconnect 予約を取り消す（予約が残ると削除後のタブクローズで `{hostConnected,...}` だけの部分 room が再生成される）。防御として `isRoomExpired()` は `status` を持たない room も期限切れ扱いにする
 - `done` 中はゲスト側のホスト切断オーバーレイ・期限切れ判定をスキップする（終了画面を見せたまま自然に閉じられるように）
