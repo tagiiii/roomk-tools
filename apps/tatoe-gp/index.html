@@ -518,11 +518,11 @@
       <h1 class="tg-top-title app-title">たとえ<br>グランプリ</h1>
       <p class="tg-top-sub app-catch">お題をたとえで表現して、みんなでお気に入りを選ぶ大喜利ゲーム</p>
       <div class="tg-top-buttons app-entry__actions">
-        <button class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
+        <button data-step class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
           <span class="material-symbols-rounded" aria-hidden="true">add_home</span>
           ルームを作る（ホスト）
         </button>
-        <button class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
+        <button data-step class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>
           ルームに参加する
         </button>
@@ -558,7 +558,7 @@
         <span class="material-symbols-rounded" aria-hidden="true">link</span>
         リンクをコピー
       </button>
-      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
+      <button data-step type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
         <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
         QRコードを出す
       </button>
@@ -576,7 +576,7 @@
       </div>
 
       <div class="mt-lg">
-        <button class="btn btn-primary btn-lg btn-full" id="btn-start-game" disabled onclick="hostStartGame()">
+        <button data-step class="btn btn-primary btn-lg btn-full" id="btn-start-game" disabled onclick="hostStartGame()">
           <span class="material-symbols-rounded" aria-hidden="true">sports_esports</span>
           ゲームを始める
         </button>
@@ -652,7 +652,7 @@
         <div class="tg-answer-counter"><span id="answer-char-count">0</span> / 30</div>
       </div>
       <div class="tg-error-msg" id="answer-error" role="alert"></div>
-      <button class="btn btn-primary btn-full btn-lg" onclick="submitAnswer()">回答を送信</button>
+      <button data-step class="btn btn-primary btn-full btn-lg" onclick="submitAnswer()">回答を送信</button>
     </div>
 
     <div id="answer-submitted-area" style="display:none">
@@ -666,9 +666,9 @@
     <p class="text-muted text-center" id="answer-facilitator-note" style="display:none">進行役です。みんなの回答を待っています</p>
 
     <div id="answer-host-actions" style="display:none; margin-top:24px">
-      <button class="btn btn-ghost btn-full" id="btn-force-close-answer" onclick="hostCloseAnswering()">回答を締め切って投票へ</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-force-close-answer" onclick="hostCloseAnswering()">回答を締め切って投票へ</button>
       <p class="text-muted text-center" id="answer-host-hint" style="margin-top:8px"></p>
-      <button class="btn btn-ghost btn-full" id="btn-end-no-players" style="display:none; margin-top:8px" onclick="hostEndGame()">ゲームを終了する</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-end-no-players" style="display:none; margin-top:8px" onclick="hostEndGame()">ゲームを終了する</button>
     </div>
   </div>
 </div>
@@ -696,7 +696,7 @@
     </div>
 
     <div id="vote-host-actions" style="display:none; margin-top:24px">
-      <button class="btn btn-ghost btn-full" id="btn-force-close-vote" onclick="hostCloseVoting()">投票を締め切って結果へ</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-force-close-vote" onclick="hostCloseVoting()">投票を締め切って結果へ</button>
       <p class="text-muted text-center" id="vote-host-hint" style="margin-top:8px"></p>
     </div>
   </div>
@@ -718,8 +718,8 @@
     <div id="score-list"></div>
 
     <div id="result-host-actions" style="display:none; margin-top:24px">
-      <button class="btn btn-primary btn-full" onclick="hostNextRound()">次のラウンドへ →</button>
-      <button class="btn btn-ghost btn-full" onclick="hostEndGame()">ゲームを終了する</button>
+      <button data-step class="btn btn-primary btn-full" onclick="hostNextRound()">次のラウンドへ →</button>
+      <button data-step class="btn btn-ghost btn-full" onclick="hostEndGame()">ゲームを終了する</button>
     </div>
     <div id="result-guest-waiting" class="text-center text-muted mt-lg" style="display:none">
       ホストの操作を待っています…
@@ -742,7 +742,7 @@
     <div id="final-ranking"></div>
 
     <div class="mt-lg">
-      <button class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
+      <button data-step class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>
         もう一度遊ぶ
       </button>
@@ -761,7 +761,7 @@
   <p class="tg-overlay-sub">再接続を待っています</p>
   <div class="tg-overlay-countdown" id="host-disconnect-countdown">120</div>
   <p class="tg-overlay-sub">秒後に自動終了します</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="leaveGame()">退出する</button>
+  <button data-step class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="leaveGame()">退出する</button>
 </div>
 
 <script>
