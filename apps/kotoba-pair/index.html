@@ -779,6 +779,7 @@ function clearSession() { sessionStorage.removeItem(SESSION_KEY); }
 function goTop() { showScreen('top'); }
 
 function goCreate() {
+  hideError('create-error');
   renderPackList();
   selectMode(state.createMode);
   showScreen('create');
