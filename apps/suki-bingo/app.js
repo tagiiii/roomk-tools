@@ -1946,7 +1946,9 @@ function renderPlaying(room) {
     renderKeyed($('btnDraw'), 'draw:' + label, (button) => {
       button.append(icon(finished ? 'flag' : 'casino'), label);
     });
-    $('btnDraw').disabled = state.rolling;
+    // disabled にすると、キーボードで押したときにフォーカスが外れる（演出中のクリックは、押したときの処理で無視する）
+    if (state.rolling) $('btnDraw').setAttribute('aria-disabled', 'true');
+    else $('btnDraw').removeAttribute('aria-disabled');
     // ひき終わったら主ボタンが「結果を見る」になるので、「そのほかの操作」ごと出さない
     $('playingMenu').hidden = finished;
   }

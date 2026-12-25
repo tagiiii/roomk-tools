@@ -278,6 +278,7 @@ button.sb-cand:hover:not([aria-disabled="true"]) { border-color: var(--color-acc
 }
 .sb-draw__word.is-empty { font-size: 18px; font-weight: 500; color: var(--color-muted); }
 .sb-draw__word.is-rolling { color: var(--color-muted); }
+#btnDraw[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; filter: none; transform: none; }
 
 .sb-who { min-height: 96px; margin: 16px 0; text-align: center; }
 .sb-who__label { color: var(--color-muted); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; margin: 0 0 8px; }
