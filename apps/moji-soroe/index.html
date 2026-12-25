@@ -451,7 +451,7 @@ const state = {
   hostDisconnectDeadline: null,
   entryBusy:     false,  // ルーム作成・参加の連打防止
   entryGen:      0,      // 入口の処理の番号（enterRoom）
-  entryReturned: false,  // 前からある自分の席に戻っただけか（dropSeat）
+  joinId:        null,   // この参加の番号（newJoinId）
   actionBusy:    false,  // 引く・捨てる・あがる の連打防止
   lastRoom:      null,
   lastTurnKey:   null,   // 手番が変わったら選択状態を捨てる
@@ -1096,6 +1096,9 @@ function undoLost(isCurrent, undo) {
   };
 }
 const dropRoom = (ref, nickname) => ref.transaction((room) => (!room || room.host === nickname ? null : undefined)).catch(() => {});
+// 参加ごとの番号。席に持たせて、やめるとき（dropSeat）に、その参加で作った席だけを消す（切れているあいだに、同じ名前で、別の端末や
+// 同じブラウザーの別のタブが入り直していることがある。uid では、別のタブを見分けられない）
+const newJoinId = () => db.ref().push().key;
 function hostCreateRoom() {
   return enterRoom(hostCreateRoomInner, (error) => { console.error('[moji-soroe] create failed', error); showMsg('ルームを作れなかったよ。もう一度ためしてね'); });
 }
@@ -1185,10 +1188,9 @@ async function guestJoinInner(isCurrent) {
   if (isRoomExpired(preRoom)) { warm.release(); await removeRoomIfExpired(roomRef); reportJoinError('このルームは終わっているよ'); return; }
 
   let reason = null;
-  let returned = false; // 前からある自分の席（match）に戻っただけか。やめるときに、その席と点まで消さない
+  const joinId = newJoinId();
   const { committed } = await roomRef.transaction((room) => {
     if (!isCurrent()) return;
-    returned = false;
     const cur = room; // null は「ルームがない」（先に購読しているので、空のキャッシュではない）
     if (!cur) { reason = 'not_found'; return; }
     if (!cur.status || !cur.host) { reason = 'broken'; return; }
@@ -1197,7 +1199,7 @@ async function guestJoinInner(isCurrent) {
     const players = cur.players || {};
     if (players[nickname]) { reason = 'nick_taken'; return; }
     if (playingEntries(cur, players).length >= MAX_PLAYERS) { reason = 'full'; return; } // 進行だけのホストは数えない
-    const newPlayer = { isHost: false, seat: maxSeat(players) + 1, uid: myUid() };
+    const newPlayer = { isHost: false, seat: maxSeat(players) + 1, uid: myUid(), joinId };
 
     if (cur.status === 'waiting') {
       reason = null;
@@ -1215,7 +1217,6 @@ async function guestJoinInner(isCurrent) {
       if (m.members && m.members[nickname]) {
         if (nickname === cur.host) { reason = 'nick_taken'; return; }
         reason = null;
-        returned = true;
         return { ...cur, players: { ...players, [nickname]: { ...newPlayer, seat: m.members[nickname].seat } } };
       }
       reason = null;
@@ -1224,7 +1225,7 @@ async function guestJoinInner(isCurrent) {
         players: { ...players, [nickname]: newPlayer },
         match: {
           ...m,
-          members: { ...(m.members || {}), [nickname]: { seat: maxSeat(m.members) + 1 } },
+          members: { ...(m.members || {}), [nickname]: { seat: maxSeat(m.members) + 1, joinId } },
           wins: { ...(m.wins || {}), [nickname]: 0 },
         },
       };
@@ -1236,8 +1237,8 @@ async function guestJoinInner(isCurrent) {
     }
     reason = 'not_waiting';
     return;
-  }).finally(warm.release).catch(undoLost(isCurrent, () => dropSeat(roomRef, nickname, returned)));
-  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nickname, returned); return; }
+  }).finally(warm.release).catch(undoLost(isCurrent, () => dropSeat(roomRef, nickname, joinId)));
+  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nickname, joinId); return; }
 
   if (!committed) {
     const map = {
@@ -1259,7 +1260,7 @@ async function guestJoinInner(isCurrent) {
   state.nickname = nickname;
   state.roomCode = roomCode;
   state.roomRef = roomRef;
-  state.entryReturned = returned;
+  state.joinId = joinId;
   saveSession(null);
   armOnDisconnect(); // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
   startRoomListener();
@@ -1638,7 +1639,7 @@ async function submitClaimInner() {
 function buildMatchMembers(room, playersObj) {
   const entries = playingEntries(room, playersObj);
   const members = {}; const wins = {};
-  entries.forEach(([nick], i) => { members[nick] = { seat: i }; wins[nick] = 0; });
+  entries.forEach(([nick, p], i) => { members[nick] = { seat: i, joinId: p?.joinId ?? null }; wins[nick] = 0; });
   return { members, wins };
 }
 
@@ -1766,7 +1767,7 @@ async function hostRematch() {
     // players ノードのある（＝接続中の）人だけで仕切り直す
     const active = Object.entries(room.players || {}).sort((a, b) => ((a[1] && a[1].seat) || 0) - ((b[1] && b[1].seat) || 0));
     const newPlayers = {};
-    active.forEach(([nick, p], i) => { newPlayers[nick] = { isHost: nick === room.host, seat: i, uid: p?.uid ?? null }; });
+    active.forEach(([nick, p], i) => { newPlayers[nick] = { isHost: nick === room.host, seat: i, uid: p?.uid ?? null, joinId: p?.joinId ?? null }; });
     if (!newPlayers[room.host]) { reason = 'no_host'; return; }
     if (playingEntries(room, newPlayers).length < MIN_PLAYERS) { reason = 'count'; return; } // 遊ぶ人だけで数える
     reason = null;
@@ -1886,22 +1887,22 @@ function resetLocalStateAndShowTop(msg) {
 // 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく。
 // 残しておくと、別のルームに入ったあとで、前のルームの画面に変わったり、トップへ出されたりする
 function entryBack() {
-  const { roomRef, role, nickname, entryReturned } = state;
+  const { roomRef, role, nickname, joinId } = state;
   if (!state.entryBusy || !roomRef || state.lastRoom) { showScreen('top'); return; }
   clearSession();
   RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
   resetLocalStateAndShowTop();
   if (role === 'host') entryLast = roomRef.remove().catch(() => {});
-  else if (role === 'guest') entryLast = dropSeat(roomRef, nickname, entryReturned);
+  else if (role === 'guest') entryLast = dropSeat(roomRef, nickname, joinId);
 }
-// 参加を取りやめた人の席を消す。同じ名前で別の端末が入り直していたら、その席は消さない。
+// 参加を取りやめた人の席を消す。その参加（joinId）で作った席だけ。
 // 参加してから消すまでにゲームがはじまった・ラウンドの合間に入ったときは、match にも席があるので、そこからも抜く
-//（残すと、いない人を待ってみんなが止まる）。前からある自分の席に戻っただけ（returned）なら、そこには触らない（点が消える）
-async function dropSeat(roomRef, nick, returned) {
-  const drop = () => roomRef.child('players/' + nick).transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null));
+//（残すと、いない人を待ってみんなが止まる）。前からある自分の席に戻っただけなら、そこの番号は前の参加のものなので、残る（点が消えない）
+async function dropSeat(roomRef, nick, joinId) {
+  const drop = () => roomRef.child('players/' + nick).transaction((seat) => (seat && seat.joinId !== joinId ? undefined : null));
   try {
     const { committed } = await drop().catch(drop); // 送ったあとに切れると捨てられるので、もう一度だけ送る
-    if (committed && !returned) await removeSelfFromRoom(roomRef, nick, true);
+    if (committed) await removeSelfFromRoom(roomRef, nick, joinId);
   } catch (error) { console.warn('[moji-soroe] drop seat failed', error); }
 }
 
@@ -1919,13 +1920,13 @@ async function hostGoToTop() {
 
 // ゲストの退出は players と match の両方から自分を抜く。
 // 自分の手番だったときは次の人に手番を渡す（進行を止めない）
-async function removeSelfFromRoom(roomRef, nick, onlyIfGone = false) {
+async function removeSelfFromRoom(roomRef, nick, joinId = null) {
   // 先に購読して、サーバーの値で計算する（ルームが閉じられていたら null。前に読んだ値で作り直さない）
   const warm = await warmRoomCache(roomRef).catch(() => null);
   await roomRef.transaction((room) => {
     const cur = room;
     if (!cur) return;
-    if (onlyIfGone && (cur.players?.[nick] || !cur.match?.members?.[nick])) return; // 同じ名前で入り直していたら・ゲームの席がなければ、そのまま
+    if (joinId && (cur.players?.[nick] || cur.match?.members?.[nick]?.joinId !== joinId)) return; // 同じ名前で入り直していたら・その参加で作ったゲームの席でなければ、そのまま
     const players = { ...(cur.players || {}) };
     delete players[nick];
     let match = cur.match || null;
@@ -2018,7 +2019,7 @@ async function writeBackPresence() {
       if (!players[nick] && !isHost && playingEntries(cur, players).length >= MAX_PLAYERS) { reason = 'full'; return; }
       const seat = players[nick] ? players[nick].seat : (isHost ? 0 : maxSeat(players) + 1);
       reason = null;
-      const patch = { ...cur, players: { ...players, [nick]: { isHost, seat, uid: myUid() } } };
+      const patch = { ...cur, players: { ...players, [nick]: { isHost, seat, uid: myUid(), joinId: state.joinId } } };
       if (isHost) { patch.hostConnected = true; patch.hostDisconnectedAt = null; }
       return patch;
     }
@@ -2039,10 +2040,10 @@ async function writeBackPresence() {
       if (!players[nick] && playingEntries(cur, players).length >= MAX_PLAYERS) { reason = 'full'; return; }
       const seat = players[nick] ? players[nick].seat : (maxSeat(players) + 1);
       reason = null;
-      return { ...cur, players: { ...players, [nick]: { isHost: false, seat, uid: myUid() } } };
+      return { ...cur, players: { ...players, [nick]: { isHost: false, seat, uid: myUid(), joinId: state.joinId } } };
     }
     reason = null;
-    const patch = { ...cur, players: { ...(cur.players || {}), [nick]: { isHost, seat: members[nick].seat, uid: myUid() } } };
+    const patch = { ...cur, players: { ...(cur.players || {}), [nick]: { isHost, seat: members[nick].seat, uid: myUid(), joinId: state.joinId } } };
     if (isHost) { patch.hostConnected = true; patch.hostDisconnectedAt = null; }
     return patch;
   }).finally(() => { if (warm) warm.release(); });
