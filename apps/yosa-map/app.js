@@ -1101,7 +1101,7 @@ function openPop(pop) {
   state.freeOpen = false;
   state.confirmDel = false;
   render();
-  $('p-pop').scrollTop = 0;
+  document.querySelector('.ym-pop__body').scrollTop = 0; // スクロールするのは、ポップアップの中身のほう
 }
 function closePop() {
   state.pop = null;

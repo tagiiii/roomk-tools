@@ -76,5 +76,24 @@ async function waitRoom(code, test, timeout = 3000) {
   await closePop(mio);
   await closePop(host);
 
+  // それぞれ自分のマップ
+  await host.page.click('#p-done');
+  await L.waitVisible(host, '#screen-show');
+  await host.page.click('#btn-end');
+  await L.waitVisible(host, '#screen-lobby');
+  await L.seg(host, 'mode-opts', 'それぞれ自分のマップ');
+  await host.page.click('#btnStart');
+  await L.waitVisible(mio, '#screen-pick');
+
+  // [scroll] よさの一覧の下のほうを選んでも、場面の一覧はいちばん上から見える
+  await node(mio, 'よさを足す').click();
+  const before = await mio.page.evaluate(() => { const b = document.querySelector('.ym-pop__body'); b.scrollTop = b.scrollHeight; return b.scrollTop; });
+  await mio.page.locator('#p-genres .ym-genre').last().click();
+  await sleep(400);
+  const after = await mio.page.evaluate(() => document.querySelector('.ym-pop__body').scrollTop);
+  check('scroll: scene list starts at the top', before > 0 && after === 0, [before, after]);
+  await L.shot(mio, '41-scroll', false);
+  await closePop(mio);
+
   await L.finishAll(server);
 })().catch((error) => { console.error(error); process.exit(1); });
