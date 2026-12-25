@@ -232,7 +232,7 @@
     <button class="btn btn-primary btn-full" onclick="hostCreateRoom()">
       <span class="material-symbols-rounded">add_home</span>ルームを作る
     </button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button class="btn btn-ghost btn-full" onclick="entryBack()">← 戻る</button>
   </div>
 </div>
 
@@ -255,7 +255,7 @@
     <button class="btn btn-primary btn-full" onclick="guestJoin()">
       <span class="material-symbols-rounded">login</span>参加する
     </button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button class="btn btn-ghost btn-full" onclick="entryBack()">← 戻る</button>
   </div>
 </div>
 
@@ -272,7 +272,7 @@
     <button class="btn btn-primary btn-full" onclick="boardJoin()">
       <span class="material-symbols-rounded">visibility</span>見る
     </button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button class="btn btn-ghost btn-full" onclick="entryBack()">← 戻る</button>
   </div>
 </div>
 
@@ -474,6 +474,7 @@ const state = {
   timerInterval: null,   // ホスト切断カウントダウン / ボード期限再判定
   hostDisconnectDeadline: null,
   entryBusy:     false,  // ルーム作成・参加・みるだけの連打防止
+  entryGen:      0,      // 入口の処理の番号（enterRoom）
   lastRoom:      null,
   lastPhaseKey:  null,
   pick:          { selected: null },
@@ -617,7 +618,9 @@ function updateSessionMatchId(mid) {
 // ══════════════════════════════════════════════════
 // 画面管理
 // ══════════════════════════════════════════════════
+const ENTRY_SCREENS = ['top', 'host-setup', 'guest-join', 'board-join'];
 function showScreen(id) {
+  if (ENTRY_SCREENS.includes(id)) { state.entryGen += 1; state.entryBusy = false; } // 途中の作る・参加するは、取りやめる（enterRoom）
   if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
@@ -1015,19 +1018,28 @@ function renderBoard(room) {
 // ══════════════════════════════════════════════════
 // ルーム作成 / 参加 / みるだけ
 // ══════════════════════════════════════════════════
-async function hostCreateRoom() {
+// 入口の処理（作る・参加するなど）。入口の画面を出すたびに番号を進めて、また押せるようにする（showScreen）。
+// 途中で「戻る」を押したときは番号がちがうので、あとから通っても、できたルームや席を消して、中へは進まない。
+// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）
+async function enterRoom(inner, onError) {
   if (state.entryBusy) return;
   state.entryBusy = true;
-  // 作成が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-  try { await hostCreateRoomInner(); }
-  catch (error) { console.error('[esadori] create failed', error); showMsg('ルームを作れなかったよ。もう一度ためしてね'); }
-  finally { state.entryBusy = false; }
+  state.roomRef = null; // 前のルームに戻れなかったときの残り
+  const gen = state.entryGen;
+  const isCurrent = () => gen === state.entryGen;
+  let entered = false;
+  try { entered = await inner(isCurrent); }
+  catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+  finally { if (isCurrent() && !entered) state.entryBusy = false; }
 }
-async function hostCreateRoomInner() {
+function hostCreateRoom() {
+  return enterRoom(hostCreateRoomInner, (error) => { console.error('[esadori] create failed', error); showMsg('ルームを作れなかったよ。もう一度ためしてね'); });
+}
+async function hostCreateRoomInner(isCurrent) {
   const nickname = document.getElementById('top-host-nickname').value.trim();
   const err = validateNickname(nickname);
   if (err) { showMsg(err); return; }
-  if (!await waitAuthOrExplain()) return;
+  if (!await waitAuthOrExplain() || !isCurrent()) return;
 
   let roomCode = null; let roomRef = null;
   for (let i = 0; i < 5; i += 1) {
@@ -1043,6 +1055,7 @@ async function hostCreateRoomInner() {
       settings: { hostPlays: true }, // 初期値は従来どおり「ホストも遊ぶ」
     };
     const { committed } = await ref.transaction((room) => (room ? undefined : initialRoom));
+    if (!isCurrent()) { if (committed) ref.remove().catch(() => {}); return; }
     if (committed) { roomCode = code; roomRef = ref; break; }
   }
   if (!roomRef) { showMsg('ルームを作れなかったよ'); return; }
@@ -1055,15 +1068,11 @@ async function hostCreateRoomInner() {
   saveSession(null);
   armOnDisconnect(); // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
   startRoomListener();
+  return true;
 }
 
-async function guestJoin() {
-  if (state.entryBusy) return;
-  state.entryBusy = true;
-  // 参加が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-  try { await guestJoinInner(); }
-  catch (error) { console.error('[esadori] join failed', error); RoomkRTDB.showFormError('join-form-error', '入れなかったよ。もう一度ためしてね'); }
-  finally { state.entryBusy = false; }
+function guestJoin() {
+  return enterRoom(guestJoinInner, (error) => { console.error('[esadori] join failed', error); RoomkRTDB.showFormError('join-form-error', '入れなかったよ。もう一度ためしてね'); });
 }
 
 // ルームコード: 日本語入力のまま打った全角の英数字は半角に、小文字は大文字にそろえて読む。
@@ -1089,7 +1098,7 @@ function warmRoomCache(ref) {
   });
 }
 
-async function guestJoinInner() {
+async function guestJoinInner(isCurrent) {
   const reportJoinError = message => RoomkRTDB.showFormError('join-form-error', message);
   reportJoinError('');
   const nickname = document.getElementById('top-guest-nickname').value.trim();
@@ -1099,10 +1108,11 @@ async function guestJoinInner() {
   const imeErr = roomCodeImeError(roomCode);
   if (imeErr) { reportJoinError(imeErr); return; }
   if (!/^[A-Z0-9]{6}$/.test(roomCode)) { reportJoinError('ルームコードは6文字だよ'); return; }
-  if (!await waitAuthOrExplain()) return;
+  if (!await waitAuthOrExplain() || !isCurrent()) return;
 
   const roomRef = db.ref(ROOMS_PATH + '/' + roomCode);
   const warm = await warmRoomCache(roomRef);
+  if (!isCurrent()) { warm.release(); return; }
   const preSnap = warm.snap;
   if (!preSnap.exists()) { warm.release(); reportJoinError('ルームが見つからないよ'); return; }
   const preRoom = preSnap.val();
@@ -1111,6 +1121,7 @@ async function guestJoinInner() {
 
   let reason = null;
   const { committed } = await roomRef.transaction((room) => {
+    if (!isCurrent()) return;
     const cur = room; // null は「ルームがない」（先に購読しているので、空のキャッシュではない）
     if (!cur) { reason = 'not_found'; return; }
     if (!cur.status || !cur.host) { reason = 'broken'; return; }
@@ -1123,6 +1134,7 @@ async function guestJoinInner() {
     reason = null;
     return { ...cur, players: { ...players, [nickname]: { isHost: false, seat: maxSeat(players) + 1, uid: myUid() } } };
   }).finally(warm.release);
+  if (!isCurrent()) { if (committed) roomRef.child('players/' + nickname).remove().catch(() => {}); return; }
 
   if (!committed) {
     const map = {
@@ -1145,17 +1157,13 @@ async function guestJoinInner() {
   saveSession(null);
   armOnDisconnect(); // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
   startRoomListener();
+  return true;
 }
 
-async function boardJoin() {
-  if (state.entryBusy) return;
-  state.entryBusy = true;
-  // 見るだけで入る処理が例外で終わったとき（読み込みの失敗・権限エラーなど）も無反応にしない
-  try { await boardJoinInner(); }
-  catch (error) { console.error('[esadori] board join failed', error); showMsg('うまくつながらなかったよ。もう一度ためしてね'); }
-  finally { state.entryBusy = false; }
+function boardJoin() {
+  return enterRoom(boardJoinInner, (error) => { console.error('[esadori] board join failed', error); showMsg('うまくつながらなかったよ。もう一度ためしてね'); });
 }
-async function boardJoinInner() {
+async function boardJoinInner(isCurrent) {
   const roomCode = normalizeRoomCode(document.getElementById('top-board-code').value);
   const imeErr = roomCodeImeError(roomCode);
   if (imeErr) { showMsg(imeErr, true, 8000); return; }
@@ -1164,6 +1172,7 @@ async function boardJoinInner() {
 
   const roomRef = db.ref(ROOMS_PATH + '/' + roomCode);
   const snap = await roomRef.get();
+  if (!isCurrent()) return;
   if (!snap.exists()) { showMsg('ルームが見つからないよ'); return; }
   const room = snap.val();
   if (!room.status || !room.host) { await removeBrokenRoom(roomRef); showMsg('そのルームはもうないみたい'); return; }
@@ -1175,6 +1184,7 @@ async function boardJoinInner() {
   state.roomRef = roomRef;
   showScreen('board');
   startRoomListener();
+  return true;
 }
 
 // ══════════════════════════════════════════════════
@@ -1538,6 +1548,19 @@ function resetLocalStateAndShowTop(msg) {
   });
   showScreen('top');
   if (msg) showMsg(msg, false);
+}
+
+// 入れたあと、最初の画面が出る前に「戻る」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
+// 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく。
+// 残しておくと、別のルームに入ったあとで、前のルームの画面に変わったり、トップへ出されたりする
+function entryBack() {
+  const { roomRef, role, nickname } = state;
+  if (!state.entryBusy || !roomRef || state.lastRoom) { showScreen('top'); return; }
+  clearSession();
+  RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
+  resetLocalStateAndShowTop();
+  if (role === 'host') roomRef.remove().catch(() => {});
+  else if (role === 'guest') roomRef.child('players/' + nickname).remove().catch(() => {});
 }
 
 async function hostGoToTop() {
