@@ -1346,6 +1346,7 @@ function renderChoices(game, slots, choices, guess, operator) {
       const item = makeElement(operator ? 'button' : 'span', 'sa-choice');
       if (operator) {
         item.type = 'button';
+        item.dataset.step = ''; // 二度押しの2回目で、置いたお題が次の絵に移ったり外れたりしないように
         item.addEventListener('click', () => chooseTopic(index));
       }
       item.dataset.index = String(index);
@@ -2024,7 +2025,7 @@ $('btnChangeTopic').addEventListener('click', changeTopic);
 $('btnDecide').addEventListener('click', decideGuess);
 
 // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
-// （答え合わせやおしまいの画面を飛ばさないように）。スタンプを押す操作と、キーボードの操作は止めない
+// （答え合わせやおしまいの画面を飛ばさないように）。当てる番のお題のボタンにも付ける。スタンプを押す操作と、キーボードの操作は止めない
 const DOUBLE_TAP_MS = 500;
 const DOUBLE_TAP_PX = 12;
 let lastTap = null;
