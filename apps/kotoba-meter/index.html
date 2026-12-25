@@ -766,6 +766,11 @@ window.MeterCloud = (() => {
     }
     return { state: view(ctx) };
   }
+  // 席を取った直後に通信が切れたときは、入口にもどさない（押し直すと「その名前は使われている」になる）。
+  // 画面の側は、読み込み直したときと同じ「ルームにつないでいます」で待ち、つながり直したらそのまま入る
+  async function enter(code, session) {
+    try { return view(await attach(code, session, false)); } catch (error) { if (error.status) throw error; return null; }
+  }
   async function create(name) {
     name = validateName(name);
     const uid = firebase.auth().currentUser.uid, id = crypto.randomUUID(), createdAt = now();
@@ -779,9 +784,9 @@ window.MeterCloud = (() => {
       const session = { code, id, token: uid, role: 'host' };
       // Persist before presence so an ambiguous disconnect can resume this exact identity.
       sessionStorage.setItem('roomk-kotoba-meter-cloud-session', JSON.stringify(session));
-      const ctx = await attach(code, session, false);
+      const state = await enter(code, session);
       window.RoomkStats?.count('room-create');
-      return { session, state: view(ctx) };
+      return { session, state };
     }
     throw fail('ルームを作れませんでした。もう一度ためしてね。');
   }
@@ -808,8 +813,7 @@ window.MeterCloud = (() => {
       if (!result.committed) throw fail(reason || '参加できませんでした。もう一度ためしてね。');
       const session = { code, id, token: uid, role: 'guest' };
       sessionStorage.setItem('roomk-kotoba-meter-cloud-session', JSON.stringify(session));
-      const ctx = await attach(code, session, false);
-      return { session, state: view(ctx) };
+      return { session, state: await enter(code, session) };
     } finally { warm.release(); }
   }
   async function mutate(data, session) {
@@ -1074,6 +1078,10 @@ async function request(path, payload) {
     return result;
   } finally { clearTimeout(timeout); }
 }
+function connecting() {
+  show('front', false); show('game', true);
+  $('phase-title').textContent = 'ルームにつないでいます';
+}
 function disconnected() {
   online = false;
   $('connection').textContent = '接続を確認しています。つながると自動で戻ります。';
@@ -1125,6 +1133,7 @@ async function act(action, extra = {}) {
     }
     if (result.left) { stopPolling(); saveSession(null); state = null; code = ''; fromLink = false; lastPhase = ''; lastRoster = ''; lastPeople = ''; lastProxy = ''; hostAway(false); entry('top'); }
     if (result.state) render(result.state);
+    else if (result.session) { connecting(); disconnected(); }
   } catch (error) {
     if ([401, 410].includes(error.status) && session) ended(error.message);
     else {
@@ -1431,8 +1440,7 @@ if (watch) {
   $('host-away-leave').textContent = 'トップへ戻る';
 }
 if (session || (watch && code)) {
-  show('front', false); show('game', true);
-  $('phase-title').textContent = 'ルームにつないでいます';
+  connecting();
   poll();
   startPolling();
 } else {
