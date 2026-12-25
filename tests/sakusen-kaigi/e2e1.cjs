@@ -142,7 +142,9 @@ const { check, sleep } = L;
   await H.page.click('#h-ops [data-act=decide][data-key=study]');
   await L.waitText(W, '#watch-wrap', 'きょうは');
   check('D2 進行役が押すと決まる。候補はイラストつきのカード', (await W.page.$$('#watch-wrap .trow li')).length === 4 && (await watch()).includes('e-board'));
-  check('D3 イラストが読めている', await W.page.evaluate(() => { const i = document.querySelector('#watch-wrap .trow img'); return !!i && i.complete && i.naturalWidth > 0; }));
+  // 絵は、カードが出たあとに読み込みが終わる
+  const picture = await W.page.waitForFunction(() => { const i = document.querySelector('#watch-wrap .trow img'); return !!i && i.complete && i.naturalWidth > 0; }, null, { timeout: 5000 }).then(() => true, () => false);
+  check('D3 イラストが読めている', picture);
   await A.page.waitForSelector('[data-act="g-tool"]');
   await A.page.click('[data-act="g-tool"] >> nth=1');
   await L.waitText(H, '#h-ops', '子どもがえらんだもの');
