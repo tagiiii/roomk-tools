@@ -2959,7 +2959,7 @@ function resizeCanvas() {
 }
 
 const blocked = () => !$('ovRole').hidden || !$('ovTask').hidden || !$('ovCam').hidden || !$('ovMap').hidden || !$('ovVitals').hidden || !$('ovMeeting').hidden || !$('ovResult').hidden || !$('ovEnd').hidden
-  || !$('hostOffOverlay').hidden || $('menuDialog').open || !!ME.vent;
+  || !$('hostOffOverlay').hidden || $('menuDialog').open || !!ME.vent || !!document.querySelector('.howto-modal.show, .howto-slides.show');
 
 function inputDir() {
   let x = 0;

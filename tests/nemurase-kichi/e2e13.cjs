@@ -1,4 +1,4 @@
-// その13: 2026-12-25 の点検で直したこと（数字だけの名前（待合室の人数・待ち時間・投票でねむる・勝ち）・マップを変えた次の回のドアの部屋の一覧）
+// その13: 2026-12-25 の点検で直したこと（数字だけの名前（待合室の人数・待ち時間・投票でねむる・勝ち）・マップを変えた次の回のドアの部屋の一覧・あそびかたをひらいている間のキー）
 const L = require('./lib.cjs');
 const { E, check, sleep } = L;
 
@@ -83,6 +83,35 @@ const part = async (label, fn) => {
     await L.shot(host, 'e2e13-doors');
     await host.page.click('#sabRooms .nk-word');
     check('押すとドアがしまる', !!(await L.roomWhen(code, (r) => r.game.doors, 3000)).game.doors);
+  });
+
+  await part('あそびかたをひらいている間は、キーがゲームに効かない', async () => {
+    const host = await L.newClient('howto-host');
+    const code = await L.createRoom(host, 'ホスト');
+    await addBots(host, 3);
+    await host.page.click('#btnStart');
+    await L.dismissRole(host);
+    await setRoles(code, ['*1'], { buttonReadyAt: 1 });
+    E.useMap(0);
+    await L.teleport(host, E.TABLE.x, E.TABLE.y + E.TABLE.r + 0.3);
+    await L.waitText(host, '#actUseLabel', '会議ボタン');
+    await host.page.click('.howto-fab--right');
+    await L.waitVisible(host, '.howto-close');
+    const before = await L.me(host);
+    await host.page.keyboard.down('ArrowDown');
+    await sleep(600);
+    await host.page.keyboard.up('ArrowDown');
+    const after = await L.me(host);
+    check('↓を押しても歩かない', before.y === after.y, [before.y, after.y]);
+    await host.page.focus('.howto-close');
+    await host.page.keyboard.press('Space');
+    await sleep(800);
+    check('スペースは「とじる」に効く', !(await L.visible(host, '.howto-close')));
+    check('会議はひらかない', (await L.roomOf(code)).game.stage === 'play');
+    await host.page.keyboard.down('ArrowDown');
+    await sleep(500);
+    await host.page.keyboard.up('ArrowDown');
+    check('とじたら、また歩ける', (await L.me(host)).y > after.y);
   });
 
   await L.finishAll(server);
