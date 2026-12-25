@@ -801,6 +801,7 @@
       $('roomBarIcon').textContent = st.connected ? 'link' : 'link_off';
       bar.classList.toggle('is-lost', !st.connected);
     }
+    if (st.hostAway) closePicker(); // カードの一覧がお知らせの上に重ならないように
     $('hostGone').hidden = !st.hostAway;
   }
 

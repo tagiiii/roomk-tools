@@ -26,6 +26,15 @@ const { check, sleep } = L;
   await L.waitHidden(guest, '#hkPicker');
   check('picker: closed on the next round', true);
 
+  // ── 一覧を開いたままメンターが切れたら、一覧を閉じてお知らせを見せる ──
+  await openPicker();
+  await host.page.goto('about:blank');
+  await L.waitVisible(guest, '#hostGone', 15000);
+  check('picker: closed when the host is gone', !(await L.visible(guest, '#hkPicker')));
+  await L.open(host);
+  await host.page.waitForFunction(() => document.body.dataset.role === 'host', null, { timeout: 15000 });
+  await L.waitHidden(guest, '#hostGone');
+
   await L.finishAll(server);
 })().catch(async (e) => {
   console.error(e);
