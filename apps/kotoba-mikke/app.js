@@ -80,6 +80,7 @@ function showScreen(name) {
   if (name !== 'odai') stopTimer();
   Object.values(elScreens).forEach((s) => s.classList.remove('active'));
   elScreens[name].classList.add('active');
+  window.scrollTo(0, 0); // 前の画面で下まで送っていても、お題が見えるところから始める
 }
 
 // ── 制限時間の選択 ─────────────────────────────────────
@@ -164,6 +165,7 @@ function rollOdai(mode = 'both') {
     state.theme = pickDifferent(THEMES, state.theme);
   }
   renderOdai();
+  resetCopyButton();
   resetTimer(); // お題が変わったら、時間はもとにもどして「スタート」を待つ
 }
 
@@ -180,6 +182,29 @@ function buildCopyText() {
   ].join('\n');
 }
 
+// 「コピーしました!」の表示はここで持つ（共通の copyToClipboard にボタンを渡すと 2.5 秒は押し直せず、
+// その間にお題を変えたとき、前のお題のまま貼ってしまうため）
+const COPIED_MS = 2500;
+const elCopy = $('btnCopy');
+const COPY_LABEL = elCopy.innerHTML;
+let copiedTimer = null;
+
+function resetCopyButton() {
+  clearTimeout(copiedTimer);
+  elCopy.innerHTML = COPY_LABEL;
+  elCopy.classList.remove('done');
+}
+
+async function copyOdai() {
+  const text = buildCopyText();
+  const ok = await copyToClipboard(text);
+  if (!ok || text !== buildCopyText()) return; // コピーが終わる前にお題が変わったら、できたとは出さない
+  resetCopyButton();
+  elCopy.textContent = 'コピーしました!';
+  elCopy.classList.add('done');
+  copiedTimer = setTimeout(resetCopyButton, COPIED_MS);
+}
+
 // ── 開始 ─────────────────────────────────────
 function startGame() {
   rollOdai('both');
@@ -194,4 +219,4 @@ $('btnReroll').addEventListener('click', () => rollOdai('both'));
 $('btnRerollInitial').addEventListener('click', () => rollOdai('initial'));
 $('btnRerollTheme').addEventListener('click', () => rollOdai('theme'));
 $('btnBackTop').addEventListener('click', () => showScreen('top'));
-$('btnCopy').addEventListener('click', () => copyToClipboard(buildCopyText(), $('btnCopy'), { successText: 'コピーしました!' }));
+elCopy.addEventListener('click', copyOdai);
