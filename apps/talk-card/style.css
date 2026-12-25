@@ -171,8 +171,24 @@
     font-size: 15px;
   }
 
+  /* 細いカードからお題の文がはみ出さないように、内側の余白をせまくする */
+  .card-face-front {
+    padding: 8px;
+  }
+
   .card-hint {
     font-size: 11px;
+  }
+}
+
+@media (max-width: 359px) {
+  .card-face-front {
+    padding: 6px;
+  }
+
+  .card-topic {
+    font-size: 13px;
+    line-height: 1.4;
   }
 }
 
