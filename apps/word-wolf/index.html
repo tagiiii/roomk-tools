@@ -819,12 +819,16 @@ async function waitAuthOrExplain() {
 
 // ── ホストルーム作成 ──
 // 作成が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+// 作成・参加の処理中は、二度押しの2回目を受けつけない（ルームが2つできないように）
+let enterBusy = false;
 async function hostCreateRoom() {
+  if (enterBusy) return;
+  enterBusy = true;
   try { await hostCreateRoomInner(); }
   catch (error) {
     console.error('[word-wolf] create failed', error);
     showMsg('ルーム作成に失敗しました。もう一度お試しください');
-  }
+  } finally { enterBusy = false; }
 }
 async function hostCreateRoomInner() {
   const nickname = document.getElementById('host-nickname').value.trim();
@@ -932,19 +936,22 @@ function openJoinFromLink(code) {
   document.getElementById('guest-nickname').focus({ preventScroll: true });
 }
 
-// トップの「ルームに参加する」から開いたときは、リンク用のヒントを隠す
+// トップの「ルームに参加する」から開いたときは、リンク用のヒントと前のエラーを隠す
 function openJoinFromTop() {
+  RoomkRTDB.showFormError('join-form-error', '');
   document.getElementById('joinLinkHint').hidden = true;
   goTo('guest-join');
 }
 
 // 参加が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
 async function guestJoin() {
+  if (enterBusy) return;
+  enterBusy = true;
   try { await guestJoinInner(); }
   catch (error) {
     console.error('[word-wolf] join failed', error);
     RoomkRTDB.showFormError('join-form-error', '参加に失敗しました。もう一度お試しください');
-  }
+  } finally { enterBusy = false; }
 }
 async function guestJoinInner() {
   const reportJoinError = message => RoomkRTDB.showFormError('join-form-error', message);
