@@ -1962,6 +1962,7 @@ function chooseTarget(name) {
     state.roomRef.update({ ['boards/' + state.nickname + '/to']: state.jamaTo || null, ['boards/' + state.nickname + '/round']: R.id })
       .catch((error) => console.warn('[suton-block] target send failed', error));
   }
+  othersPressing = false; // 押し終わったので、すぐ印を付けかえる
   renderOthers();
 }
 
@@ -2974,9 +2975,33 @@ function statText(R, b, short = false) {
   return (short ? '' : '送った') + (b ? Number(b.sent) || 0 : 0) + '段';
 }
 
+// 送る相手のボタンを押している間は、ほかの人の欄を作りなおさない（離すまでにボタンが作りなおされると、押したことにならない）。
+// 離したあとにまとめて作りなおす。離したのを取りこぼしても、2秒でもどす
+let othersPressing = false, othersWaiting = false, othersPressTimer = null;
+function endOthersPress() {
+  if (!othersPressing) return;
+  othersPressing = false;
+  clearTimeout(othersPressTimer);
+  if (othersWaiting) { othersWaiting = false; renderOthers(); }
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest?.('.sb-target, .sb-counter')) return;
+  othersPressing = true;
+  clearTimeout(othersPressTimer);
+  othersPressTimer = setTimeout(endOthersPress, 2000);
+}, true);
+// click は pointerup のあとに来る。先に作りなおさないよう、少し待つ
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => {
+  if (!othersPressing) return;
+  clearTimeout(othersPressTimer);
+  othersPressTimer = setTimeout(endOthersPress, 50);
+}, true));
+window.addEventListener('blur', endOthersPress);
+
 // ほかの人: 広い画面は小さな盤を右の列に、スマホは名前と段の数だけを横の欄に
 function renderOthers() {
   if (state.currentScreen !== 'play') return;
+  if (othersPressing) { othersWaiting = true; return; }
   const wrap = $('others');
   const list = $('othersList');
   wrap.replaceChildren();
