@@ -41,7 +41,7 @@
       </section>
 
       <section class="df-screen" id="screen-create">
-        <div class="df-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack">トップへ戻る</button><h2 class="df-subhead__title">ルームを作る</h2></div>
+        <div class="df-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack" data-step>トップへ戻る</button><h2 class="df-subhead__title">ルームを作る</h2></div>
         <div class="df-form">
           <label class="df-form__label" for="hostName">ホストの名前（8文字まで）</label>
           <input class="df-form__input" id="hostName" maxlength="8" autocomplete="nickname">
@@ -51,7 +51,7 @@
       </section>
 
       <section class="df-screen" id="screen-join">
-        <div class="df-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack">トップへ戻る</button><h2 class="df-subhead__title">ルームに参加する</h2></div>
+        <div class="df-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack" data-step>トップへ戻る</button><h2 class="df-subhead__title">ルームに参加する</h2></div>
         <div class="df-form">
           <p class="df-form__hint" id="joinLinkHint" hidden>リンクから開いたので、ルームコードは入っているよ。名前を入れて「参加する」を押してね。</p>
           <label class="df-form__label" for="guestName">名前（8文字まで）</label>
@@ -64,7 +64,7 @@
       </section>
 
       <section class="df-screen" id="screen-watch-join">
-        <div class="df-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnWatchBack">トップへ戻る</button><h2 class="df-subhead__title">みんなにみせる画面をひらく</h2></div>
+        <div class="df-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnWatchBack" data-step>トップへ戻る</button><h2 class="df-subhead__title">みんなにみせる画面をひらく</h2></div>
         <div class="df-form">
           <p class="df-form__hint">画面共有でみんなに見せるための画面です。ルームには入らず、見るだけです。手札は出ません。</p>
           <label class="df-form__label" for="watchCode">ルームコード（6文字）</label>
@@ -82,7 +82,7 @@
         <button type="button" class="btn btn-ghost btn-sm df-roomitem" id="btnCopyLink">リンクをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm df-roomitem" id="btnShowQr">QRコードを出す</button>
         <button type="button" class="btn btn-ghost btn-sm df-roomitem" id="btnOpenWatch" hidden>みんなにみせる画面</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
       </div>
 
       <!-- 待合室 -->
@@ -134,7 +134,7 @@
 
           <!-- 下に固定: 設定が長くても「配ってはじめる」をすぐ押せる -->
           <div id="lobbyHost" class="df-startbar" hidden>
-            <button type="button" class="btn btn-primary btn-full btn-lg" id="btnStartGame">配ってはじめる</button>
+            <button type="button" class="btn btn-primary btn-full btn-lg" id="btnStartGame" data-step>配ってはじめる</button>
           </div>
           <p class="df-wait" id="lobbyWait" hidden>ホストがはじめるのを待っているよ</p>
         </div>
@@ -176,7 +176,7 @@
           <div class="df-mine" id="mine" hidden>
             <div class="df-auto" id="autoBanner" hidden>
               <p class="df-auto__text"><span class="material-symbols-rounded" aria-hidden="true">smart_toy</span>いまはCPUが代わりに出しているよ</p>
-              <button type="button" class="btn btn-primary" id="btnSelf">自分でやる</button>
+              <button type="button" class="btn btn-primary" id="btnSelf" data-step>自分でやる</button>
             </div>
             <p class="df-exnote" id="exNote" hidden></p>
             <p class="df-mine__done" id="mineDone" hidden></p>
@@ -184,17 +184,17 @@
             <p class="df-selmsg" id="selMsg" aria-live="polite"></p>
             <div class="df-actions df-as" id="actAs" aria-label="ジョーカーを何として出すか" hidden></div>
             <div class="df-actions" id="actPlay" hidden>
-              <button type="button" class="btn btn-primary btn-lg" id="btnPlay">出す</button>
-              <button type="button" class="btn btn-secondary btn-lg" id="btnPass">パス</button>
+              <button type="button" class="btn btn-primary btn-lg" id="btnPlay" data-step>出す</button>
+              <button type="button" class="btn btn-secondary btn-lg" id="btnPass" data-step>パス</button>
               <button type="button" class="df-quiet" id="btnClear">選びなおす</button>
             </div>
             <div class="df-actions" id="actGive" hidden>
-              <button type="button" class="btn btn-primary btn-lg" id="btnGive">返す</button>
+              <button type="button" class="btn btn-primary btn-lg" id="btnGive" data-step>返す</button>
               <button type="button" class="df-quiet" id="btnClearGive">選びなおす</button>
             </div>
             <div class="df-actions" id="actDiscard" hidden>
-              <button type="button" class="btn btn-primary btn-lg" id="btnDiscard">捨てる</button>
-              <button type="button" class="btn btn-secondary btn-lg" id="btnNoDiscard">捨てない</button>
+              <button type="button" class="btn btn-primary btn-lg" id="btnDiscard" data-step>捨てる</button>
+              <button type="button" class="btn btn-secondary btn-lg" id="btnNoDiscard" data-step>捨てない</button>
             </div>
           </div>
           </div>
@@ -213,8 +213,8 @@
               <ol class="df-result__list" id="totalsList"></ol>
             </div>
             <div class="df-result__actions" id="resultHost" hidden>
-              <button type="button" class="btn btn-primary btn-full" id="btnAgain">もう一回（配りなおす）</button>
-              <button type="button" class="btn btn-secondary btn-full" id="btnRelobby">待合室にもどる（ルール・人を変える）</button>
+              <button type="button" class="btn btn-primary btn-full" id="btnAgain" data-step>もう一回（配りなおす）</button>
+              <button type="button" class="btn btn-secondary btn-full" id="btnRelobby" data-step>待合室にもどる（ルール・人を変える）</button>
             </div>
             <p class="df-wait" id="resultWait" hidden>ホストが次を決めるのを待っているよ</p>
           </div>
@@ -233,7 +233,7 @@
           </details>
 
           <div class="df-tools" id="gameTools" hidden>
-            <button type="button" class="df-quiet" id="btnStop">
+            <button type="button" class="df-quiet" id="btnStop" data-step>
               <span class="material-symbols-rounded" aria-hidden="true">logout</span>この回をやめて待合室へ
             </button>
           </div>
@@ -242,11 +242,11 @@
 
       <section class="df-screen" id="screen-watch-end">
         <div class="df-phase"><h2 class="df-phase__title" id="watchEndTitle">このルームは終わりました</h2><p class="df-phase__sub">遊んでくれてありがとう。</p></div>
-        <button type="button" class="btn btn-secondary btn-full" id="btnWatchEndTop">トップへ戻る</button>
+        <button type="button" class="btn btn-secondary btn-full" id="btnWatchEndTop" data-step>トップへ戻る</button>
       </section>
     </main>
   </div>
-  <div class="df-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="df-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p id="hostOffText">しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
+  <div class="df-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="df-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p id="hostOffText">しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button></div></div>
   <script type="module" src="app.js?v=20261225a"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/focus-keep.js?v=1" defer></script>
