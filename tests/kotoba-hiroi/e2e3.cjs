@@ -45,5 +45,15 @@ const PUZ = Object.fromEntries(ctx.window.KOTOBA_HIROI_PUZZLES.map((p) => [p.id,
   room = await roomOf(code);
   check('A3 「つぎの問題へ」の二度押しで、2問めがはじまったまま', room.q.idx === 1 && !room.q.ended && !room.hints, [room.q, room.hints]);
 
+  // ── 画面が変わったら、いちばん上から ──
+  await toLobby();
+  await host.page.locator('#btnStart').scrollIntoViewIfNeeded();
+  await sleep(600);
+  check('B1 「はじめる」は下にある', (await host.page.evaluate(() => scrollY)) > 100);
+  await start();
+  await sleep(300);
+  const top = await host.page.evaluate(() => [scrollY, document.querySelector('#pBoardHead').getBoundingClientRect().top]);
+  check('B2 はじまったら、ボードが見える', top[0] === 0 && top[1] > 0 && top[1] < 812, top);
+
   await L.finishAll(server);
 })().catch((e) => { console.log(e.stack); process.exit(1); });

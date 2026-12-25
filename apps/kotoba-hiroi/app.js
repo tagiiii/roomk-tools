@@ -78,6 +78,8 @@ const state = {
 function showScreen(id) {
   document.querySelectorAll('.khi-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
+  // 前の画面で下まで動かしていたら、いちばん上から見せる（「はじめる」のあとに、ボードが画面の外にならないように）
+  if (state.currentScreen !== id) window.scrollTo(0, 0);
   state.currentScreen = id;
   $('roomBar').hidden = !state.roomRef;
   document.querySelector('.khi-wrap').classList.toggle('is-top', id === 'top');
