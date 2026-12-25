@@ -1205,6 +1205,7 @@ async function ensurePresence(c) {
 
 // ── 画面 ──
 function showScreen(id) {
+  if (!$('screen-' + id).classList.contains('active')) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-' + id));
   document.body.classList.toggle('watching', id === 'watch');
   if (id !== 'watch' && id !== 'host') stopClock();
