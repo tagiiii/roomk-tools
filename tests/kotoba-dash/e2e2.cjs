@@ -69,10 +69,9 @@ const realWords = new Set(W.middle.concat(W.long));
   }
 
   await L.waitVisible(mio, '#screen-result', 10000);
-  const r = await roomOf(code);
-  check('result: hits', r.hits?.['みお'] === right && !r.hits?.['すすめる'], r.hits);
   const people = await mio.page.evaluate(() => [...document.querySelectorAll('#resPeople li')].map((x) => x.textContent));
   check('result: host not listed', people.length === 1 && people[0].startsWith('みお'), people);
+  check('result: hits', people[0]?.endsWith(`${right} こ`), people);
   check('result: 375 no overflow', (await L.overflow(mio)) <= 0, await L.overflow(mio));
   await L.shot(mio, '05-result-375');
 

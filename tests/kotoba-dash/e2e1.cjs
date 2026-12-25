@@ -79,7 +79,6 @@ const { check, sleep, roomOf, rest } = L;
   await L.waitText(yu, '#qMine', 'あたり！');
   await L.waitText(host, '#qMine', 'ゆっくり見てみよう', 3000).catch(() => {});
   const r1 = await roomOf(code);
-  check('q1: hits yu=1', r1.hits?.['ゆう'] === 1, r1.hits);
   check('q1: answers only ok/pass (no text)', JSON.stringify(r1.answers).match(/"(ok|pass)"/g).length === 4 && !/text/.test(JSON.stringify(r1.answers)), r1.answers);
   await L.waitText(yu, '#qMe', '1');
   await L.waitVisible(yu, '#qAnswer', 8000);

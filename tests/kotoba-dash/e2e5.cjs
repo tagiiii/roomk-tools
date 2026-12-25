@@ -1,0 +1,55 @@
+// ことばダッシュ！ E2E その5（2026-12-25）: こたえが出たあとに届いた正解・画面に残るもの
+// 問題は決まった言葉に差しかえて、毎回同じ流れで確かめる
+const L = require('./lib.cjs');
+const { check, sleep, roomOf, rest } = L;
+
+const word = (w, path = 'rtl') => ({ kind: path === 'rtl' ? 'plain' : 'dir', input: true, answer: w, reveal: w, hint: '', prompt: 'なんて書いてあった？', sprites: [{ text: w, path, lane: 0.5, t0: 0, dur: 1 }] });
+
+(async () => {
+  const server = await L.startServer();
+  await L.launch();
+  await L.loadRules();
+  const host = await L.newClient('host');
+  const guest = await L.newClient('guest', { viewport: { width: 375, height: 812 } });
+  const code = await L.createRoom(host, 'ほすと');
+  await L.joinRoom(guest, 'あおい', code);
+  await L.waitText(host, '#lobbyPlayers', 'あおい');
+  await rest('PATCH', `${L.ROOMS}/${code}/settings`, { limit: 0, auto: 'off' });
+  await host.page.click('#btnStart');
+  await L.waitVisible(guest, '#screen-q');
+  await rest('PUT', `${L.ROOMS}/${code}/qs`, [word('にんじん'), word('たんぽぽ')]);
+
+  // 1問め: 切れているあいだに正しくこたえる → こたえが出てから届く → 数にも入る
+  await L.waitAnswerable(guest);
+  await guest.context.setOffline(true);
+  await sleep(300);
+  await L.answerNow(guest, code, 'right');
+  await host.page.click('#btnReveal');
+  await L.waitVisible(host, '#btnNext');
+  await guest.context.setOffline(false);
+  let arrived = false;
+  for (let i = 0; i < 60 && !arrived; i++) { await sleep(500); arrived = (await roomOf(code)).answers?.[0]?.['あおい']?.ok === true; }
+  check('A1 こたえが出たあとに届いている', arrived && (await roomOf(code)).q.revealed === true);
+  await L.waitText(guest, '#qMine', 'あたり！', 20000);
+  await sleep(500);
+  check('A2 「あたり！」なら、当たりの数にも入る', (await L.text(guest, '#qMe')) === '1', await L.text(guest, '#qMe'));
+
+  // 2問め
+  await host.page.click('#btnNext');
+  await L.waitText(guest, '#qNo', '2 / 2');
+  await L.waitAnswerable(guest);
+  await L.answerNow(guest, code, 'right');
+  await L.waitText(guest, '#qSent', 'こたえたよ');
+  check('A3 こたえが出るまでは、数をふやさない', (await L.text(guest, '#qMe')) === '1', await L.text(guest, '#qMe'));
+  await host.page.click('#btnReveal');
+  await L.waitText(guest, '#qMe', '2');
+  await host.page.click('#btnNext');
+  await L.waitVisible(guest, '#screen-result');
+  check('A4 結果の数と、色のついた言葉がそろう', (await L.text(guest, '#resMe')).includes('2 こ')
+    && await guest.page.evaluate(() => document.querySelectorAll('#resWords li.is-hit').length === 2), await L.text(guest, '#resMe'));
+  check('A5 ホストの結果にも出る', (await L.text(host, '#resPeople')).includes('あおい2 こ'), await L.text(host, '#resPeople'));
+
+  // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
+  guest.errors = guest.errors.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
+  await L.finishAll(server);
+})().catch((e) => { console.log(e.stack); process.exit(1); });

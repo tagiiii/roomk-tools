@@ -30,7 +30,7 @@ const { check, sleep, roomOf, rest } = L;
 
   // もう一度はじめて、切れているあいだに、次の回がはじまる
   const again = async () => {
-    await rest('PATCH', `${L.ROOMS}/${code}`, { status: 'waiting', qs: null, q: null, inRound: null, answers: null, hits: null });
+    await rest('PATCH', `${L.ROOMS}/${code}`, { status: 'waiting', qs: null, q: null, inRound: null, answers: null });
     await L.waitVisible(host, '#screen-lobby');
     await host.page.click('#btnStart');
     await L.waitVisible(host, '#screen-q');

@@ -263,6 +263,16 @@ function playerNames(room) {
 // いまの問題にこたえる人（遊ぶ人のうち、この問題に入っている人）
 const answerers = (room) => playerNames(room).filter((n) => room.inRound?.[n]);
 const answersOf = (room, idx) => (room.answers && room.answers[idx]) || {};
+// 当てた数（名前 → 数）。こたえがもう出た問題のこたえから数える。
+//   こたえを出すのと入れちがいに届いた正解も入り、「あたり！」や結果の言葉の色と必ずそろう（2026-12-25）
+function hitsOf(room) {
+  const open = room.status === STATUS.RESULT ? (room.qs || []).length : room.q.idx + (room.q.revealed ? 1 : 0);
+  const hits = new Map();
+  for (let i = 0; i < open; i++) {
+    Object.entries(answersOf(room, i)).forEach(([n, a]) => { if (a && a.ok) hits.set(n, (hits.get(n) || 0) + 1); });
+  }
+  return hits;
+}
 const iPlay = (room) => state.role === 'guest' || (state.role === 'host' && hostPlaysOf(room));
 
 function isExpired(room) {
@@ -688,7 +698,6 @@ async function startGame() {
       qs: buildQuestions(settings),
       inRound: Object.fromEntries(players.map((n) => [n, true])),
       answers: null,
-      hits: null,
     };
     next.q = newQ(next, 0, 'count');
     return next;
@@ -722,9 +731,7 @@ async function reveal() {
     const revealAt = now() + REVEAL_LAG;
     const q = { ...room.q, revealed: true, revealAt, hold: false };
     q.nextAt = settingsOf(room).auto === 'on' ? revealAt + flowUnits(room.qs[room.q.idx]) * slowTravel(room) + AUTO_GAP : 0;
-    const hits = { ...(room.hits || {}) };
-    Object.entries(answersOf(room, room.q.idx)).forEach(([n, a]) => { if (a && a.ok) hits[n] = (hits[n] || 0) + 1; });
-    return { ...room, q, hits };
+    return { ...room, q };
   });
   revealing = false;
 }
@@ -754,7 +761,7 @@ function next() {
 }
 async function backToLobby() {
   const result = await hostTx((room) => (room.status === STATUS.RESULT
-    ? { ...room, status: STATUS.WAITING, qs: null, q: null, inRound: null, answers: null, hits: null }
+    ? { ...room, status: STATUS.WAITING, qs: null, q: null, inRound: null, answers: null }
     : undefined), '進めませんでした。もう一度ためしてね');
   if (result?.committed) window.RoomkStats?.count('again');
 }
@@ -1011,7 +1018,7 @@ function renderQuestion(room) {
   const inRound = plays && !!room.inRound?.[state.nickname];
   $('qNo').textContent = `${Q.idx + 1} / ${room.qs.length} 問め`;
   $('qMeBox').hidden = !plays;
-  $('qMe').textContent = String((room.hits || {})[state.nickname] || 0);
+  $('qMe').textContent = String(hitsOf(room).get(state.nickname) || 0);
   $('qWait').hidden = !plays || inRound;
 
   // 流す（問題が変わった・もう一回流した・こたえが出た）
@@ -1109,8 +1116,8 @@ function renderResult(room) {
   E.key = null;
   if (state.currentScreen !== 'result') showScreen('result');
   const me = state.nickname;
-  const hits = room.hits || {};
-  const myHits = hits[me] || 0;
+  const hits = hitsOf(room);
+  const myHits = hits.get(me) || 0;
   // 0 のときは出さない
   $('resMe').textContent = iPlay(room) && myHits ? `あなたは ${myHits} こ 当てたよ` : '';
   const ul = $('resWords');
@@ -1121,7 +1128,7 @@ function renderResult(room) {
     ul.appendChild(el('li', answersOf(room, i)[me]?.ok ? 'is-hit' : null, shown));
   });
   // 個人戦（2026-11-09 オーナー）。当てた数の多い順に並べる（順位の数字はつけない）。1こも当たらなかった人は並べない
-  const people = Object.entries(hits).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const people = [...hits].sort((a, b) => b[1] - a[1]);
   $('resPeopleBox').hidden = !people.length;
   $('resNone').hidden = !!people.length;
   const pl = $('resPeople');
