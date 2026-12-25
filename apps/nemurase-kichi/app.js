@@ -2250,6 +2250,9 @@ function closeOverlays() {
   if (state.camOpen) closeCam();
   if (state.mapOpen) closeMap();
   if (state.vitalsOpen) closeVitals();
+  // 近道・はしごの途中で回がおわっても、次の回に持ちこまない（位置は送らない）
+  leaveVent(false);
+  ME.climb = null;
   state.shiftOpen = false;
   $('shiftBox').hidden = true;
   ['ovRole', 'ovTask', 'ovCam', 'ovMap', 'ovVitals', 'ovMeeting', 'ovResult', 'ovEnd'].forEach((id) => { $(id).hidden = true; });
@@ -2356,6 +2359,7 @@ function renderGame(room) {
   }
   const playing = isPlaying(g, state.nickname);
   document.body.classList.toggle('is-watching', !playing);
+  if (!playing) $('btnMap').hidden = true;   // 遊んでいる間の地図は、遊ぶ人だけ
   const wake = playing && g.stage !== 'end';
   if (wake !== state.wakeWant) setWakeLock(wake);
   // テーブルのまわりへもどる（はじめ・会議のあと）

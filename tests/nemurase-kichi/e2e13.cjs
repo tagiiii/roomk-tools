@@ -1,4 +1,4 @@
-// その13: 2026-12-25 の点検で直したこと（数字だけの名前（待合室の人数・待ち時間・投票でねむる・勝ち）・マップを変えた次の回のドアの部屋の一覧・あそびかたをひらいている間のキー・遊ぶ人の色が重ならない（抜けた子が戻る・進行だけの10人）・前のルームの位置を使わない）
+// その13: 2026-12-25 の点検で直したこと（数字だけの名前（待合室の人数・待ち時間・投票でねむる・勝ち）・マップを変えた次の回のドアの部屋の一覧・あそびかたをひらいている間のキー・遊ぶ人の色が重ならない（抜けた子が戻る・進行だけの10人）・前のルームの位置を使わない・近道の中で待合室にもどったあとの進行役の画面）
 const L = require('./lib.cjs');
 const { E, check, sleep } = L;
 
@@ -187,6 +187,31 @@ const part = async (label, fn) => {
     await sleep(500);
     const at = await L.me(g);
     check('別のルームの1回目は、テーブルのまわりから', E.dist(at, E.TABLE) < E.TABLE.r + 4, [at, E.TABLE]);
+  });
+
+  await part('近道の中で待合室にもどったあと、進行だけでも箱が残らない', async () => {
+    const host = await L.newClient('vent-host');
+    const code = await L.createRoom(host, 'ホスト');
+    await addBots(host, 4);
+    await host.page.click('#btnStart');
+    await L.waitScreen(host, 'game');
+    await setRoles(code, ['ホスト']);
+    await sleep(400);
+    await okRole(host);
+    E.useMap(0);
+    await L.teleport(host, E.VENTS[0].x, E.VENTS[0].y);
+    await sleep(300);
+    await host.page.click('#actUse');
+    check('近道の箱が出る', await L.waitFor(() => L.visible(host, '#ventBox')));
+    await toLobby(host);
+    await host.page.selectOption('#set-hostPlays', '0');
+    await L.roomWhen(code, (r) => r.settings.hostPlays === 0);
+    await host.page.click('#btnStart');
+    await L.waitScreen(host, 'game');
+    await sleep(800);
+    check('進行役の画面に、近道の箱が残らない', !(await L.visible(host, '#ventBox')));
+    check('進行役の画面に、使えない地図のボタンが残らない', !(await L.visible(host, '#btnMap')));
+    await L.shot(host, 'e2e13-host-only');
   });
 
   await L.finishAll(server);
