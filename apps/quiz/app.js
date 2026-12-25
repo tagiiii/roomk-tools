@@ -525,7 +525,8 @@ function renderPackCards() {
 
     const grid = document.createElement('div');
     grid.className = 'qz-pack-grid';
-    grid.setAttribute('role', 'list');
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', section.title);
 
     section.packs.forEach((pack) => {
       const button = document.createElement('button');
@@ -533,7 +534,6 @@ function renderPackCards() {
       button.className = 'qz-pack-card';
       if (section.key === 'challenge') button.classList.add('qz-pack-card--challenge');
       if (pack.id === state.selectedPackId) button.classList.add('is-selected');
-      button.setAttribute('role', 'listitem');
       button.setAttribute('aria-pressed', pack.id === state.selectedPackId ? 'true' : 'false');
 
       const countLabel = `${pack.questions.length}問`;
