@@ -1,0 +1,49 @@
+// ことばひろい E2E その3（2026-12-25）: 画面の切りかわりと押しまちがい
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const L = require('./lib.cjs');
+const { check, sleep, roomOf, rest } = L;
+
+const ctx = { window: {} };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'kotoba-hiroi', 'data.js'), 'utf8'), ctx);
+const PUZ = Object.fromEntries(ctx.window.KOTOBA_HIROI_PUZZLES.map((p) => [p.id, p]));
+
+(async () => {
+  const server = await L.startServer();
+  await L.launch();
+  await L.loadRules();
+  const host = await L.newClient('host', { viewport: { width: 375, height: 812 } });
+  const guest = await L.newClient('guest', { viewport: { width: 375, height: 812 } });
+  const code = await L.createRoom(host, 'ほすと');
+  await L.joinRoom(guest, 'あおい', code);
+  await L.waitText(host, '#lobbyPlayers', 'あおい');
+  const PLAY_NONE = { status: 'waiting', order: null, q: null, found: null, pending: null, extra: null, hints: null };
+  const toLobby = async () => { await rest('PATCH', `${L.ROOMS}/${code}`, PLAY_NONE); await L.waitVisible(host, '#screen-lobby'); };
+  const start = async () => { await host.page.click('#btnStart'); await L.waitVisible(guest, '#screen-play'); await L.waitVisible(host, '#screen-play'); };
+
+  // ── 二度押しで、同じ場所に出た次のボタンまで押さない ──
+  const twice = async (sel) => {
+    await host.page.locator(sel).scrollIntoViewIfNeeded();
+    const b = await host.page.locator(sel).boundingBox();
+    const at = [b.x + b.width / 2, b.y + b.height / 2];
+    await host.page.mouse.click(...at, { delay: 50 });
+    await sleep(200);
+    const over = await host.page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.id || '', at);
+    await host.page.mouse.click(...at, { delay: 50 });
+    await sleep(500);
+    return over;
+  };
+  await start();
+  await sleep(600);
+  const over = await twice('#btnOpen');
+  check('A1 2回目の場所に「つぎの問題へ」が出ている（守りが要る形）', over === 'btnNext', over);
+  let room = await roomOf(code);
+  check('A2 「のこりのこたえを出す」の二度押しで、次の問題へ進まない', room.q.idx === 0 && room.q.ended === true, room.q);
+  await twice('#btnNext');
+  room = await roomOf(code);
+  check('A3 「つぎの問題へ」の二度押しで、2問めがはじまったまま', room.q.idx === 1 && !room.q.ended && !room.hints, [room.q, room.hints]);
+
+  await L.finishAll(server);
+})().catch((e) => { console.log(e.stack); process.exit(1); });

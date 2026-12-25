@@ -67,7 +67,7 @@
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyCode">コードをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
       </div>
 
       <!-- 待合室 -->
@@ -113,7 +113,7 @@
             <div id="extraOpts" class="khi-seg" role="radiogroup" aria-label="ボードのほかに見つけた言葉"></div>
             <p id="extraNote" class="khi-note"></p>
           </fieldset>
-          <button type="button" class="btn btn-primary btn-full khi-btn-main" id="btnStart">はじめる</button>
+          <button type="button" class="btn btn-primary btn-full khi-btn-main" id="btnStart" data-step>はじめる</button>
           <p class="khi-note khi-center" id="startNote"></p>
         </div>
         <div class="card" id="lobbyInfo">
@@ -171,9 +171,9 @@
             <ul id="pCheck" class="khi-judge"></ul>
           </div>
           <div class="khi-hostbox__btns">
-            <button id="btnHint" type="button" class="btn btn-secondary khi-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">lightbulb</span>ヒントを出す</button>
-            <button id="btnOpen" type="button" class="btn btn-secondary khi-btn-mid">のこりのこたえを出す</button>
-            <button id="btnNext" type="button" class="btn btn-primary khi-btn-main" hidden>つぎの問題へ</button>
+            <button id="btnHint" data-step type="button" class="btn btn-secondary khi-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">lightbulb</span>ヒントを出す</button>
+            <button id="btnOpen" data-step type="button" class="btn btn-secondary khi-btn-mid">のこりのこたえを出す</button>
+            <button id="btnNext" data-step type="button" class="btn btn-primary khi-btn-main" hidden>つぎの問題へ</button>
           </div>
           <p id="pHostNote" class="khi-note"></p>
         </div>
@@ -191,14 +191,14 @@
           <h2 class="khi-h2">見つけた数</h2>
           <ul id="resPeople" class="khi-people"></ul>
         </div>
-        <button type="button" class="btn btn-primary btn-full khi-btn-main" id="btnAgain" hidden>もう一回（待合室へ）</button>
+        <button type="button" class="btn btn-primary btn-full khi-btn-main" id="btnAgain" data-step hidden>もう一回（待合室へ）</button>
         <p id="resWait" class="khi-wait" hidden>ホストが次の回をはじめるのを待っているよ</p>
       </section>
     </main>
   </div>
   <div class="khi-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="khi-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
   <script src="data.js?v=20261203"></script>
-  <script type="module" src="app.js?v=20261222"></script>
+  <script type="module" src="app.js?v=20261225"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/focus-keep.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
