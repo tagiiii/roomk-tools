@@ -1161,6 +1161,24 @@ function renderResult(room) {
 // ══════════════════════════════════════════════
 // はじめる
 // ══════════════════════════════════════════════
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「とめる」の2回目で、つぎの問題へ進まないように）。
+// 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 $('btnGoCreate').addEventListener('click', () => { showScreen('create'); $('hostName').focus(); });
 $('btnGoJoin').addEventListener('click', () => { $('joinLinkHint').hidden = true; showScreen('join'); $('guestName').focus(); });
 $('btnCreateBack').addEventListener('click', () => showScreen('top'));
