@@ -108,6 +108,8 @@ koedake_rooms/{roomCode}/
   │         ├── isHost:  boolean
   │         ├── score:   number            # 累計ポイント
   │         └── vote:    number | null     # 今ラウンドの投票（0〜5）。次ラウンド開始時に null へリセット
+  ├── scores/
+  │    └── {nickname}: number          # 開票のときの累計ポイントの控え。切断で players から消えた人が戻るときに使う（表示には使わない）
   ├── usedCards:           number[]        # 使用済みカードインデックス（12枚使い切ったら再利用）
   └── round/
        ├── number:       number            # 現在のラウンド（1始まり）
@@ -147,6 +149,7 @@ koedake_rooms/{roomCode}/
 
 - sessionStorage `koedake_session` に `{ nickname, roomCode, role, score, vote, voteRound }` を保存（`voteRound` はその票のラウンド番号 `round.number`）
 - ゲストはスナップショット受信のたびに score / vote / voteRound をセッションへ反映し、リロードで players から消えていても同じスコアで復元する（tatoe-gp と同方式）
+- 切れているあいだに開票があった人には、開票の点も戻す（2026-12-25）。開票の transaction が、席のない演者のぶんも含めて累計を `scores` に控え、席を戻すとき（`guestBack`・`tryReconnect`）は `settledScore()` で手元の値と控えの大きいほうを使う
 - 票を戻すのは、今が投票中（`voting`）で、`voteRound` が今の `round.number` と同じときだけ。それ以外は `vote: null` で作り直す（2026-11-07。結果画面のあいだに抜けて次のラウンドの投票中に戻った子に前のラウンドの票が戻り、「投票しました」のまま投票できず、古い票が集計されていた。P4 監査の所見）。`voteRound` のない古い記録からは票を戻さない
 - ホスト再接続時は `hostConnected=true` / `hostDisconnectedAt=null` を戻す
 - **ホストの在室**: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す。切れているあいだにルームが消えていたら、戻ったホストの画面に「通信が切れていたため、ルームは終了しました」と出してトップへ戻す（おしまい画面のときはそのまま。2026-12-25）

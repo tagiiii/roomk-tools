@@ -1157,10 +1157,17 @@ async function openVotes() {
       nextPlayers[round.actor].score =
         (nextPlayers[round.actor].score || 0) + correctNicks.length;
     }
+    // 得点の控え。通信が切れて席がない・受け取れていない人にも、戻ったときにこの点を戻す（settledScore）
+    const scores = { ...(room.scores || {}) };
+    Object.entries(nextPlayers).forEach(([nick, player]) => { scores[nick] = player.score || 0; });
+    if (round.actor && !nextPlayers[round.actor]) {
+      scores[round.actor] = (scores[round.actor] || 0) + correctNicks.length;
+    }
     return {
       ...room,
       status: STATUS.REVEAL,
       players: nextPlayers,
+      scores,
       round: { ...round, votes, correctNicks, correctCount: correctNicks.length },
     };
   }).catch((error) => {
@@ -1309,10 +1316,12 @@ function seatTaken(room, name) {
 const guestRoundKey = room => `${room?.status}:${room?.round?.number}`;
 const guestLost = (room, me) => room.players?.[me]?.isHost === undefined; // 席がない・答えだけの切れはし
 const armGuest = (ref, me) => ref.child(`players/${me}`).onDisconnect().remove();
+// 席を戻すときの得点。切れているあいだに開票があったら、手元の値より開票のときの控えのほうが新しい（得点は減らない）
+const settledScore = (room, me, mine) => Math.max(mine || 0, room.scores?.[me] || 0);
 function guestBack(room, me, seen) {
   // 票は、同じラウンドの投票中のときだけ戻す
   const same = room.status === STATUS.VOTING && seen?.key === guestRoundKey(room);
-  const seat = { isHost: false, score: seen?.score || 0, vote: same ? seen.vote ?? null : null, uid: myUid() };
+  const seat = { isHost: false, score: settledScore(room, me, seen?.score), vote: same ? seen.vote ?? null : null, uid: myUid() };
   return { ...room, players: { ...room.players, [me]: seat } };
 }
 const GUEST_OUT = { taken: '同じ名前の人が参加したので、ルームから外れました' };
@@ -1889,7 +1898,7 @@ async function tryReconnect() {
           && Number.isInteger(room.round?.number) && session.voteRound === room.round.number;
         await playerRef.set({
           isHost: false,
-          score: session.score || 0,
+          score: settledScore(room, nickname, session.score),
           vote: sameVotingRound && Number.isInteger(session.vote) ? session.vote : null,
           uid: myUid(),
         });
