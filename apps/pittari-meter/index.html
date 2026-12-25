@@ -1384,10 +1384,21 @@
     if (hint.length > 20)   { showError('hint-error', '20文字以内で入力してください'); return; }
     hideError('hint-error');
 
-    await state.roomRef.update({
-      'round/hint': hint,
-      status: ST.GUESSING,
-    });
+    // 切れているあいだに送ったヒントは、つながったときに届く。出題者の交代・終了・ルームの削除のあとなら捨てる
+    const ref = state.roomRef;
+    const expected = state.room?.round;
+    if (!ref || !expected || state.room.status !== ST.HINTING) return;
+    try {
+      await ref.transaction(room => {
+        if (!room) return room; // 手元が空のときは、サーバーの値で計算し直させる（ルームがなければ何も起きない）
+        const round = room.round;
+        if (!round || room.status !== ST.HINTING || round.number !== expected.number ||
+            round.speaker !== expected.speaker || round.axisIndex !== expected.axisIndex) return;
+        return { ...room, status: ST.GUESSING, round: { ...round, hint } };
+      });
+    } catch (error) {
+      if (ref === state.roomRef) alert('うまく送れませんでした。もう一度試してね');
+    }
   }
 
   // ════════════════════════════════════
