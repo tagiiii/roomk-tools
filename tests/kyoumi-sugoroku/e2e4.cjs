@@ -72,6 +72,19 @@ const { check, sleep } = L;
   check('A4 書きかけの欄が残らない', !(await L.visible(A, '#modal-write')) && await L.visible(A, '#btn-skip'));
   await shot(A, 'e4-a4');
 
+  // ── B. 次がゴールずみの人の番（おうえん）でも、ゴールの知らせが出る ──
+  room = await start([A, 'あお'], [B, 'みどり']);
+  const last = room.game.squares - 1;
+  await set({ step: 'life5-pick', turn: 2, rollNo: 20, dice: [4, 5], q: null, arrived: null, pos: [last, 3, last - 2], done: [true, false, false], places: [1, 0, 0] });
+  await L.waitVisible(B, '#dicePick');
+  await B.page.click('#dicePickRow button');
+  await L.waitText(A, '#turnNote', 'おうえんの番だよ');
+  check('B1 「2位でゴール！」のあとに、おうえんの案内', (await L.text(A, '#turnNote')) === 'みどりさんが2位でゴール！ ほすとさんのおうえんの番だよ', await L.text(A, '#turnNote'));
+  await shot(A, 'e4-b1');
+  await shot(H, 'e4-b1h');
+
+  await close(A, B);
+
   await L.finishAll(server);
 })().catch((error) => {
   console.error('例外', error.stack);

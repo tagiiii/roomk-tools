@@ -2124,10 +2124,10 @@ function renderRoomGame(room, game) {
     else if (life) note.textContent = mine ? 'あなたが選ぶ番だよ' : `${actor}さんが選ぶ番だよ`;
     else note.textContent = mine ? 'あなたが話す番だよ' : `${actor}さんが話す番だよ`;
   }
-  // 「道中すごろく」: ゴールに着いた人を、次のサイコロまで知らせる（紙ふぶきは1回だけ）
+  // 「道中すごろく」: ゴールに着いた人を、次のサイコロ（おうえん）まで知らせる（紙ふぶきは1回だけ）
   const arrived = life && !goal && !anim && game.arrived && Number(game.arrived.rollNo) === (Number(game.rollNo) || 0)
     ? L.asList(game.arrived.who).filter((i) => Number.isInteger(i) && order[i] != null) : [];
-  if (arrived.length && rolling && !cheering) {
+  if (arrived.length && rolling) {
     const place = L.showsRank(game) ? L.placeOf(game, arrived[0]) : 0;
     note.textContent = `${arrived.map((i) => order[i]).join('さん・')}さんが${place ? place + '位で' : ''}ゴール！ ${note.textContent}`;
     const arrivedKey = `${game.id}:${game.rollNo}:${arrived.join()}`;
