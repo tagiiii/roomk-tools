@@ -1788,7 +1788,7 @@ function stageHtml(room, code) {
       if (!revealed) body += `<div class="ans-bar"><span class="cnt">${answeredPlayers.length}／${players.length}</span>人 答えたよ ${answeredPlayers.map((p) => chip(p)).join('')}<span class="note">${isClosed(room, cur) ? 'しめきりました' : 'そろったら、せーので見せます'}</span></div>`;
       return wrap(body, `<div class="how">端末・チャット（数字）・声、どれでもOK</div>${room.notes?.[cur.id] && Object.keys(room.notes[cur.id]).length ? '<div class="how"><span class="material-symbols-rounded" style="font-size:24px;color:var(--color-accent);vertical-align:-4px">chat_bubble</span> の名前を押すと、わけが出るよ</div>' : ''}`);
     }
-    return wrap(head('history', 'ふりかえり', cur.sub) + `<div class="scale">${rows.replace('<div class="rows">', '<div class="rows" style="grid-column:1/-1">')}</div>${pop}`, `<div class="how">端末・チャット（数字）・声、どれでもOK</div>${room.notes?.[cur.id] && Object.keys(room.notes[cur.id]).length ? '<div class="how"><span class="material-symbols-rounded" style="font-size:24px;color:var(--color-accent);vertical-align:-4px">chat_bubble</span> の名前を押すと、書いたことが出るよ</div>' : ''}`);
+    return wrap(head('history', 'ふりかえり', cur.sub) + `<div class="scale">${rows.replace('<div class="rows">', '<div class="rows" style="grid-column:1/-1">')}</div>${pop}`, `<div class="how">端末・チャット（数字）・声、どれでもOK</div>${players.some((p) => canOpen(p) && labels.some((_, i) => byValue(5 - i).includes(p))) ? '<div class="how"><span class="material-symbols-rounded" style="font-size:24px;color:var(--color-accent);vertical-align:-4px">chat_bubble</span> の名前を押すと、書いたことが出るよ</div>' : ''}`);
   }
   if (cur.type === 'choice') {
     const n = (cur.options || []).length, shown = !!room.answerShown?.[cur.id], all = cur.answer === 'all';
@@ -2081,7 +2081,7 @@ function refreshSend() {
 async function sendDraft() {
   const c = ctx, room = c?.data, cur = room && curStep(room); if (!cur || !draft) return;
   const t = draft.t.trim().slice(0, NOTE_MAX), w = Object.fromEntries(Object.entries(draft.w).filter(([, v]) => v));
-  const value = cur.type === 'review' ? { n: draft.n ?? null, w } : draft.n;
+  const value = cur.type === 'review' ? { n: draft.n ?? null, w, ...(t ? { t: true } : {}) } : draft.n; // t: 書いたことだけでも「送った」になる印（中身は notes）
   try { await c.ref.child(`answers/${cur.id}/${c.session.id}`).set(value); await c.ref.child(`notes/${cur.id}/${c.session.id}`).set(t || null); draft.t = t; }
   catch { toast('送れませんでした。もう一度ためしてね。'); }
 }

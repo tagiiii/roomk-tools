@@ -108,5 +108,23 @@ const DAILY = {
   await L.rest('PATCH', ROOM, { steps, cur: kokoro, answers: null, reveal: null });
   await L.rest('PATCH', `${ROOM}/players`, Object.fromEntries(NAMES.map((_, i) => ['many' + i, null])));
 
+  // ── F. ふりかえりで、書いたことだけを送る ──
+  const A = await L.newClient('yui', { viewport: { width: 375, height: 812 } });
+  await L.joinRoom(A, 'ゆい', code);
+  await L.rest('PATCH', ROOM, { steps: [...steps, { id: 'rev', type: 'review', title: 'ふりかえり', sub: 'きょうは、どうだった？', labels: ['とてもよかった', 'よかった', 'ふつう', 'いまいち', 'つかれた'], words: ['笑った'], mode: 'open' }], cur: 'rev', view: null });
+  await L.waitVisible(A, '#p-note');
+  await A.page.fill('#p-note', 'ゲームがおもしろかった');
+  await A.page.click('#p-send');
+  await L.waitText(A, '#p-send-status', '送ったよ');
+  await L.waitText(H, '#ans-sum', '答えた 1／');
+  check('F1 書いたことだけでも「送った」になり、数に入る', true);
+  check('F2 押せる名前がないあいだは「名前を押すと」の案内を出さない', !(await L.text(W, '#watch-stage')).includes('の名前を押すと'));
+  await A.page.click('#player-card [data-act="pick"][data-v="4"]');
+  await A.page.click('#p-send');
+  await L.waitStage(W, 'の名前を押すと');
+  check('F3 番号も送ると、名前と案内が出る', (await L.whoIn(W, '#watch-stage .row')).includes('ゆい'));
+  await L.shot(A, '111-note', false);
+  await L.shot(W, '111-note-watch', false);
+
   await L.finishAll(server);
 })().catch((e) => { console.error('例外', e); process.exit(1); });
