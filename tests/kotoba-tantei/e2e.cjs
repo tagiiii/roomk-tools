@@ -158,6 +158,20 @@ const see = (page, text) => page.waitForFunction((t) => document.querySelector('
     await last.context().setOffline(false);
     check('結果画面で通信が切れている間に次のゲームが始まったら、つながったあとゲーム画面になる', await at(last, 'game') && await colored(last) === 0);
 
+    // 通信が不安定なときの読み込み直し（はじめの1.5秒だけ、Firestore につながらない）
+    const flaky = async (page, go) => {
+      const firestore = (url) => url.port === '9392';
+      await page.route(firestore, (route) => route.abort());
+      await go();
+      await page.waitForTimeout(1500);
+      await page.unroute(firestore);
+    };
+    await flaky(last, () => last.reload());
+    check('つながりにくいときに読み込み直しても、席の記録が消えずゲームに戻る', await at(last, 'game') && await last.evaluate(() => Boolean(sessionStorage.getItem('kotobatantei_session'))));
+    const spec2 = await client(browser, 'spec2');
+    await flaky(spec2, () => spec2.goto(`${BASE}?watch=${code}`));
+    check('みんなにみせる画面: つながりにくくても、つながれば盤面が出る', await spec2.waitForSelector('.cn-spec-board', { timeout: 20000 }).then(() => true, () => false));
+
     check('本番あての通信がない', prod.length === 0, prod.join(' '));
     // このテストで、わざと通信を切ったときの分は数えない
     const unexpected = errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|ERR_FAILED|ERR_TUNNEL_CONNECTION_FAILED|Could not reach Cloud Firestore/.test(e));
