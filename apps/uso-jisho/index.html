@@ -638,15 +638,15 @@
       <h1 class="uj-hero__title app-title">うそつき辞書</h1>
       <p class="uj-hero__sub app-catch">めずらしいことばに「それっぽい意味」をでっちあげて、<br>どれが本物かあてっこするゲーム</p>
       <div class="uj-hero__buttons app-entry__actions">
-        <button class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
+        <button data-step class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
           <span class="material-symbols-rounded" aria-hidden="true">add_home</span>
           ルームをつくる（ホスト）
         </button>
-        <button class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
+        <button data-step class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>
           ルームに参加する
         </button>
-        <button class="btn btn-ghost btn-full" onclick="goSpectateJoin()">
+        <button data-step class="btn btn-ghost btn-full" onclick="goSpectateJoin()">
           <span class="material-symbols-rounded" aria-hidden="true">cast</span>
           みんなにみせる画面をひらく
         </button>
@@ -665,8 +665,8 @@
         <input class="form-input" id="host-nickname" type="text" maxlength="8" placeholder="例：たろう" autocomplete="off">
       </div>
       <div class="uj-error" id="host-nickname-error" role="alert"></div>
-      <button class="btn btn-primary btn-full" onclick="hostCreateRoom()">ルームをつくる</button>
-      <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
+      <button data-step class="btn btn-primary btn-full" onclick="hostCreateRoom()">ルームをつくる</button>
+      <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
     </div>
 
     <div id="host-step-room" style="display:none">
@@ -682,7 +682,7 @@
         <span class="material-symbols-rounded" aria-hidden="true">link</span>
         リンクをコピー
       </button>
-      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
+      <button data-step type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
         <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
         QRコードを出す
       </button>
@@ -701,11 +701,11 @@
       </div>
 
       <div class="mt-lg">
-        <button class="btn btn-secondary btn-full" id="btn-open-spectator" onclick="openSpectatorWindow()">
+        <button data-step class="btn btn-secondary btn-full" id="btn-open-spectator" onclick="openSpectatorWindow()">
           <span class="material-symbols-rounded" aria-hidden="true">cast</span>
           みんなにみせる画面をひらく
         </button>
-        <button class="btn btn-primary btn-lg btn-full" id="btn-start-game" disabled onclick="hostStartGame()">
+        <button data-step class="btn btn-primary btn-lg btn-full" id="btn-start-game" disabled onclick="hostStartGame()">
           <span class="material-symbols-rounded" aria-hidden="true">sports_esports</span>
           はじめる
         </button>
@@ -714,7 +714,7 @@
         <details class="uj-hostmenu" id="room-host-menu">
           <summary>そのほかの操作</summary>
           <div class="uj-hostmenu__row">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-close-room" onclick="hostCloseRoom()">
+            <button data-step type="button" class="btn btn-secondary btn-sm" id="btn-close-room" onclick="hostCloseRoom()">
               <span class="material-symbols-rounded" aria-hidden="true">close</span>ルームを閉じる
             </button>
             <span class="uj-hostmenu__note">参加している人もトップにもどります</span>
@@ -740,8 +740,8 @@
       <input class="form-input" id="guest-room-code" type="text" maxlength="6" autocapitalize="characters" autocorrect="off" spellcheck="false" style="text-transform:uppercase" placeholder="XXXXXX" autocomplete="off">
     </div>
     <div class="uj-error" id="guest-join-error" role="alert"></div>
-    <button class="btn btn-primary btn-full" onclick="guestJoin()">参加する</button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
+    <button data-step class="btn btn-primary btn-full" onclick="guestJoin()">参加する</button>
+    <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
   </div>
 </div>
 
@@ -755,11 +755,11 @@
       <input class="form-input" id="spectate-code" type="text" maxlength="6" autocapitalize="characters" autocorrect="off" spellcheck="false" style="text-transform:uppercase" placeholder="XXXXXX" autocomplete="off">
     </div>
     <div class="uj-error" id="spectate-error" role="alert"></div>
-    <button class="btn btn-primary btn-full" onclick="spectateJoin()">
+    <button data-step class="btn btn-primary btn-full" onclick="spectateJoin()">
       <span class="material-symbols-rounded" aria-hidden="true">cast</span>
       画面をひらく
     </button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
+    <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
   </div>
 </div>
 
@@ -773,7 +773,7 @@
     <div class="uj-section-label" style="margin-top:24px">参加者</div>
     <div class="uj-player-list" id="waiting-player-list"></div>
     <div class="mt-lg">
-      <button type="button" class="btn btn-ghost btn-full" id="btn-guest-leave" onclick="guestLeaveRoom()">
+      <button data-step type="button" class="btn btn-ghost btn-full" id="btn-guest-leave" onclick="guestLeaveRoom()">
         <span class="material-symbols-rounded" aria-hidden="true">logout</span>
         退出する
       </button>
@@ -794,7 +794,7 @@
     <div class="uj-know">
       <p class="uj-know__text" id="writing-know-text" hidden></p>
       <button class="btn btn-secondary btn-sm" id="btn-know" type="button" hidden onclick="toggleKnow()">意味を知ってる</button>
-      <button class="btn btn-secondary btn-sm" id="btn-change-word" type="button" hidden onclick="hostChangeWord()">ことばを変える</button>
+      <button data-step class="btn btn-secondary btn-sm" id="btn-change-word" type="button" hidden onclick="hostChangeWord()">ことばを変える</button>
     </div>
 
     <div class="uj-template">
@@ -821,7 +821,7 @@
         <div class="uj-preview__text" id="entry-preview"></div>
       </div>
       <div class="uj-error" id="entry-error" role="alert"></div>
-      <button class="btn btn-primary btn-full btn-lg" onclick="submitEntry()">だす</button>
+      <button data-step class="btn btn-primary btn-full btn-lg" onclick="submitEntry()">だす</button>
     </div>
 
     <div id="writing-submitted-area" style="display:none">
@@ -836,11 +836,11 @@
     <div class="uj-submit-chips" id="writing-chips"></div>
 
     <div id="writing-host-actions" style="display:none">
-      <button class="btn btn-primary btn-full btn-lg" id="btn-to-voting" disabled onclick="hostToVoting()">投票にすすむ</button>
-      <button class="btn btn-ghost btn-full" id="btn-force-voting" style="display:none" onclick="hostToVoting()">先にすすむ</button>
+      <button data-step class="btn btn-primary btn-full btn-lg" id="btn-to-voting" disabled onclick="hostToVoting()">投票にすすむ</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-force-voting" style="display:none" onclick="hostToVoting()">先にすすむ</button>
       <p class="uj-host-hint" id="writing-host-hint"></p>
-      <button type="button" class="btn btn-secondary btn-full" id="btn-writing-finish" style="display:none" onclick="hostFinishFromGame()">おわる</button>
-      <button class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
+      <button data-step type="button" class="btn btn-secondary btn-full" id="btn-writing-finish" style="display:none" onclick="hostFinishFromGame()">おわる</button>
+      <button data-step class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>
         みんなにみせる画面をひらく
       </button>
@@ -848,7 +848,7 @@
       <details class="uj-hostmenu" id="writing-host-menu">
         <summary>そのほかの操作</summary>
         <div class="uj-hostmenu__row">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="hostFinishFromGame()">
+          <button data-step type="button" class="btn btn-secondary btn-sm" onclick="hostFinishFromGame()">
             <span class="material-symbols-rounded" aria-hidden="true">flag</span>おわる
           </button>
           <span class="uj-hostmenu__note">ここでおしまいにして、みんなのポイントを出す</span>
@@ -872,10 +872,10 @@
     <div id="voting-list"></div>
 
     <div id="voting-host-actions" style="display:none">
-      <button class="btn btn-primary btn-full btn-lg" id="btn-to-reveal" disabled onclick="hostToReveal()">結果をみる</button>
-      <button class="btn btn-ghost btn-full" id="btn-force-reveal" style="display:none" onclick="hostToReveal()">先にすすむ</button>
+      <button data-step class="btn btn-primary btn-full btn-lg" id="btn-to-reveal" disabled onclick="hostToReveal()">結果をみる</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-force-reveal" style="display:none" onclick="hostToReveal()">先にすすむ</button>
       <p class="uj-host-hint" id="voting-host-hint"></p>
-      <button class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
+      <button data-step class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>
         みんなにみせる画面をひらく
       </button>
@@ -883,7 +883,7 @@
       <details class="uj-hostmenu" id="voting-host-menu">
         <summary>そのほかの操作</summary>
         <div class="uj-hostmenu__row">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="hostFinishFromGame()">
+          <button data-step type="button" class="btn btn-secondary btn-sm" onclick="hostFinishFromGame()">
             <span class="material-symbols-rounded" aria-hidden="true">flag</span>おわる
           </button>
           <span class="uj-hostmenu__note">ここでおしまいにして、みんなのポイントを出す</span>
@@ -913,10 +913,10 @@
     <div id="reveal-score-list"></div>
 
     <div id="reveal-host-actions" style="display:none; margin-top:24px">
-      <button class="btn btn-primary btn-full" onclick="hostNextRound()">つぎへ</button>
-      <button class="btn btn-ghost btn-full" onclick="hostFinish()">おわる</button>
+      <button data-step class="btn btn-primary btn-full" onclick="hostNextRound()">つぎへ</button>
+      <button data-step class="btn btn-ghost btn-full" onclick="hostFinish()">おわる</button>
       <p class="uj-host-hint" id="reveal-host-hint" hidden></p>
-      <button class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
+      <button data-step class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>
         みんなにみせる画面をひらく
       </button>
@@ -939,7 +939,7 @@
     <div id="done-score-list"></div>
 
     <div class="mt-lg">
-      <button class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
+      <button data-step class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
         <span class="material-symbols-rounded" aria-hidden="true">home</span>
         トップへ戻る
       </button>
@@ -955,7 +955,7 @@
       <span class="uj-spec__header-code" id="spec-header-code"></span>
     </div>
     <div id="spec-content"></div>
-    <button class="btn btn-ghost btn-full uj-spec__leave" onclick="spectatorLeave()">トップへ戻る</button>
+    <button data-step class="btn btn-ghost btn-full uj-spec__leave" onclick="spectatorLeave()">トップへ戻る</button>
   </div>
 </div>
 
@@ -970,14 +970,14 @@
   <p class="uj-overlay__sub">再接続を待っています</p>
   <div class="uj-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="uj-overlay__sub">秒後に自動終了します</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestLeaveRoom()">退出する</button>
+  <button data-step class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestLeaveRoom()">退出する</button>
 </div>
 
 <div class="uj-overlay" id="spec-host-off-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="spec-host-off-overlay-title">
   <div class="spinner"></div>
   <p class="uj-overlay__title" id="spec-host-off-overlay-title">ホストが一時的に接続を失いました</p>
   <p class="uj-overlay__sub">再接続を待っています</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="spectatorLeave()">トップへ戻る</button>
+  <button data-step class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="spectatorLeave()">トップへ戻る</button>
 </div>
 
 <script>
@@ -1132,6 +1132,25 @@
     closingRoom: false,       // ホストが「ルームを閉じる」を押して消している間（自分の画面に「ホストが退出した」を出さない）
     leavingRoom: false,       // ゲストが「退出する」を押して抜けている間（連打で二重に送らない）
   };
+
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「参加する」の2回目が、待合室の「退出する」に当たって、入ってすぐ出てしまわないように）。
+  // どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  document.addEventListener('click', (event) => {
+    if (event.detail === 0) return;
+    const button = event.target.closest?.('button');
+    const prev = lastTap;
+    const step = !!button?.closest('[data-step]');
+    const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+      && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+    // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+    if (!slipped) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   const esc = RoomkRTDB.esc;
 
