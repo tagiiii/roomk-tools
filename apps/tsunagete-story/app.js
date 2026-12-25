@@ -1008,6 +1008,14 @@ function renderLobby(room) {
   $('startNote').textContent = !enough ? '2人からはじめられるよ。参加用のリンクを送ってね' : `書く人は${count}人`;
 }
 
+// お題のカードは、見た目が変わるときだけ作り直す。ほかの人の票が届くたびに作り直すと、押しているカードが消えて押したことにならない
+function choicesChanged(box, look) {
+  const sig = JSON.stringify(look);
+  if (box.dataset.sig === sig) return false;
+  box.dataset.sig = sig;
+  box.textContent = '';
+  return true;
+}
 function renderTheme(room) {
   if (state.currentScreen !== 'theme') showScreen('theme');
   if (isVote(room)) return renderVote(room);
@@ -1018,8 +1026,7 @@ function renderTheme(room) {
   $('tRound').textContent = roundLabel(room);
   // 3つのお題。ホストは押して選ぶ。参加する人は見るだけ（ホストが選んだカードに色がつく）
   const box = $('tChoices');
-  box.textContent = '';
-  arr(room.themeChoices).forEach((id) => {
+  if (choicesChanged(box, ['on', host, room.theme || null, room.themeChoices])) arr(room.themeChoices).forEach((id) => {
     const t = themeById(id);
     if (!t) return;
     const c = el(host ? 'button' : 'div', 'ts-choice');
@@ -1048,8 +1055,7 @@ function renderVote(room) {
   const n = Object.keys(votes).length;
   $('tRound').textContent = roundLabel(room);
   const box = $('tChoices');
-  box.textContent = '';
-  arr(room.themeChoices).forEach((id) => {
+  if (choicesChanged(box, ['vote', canVote, mine, room.themeChoices])) arr(room.themeChoices).forEach((id) => {
     const t = themeById(id);
     if (!t) return;
     const c = el(canVote ? 'button' : 'div', 'ts-choice');

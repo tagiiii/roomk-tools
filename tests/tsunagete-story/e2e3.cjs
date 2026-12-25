@@ -40,5 +40,19 @@ const slow = (c, ms = 50) => c.context.routeWebSocket(/:9772\//, (ws) => {
   check('X3 ほかの設定をかえても4つのまま', (await L.text(yu, '#lobbyRule')).startsWith(FOUR + 'お題: みんなで投票'), await L.text(yu, '#lobbyRule'));
   await L.shot(host, 'x1-lobby');
 
+  // ── 投票のカードを押しているあいだに、ほかの人の票が届いても、自分の票が入る ──
+  await host.page.click('#btnStart');
+  await L.waitVisible(yu, '#screen-theme');
+  await sleep(300);
+  const box = await host.page.locator('#tChoices .ts-choice').first().boundingBox();
+  await host.page.mouse.move(box.x + 30, box.y + 30);
+  await host.page.mouse.down();
+  await yu.page.locator('#tChoices .ts-choice').nth(1).click();
+  await L.waitText(host, '#tVotes', '1 / 2');
+  await host.page.mouse.up();
+  await sleep(500);
+  room = await roomOf(code);
+  check('X4 押しているあいだに票が届いても、押したカードに投票される', room.votes?.['ホスト']?.t === arr(room.themeChoices)[0] && !!room.votes['ゆう'], room.votes);
+
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });
