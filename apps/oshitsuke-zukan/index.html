@@ -209,13 +209,13 @@
       <h1 class="ozk-hero__title app-title">おしつけずかん</h1>
       <p class="ozk-hero__sub app-catch">イヤ〜な生きもののカードを、宣言つきでほかの人へ押しつけ合うゲーム。<br>「ホントかウソか」を見やぶれ！</p>
       <div class="ozk-hero__buttons app-entry__actions">
-        <button class="btn btn-primary btn-lg btn-full" onclick="showScreen('host-setup')">
+        <button data-step class="btn btn-primary btn-lg btn-full" onclick="showScreen('host-setup')">
           <span class="material-symbols-rounded">add_home</span>ルームを作る
         </button>
-        <button class="btn btn-secondary btn-lg btn-full" onclick="openJoinFromTop()">
+        <button data-step class="btn btn-secondary btn-lg btn-full" onclick="openJoinFromTop()">
           <span class="material-symbols-rounded">login</span>ルームに参加する
         </button>
-        <button class="btn btn-ghost btn-lg btn-full" onclick="showScreen('board-join')">
+        <button data-step class="btn btn-ghost btn-lg btn-full" onclick="showScreen('board-join')">
           <span class="material-symbols-rounded">visibility</span>見るだけ
         </button>
         <p class="ozk-hint">「見るだけ」は画面共有するときや、見て楽しみたいときに。ニックネームはいらないよ。</p>
@@ -235,7 +235,7 @@
       <label class="form-label" for="host-nickname">ニックネーム（1〜8文字）</label>
       <input class="form-input" id="host-nickname" type="text" maxlength="8" placeholder="例：たろう" autocomplete="off">
     </div>
-    <button class="btn btn-primary btn-full" onclick="hostCreateRoom()">
+    <button data-step class="btn btn-primary btn-full" onclick="hostCreateRoom()">
       <span class="material-symbols-rounded">add_home</span>ルームを作る
     </button>
     <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
@@ -260,7 +260,7 @@
              style="text-transform:uppercase;letter-spacing:.2em;font-size:22px;text-align:center">
     </div>
     <p id="join-form-error" class="alert alert-error" role="alert" hidden></p>
-    <button class="btn btn-primary btn-full" onclick="guestJoin()">
+    <button data-step class="btn btn-primary btn-full" onclick="guestJoin()">
       <span class="material-symbols-rounded">login</span>参加する
     </button>
     <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
@@ -279,7 +279,7 @@
       <input class="form-input" id="board-room-code" type="text" maxlength="6" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXXXX" autocomplete="off"
              style="text-transform:uppercase;letter-spacing:.2em;font-size:22px;text-align:center">
     </div>
-    <button class="btn btn-primary btn-full" onclick="boardJoin()">
+    <button data-step class="btn btn-primary btn-full" onclick="boardJoin()">
       <span class="material-symbols-rounded">visibility</span>見る
     </button>
     <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
@@ -303,7 +303,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">link</span>
           リンクをコピー
         </button>
-        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showRoomQr()">
+        <button data-step type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showRoomQr()">
           <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
           QRコードを出す
         </button>
@@ -327,7 +327,7 @@
     </div>
 
     <div id="lobby-host-panel-2" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" id="btn-start-game" onclick="hostStartGame()" disabled>
+      <button data-step class="btn btn-primary btn-full" id="btn-start-game" onclick="hostStartGame()" disabled>
         <span class="material-symbols-rounded">play_arrow</span>始める
       </button>
       <p class="ozk-hint" id="lobby-start-hint"></p>
@@ -338,7 +338,7 @@
       <p style="margin-top:12px;font-weight:700;color:var(--color-primary)">ホストが始めるのを待っています</p>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveLobby()">
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="leaveLobby()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -376,11 +376,11 @@
     <details class="card ozk-hostmenu" id="host-menu" style="display:none">
       <summary>そのほかの操作</summary>
       <div class="ozk-hostmenu__row">
-        <button class="btn btn-secondary btn-sm" id="btn-abort" type="button" onclick="hostAbort()">途中で終わる</button>
+        <button data-step class="btn btn-secondary btn-sm" id="btn-abort" type="button" onclick="hostAbort()">途中で終わる</button>
         <span class="ozk-hostmenu__note">負けはなしになるよ</span>
       </div>
     </details>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" onclick="guestGoToTop()" style="display:none">
+    <button data-step class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -406,14 +406,14 @@
     </div>
 
     <div id="result-host-actions" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" id="btn-rematch" onclick="hostRematch()">
+      <button data-step class="btn btn-primary btn-full" id="btn-rematch" onclick="hostRematch()">
         <span class="material-symbols-rounded">replay</span>もう一度
       </button>
-      <button class="btn btn-ghost btn-full" onclick="hostGoToTop()">
+      <button data-step class="btn btn-ghost btn-full" onclick="hostGoToTop()">
         <span class="material-symbols-rounded">home</span>トップへ戻る
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" onclick="guestGoToTop()" style="display:none">
+    <button data-step class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">home</span>退出する
     </button>
   </div>
@@ -446,7 +446,7 @@
       </div>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="spectatorGoToTop()">
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="spectatorGoToTop()">
       <span class="material-symbols-rounded">home</span>トップへ戻る
     </button>
   </div>
@@ -465,7 +465,7 @@
   <p class="ozk-overlay__sub">再接続を待っています</p>
   <div class="ozk-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="ozk-overlay__sub">秒後に自動終了します</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestGoToTop()">退出する</button>
+  <button data-step class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestGoToTop()">退出する</button>
 </div>
 
 <script>
@@ -518,6 +518,25 @@ const state = {
 };
 
 // ══════════════════════════════════════════════════
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「参加する」の2回目が、待合室の「退出する」に当たって、入ってすぐ出てしまわないように）。
+// どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 // ユーティリティ
 // ══════════════════════════════════════════════════
 const esc = RoomkRTDB.esc;
@@ -945,7 +964,7 @@ function buildChoosingUI(room, players) {
       <div class="ozk-claim-grid">${buildClaimButtons(c.claimKind, 'selectChooseClaim')}</div>
       <p class="ozk-step-label">③ 渡す相手を選ぶ</p>
       <div class="ozk-target-grid" id="choose-target-grid">${buildTargetButtonsHtml(targets, c.targetNick, 'ozk-target-btn--choose')}</div>
-      <button class="btn btn-primary btn-full mt-md" onclick="submitChoose()" ${(!c.cardKind || !c.claimKind || !c.targetNick) ? 'disabled' : ''}>
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="submitChoose()" ${(!c.cardKind || !c.claimKind || !c.targetNick) ? 'disabled' : ''}>
         <span class="material-symbols-rounded">send</span>渡す
       </button>
     </div>`;
@@ -959,14 +978,14 @@ function buildDecidingUI(room, players) {
     <div class="card ozk-action-card">
       <p class="ozk-step-label">カードを受け取りました。ホントかウソかを当てる？</p>
       <div class="ozk-decide-grid">
-        <button class="btn btn-primary" onclick="submitJudge(true)">
+        <button data-step class="btn btn-primary" onclick="submitJudge(true)">
           <span class="material-symbols-rounded">check_circle</span>ホント
         </button>
-        <button class="btn btn-secondary" onclick="submitJudge(false)">
+        <button data-step class="btn btn-secondary" onclick="submitJudge(false)">
           <span class="material-symbols-rounded">cancel</span>ウソ
         </button>
       </div>
-      <button class="btn btn-ghost btn-full mt-md" onclick="submitPeek()" ${canPeek ? '' : 'disabled'}>
+      <button data-step class="btn btn-ghost btn-full mt-md" onclick="submitPeek()" ${canPeek ? '' : 'disabled'}>
         <span class="material-symbols-rounded">visibility</span>こっそり見る
       </button>
       ${canPeek ? '' : '<p class="ozk-hint">回せる相手がいないので「こっそり見る」は選べません</p>'}
@@ -984,7 +1003,7 @@ function buildPassingUI(room, players) {
       <div class="ozk-claim-grid">${buildClaimButtons(p.claimKind, 'selectPassClaim')}</div>
       <p class="ozk-step-label">② 回す相手を選ぶ</p>
       <div class="ozk-target-grid" id="pass-target-grid">${buildTargetButtonsHtml(targets, p.targetNick, 'ozk-target-btn--pass')}</div>
-      <button class="btn btn-primary btn-full mt-md" onclick="submitForward()" ${(!p.claimKind || !p.targetNick) ? 'disabled' : ''}>
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="submitForward()" ${(!p.claimKind || !p.targetNick) ? 'disabled' : ''}>
         <span class="material-symbols-rounded">redo</span>回す
       </button>
     </div>`;
@@ -992,7 +1011,7 @@ function buildPassingUI(room, players) {
 
 function buildResolvedActionUI() {
   return `<div class="card ozk-action-card">
-    <button class="btn btn-primary btn-full" id="btn-advance" onclick="submitAdvance()">
+    <button data-step class="btn btn-primary btn-full" id="btn-advance" onclick="submitAdvance()">
       <span class="material-symbols-rounded">arrow_forward</span>次へ
     </button>
   </div>`;
