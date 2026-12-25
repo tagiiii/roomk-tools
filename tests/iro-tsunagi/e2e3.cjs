@@ -118,7 +118,8 @@ const waitScreen = (c, id, timeout = 9000) => waitFor(() => screenIs(c, id), tim
 const stats = (c, item) => c.page.evaluate((x) => (window.__STATS__ || []).filter((s) => s === x).length, item);
 const openDetails = (c) => c.page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
 const waitPlaying = (c, timeout = 9000) => waitFor(async () => { const v = await st(c); return v.screen === 'play' && v.mode === 'play' && v.piece && v.t >= 0 && (await c.page.evaluate(() => document.getElementById('countdown').hidden)); }, timeout);
-const waitPieceTop = (c, timeout = 6000) => waitFor(async () => { const v = await st(c); return v.mode === 'play' && v.t >= 0 && v.piece && v.piece.y === 0 && v.piece.x === 2 && v.piece.rot === 0; }, timeout);
+// 送った知らせはれんさの表示のあとに出るので、そのあいだに玉が下がっている。つぎの玉（ゆっくりで約12秒）まで待つ
+const waitPieceTop = (c, timeout = 15000) => waitFor(async () => { const v = await st(c); return v.mode === 'play' && v.t >= 0 && v.piece && v.piece.y === 0 && v.piece.x === 2 && v.piece.rot === 0; }, timeout);
 
 // 盤を文字の絵から作る（上が y=0。'.' は空き）。見えない段は空き
 function boardRows(rows) {

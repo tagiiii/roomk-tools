@@ -1627,7 +1627,7 @@
     const words = [];
     if (to) words.push(to + 'に' + n + 'こおくったよ');
     else if (cancel > 0) words.push('来るじゃまを' + cancel + 'こへらしたよ');
-    if (words.length) setTimeout(() => { if (run) message(words.join(' ')); }, 450);
+    run.sentMsg = words.join(' ');   // 消える動きがおわってから出す（endStep）
     sendBoard(outgoing);
     hud();
   }
@@ -1733,6 +1733,13 @@
     if (anim.i < anim.steps.length) { beginStep(); return; }
     run.anim = null;
     if (anim.allClear) { message('全部消えた！'); play('allclear', 1, 0.15); }
+    if (run.sentMsg) {
+      // 「◯れんさ！」「全部消えた！」と同じ欄なので、それを見せてから出す
+      const r0 = run;
+      const text = run.sentMsg;
+      run.sentMsg = '';
+      setTimeout(() => { if (run === r0) message(text); }, anim.allClear || run.lastChain >= 2 ? 700 : 0);
+    }
     afterSettle(!!anim.jamaDrop);
   }
 
