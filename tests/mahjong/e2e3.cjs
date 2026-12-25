@@ -37,8 +37,14 @@ const F = (k0, n, copy) => Array.from({ length: n }, (_, i) => id(k0 + i, copy))
   await L.roomWhen(code, (r) => r.settings.rule === 'yaku' && r.settings.time === 0);
   check('chiitoi option hidden in yaku', !(await host.page.$('input[data-rule="chiitoi"]')));
   check('calls label mentions kan', (await L.text(host, '#lobbyRules')).includes('ポン・チー・カン'));
+  // はじめの番の人も、せまい画面で手牌が見える所まで動く（2026-12-25）
+  await host.page.setViewportSize({ width: 320, height: 568 });
   await host.page.click('#btnStartGame');
   await Promise.all([L.waitScreen(host, 'game'), L.waitScreen(guest, 'game')]);
+  await sleep(900);
+  const firstHand = () => host.page.evaluate(() => { const r = document.querySelector('#me .mj-hand').getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight - 80; });
+  check('320: first turn hand is on screen', await firstHand());
+  await host.page.setViewportSize({ width: 1100, height: 900 });
   check('stats rule-yaku', await L.waitStats(host, 'rule-yaku', 1));
   check('round line 東1局', (await L.text(host, '#roundLine')).startsWith('東1局'));
   check('dora line shown', await L.visible(host, '#doraLine') && (await host.page.$$('#doraLine .mj-tile')).length === 2);

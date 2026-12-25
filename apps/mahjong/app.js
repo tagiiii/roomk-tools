@@ -1053,8 +1053,9 @@ function renderRoom(room) {
     renderLobby(R);
     showScreen('lobby');
   } else {
-    renderGame(R);
+    // 先に画面を切りかえる（はじめの番の人・読み込み直した人も、手牌が見える所まで動かせるように）
     showScreen('game');
+    renderGame(R);
   }
 }
 
