@@ -978,7 +978,8 @@
     stopGuestWatch();
     if (state.role === 'guest' && state.roomRef && state.nickname) {
       // 同じ名前で入った別の端末の席は消さない
-      state.roomRef.child(`players/${state.nickname}`).transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null)).catch(() => {});
+      // applyLocally:false で、席を消したことをこの端末のルーム監視に先に知らせない（期限切れのとき、もう一度ここに来てお知らせが2回出る）
+      state.roomRef.child(`players/${state.nickname}`).transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null), undefined, false).catch(() => {});
     }
     clearSession();
     document.getElementById('host-disconnect-overlay').style.display = 'none';
@@ -1973,10 +1974,8 @@
   function goToTop() {
     stopHostPresence();
     clearGuestFinishedCleanups();
-    // leaveGame を経由しない遷移でもカウントダウンを確実に解放する（対称化）
-    clearInterval(_hostDisconnectTimer);
-    _hostDisconnectTimer = null;
-    _hostDisconnectDeadline = null;
+    // leaveGame を経由しない遷移（ほかの端末がルームを消したとき）でも、カウントダウンと覆いを片づける
+    showHostDisconnectOverlay(false);
     clearSession();
     if (state.roomRef) {
       // 予約済み onDisconnect を取り消してから listener を外す（削除済み room の再生成を防ぐ）
