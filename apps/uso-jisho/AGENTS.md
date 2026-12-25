@@ -181,7 +181,7 @@ uso_rooms/{roomCode}/
 
 | 役割 | 挙動 |
 |------|------|
-| ホスト切断 | `hostConnected=false`＋`hostDisconnectedAt=ServerValue.TIMESTAMP`（`onDisconnect().update()`）。ゲストにはカウントダウン付きオーバーレイ表示。`ORPHAN_TTL_MS = 2分` 超過で期限切れ扱い→削除。画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す |
+| ホスト切断 | `hostConnected=false`＋`hostDisconnectedAt=ServerValue.TIMESTAMP`（`onDisconnect().update()`）。ゲストにはカウントダウン付きオーバーレイ表示。`ORPHAN_TTL_MS = 2分` 超過で期限切れ扱い→削除（ゲストの端末は `removeIfExpired()` で、サーバーの値で期限を確かめなおしてから消す。2026-12-25。直す前は、切れているあいだに時間になった端末が戻ると、ホストが続けているルームまで消えた）。画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す |
 | ゲスト切断 | `onDisconnect().remove()` で `players/{nickname}` のみ削除。`entries` / `votes` は残る。`done` になったら予約を取り消し、おしまいの画面で閉じた人もポイント一覧に残す（2026-12-25） |
 
 - 再接続: sessionStorage キー `usojisho_session`（nickname / roomCode / role / score）。ホスト復帰時は `hostConnected=true`・`hostDisconnectedAt=null` を戻す。ゲスト復帰時は `players/{nickname}` が消えていれば保存済みスコアで再登録する（提出・投票は `entries` / `votes` に残っているため復元不要）

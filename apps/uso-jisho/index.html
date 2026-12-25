@@ -1328,6 +1328,13 @@
   let hostDisconnectTimer = null;
   let hostDisconnectDeadline = null;
 
+  // 期限切れのルームを消す。切れているあいだに頼んだ分は、つながったときに届く。そのあいだにホストが戻っていたら
+  // 消さないように、サーバーの値で期限を確かめなおす（戻って続けているルームを消さない）
+  function removeIfExpired(ref) {
+    if (!ref) return;
+    ref.transaction((room) => (room === null || isRoomExpired(room) ? null : undefined), undefined, false).catch(() => {});
+  }
+
   function showHostDisconnectOverlay(show, room = null) {
     const overlay = document.getElementById('host-disconnect-overlay');
     overlay.style.display = show ? 'flex' : 'none';
@@ -1345,7 +1352,7 @@
           clearInterval(hostDisconnectTimer);
           hostDisconnectTimer = null;
           hostDisconnectDeadline = null;
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
+          removeIfExpired(state.roomRef);
           leaveGame('ホストが再接続できなかったためゲームが終了しました');
         }
       }, 1000);
@@ -2285,7 +2292,7 @@
 
       if (state.role === 'guest' && room.status !== STATUS.DONE) {
         if (isRoomExpired(room)) {
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
+          removeIfExpired(state.roomRef);
           leaveGame('ホストが再接続できなかったためゲームが終了しました');
           return;
         }
