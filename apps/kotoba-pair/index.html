@@ -860,11 +860,17 @@ function selectMode(mode) {
    ルーム作成（ホスト）
    ════════════════════════════════════════════════ */
 // 作成が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+// 二度押しでルームが2つできないようにする。作ったあと画面が変わるまでの間は state.roomRef で防ぐ（退出すると null に戻る）
+let createBusy = false;
 async function hostCreate() {
+  if (createBusy || state.roomRef) return;
+  createBusy = true;
   try { await hostCreateInner(); }
   catch (error) {
     console.error('[kotoba-pair] create failed', error);
     showMsg('ルームをつくれなかったよ。もう一度ためしてね');
+  } finally {
+    createBusy = false;
   }
 }
 async function hostCreateInner() {
