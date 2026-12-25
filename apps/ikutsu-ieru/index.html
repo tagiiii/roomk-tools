@@ -1498,23 +1498,26 @@ function handleReview(room, players) {
   renderReviewTiles();
 }
 
+// 同じ答えを書いた人の数。1人が同じ答えを2回書いただけでは、かぶりにしない
+const answerKey = (answer) => String(answer).trim().toLowerCase();
+function countWriters(answersByNick) {
+  const writers = new Map();
+  Object.values(answersByNick).forEach(arr => {
+    new Set((Array.isArray(arr) ? arr : []).map(answerKey)).forEach(key => writers.set(key, (writers.get(key) || 0) + 1));
+  });
+  return writers;
+}
+
 function renderReviewTiles() {
   if (!_reviewCache) return;
   const { answersByNick } = _reviewCache;
   const tiles = [];
-  const counts = {};
+  const writers = countWriters(answersByNick);
   Object.entries(answersByNick).forEach(([nick, arr]) => {
     (Array.isArray(arr) ? arr : []).forEach(a => {
-      const key = String(a).trim().toLowerCase();
+      const key = answerKey(a);
       if (!key) return;
-      counts[key] = (counts[key] || 0) + 1;
-    });
-  });
-  Object.entries(answersByNick).forEach(([nick, arr]) => {
-    (Array.isArray(arr) ? arr : []).forEach(a => {
-      const key = String(a).trim().toLowerCase();
-      if (!key) return;
-      tiles.push({ nick, text: a, dup: (counts[key] || 0) >= 2 });
+      tiles.push({ nick, text: a, dup: writers.get(key) >= 2 });
     });
   });
 
@@ -1553,19 +1556,12 @@ function handleFinished(room) {
       const theme = h.theme || '';
       const answersByNick = h.answers || {};
       const all = [];
-      const counts = {};
+      const writers = countWriters(answersByNick);
       Object.values(answersByNick).forEach(arr => {
         (Array.isArray(arr) ? arr : []).forEach(a => {
-          const key = String(a).trim().toLowerCase();
+          const key = answerKey(a);
           if (!key) return;
-          counts[key] = (counts[key] || 0) + 1;
-        });
-      });
-      Object.values(answersByNick).forEach(arr => {
-        (Array.isArray(arr) ? arr : []).forEach(a => {
-          const key = String(a).trim().toLowerCase();
-          if (!key) return;
-          all.push({ text: a, dup: (counts[key] || 0) >= 2 });
+          all.push({ text: a, dup: writers.get(key) >= 2 });
         });
       });
       const tileHtml = all.length === 0
