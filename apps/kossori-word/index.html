@@ -1830,6 +1830,7 @@ function handleResult(room, players) {
     button.type = 'button';
     button.className = 'btn btn-secondary btn-sm';
     button.textContent = manual ? '当たりを取り消す' : '当たりにする';
+    button.dataset.step = ''; // 続けて2回押すと、同じ場所の「取り消す」に当たって元に戻る
     button.addEventListener('click', () => toggleManualHit(nick));
     row.appendChild(label);
     row.appendChild(button);
