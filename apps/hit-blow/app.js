@@ -995,11 +995,18 @@ async function addProxy() {
   else if (ok === false) setError('proxyError', reason || '足せませんでした。もう一度ためしてね');
 }
 
-// 「外す」を続けて2回押すと、行がつまって、2回目が次の人に当たる。押してから0.5秒は受けつけない
-let removedAt = -Infinity;
+// 「外す」を続けて2回押すと、行がつまって、2回目が次の人の「外す」や、「見るだけにする」に当たる。押してから0.5秒は、同じ場所（12px以内）のクリックを受けつけない
+let removed = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return; // キーボード
+  if (removed && performance.now() - removed.at < 500 && Math.hypot(event.clientX - removed.x, event.clientY - removed.y) <= 12) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  removed = event.target.closest?.('.hbw-person__del') ? { at: performance.now(), x: event.clientX, y: event.clientY } : null;
+}, true);
 async function removeProxy(name) {
-  if (performance.now() - removedAt < 500) return;
-  removedAt = performance.now();
   await hostTransaction((room) => {
     if (room.status !== STATUS.WAITING || !room.proxies?.[name]) return;
     const proxies = { ...room.proxies };
@@ -1410,7 +1417,7 @@ function renderWaiting(room) {
       toggle.addEventListener('click', () => setSeated(name, !on));
       acts.append(toggle);
       if (proxy) {
-        const del = makeElement('button', 'hbw-quiet', '外す');
+        const del = makeElement('button', 'hbw-quiet hbw-person__del', '外す');
         del.type = 'button';
         del.addEventListener('click', () => removeProxy(name));
         acts.append(del);
