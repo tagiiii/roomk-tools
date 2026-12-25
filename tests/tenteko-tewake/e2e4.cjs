@@ -113,5 +113,16 @@ const newsIs = async (c, title) => { await waitText(c, '#newsTitle', title, 3000
   check('D2 少したてば「なしで進む」が押せる', s2.step !== s0.step, s2);
 
 
+  // ── 1まいも仕上げずに終わったとき ──
+  await endGame(host);
+  await start(host, guest, 'ごはん');
+  await endGame(host, false);
+  await waitVisible(guest, '#screen-result');
+  check('E1 0まいのおしまい', (await text(host, '#resSub')) === '仕上げた札は 0まい' && await visible(host, '#resNone'));
+  check('E2 「ぜんぶきれいに仕上がった」は出さない', !(await visible(host, '#resOddNone')) && !(await visible(guest, '#resOddNone')));
+  await shot(host, 'zero');
+  await shot(guest, 'zero-375');
+
+
   await L.finishAll(server);
 })().catch((e) => { console.log(e.stack); process.exit(1); });

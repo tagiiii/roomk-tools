@@ -1370,7 +1370,7 @@ function renderResult(room) {
     if (P.fresh.includes(n)) li.appendChild(el('small', 'tw-zukan__new', 'はじめて'));
     ul.appendChild(li);
   });
-  $('resOddNone').hidden = odd.length > 0;
+  $('resOddNone').hidden = odd.length > 0 || !tickets.length;
   $('resZukan').textContent = `この端末で見つけた「${theme.name}」のめずらしいできあがり: ${known.size} / ${all.length}`;
 
   const tips = Array.from(new Set(tickets.map((x) => x.dish.tip))).slice(0, 6);
