@@ -405,7 +405,11 @@ function makeLink(code, role, pid) {
       // 時間切れのしるしは、done と一緒に（1回の書きこみで）届く。盤面を作り直さずに done として読む
       s.puzzle ? { ...s.puzzle, pieces: s.puzzle.pieces.length, peek: null, done: null, timeout: null } : null,
     ]);
-    if (core(prev) !== core(next)) {
+    // 「もう一度」「ばらし直す」で同じ組のにせものが出ると、形は前と同じになる。
+    // 完成やはまった部品が元にもどるのは、新しい盤面のときだけなので、作り直させる
+    const restarted = Boolean(prev.puzzle && next.puzzle) && (Boolean(prev.puzzle.done && !next.puzzle.done)
+      || prev.puzzle.pieces.some((p, i) => p && p.l && !(next.puzzle.pieces[i] && next.puzzle.pieces[i].l)));
+    if (restarted || core(prev) !== core(next)) {
       emit('');
       return;
     }

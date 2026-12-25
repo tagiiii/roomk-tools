@@ -179,6 +179,31 @@ const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, 
   await waitTitle(P, '？政');
   await waitText(H, '.yk-watch-body .yk-puzzle-word__text', '？政');
   check('next: fresh board on the viewer', (await text(H, '.yk-watch-body .yk-puzzle-status')) === 'あと3つ' && await waitSame(P, H));
+  check('done: no stray "null" text', !(await text(P, '#app')).includes('null') && !(await watchText(H)).includes('null'));
+
+  // 同じ組・同じ並びのにせものが出ても、「もう一度」「ばらし直す」で見る側も新しい盤面になる
+  const seedRandom = () => P.page.evaluate(() => {
+    let n = 7;
+    Math.random = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+  });
+  await seedRandom();
+  await P.page.click('.yk-puzzle-result .yk-actions .btn >> nth=0');
+  await waitText(H, '.yk-watch-body .yk-puzzle-status', 'あと');
+  check('again: fresh board on the viewer', await waitSame(P, H));
+  await solve(P);
+  await waitText(H, '.yk-watch-body .yk-puzzle-status', 'できました');
+  await seedRandom();
+  await P.page.click('.yk-puzzle-result .yk-actions .btn >> nth=0');
+  await sleep(600);
+  check('again: same decoys, still a fresh board', !(await visible(H, '.yk-watch-body .yk-puzzle-result')) && await waitSame(P, H));
+  await dragLoose(P, 0);
+  await waitText(H, '.yk-watch-body .yk-puzzle-status', 'あと2つ');
+  await seedRandom();
+  await P.page.click('.yk-puzzle-tools .btn >> nth=1');
+  await sleep(600);
+  check('reshuffle: same decoys, still a fresh board', (await text(H, '.yk-watch-body .yk-puzzle-status')) === 'あと3つ' && await waitSame(P, H));
+  await solve(P);
+  await waitText(P, '.yk-puzzle-status', 'できました');
   await P.page.click('.yk-puzzle-tools .btn >> nth=1');
   await sleep(300);
   check('reshuffle: viewer follows', await waitSame(P, H));
