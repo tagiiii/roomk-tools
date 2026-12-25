@@ -539,7 +539,7 @@ const state = {
   orphanTimer: null,
   myVotes: {},         // { changerNick: guessedNick }
   votingRendered: false,
-  lastRoom: null, expectedRoomRemoval: false, namingAction: null, voteAction: null,
+  lastRoom: null, expectedRoomRemoval: false, namingAction: null, voteAction: null, advanceAction: null,
   votingRoster: '', votingSaved: '', orphanDeadline: null,
   expiryAction: null, settingAction: null, kickAction: null,
 };
@@ -743,7 +743,7 @@ function resetRoomState() {
   Object.assign(state, {
     roomCode:null, nickname:null, isHost:false, gameRole:null, roomRef:null,
     orphanTimer:null, myVotes:{}, votingRendered:false, lastRoom:null, expectedRoomRemoval:false,
-    namingAction:null, voteAction:null, votingRoster:'', votingSaved:'', orphanDeadline:null, expiryAction:null, settingAction:null, kickAction:null
+    namingAction:null, voteAction:null, advanceAction:null, votingRoster:'', votingSaved:'', orphanDeadline:null, expiryAction:null, settingAction:null, kickAction:null
   });
   showScreen('top');
 }
@@ -1264,8 +1264,8 @@ async function hostRemoveOffline(nick) {
 }
 
 async function hostStartNaming() {
-  if (!state.isHost || !state.roomRef) return;
-  const action = captureAction('waiting');
+  if (!state.isHost || !state.roomRef || state.advanceAction) return; // 進んでいる途中の二度押しは無視する
+  const action = state.advanceAction = captureAction('waiting');
   let abortReason = null;
   let playerCount = 0;
   const { committed } = await action.ref.transaction((room) => {
@@ -1293,6 +1293,7 @@ async function hostStartNaming() {
       revealOrder: null,
     };
   }, undefined, false).catch(() => ({ committed: false }));
+  if (state.advanceAction === action) state.advanceAction = null;
   if (committed) {
     // 利用回数（回数だけ。stats.js）: ゲームの始まりと、そのときの遊ぶ人の人数
     window.RoomkStats?.count('start');
@@ -1441,8 +1442,8 @@ async function submitNaming(gameRole, changedName) {
 // skipOffline: 「待たずに投票へ進む」。通信が切れていて入力していない人だけを、この先の名前変え・投票から外して進む
 //（その人の player は残す。gameRole は null のまま＝結果発表まで見る側）。接続中で入力していない人がいれば進まない
 async function hostStartVoting(skipOffline = false) {
-  if (!state.isHost || !state.roomRef) return;
-  const action = captureAction('naming');
+  if (!state.isHost || !state.roomRef || state.advanceAction) return; // 進んでいる途中の二度押しは無視する
+  const action = state.advanceAction = captureAction('naming');
   let abortReason = null;
   const { committed } = await action.ref.transaction((room) => {
     if (!canApplyAction(action, room)) return;
@@ -1467,6 +1468,7 @@ async function hostStartVoting(skipOffline = false) {
     abortReason = null;
     return { ...room, status: 'voting', players: nextPlayers };
   }, undefined, false).catch(() => ({ committed: false }));
+  if (state.advanceAction === action) state.advanceAction = null;
   if (!committed) {
     const messages = {
       bad_status: '今は投票フェーズへ進めません',
@@ -1685,8 +1687,8 @@ async function submitVotes() {
 // skipOffline: 「待たずに結果発表へ進む」。通信が切れていて投票していない投票役の票を待たずに進む
 //（その人の票は数えない。正解人数の分母は投票した人だけ）。接続中で投票していない人がいれば進まない
 async function hostStartRevealing(skipOffline = false) {
-  if (!state.isHost || !state.roomRef) return;
-  const action = captureAction('voting');
+  if (!state.isHost || !state.roomRef || state.advanceAction) return; // 進んでいる途中の二度押しは無視する
+  const action = state.advanceAction = captureAction('voting');
   let abortReason = null;
   const { committed } = await action.ref.transaction((room) => {
     if (!canApplyAction(action, room)) return;
@@ -1708,6 +1710,7 @@ async function hostStartRevealing(skipOffline = false) {
       revealOrder: changers.sort(() => Math.random() - 0.5),
     };
   }, undefined, false).catch(() => ({ committed: false }));
+  if (state.advanceAction === action) state.advanceAction = null;
   // 利用回数: 結果発表の画面まで進んだ
   if (committed) window.RoomkStats?.count('finish');
   if (!committed) {
