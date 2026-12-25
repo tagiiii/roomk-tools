@@ -2506,9 +2506,13 @@
     const myVote = votes[state.nickname];
     const hasVoted = myVote != null;
 
+    // ほかの人の投票が届いただけのときは作り直さない（押している途中のボタンやキーボードの位置が消えないように）
     const list = document.getElementById('voting-list');
-    list.innerHTML = '';
-    choices.forEach((choice, index) => {
+    const listKey = JSON.stringify([state.roomCode, state.nickname, writingKeyOf(room), choices, myVote ?? null, canVote]);
+    const sameList = list.dataset.key === listKey;
+    if (!sameList) list.innerHTML = '';
+    list.dataset.key = listKey;
+    if (!sameList) choices.forEach((choice, index) => {
       const isMine = choice.author === state.nickname;
       const isMyVote = hasVoted && Number(myVote) === index;
       const card = document.createElement('div');
