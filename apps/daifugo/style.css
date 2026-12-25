@@ -543,6 +543,11 @@ button.df-card { position: relative; }
   /* 席を詰める（左右の席も幅が半分あるので、名前と枚数は1行に） */
   .df-player { min-height: 0; padding: 6px 8px; gap: 3px; }
   .df-player__top { flex-wrap: nowrap; }
+  /* 上に3席並ぶとき（6人）: 1席が細いので、名前で1行、アイコンと枚数で1行に分ける */
+  .df-player.is-slim .df-player__top { flex-wrap: wrap; }
+  .df-player.is-slim .df-player__name { flex: 0 0 100%; order: -1; }
+  /* 長い札（通信が切れた・CPUが代わり）は枠の中で折り返す。1行のままだと、名前と枚数もつられて枠の外へ出る */
+  .df-player[data-side="top"] .df-tag { white-space: normal; padding: 2px 5px; line-height: 1.4; border-radius: 8px; }
   .df-player__tags { min-height: 0; }
   .df-player__tags:empty { display: none; }
   .df-table { gap: 8px 6px; padding: 18px 8px 10px; }

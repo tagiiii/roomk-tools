@@ -1611,6 +1611,8 @@ function renderGame(R) {
     box.style.gridRow = String(slot.row);
     box.style.gridColumn = slot.col;
     box.dataset.side = slot.side || (i === bottom ? 'bottom' : 'top');
+    // 6人の卓は上に3席並ぶ。せまい画面では、名前と枚数を2行に分ける（style.css）
+    if (others.length >= 5 && slot.side === 'top') box.classList.add('is-slim');
     return box;
   }));
 
