@@ -712,6 +712,7 @@ function normalize(str) {
 }
 
 function showScreen(name) {
+  if (state.currentScreen !== name) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + name).classList.add('active');
   state.currentScreen = name;
