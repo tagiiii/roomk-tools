@@ -1381,7 +1381,8 @@
     S = r.state;
     save();
     mountBoard();
-    renderAll();
+    // イベントの OK 待ちのあいだは、カードを残す（消すと OK が押せなくなって進まない。OK のあとに全部描きなおす）
+    if (revealFinish) { renderTurn(); renderPlayers(); } else renderAll();
     closeModal();
   }
 

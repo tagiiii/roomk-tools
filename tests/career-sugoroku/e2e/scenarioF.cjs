@@ -97,6 +97,26 @@ async function endByMenu(host) {
     L.assert(JSON.stringify(seen) === JSON.stringify(['play', 1, false, false]), 'ao stays in the new game: ' + JSON.stringify(seen));
     await L.shot(ao, 'F3-new-game');
 
+    // ── 1台の画面: OK 待ちのあいだにステージの表示を切り替える → カードは残り、OK で続けられる
+    for (const [name, viewport] of [['solo', { width: 1280, height: 720 }], ['soloSp', { width: 375, height: 812 }]]) {
+      const solo = await L.newClient(browser, name, { viewport });
+      all.push(solo);
+      await solo.page.evaluate((s) => sessionStorage.setItem('careersugoroku_local', JSON.stringify({ state: s, meta: { names: ['A', 'B'], startedAt: Date.now() } })), beforeMoveEvent(['A', 'B'], 0));
+      await solo.page.reload();
+      await solo.page.click('#cs-go-local');
+      await solo.page.click('#cs-resume');
+      await roll(solo);
+      await waitOk(solo);
+      await solo.page.click('#cs-open-menu');
+      await pressIn(solo, '#cs-modal', '年齢だけ');
+      await waitOk(solo);
+      L.assert(await solo.page.evaluate(() => window.CS_UI.state.S.settings.labels === 'age'), name + ': labels changed');
+      await L.shot(solo, 'F4-' + name + '-labels-while-waiting-ok');
+      await solo.page.click('#cs-card [data-primary]');
+      await solo.page.waitForFunction(() => { const b = document.querySelector('#cs-card [data-primary], #cs-card [data-num]'); return !window.CS_UI.state.busy && !!b && !b.disabled; }, null, { timeout: 15000 });
+      await L.shot(solo, 'F5-' + name + '-after-ok');
+    }
+
     const errs = all.flatMap((c) => L.realErrors(c.logs));
     L.assert(!errs.length, 'console errors: ' + errs.join(' | '));
     L.assert(!all.some((c) => c.blocked.length), 'production requests');

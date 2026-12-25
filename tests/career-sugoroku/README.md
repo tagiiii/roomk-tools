@@ -35,7 +35,7 @@ node tests/career-sugoroku/e2e/scenarioB.cjs   # 待合室の退出・始まっ�
 node tests/career-sugoroku/e2e/scenarioC.cjs   # ホストの通信が切れる → 参加者の表示・続けられること・つながりなおし
 node tests/career-sugoroku/e2e/scenarioD.cjs   # スマートフォン幅（375×812）と、1台の画面であそぶを最後まで（Firebase を初期化しない）
 node tests/career-sugoroku/e2e/scenarioE.cjs   # ミニゲーム中の切断でホストに代わりの答えのボタンが出る・再読み込みで読めないときの試し直し・重ねて開く画面の Tab
-node tests/career-sugoroku/e2e/scenarioF.cjs   # イベントの「○マス進む・もどる」の OK 待ちのあいだに、ホストが終える・ステージの表示を切り替えても止まらない
+node tests/career-sugoroku/e2e/scenarioF.cjs   # イベントの「○マス進む・もどる」の OK 待ちのあいだに、ホストが終える・ステージの表示を切り替えても止まらない（ルームと1台の画面）
 ```
 
 スクリーンショットは一時フォルダ（`CS_SHOTS`、既定は OS の一時フォルダの `career-sugoroku-shots`）に保存する。終わったらエミュレーターを止め、9100・9199・4410・4510 のポートが空いたことを確かめる。
