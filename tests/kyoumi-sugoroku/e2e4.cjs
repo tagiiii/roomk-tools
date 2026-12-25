@@ -120,6 +120,27 @@ const { check, sleep } = L;
   await B.page.evaluate(() => firebase.database().goOnline());
   await L.roomWhen(code, (x) => !!x.players['みどり']);
 
+  // 聞かれた人が自分で書いている間に、その人の通信がとぎれても、書きかけの文は消えない
+  await kiku(6, { n: 3, phase: 'answer', target: 2, opts: [0, 1, 2], idx: 0 });
+  await L.waitText(B, '#turnNote', 'あなたが答える番だよ');
+  await L.waitVisible(B, '#questionCard .ks-choice--free');
+  await sleep(600);
+  await B.page.click('.ks-choice--free');
+  await B.page.fill('#writeText', 'かきかけの文');
+  await B.page.evaluate(() => firebase.database().goOffline());
+  await L.roomWhen(code, (x) => !x.players['みどり']);
+  await sleep(800);
+  const draft = async () => (await L.visible(B, '#modal-write')) && B.page.inputValue('#writeText');
+  check('D2 とぎれている間も、書きかけの文が残る', (await draft()) === 'かきかけの文', await draft());
+  await B.page.evaluate(() => firebase.database().goOnline());
+  await L.roomWhen(code, (x) => !!x.players['みどり']);
+  await sleep(800);
+  check('D3 もどったあとも、書きかけの文が残る', (await draft()) === 'かきかけの文', await draft());
+  await shot(B, 'e4-d3');
+  if (await draft()) await B.page.click('#btnWriteSend');
+  await L.waitVisible(H, '#pickA', 3000).catch(() => {});
+  check('D4 そのまま送れる', ((await L.text(H, '#pickA')) || '').includes('かきかけの文'), await L.text(H, '#pickA'));
+
   // ── E. 切れ目のない長い文が、せまい画面からはみ出さない ──
   await set({ step: 'life5-talk', turn: 1, rollNo: 50, q: { kind: 'erabu', scene: 'chiisai', idx: 0, n: 1 } });
   await L.waitVisible(A, '.ks-choice--free');

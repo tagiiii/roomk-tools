@@ -422,6 +422,7 @@ const { check, sleep } = L;
   room = await gameWhen((g) => g.q && g.q.target === 1);
   check('F5 選びなおすと、質問を選ぶところから', room.game.q.target === 1 && room.game.q.opts.length === 3 && !room.game.q.phase, room.game.q);
   await cardWhen(H, 'どの質問にする？');
+  await sleep(600); // 同じ場所を続けて押すと、二度押しとして捨てられる
   await H.page.click('#modal-choices .ks-choice >> nth=0');
   room = await gameWhen((g) => g.q && g.q.phase === 'answer');
   await A.page.waitForFunction(() => [...document.querySelectorAll('#modal-choices .ks-choice')].some((b) => !b.disabled), null, { timeout: 8000 });

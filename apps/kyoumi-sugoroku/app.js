@@ -2200,7 +2200,8 @@ function renderRoomGame(room, game) {
     key = lq.kind === L.KIND.MINNA
       ? 'q:' + game.id + ':' + game.rollNo + ':minna:' + lq.idx // 1人選ぶたびに n が進むが、カードは同じ
       : 'q:' + game.id + ':' + game.rollNo + ':' + lq.n + (lq.open ? ':open' : '')
-        + (L.targetGone(room, game, lq) ? ':gone' : ''); // 聞かれた人がいなくなると、相手を選びなおすカードに変わる
+        // 聞かれた人がいなくなると、相手を選びなおすカードに変わる。聞かれた本人の画面では、とぎれた間も書きかけの文を残す
+        + (L.targetGone(room, game, lq) && order[lq.target] !== net.nickname ? ':gone' : '');
     $('goalCard').hidden = true;
     $('questionCard').hidden = false;
     if (lq.kind === L.KIND.MINNA) {
