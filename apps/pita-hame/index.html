@@ -676,9 +676,9 @@
       <p class="ph-waiting-note" id="waitingNote"></p>
 
       <div class="ph-waiting-actions">
-        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnStartRound" hidden>ゲームスタート</button>
+        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnStartRound" data-step hidden>ゲームスタート</button>
         <p class="ph-waiting-guestmsg" id="waitingGuestMsg" hidden>ホストが始めるのを待ってね。</p>
-        <button type="button" class="btn btn-ghost btn-full" id="btnLeaveWaiting">退出する</button>
+        <button type="button" class="btn btn-ghost btn-full" id="btnLeaveWaiting" data-step>退出する</button>
       </div>
     </section>
 
@@ -696,7 +696,7 @@
 
       <div class="ph-waiting-actions">
         <p class="ph-waiting-note" id="resultsHostNote" hidden>遊ぶ人が足りないので、ここで終わりにできるよ</p>
-        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnNextRound" hidden></button>
+        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnNextRound" data-step hidden></button>
         <p class="ph-waiting-guestmsg" id="resultsGuestMsg" hidden>ホストが進めるのを待ってね。</p>
       </div>
       <!-- ホストだけ: 残りのラウンドをやめる（最後のラウンド・人数が足りないときは主ボタンが同じことをするので出さない） -->
@@ -717,8 +717,8 @@
       <div id="finishedRounds"></div>
 
       <div class="ph-waiting-actions">
-        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnPlayAgain" hidden>もう一度遊ぶ</button>
-        <button type="button" class="btn btn-ghost btn-full" id="btnCloseRoom" hidden>ルームを閉じる</button>
+        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnPlayAgain" data-step hidden>もう一度遊ぶ</button>
+        <button type="button" class="btn btn-ghost btn-full" id="btnCloseRoom" data-step hidden>ルームを閉じる</button>
         <p class="ph-waiting-guestmsg" id="finishedGuestMsg" hidden>ホストが選ぶのを待ってね。</p>
       </div>
     </section>
@@ -732,8 +732,8 @@
       <p class="ph-modal__time" id="doneTime"></p>
       <p class="ph-modal__sub">型をぴったり埋められたね。</p>
       <div class="ph-modal__actions">
-        <button type="button" class="btn btn-primary btn-full" id="btnNext">次の問題</button>
-        <button type="button" class="btn btn-ghost btn-full" id="btnDoneTop">トップへ戻る</button>
+        <button type="button" class="btn btn-primary btn-full" id="btnNext" data-step>次の問題</button>
+        <button type="button" class="btn btn-ghost btn-full" id="btnDoneTop" data-step>トップへ戻る</button>
       </div>
     </div>
   </div>
@@ -758,7 +758,7 @@
       <p class="ph-modal__title" id="hostOffTitle" style="font-size:var(--font-size-xl);color:var(--color-primary)">ホストとはなれちゃった</p>
       <p class="ph-modal__sub">ホストの通信が切れています。<br />戻ってくるのを待ってね。</p>
       <div class="ph-modal__actions">
-        <button type="button" class="btn btn-ghost btn-full" id="btnHostOffLeave">退出する</button>
+        <button type="button" class="btn btn-ghost btn-full" id="btnHostOffLeave" data-step>退出する</button>
       </div>
     </div>
   </div>
@@ -769,8 +769,8 @@
       <p class="ph-modal__title" id="roundBrokenTitle" style="font-size:var(--font-size-xl);color:var(--color-primary)">ラウンドが止まっていたよ</p>
       <p class="ph-modal__sub">通信が切れているあいだ、ラウンドが止まっていました。どうする？</p>
       <div class="ph-modal__actions">
-        <button type="button" class="btn btn-primary btn-full" id="btnRestartRound">このラウンドをやり直す</button>
-        <button type="button" class="btn btn-secondary btn-full" id="btnBrokenEndRound">ラウンドを終わる</button>
+        <button type="button" class="btn btn-primary btn-full" id="btnRestartRound" data-step>このラウンドをやり直す</button>
+        <button type="button" class="btn btn-secondary btn-full" id="btnBrokenEndRound" data-step>ラウンドを終わる</button>
       </div>
     </div>
   </div>
@@ -990,6 +990,22 @@
 
   // DOM
   const el = (id) => document.getElementById(id);
+
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+  // （ふりかえりを飛ばさないように）。ピースを動かす操作と、キーボードの操作（detail が 0）は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  document.addEventListener('click', (event) => {
+    if (event.detail === 0) return;
+    const prev = lastTap;
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+    if (!prev || !event.target.closest?.('[data-step]')) return;
+    if (event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
   const stageEl = el('stage');
   const boardEl = el('board');
   const piecesEl = el('pieces');
