@@ -48,6 +48,15 @@ function pickSeed() {
   await page.waitForFunction(() => !document.querySelector('#shown').hidden);
   let list = await says();
   check('def: say written', list.length === 1 && list[0].z === 's0' && list[0].f === 'そら' && list[0].g === 1, list);
+  // スマホ幅でも、上のボタンの文字が折れない
+  for (const width of [320, 375, 430]) {
+    await page.setViewportSize({ width, height: 812 });
+    await sleep(200);
+    const head = await page.evaluate(() => ({ h: ['#btnZoomBack', '#btnZoomShow'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().height)), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+    check('def: zoom buttons on one line ' + width, head.h.every((h) => h <= 48) && head.over <= 0, head);
+    if (width === 375) await shot('show-6-zoom-mobile');
+  }
+  await page.setViewportSize({ width: 1280, height: 1000 });
   check('def: own note without picture', (await text('#shownTitle')).includes('表の左のしかけ') && (await text('#shownTitle')).includes('見せているよ') && (await page.locator('#shownBody > *').count()) === 0 && !(await vis('#btnShownClose')));
   await shot('show-1-def');
   await page.click('#btnZoomShow');

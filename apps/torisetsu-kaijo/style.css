@@ -154,8 +154,8 @@ body .tk-panel.app-entry > .app-title:first-child { margin-top: 28px; }
 /* 近くで見る欄 */
 .tk-zoom { border-radius: 18px; padding: 12px 12px 20px; background: radial-gradient(ellipse at 35% 10%, #5A4E43 0%, #2E2722 60%, #1B1714 100%); }
 .tk-zoom__head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.tk-zoom__head .btn { background: #F6ECD8; }
-.tk-zoom__title { margin: 0; color: #F6ECD8; font-weight: 700; }
+.tk-zoom__head .btn { background: #F6ECD8; flex-shrink: 0; white-space: nowrap; }
+.tk-zoom__title { margin: 0; min-width: 0; color: #F6ECD8; font-weight: 700; }
 .tk-zoom__show { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
 .tk-zoom__show[hidden] { display: none; }
 .tk-zoom__show .material-symbols-rounded { font-size: 20px; }
@@ -345,6 +345,9 @@ button.tk-knob { width: 64px; height: 56px; border-width: 2px; border-radius: va
   .tk-board__who { font-size: 18px; }
   .tk-board__solved { font-size: 20px; }
   .tk-line__b { font-size: 17px; }
+  /* 近くで見る欄: ボタン2つを上の段、見出しを下の段に */
+  .tk-zoom__head { flex-wrap: wrap; gap: 8px 12px; }
+  .tk-zoom__title { order: 3; flex-basis: 100%; }
   .tk-result__title { font-size: 28px; }
   .tk-flash { font-size: 22px; }
 }
