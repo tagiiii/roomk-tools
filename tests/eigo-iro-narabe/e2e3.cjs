@@ -1,0 +1,33 @@
+// 英語いろならべ E2E その3: 選ぶ一覧と相手の操作・切断、作っている途中の操作、ルームが消えたときの知らせ、読み直し、キーボードの選択
+const L = require('./lib.cjs');
+const path = require('path');
+const { check, sleep } = L;
+
+(async () => {
+  const server = await L.startServer();
+  check('rules loaded', await L.loadRules(path.join(__dirname, '../../database.rules.json')));
+  await L.launch();
+
+  const host = await L.newClient('host');
+  const guest = await L.newClient('guest', { viewport: { width: 375, height: 812 } });
+  const code = await L.createRoom(host);
+  await L.joinRoom(guest, code);
+
+  // ── へんてこ文: 一覧を開いたまま相手が次の回にしたら、一覧を閉じる ──
+  await host.page.click('[data-go="henteko"]');
+  await L.waitScreen(guest, 'henteko');
+  const openPicker = () => guest.page.click('#hkSeats .is-c-who button:text-is("選ぶ")');
+  await openPicker();
+  await host.page.click('#hkSeats .is-c-do button:text-is("おまかせ")');
+  await L.roomWhen(code, (r) => r.game.hk.picks.do >= 0);
+  await sleep(300);
+  check('picker: stays open while the same round goes on', await L.visible(guest, '#hkPicker'));
+  await host.page.evaluate(() => document.getElementById('btnHkAgain').click());
+  await L.waitHidden(guest, '#hkPicker');
+  check('picker: closed on the next round', true);
+
+  await L.finishAll(server);
+})().catch(async (e) => {
+  console.error(e);
+  process.exit(1);
+});

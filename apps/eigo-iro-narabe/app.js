@@ -624,6 +624,7 @@
   };
   const hkNeg = (h) => (h.frame === 'be' ? D.NEG_BE : D.NEG_DO);
   let pickerSeat = null;
+  let pickerSeq = null; // 一覧を開いたときの回
   let returnFocus = null;
 
   function renderHenteko() {
@@ -631,6 +632,8 @@
     const key = JSON.stringify([h, G.optJa]);
     if (key === drawn.henteko) return;
     drawn.henteko = key;
+    // 一覧を開いているあいだに次の回になった・めくられたら閉じる（前の回の一覧で選んだカードを、新しい回に置かないため）
+    if (pickerSeat && (h.seq !== pickerSeq || h.revealed)) closePicker();
 
     const lists = hkLists(h);
     $('hkHowto').textContent = '席ごとに「選ぶ」か「おまかせ」でカードを伏せて置く。' + h.seats.length + 'つそろったら「めくる」。';
@@ -706,6 +709,7 @@
 
   function openPicker(seat, from) {
     pickerSeat = seat;
+    pickerSeq = G.hk.seq;
     returnFocus = from;
     $('hkPickerTitle').textContent = '「' + D.SEATS[seat].label + '」の席に置くカード';
     const grid = $('hkPickerGrid');
