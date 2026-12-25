@@ -1600,7 +1600,8 @@ function renderOffer(room, game, me) {
   if (state.asking) {
     st.append(el('p', '', 'お客さんに、何を質問する？ お客さんが「はい」か「いいえ」で答えてくれる。'));
     const used = game.hints.concat((game.q[me] || []).map((a) => a.tag));
-    st.append(chips(askTag, null, (t) => used.includes(t), '？'));
+    // 「お客さんに質問する」を続けて2回押したときの2回目では聞かない（質問は2回までなので）
+    st.append(chips((t) => { if (performance.now() - state.askOpenedAt >= 500) askTag(t); }, null, (t) => used.includes(t), '？'));
     st.append(btn('btn btn-secondary', '質問をやめる', () => { state.asking = false; renderGame(); }));
     return;
   }
@@ -1629,7 +1630,7 @@ function renderOffer(room, game, me) {
   row.append(give);
   const rest = E.ASK_MAX - (game.q[me] || []).length;
   const waiting = (game.q[me] || []).some((a) => a.yes === null);
-  const ask = btn('ak-choice', '', () => { state.asking = true; renderGame(); });
+  const ask = btn('ak-choice', '', () => { state.asking = true; state.askOpenedAt = performance.now(); renderGame(); });
   ask.append(el('b', '', 'お客さんに質問する'), el('span', '', waiting ? 'お客さんの答えを待っているよ' : rest > 0 ? 'まよったとき。「それは、まるい？」のように聞ける（あと' + rest + '回）' : 'もう' + E.ASK_MAX + '回質問した'));
   ask.disabled = rest <= 0 || waiting;
   row.append(ask);

@@ -79,6 +79,7 @@ async function offer(c, name) {
   // もう1人のお店: 質問してから出さない
   await waitText(other, '#stage', 'どうする？');
   await other.page.click('#stage .ak-choice:has-text("お客さんに質問する")');
+  await L.sleep(600); // 開いてすぐの押しは、二度押しとみて受けつけない
   const askTag = E.TAGS.find((t) => !tags.includes(t));
   await other.page.click(`#stage .ak-chip-btn:has-text("${askTag}")`);
   // 答えは自動で決めず、お客さんが「はい」「いいえ」をえらぶ（データの特徴とちがう答えでもよい）
