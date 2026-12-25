@@ -683,8 +683,8 @@ const svg = (tag, attrs, text) => {
   if (text != null) e.textContent = text;
   return e;
 };
-// 文字の幅のおおよそ（全角1文字＝1、半角＝0.6）
-const textW = (t, size) => Array.from(t).reduce((w, c) => w + (/[\x20-\x7e]/.test(c) ? 0.6 : 1), 0) * size;
+// 文字の幅のおおよそ（全角1文字＝1、半角＝0.6。半角でも広い M・W は1、ほかの大文字は0.75）
+const textW = (t, size) => Array.from(t).reduce((w, c) => w + (/[MWmw]/.test(c) ? 1 : /[A-Z]/.test(c) ? 0.75 : /[\x20-\x7e]/.test(c) ? 0.6 : 1), 0) * size;
 
 // name: まん中の名前。mp: マップ。box: 描く場所。keyId: 新しく出た点を見分けるための名前
 // edit: 押して編集するとき { canAdd, selected, onAdd, onGenre(gid), onLeaf(gid, text) }。ジャンルごとの「＋」も onGenre を呼ぶ
@@ -722,12 +722,12 @@ function drawMap(box, name, mp, keyId, edit) {
       let rowY = y + 24 + 12 + 19;
       const rows = [];
       items.forEach((t) => {
-        const w = t === null ? 40 : leafW(t);
+        const w = t === null ? 40 : Math.min(leafW(t), RIGHT - LX); // 長い言葉も、× が図の外に出ない幅に止める
         if (cx > LX && cx + w > RIGHT) { cx = LX; rowY += 46; }
         if (!rows.includes(rowY)) rows.push(rowY);
         nodes.push(t === null
           ? { x: cx + w / 2, y: rowY, kind: 'plus', label: `${g.label}に足す`, key: `plus:${gid}`, g, gid }
-          : { x: cx + w / 2, y: rowY, kind: 'leaf', label: t, key: `i:${gid}:${t}`, free: !g.items.includes(t), g, gid });
+          : { x: cx + w / 2, y: rowY, kind: 'leaf', label: t, key: `i:${gid}:${t}`, free: !g.items.includes(t), w, g, gid });
         cx += w + 8;
       });
       if (rows.length) {
@@ -804,7 +804,7 @@ function drawMap(box, name, mp, keyId, edit) {
     else if (n.kind === 'ghost') { n.w = 84; n.h = 44; }
     else if (n.kind === 'add') { n.w = textW(n.label, 17) + 58; n.h = 48; }
     else if (n.kind === 'plus') { n.w = 44; n.h = 44; }
-    else { n.w = leafW(n.label); n.h = 38; }
+    else { n.w = n.w || leafW(n.label); n.h = 38; }
   });
   // 重なった葉を少しずつ押しのける（まん中とジャンルは動かさない）
   const GAP = 10;
@@ -882,7 +882,9 @@ function drawMap(box, name, mp, keyId, edit) {
       g.appendChild(svg('text', { class: 'mp-add__text', x: 14, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, n.label));
     } else {
       g.appendChild(svg('rect', { x: -n.w / 2, y: -19, width: n.w, height: 38, rx: 18, class: `mp-leaf${n.free ? ' mp-leaf--free' : ''}` }));
-      g.appendChild(svg('text', { class: 'mp-leaf__text', x: edit ? -11 : 0, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, n.label));
+      const room = n.w - 28 - (edit ? 24 : 0);
+      const fit = textW(n.label, LF) > room + 0.5 ? { textLength: room.toFixed(1), lengthAdjust: 'spacingAndGlyphs' } : {}; // 入りきらない分だけ、文字を横に縮める
+      g.appendChild(svg('text', { class: 'mp-leaf__text', x: edit ? -11 : 0, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...fit }, n.label));
       if (edit) g.appendChild(svg('text', { class: 'mp-leaf__x', x: n.w / 2 - 17, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, 'close'));
     }
     // 押して編集する

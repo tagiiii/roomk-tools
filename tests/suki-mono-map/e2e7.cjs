@@ -85,5 +85,24 @@ async function waitFor(fn, timeout = 10000) {
   const same = async () => { const a = (await leaves(host)).sort().join(); const b = (await leaves(yu)).sort().join(); const c = itemsOf(await roomOf(code), 'ゆう', 'animal').sort().join(); return a === b && b === c && a.includes('カメ') && !a.includes('犬'); };
   check('leave: host shows the same map after return', await waitFor(same), [await leaves(host), await leaves(yu)]);
 
+  // ── せまい画面の長い言葉 ──
+  await setTaro({ genres: ['animal'], items: { animal: ['WWWWWWWWWWWW', 'ああああああああああああ', 'いいいいいいいい', 'MOOMIN'] } });
+  await tab(host, 'たろう');
+  for (const [w, h] of [[320, 568], [375, 812], [1280, 720]]) {
+    await host.page.setViewportSize({ width: w, height: h });
+    await sleep(600);
+    const bad = await host.page.evaluate(() => {
+      const map = document.querySelector('#p-map svg').getBoundingClientRect();
+      return [...document.querySelectorAll('#p-map .mp-node--leaf')].filter((n) => {
+        const r = n.querySelector('rect').getBoundingClientRect();
+        const t = n.querySelector('.mp-leaf__text').getBoundingClientRect();
+        const x = n.querySelector('.mp-leaf__x').getBoundingClientRect();
+        return r.right > map.right + 1 || t.left < r.left || t.right > x.left + 3;
+      }).map((n) => n.textContent);
+    });
+    check(`narrow: long words fit (${w}px)`, bad.length === 0 && (await L.overflow(host)) <= 0, [bad, await L.overflow(host)]);
+    await L.shot(host, `long-${w}`);
+  }
+
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });
