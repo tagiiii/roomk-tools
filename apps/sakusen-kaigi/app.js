@@ -855,6 +855,7 @@
   let toolWin = null;
   let toolPoll = null;
   let openedHref = null;
+  let knownCodes = new Set(); // 自動では送らないコード（開いた時点で入っていたものと、「取り消す」で取り消したもの）
   const browse = { open: false, tab: 's' }; // 進行役の「ツールの一覧から選ぶ」の開き具合と種類（この画面の中だけ）
   // その sessionStorage に入っているルームのコードをぜんぶ拾う
   function roomCodes(ss) {
@@ -879,8 +880,7 @@
     // 開いた時点でもう入っているコードは、前に作ったルームのもの（このタブや、前に開いたツールのタブに残っている）。
     // それを送ると、進行役がルームを作る前に子どもが入れてしまう（2026-11-12 オーナーの指摘）。
     // 開いたあとに新しく増えたコードだけを、いま作ったルームとして送る
-    let before = new Set();
-    try { before = roomCodes(toolWin.sessionStorage); } catch (e) { try { before = roomCodes(sessionStorage); } catch (e2) { before = new Set(); } }
+    try { knownCodes = roomCodes(toolWin.sessionStorage); } catch (e) { try { knownCodes = roomCodes(sessionStorage); } catch (e2) { knownCodes = new Set(); } }
     clearInterval(toolPoll);
     const t0 = Date.now();
     toolPoll = setInterval(() => {
@@ -889,7 +889,7 @@
       let code = null;
       try {
         if (!toolWin.location.pathname.endsWith(new URL(href, location.href).pathname)) return;
-        code = [...roomCodes(toolWin.sessionStorage)].find((c) => !before.has(c)) || null;
+        code = [...roomCodes(toolWin.sessionStorage)].find((c) => !knownCodes.has(c)) || null;
       } catch (e) { return; }
       if (!code || r.tool.code === code) return;
       const join = new URL(href + '?room=' + code, location.href).href;
@@ -1169,7 +1169,8 @@
     if (a === 'wide') tx((room) => { room.wide = true; room.page = 0; });
     if (a === 'find') { const t = D.all.find((x) => x.slug === d.slug); if (t) { if ($('h-q')) $('h-q').value = ''; browse.open = false; setTool(appTool(t)); } }
     if (a === 'sendhref') tx((room) => { if (!room.tool) return false; room.tool.join = room.tool.href; });
-    if (a === 'unjoin') tx((room) => { if (!room.tool) return false; delete room.tool.join; delete room.tool.code; });
+    // 取り消したコードは覚えておく（覚えないと、1秒ごとの確認がすぐに同じリンクを送りなおす）
+    if (a === 'unjoin') { if (r.tool && r.tool.code) knownCodes.add(r.tool.code); tx((room) => { if (!room.tool) return false; delete room.tool.join; delete room.tool.code; }); }
     if (a === 'open') openTool();
     if (a === 'page') tx((room) => { const pages = Math.ceil(decidedTools(room).length / PER) || 1; room.page = (((room.page || 0) + Number(d.dir || 1)) % pages + pages) % pages; });
     if (a === 'redraw') tx((room) => { drawOmakase(room); room.tool = null; });
