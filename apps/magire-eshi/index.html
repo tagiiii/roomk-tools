@@ -260,13 +260,13 @@
         でもひとりだけ、お題を知らない「まぎれ絵師」がまぎれこんでいる！
       </p>
       <div class="app-entry__actions">
-        <button class="btn btn-primary btn-full" onclick="goTo('host-setup')">
+        <button data-step class="btn btn-primary btn-full" onclick="goTo('host-setup')">
           <span class="material-symbols-rounded" aria-hidden="true">add_circle</span>ルームを作る
         </button>
-        <button class="btn btn-secondary btn-full" onclick="openGuestJoin()">
+        <button data-step class="btn btn-secondary btn-full" onclick="openGuestJoin()">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>ルームに参加する
         </button>
-        <button class="btn btn-ghost btn-full" onclick="goTo('spectate-join')">
+        <button data-step class="btn btn-ghost btn-full" onclick="goTo('spectate-join')">
           <span class="material-symbols-rounded" aria-hidden="true">cast</span>みんなにみせる画面をひらく
         </button>
       </div>
@@ -284,10 +284,10 @@
         <input class="form-input" id="host-nickname" type="text" maxlength="8" placeholder="例: たろう">
       </div>
       <p style="font-size:13px;color:var(--color-muted);margin-bottom:12px">ルームを作った人は進行役になります（待合室で、自分も描いて遊ぶかを選べます）</p>
-      <button class="btn btn-primary btn-full" onclick="hostCreateRoom()">
+      <button data-step class="btn btn-primary btn-full" onclick="hostCreateRoom()">
         <span class="material-symbols-rounded" aria-hidden="true">add_home</span>ルームを作成する
       </button>
-      <button class="btn btn-ghost btn-full mgr-sep" onclick="goTo('top')">戻る</button>
+      <button data-step class="btn btn-ghost btn-full mgr-sep" onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -308,10 +308,10 @@
                style="text-transform:uppercase;letter-spacing:.2em;font-size:24px;text-align:center">
       </div>
       <p id="join-form-error" class="alert alert-error" role="alert" hidden></p>
-      <button class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
         <span class="material-symbols-rounded" aria-hidden="true">login</span>参加する
       </button>
-      <button class="btn btn-ghost btn-full mgr-sep" onclick="goTo('top')">戻る</button>
+      <button data-step class="btn btn-ghost btn-full mgr-sep" onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -328,10 +328,10 @@
                style="text-transform:uppercase;letter-spacing:.2em;font-size:24px;text-align:center">
       </div>
       <p id="spectate-form-error" class="alert alert-error" role="alert" hidden></p>
-      <button class="btn btn-primary btn-full mt-md" onclick="spectateJoin()">
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="spectateJoin()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>画面をひらく
       </button>
-      <button class="btn btn-ghost btn-full mgr-sep" onclick="goTo('top')">戻る</button>
+      <button data-step class="btn btn-ghost btn-full mgr-sep" onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -351,7 +351,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">link</span>
           リンクをコピー
         </button>
-        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showLinkQr()">
+        <button data-step type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showLinkQr()">
           <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
           QRコードを出す
         </button>
@@ -375,19 +375,19 @@
           <span>自分もプレイヤーとして参加する</span>
         </label>
         <p class="mgr-fineprint">チェックすると、ホストも役わりカードを受け取って描き、投票します（まぎれ絵師になることもあります）</p>
-        <button type="button" class="btn btn-secondary btn-full mt-md" id="btn-open-watch-hostplays" style="display:none" onclick="openSpectatorWindow()">
+        <button data-step type="button" class="btn btn-secondary btn-full mt-md" id="btn-open-watch-hostplays" style="display:none" onclick="openSpectatorWindow()">
           <span class="material-symbols-rounded" aria-hidden="true">cast</span>みんなにみせる画面をひらく
         </button>
       </div>
-      <button class="btn btn-primary btn-full" id="btn-start" onclick="hostStartGame()" disabled>
+      <button data-step class="btn btn-primary btn-full" id="btn-start" onclick="hostStartGame()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>ゲームを始める
       </button>
       <p id="w-start-note" style="font-size:13px;color:var(--color-muted);text-align:center;margin-top:8px">ホストのほかに3人以上で始められます</p>
-      <button type="button" class="btn btn-secondary btn-full mt-md" id="btn-open-watch-waiting" onclick="openSpectatorWindow()">
+      <button data-step type="button" class="btn btn-secondary btn-full mt-md" id="btn-open-watch-waiting" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>みんなにみせる画面をひらく
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>退出する
     </button>
   </div>
@@ -405,7 +405,7 @@
         <p style="margin-top:8px;font-size:14px">タップして自分のカードを見る</p>
       </div>
       <div id="rv-confirm-area" style="display:none">
-        <button class="btn btn-primary btn-full" id="btn-confirm" onclick="confirmRole()">
+        <button data-step class="btn btn-primary btn-full" id="btn-confirm" onclick="confirmRole()">
           <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>確認した
         </button>
       </div>
@@ -436,11 +436,11 @@
         </select>
       </div>
       <div class="mt-md">
-        <button class="btn btn-primary btn-full" id="btn-start-drawing" onclick="hostStartDrawing()" disabled>
+        <button data-step class="btn btn-primary btn-full" id="btn-start-drawing" onclick="hostStartDrawing()" disabled>
           <span class="material-symbols-rounded" aria-hidden="true">brush</span>描き始める
         </button>
         <p style="font-size:13px;color:var(--color-muted);text-align:center;margin-top:8px">全員が「確認した」を押すと始められます</p>
-        <button type="button" class="btn btn-ghost btn-full mgr-sep" onclick="openSpectatorWindow()">
+        <button data-step type="button" class="btn btn-ghost btn-full mgr-sep" onclick="openSpectatorWindow()">
           <span class="material-symbols-rounded" aria-hidden="true">cast</span>みんなにみせる画面をひらく
         </button>
       </div>
@@ -472,10 +472,10 @@
     <div class="mgr-drawbar" id="dr-bar">
       <p class="mgr-drawbar__hint" id="dr-hint"></p>
       <div class="mgr-drawbar__btns" id="dr-confirm-btns" style="display:none">
-        <button class="btn btn-primary" id="btn-stroke-ok" onclick="confirmStroke()">
+        <button data-step class="btn btn-primary" id="btn-stroke-ok" onclick="confirmStroke()">
           <span class="material-symbols-rounded" aria-hidden="true">check</span>これでOK
         </button>
-        <button class="btn btn-secondary" onclick="retryStroke()">
+        <button data-step class="btn btn-secondary" onclick="retryStroke()">
           <span class="material-symbols-rounded" aria-hidden="true">replay</span>描き直す
         </button>
       </div>
@@ -489,14 +489,14 @@
         <div class="mgr-secret__body" id="dr-secret-body"></div>
       </details>
       <div id="dr-host-banner"></div>
-      <button type="button" class="btn btn-ghost btn-full mgr-sep" onclick="openSpectatorWindow()">
+      <button data-step type="button" class="btn btn-ghost btn-full mgr-sep" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>みんなにみせる画面をひらく
       </button>
       <!-- たまに使う操作（開くと出る） -->
       <details class="mgr-hostmenu" id="dr-host-menu">
         <summary>そのほかの操作</summary>
         <div class="mgr-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-skip-turn" onclick="hostSkipTurn()">
+          <button data-step class="btn btn-secondary btn-sm" id="btn-skip-turn" onclick="hostSkipTurn()">
             <span class="material-symbols-rounded" aria-hidden="true">skip_next</span>この人の番をスキップ
           </button>
           <span class="mgr-hostmenu__note">いま描いている人の番をとばして、次の人へ</span>
@@ -527,10 +527,10 @@
         <div class="mgr-secret__body" id="di-secret-body"></div>
       </details>
       <div id="di-host-banner"></div>
-      <button class="btn btn-primary btn-full mt-md" onclick="hostStartVoting()">
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="hostStartVoting()">
         <span class="material-symbols-rounded" aria-hidden="true">how_to_vote</span>投票へ
       </button>
-      <button type="button" class="btn btn-ghost btn-full mgr-sep" onclick="openSpectatorWindow()">
+      <button data-step type="button" class="btn btn-ghost btn-full mgr-sep" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>みんなにみせる画面をひらく
       </button>
     </div>
@@ -559,9 +559,9 @@
 
     <div id="vt-host-area" style="display:none;margin-top:16px">
       <div id="vt-host-banner"></div>
-      <button class="btn btn-ghost btn-full" id="btn-close-vote" onclick="hostCloseVoting()">投票を締め切って結果へ</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-close-vote" onclick="hostCloseVoting()">投票を締め切って結果へ</button>
       <p id="vt-host-hint" style="font-size:13px;color:var(--color-muted);text-align:center;margin-top:8px"></p>
-      <button type="button" class="btn btn-ghost btn-full mgr-sep" onclick="openSpectatorWindow()">
+      <button data-step type="button" class="btn btn-ghost btn-full mgr-sep" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>みんなにみせる画面をひらく
       </button>
     </div>
@@ -581,7 +581,7 @@
     <div id="rs-body"></div>
 
     <div id="rs-host-actions" class="mt-md" style="display:none">
-      <button id="btn-next-round" class="btn btn-primary btn-full" onclick="hostNextRound()">
+      <button data-step id="btn-next-round" class="btn btn-primary btn-full" onclick="hostNextRound()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>次のラウンドへ
       </button>
       <p id="rs-next-note" style="display:none;font-size:13px;color:var(--color-muted);text-align:center;margin-top:8px"></p>
@@ -589,7 +589,7 @@
       <details class="mgr-hostmenu" id="rs-host-menu">
         <summary>そのほかの操作</summary>
         <div class="mgr-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-finish" onclick="hostFinish()">
+          <button data-step class="btn btn-secondary btn-sm" id="btn-finish" onclick="hostFinish()">
             <span class="material-symbols-rounded" aria-hidden="true">flag</span>終わる
           </button>
           <span class="mgr-hostmenu__note">ここでおしまいにする</span>
@@ -597,7 +597,7 @@
       </details>
     </div>
     <div id="rs-host-watch" style="display:none">
-      <button type="button" class="btn btn-ghost btn-full mgr-sep" onclick="openSpectatorWindow()">
+      <button data-step type="button" class="btn btn-ghost btn-full mgr-sep" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>みんなにみせる画面をひらく
       </button>
     </div>
@@ -612,7 +612,7 @@
       <div class="mgr-header__title">おしまい！</div>
       <div class="mgr-header__sub">遊んでくれてありがとう</div>
     </div>
-    <button class="btn btn-primary btn-full" onclick="leaveGame()">
+    <button data-step class="btn btn-primary btn-full" onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">home</span>退出する
     </button>
   </div>
@@ -635,7 +635,7 @@
       <div class="mgr-legend" id="spec-legend"></div>
     </div>
     <div id="spec-content"></div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="spectatorLeave()">トップへ戻る</button>
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="spectatorLeave()">トップへ戻る</button>
   </div>
 </div>
 
@@ -643,7 +643,7 @@
 <div class="mgr-overlay" id="guest-off-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="guest-off-overlay-title">
   <p class="mgr-overlay__title" id="guest-off-overlay-title">接続を確認しています</p>
   <p class="mgr-overlay__sub">確定した絵や投票を残して再接続を待っています</p>
-  <button class="btn btn-ghost" onclick="leaveGame()">退出する</button>
+  <button data-step class="btn btn-ghost" onclick="leaveGame()">退出する</button>
 </div>
 <div class="mgr-overlay" id="reconnect-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="reconnect-overlay-title">
   <div class="mgr-spinner"></div>
@@ -653,13 +653,13 @@
   <span class="material-symbols-rounded" aria-hidden="true" style="font-size:48px">signal_disconnected</span>
   <p class="mgr-overlay__title" id="host-off-overlay-title">ホストが一時的に切断されました</p>
   <p class="mgr-overlay__sub">再接続を待っています</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button data-step class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
 </div>
 <div class="mgr-overlay" id="spec-host-off-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="spec-host-off-overlay-title">
   <span class="material-symbols-rounded" aria-hidden="true" style="font-size:48px">signal_disconnected</span>
   <p class="mgr-overlay__title" id="spec-host-off-overlay-title">ホストが一時的に切断されました</p>
   <p class="mgr-overlay__sub">再接続を待っています</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="spectatorLeave()">トップへ戻る</button>
+  <button data-step class="btn btn-ghost" style="margin-top:16px" onclick="spectatorLeave()">トップへ戻る</button>
 </div>
 
 <script>
@@ -980,6 +980,25 @@ async function expireGuestRoom(ref) {
   }, undefined, false).catch(error => console.warn('[magire-eshi] expiry cleanup failed', error));
   if (state.roomRef === ref && state.role === 'guest' && !state.expectedRoomRemoval) startGuestPresence();
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「投票へ」の2回目が「投票を締め切って結果へ」に当たると、投票が始まってすぐ終わる）。
+// どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 // ── 画面管理 ──
 function showScreen(id) {
@@ -2084,7 +2103,7 @@ function hostFakeGoneBannerHtml(game, players) {
   if (!game || !players || players[game.fakeArtist]) return '';
   return `<div class="mgr-host-banner">
     まぎれ絵師が退出したため、このラウンドは続けられません。
-    <button class="btn btn-secondary btn-sm mgr-sep" onclick="hostAbortRound()">このラウンドを終わる</button>
+    <button data-step class="btn btn-secondary btn-sm mgr-sep" onclick="hostAbortRound()">このラウンドを終わる</button>
   </div>`;
 }
 
@@ -2093,7 +2112,7 @@ function revealTooFewBannerHtml(room, players) {
   if (!players[room.game?.fakeArtist] || playingNames(room).length >= MIN_PLAYERS) return '';
   return `<div class="mgr-host-banner">
     遊ぶ人が足りなくなったため、このラウンドは続けられません。
-    <button class="btn btn-secondary btn-sm mgr-sep" onclick="hostAbortRound()">このラウンドを終わる</button>
+    <button data-step class="btn btn-secondary btn-sm mgr-sep" onclick="hostAbortRound()">このラウンドを終わる</button>
   </div>`;
 }
 
@@ -2107,7 +2126,7 @@ function revealWaitingBannerHtml(room, players) {
   const canSkip = gone.length === unconfirmed.length && plays.length >= MIN_PLAYERS && !!players[room.game?.fakeArtist];
   return `<div class="mgr-host-banner" id="rv-wait-banner">
     <p>${esc(namesText(gone))}を待っています（通信が切れています）</p>
-    ${canSkip ? '<button type="button" class="btn btn-secondary btn-sm mgr-sep" id="btn-skip-confirm" onclick="hostStartDrawing(true)">待たずに描き始める</button>' : ''}
+    ${canSkip ? '<button data-step type="button" class="btn btn-secondary btn-sm mgr-sep" id="btn-skip-confirm" onclick="hostStartDrawing(true)">待たずに描き始める</button>' : ''}
   </div>`;
 }
 // おえかき: いまの番の人の通信が切れているとき（制限なしでは止まるため）、ホストに「待たずに次の人へ」（2026-11-07）
@@ -2118,7 +2137,7 @@ function drawWaitingBannerHtml(room, players) {
   if (!players[drawer] || playerConnected(players[drawer])) return '';
   return `<div class="mgr-host-banner" id="dr-wait-banner">
     <p>${esc(drawer)}さんを待っています（通信が切れています）</p>
-    <button type="button" class="btn btn-secondary btn-sm mgr-sep" id="btn-skip-gone-turn" onclick="hostSkipTurn()"${state.skipSubmitting ? ' disabled' : ''}>待たずに次の人へ</button>
+    <button data-step type="button" class="btn btn-secondary btn-sm mgr-sep" id="btn-skip-gone-turn" onclick="hostSkipTurn()"${state.skipSubmitting ? ' disabled' : ''}>待たずに次の人へ</button>
   </div>`;
 }
 
@@ -2521,7 +2540,11 @@ function handleResult(room, players) {
   const plays = isPlaying(room, state.nickname);
   const choices = reversalChoicesOf(result);
 
+  // 逆転の答えのあと、勝ち負けが決まったら、発表の見出しから見せる（結果に入ったときは showScreen が先頭へ戻す）
+  const settled = resultIsFinal(result);
   if (state.currentScreen !== 'result') showScreen('result');
+  else if (settled && !state.resultSettled) window.scrollTo(0, 0);
+  state.resultSettled = settled;
   renderCanvas('cv-result', sortedStrokes(g), null);
   renderLegend('rs-legend', g, players);
 
@@ -2540,11 +2563,7 @@ function handleResult(room, players) {
 
   // お題の表示
   // - 決着後（にげきり / 逆転判定済み / 中断）: 全員に公開
-  // 逆転の答えのあと、勝ち負けが決まったら、発表の見出しから見せる（結果に入ったときは showScreen が先頭へ戻す）
-  const settled = resultIsFinal(result);
   // - 逆転当ての最中: まぎれ絵師本人には見せない。
-  else if (settled && !state.resultSettled) window.scrollTo(0, 0);
-  state.resultSettled = settled;
   //   ホスト画面は画面共有されうるので折りたたみ（タップで見る）にする
   if (finalPhase) {
     parts.push(resultTopicCardHtml(g));
@@ -2565,7 +2584,7 @@ function handleResult(room, players) {
         parts.push(`<div class="card" style="margin-bottom:12px">
           <p style="font-weight:700;margin-bottom:8px">逆転のチャンス！お題はどれかな？</p>
           <p style="font-size:13px;color:var(--color-muted);margin-bottom:8px">ヒント → カテゴリ: ${esc(g.topicCategory || '')}</p>
-          ${choices.map((word, i) => `<button type="button" class="mgr-vote-btn mgr-choice-btn" onclick="submitReversalChoice(${i})">
+          ${choices.map((word, i) => `<button data-step type="button" class="mgr-vote-btn mgr-choice-btn" onclick="submitReversalChoice(${i})">
             <span class="mgr-choice-btn__label"><span class="mgr-choice-btn__num">${CHOICE_NUMBERS[i] || `(${i + 1})`}</span><span>${esc(word)}</span></span><span class="material-symbols-rounded" aria-hidden="true" style="color:var(--color-muted)">arrow_forward_ios</span>
           </button>`).join('')}
         </div>`);
@@ -2574,7 +2593,7 @@ function handleResult(room, players) {
           <p style="font-weight:700;margin-bottom:8px">逆転のチャンス！お題を当ててみよう</p>
           <p style="font-size:13px;color:var(--color-muted);margin-bottom:8px">ヒント → カテゴリ: ${esc(g.topicCategory || '')}</p>
           <input class="form-input" id="rs-guess-input" type="text" maxlength="20" placeholder="お題はこれだ！" aria-label="お題の予想を入力">
-          <button id="btn-guess" class="btn btn-primary btn-full mt-md" onclick="submitReversalGuess()">答える</button>
+          <button data-step id="btn-guess" class="btn btn-primary btn-full mt-md" onclick="submitReversalGuess()">答える</button>
         </div>`);
       } else {
         parts.push(`<div class="card mgr-center" style="margin-bottom:12px">
@@ -2584,7 +2603,7 @@ function handleResult(room, players) {
         if (isHost) {
           parts.push(`<div class="card" style="margin-bottom:12px">
             <p style="font-size:13px;color:var(--color-muted);margin-bottom:8px">${esc(g.fakeArtist || '')}さんが答えられないとき（退出した・入力がない）は、答えなしで進められます</p>
-            <button class="btn btn-secondary btn-full" onclick="hostSkipReversal()">
+            <button data-step class="btn btn-secondary btn-full" onclick="hostSkipReversal()">
               <span class="material-symbols-rounded" aria-hidden="true">skip_next</span>答えなしで進む（みんなの勝ち）
             </button>
           </div>`);
@@ -2594,8 +2613,8 @@ function handleResult(room, players) {
       parts.push(resultGuessBoxHtml(g, result));
       if (isHost) {
         parts.push(`<div style="display:flex;gap:8px;margin-bottom:12px">
-          <button class="btn btn-primary btn-full" onclick="judgeReversal(true)">当たり</button>
-          <button class="btn btn-secondary btn-full" onclick="judgeReversal(false)">外れ</button>
+          <button data-step class="btn btn-primary btn-full" onclick="judgeReversal(true)">当たり</button>
+          <button data-step class="btn btn-secondary btn-full" onclick="judgeReversal(false)">外れ</button>
         </div>`);
       } else {
         parts.push('<p style="font-size:13px;color:var(--color-muted);text-align:center;margin-bottom:12px">ホストが判定しています…</p>');
@@ -2864,6 +2883,9 @@ function handleSpectator(room) {
     case STATUS.DONE:       renderSpecDone(); state.specDoneShown = true; break;
     default:                renderSpecMessage('準備しています…'); break; // 知らない status は安全な待機表示
   }
+  // 1つの画面の中で場面が変わる。絵を見せるために下まで送っていても、新しい場面は先頭から見せる（線がふえた・票が届いたなどの描き直しでは動かさない）
+  const scene = `${room.status}|${room.round || 0}|${room.status === STATUS.RESULT && resultIsFinal(room.game?.result || {})}`;
+  if (state.specScene !== scene) { state.specScene = scene; window.scrollTo(0, 0); }
 }
 
 // キャンバス（と凡例・残り時間）を出すかどうか。出さない画面ではタイマーも止める
@@ -2883,9 +2905,6 @@ function showSpecCanvas(room, players) {
   if (timed && !state.specTickInterval) state.specTickInterval = setInterval(specTick, 250);
   if (!timed) { clearInterval(state.specTickInterval); state.specTickInterval = null; }
   specTick();
-  // 1つの画面の中で場面が変わる。絵を見せるために下まで送っていても、新しい場面は先頭から見せる（線がふえた・票が届いたなどの描き直しでは動かさない）
-  const scene = `${room.status}|${room.round || 0}|${room.status === STATUS.RESULT && resultIsFinal(room.game?.result || {})}`;
-  if (state.specScene !== scene) { state.specScene = scene; window.scrollTo(0, 0); }
 }
 
 function specTick() {
