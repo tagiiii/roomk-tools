@@ -181,6 +181,16 @@ const disabled = (c, i) => c.page.evaluate((s) => document.querySelector(s).disa
   await L.waitScreen(A, 'top');
   room = await L.roomWhen(code, (r) => !r.players['アリス']);
   check('guest left', !room.players['アリス']);
+  // ホストが端末なしの人と対戦: その人の番に押した投了は、その人の投了になる
+  await H.page.selectOption('#seat0', 'ホスト');
+  await L.roomWhen(code, (r) => r.seats.w === 'ホスト' && r.seats.b === 'カイ');
+  await H.page.click('#btnStartGame');
+  await L.waitScreen(H, 'game');
+  await L.move(H, sq('e2'), sq('e4'));
+  await L.waitText(H, '#gameStatus', '代わりに指してね');
+  await H.page.click('#btnResign');
+  await L.waitText(B, '#gameStatus', '投了');
+  check('proxy resign', (await L.status(B)).includes('黒（カイ）が投了。白（ホスト）の勝ち！'), await L.status(B));
   await H.page.click('#btnLeave');
   await L.waitScreen(B, 'top');
   check('room closed', (await L.roomOf(code)) === null);
