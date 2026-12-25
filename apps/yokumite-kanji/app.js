@@ -141,6 +141,8 @@ function startCountdown(bar, endsAt, limitSec, onEnd) {
   return { stop };
 }
 
+let peekTimer = 0;        // 見本を消すまでの待ち（押すたびに、かけ直す）
+
 function stopTimer(timer) {
   if (timer) timer.stop();
   return null;
@@ -148,6 +150,7 @@ function stopTimer(timer) {
 
 function show(...nodes) {
   puzzleTimer = stopTimer(puzzleTimer); // 画面を切りかえたら、前のパズルの時間は止める
+  clearTimeout(peekTimer);
   const screen = el('section', { class: 'yk-screen' }, ...nodes);
   app.replaceChildren(screen);
   window.scrollTo(0, 0);
@@ -530,7 +533,8 @@ function showPuzzle(unit, index, { inSet = false, fresh = false, solved = false 
     button('見本を見る', 'btn-ghost btn-sm', () => {
       ghost.classList.add('is-on');
       publish('puzzle/peek', true);
-      setTimeout(() => {
+      clearTimeout(peekTimer);
+      peekTimer = setTimeout(() => {
         ghost.classList.remove('is-on');
         if (!finished) publish('puzzle/peek', false);
       }, PEEK_MS);

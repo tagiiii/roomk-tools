@@ -164,6 +164,12 @@ const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, 
   await H.page.waitForFunction(() => document.querySelector('.yk-ghost').classList.contains('is-on'));
   await H.page.waitForFunction(() => !document.querySelector('.yk-ghost').classList.contains('is-on'), null, { timeout: 6000 });
   check('peek: shown then hidden on the viewer', true);
+  // 続けて押しても、あとから押したところから2.5秒見える
+  await P.page.click('.yk-puzzle-tools .btn >> nth=0');
+  await sleep(1800);
+  await P.page.click('.yk-puzzle-tools .btn >> nth=0');
+  await sleep(1200);
+  check('peek: the second press restarts the time', await P.page.evaluate(() => document.querySelector('.yk-ghost').classList.contains('is-on')));
 
   // 完成
   await solve(P);
