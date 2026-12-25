@@ -30,22 +30,22 @@
           <p class="mr-lead app-entry__lead">同じお題で一人ずつランキングを作るよ。提出したら、ほかの人の1位を予想して、結果を見せ合おう。</p>
           <p class="mr-note">好きな順に正解はないよ。ランキングの内容には点を付けないよ。</p>
           <div class="app-entry__actions">
-            <button type="button" class="btn btn-primary btn-full" id="btnGoCreate">ルームをつくる</button>
-            <button type="button" class="btn btn-secondary btn-full" id="btnGoJoin">ルームに参加する</button>
+            <button type="button" class="btn btn-primary btn-full" id="btnGoCreate" data-step>ルームをつくる</button>
+            <button type="button" class="btn btn-secondary btn-full" id="btnGoJoin" data-step>ルームに参加する</button>
           </div>
         </div>
       </section>
       <section class="mr-screen" id="screen-create">
-        <div class="mr-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack">トップへ戻る</button><h2 class="mr-subhead__title">ルームをつくる</h2></div>
+        <div class="mr-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack" data-step>トップへ戻る</button><h2 class="mr-subhead__title">ルームをつくる</h2></div>
         <div class="mr-form">
           <label class="mr-form__label" for="hostName">ホストの名前（8文字まで）</label>
           <input class="mr-form__input" id="hostName" maxlength="8" autocomplete="nickname">
           <p class="mr-form__error" id="createError" hidden role="alert"></p>
-          <button type="button" class="btn btn-primary btn-full" id="btnCreateRoom">ルームをつくる</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnCreateRoom" data-step>ルームをつくる</button>
         </div>
       </section>
       <section class="mr-screen" id="screen-join">
-        <div class="mr-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack">トップへ戻る</button><h2 class="mr-subhead__title">ルームに参加する</h2></div>
+        <div class="mr-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack" data-step>トップへ戻る</button><h2 class="mr-subhead__title">ルームに参加する</h2></div>
         <div class="mr-form">
           <p class="mr-form__hint" id="joinLinkHint" hidden>リンクから開いたので、ルームコードは入っているよ。名前を入れて「参加する」を押してね。</p>
           <label class="mr-form__label" for="guestName">名前（8文字まで）</label>
@@ -53,15 +53,15 @@
           <label class="mr-form__label" for="joinCode">ルームコード（6文字）</label>
           <input class="mr-form__input mr-form__input--code" id="joinCode" maxlength="6" autocorrect="off" autocapitalize="characters" autocomplete="off" spellcheck="false">
           <p class="mr-form__error" id="joinError" hidden role="alert"></p>
-          <button type="button" class="btn btn-primary btn-full" id="btnJoinRoom">参加する</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnJoinRoom" data-step>参加する</button>
         </div>
       </section>
       <div class="mr-roombar" id="roomBar" hidden>
         <span>ルーム <strong id="roomCodeLabel"></strong></span>
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyCode">コードをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr" data-step>QRコードを出す</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
       </div>
       <section class="mr-screen" id="screen-waiting">
         <div class="mr-phase"><h2 class="mr-phase__title">お題を選ぶ</h2><p class="mr-phase__sub" id="waitingLead"></p></div>
@@ -84,7 +84,7 @@
             <button type="button" class="btn btn-secondary btn-full" id="btnUseCustomTopic">このお題を使う</button>
           </div>
           <div class="mr-topic-preview"><p class="mr-topic-preview__label">選択中のお題</p><strong id="selectedTopic"></strong><p id="selectedItems"></p></div>
-          <button type="button" class="btn btn-primary btn-full" id="btnStartRound">ランキングを始める</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnStartRound" data-step>ランキングを始める</button>
           <p class="mr-note" id="startNote">参加者が2人以上になったら始められます。</p>
         </div>
       </section>
@@ -100,13 +100,13 @@
           <p class="mr-note">上下のボタンで並べ替えてね。「上とタイ」で同じ順位にできるよ。</p>
           <ul class="mr-rank__list" id="rankList"></ul>
           <section class="mr-out"><p class="mr-out__title">ランク外</p><p class="mr-out__empty" id="outEmpty">「ランク外へ」で移したアイテムがここに入るよ</p><ul class="mr-out__list" id="outList"></ul></section>
-          <button type="button" class="btn btn-primary btn-full" id="btnSubmitRank">このランキングで提出</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnSubmitRank" data-step>このランキングで提出</button>
         </div>
         <div class="mr-panel" id="guestRankSubmitted" hidden><p id="rankSubmittedText">提出しました。ほかの人が作り終えるまで待ってね。</p></div>
         </div>
         <div id="hostRankTools" hidden>
           <div class="mr-panel"><h3 class="mr-panel__title">提出状況</h3><ul class="mr-people" id="rankProgress"></ul></div>
-          <button type="button" class="btn btn-primary btn-full" id="btnGoGuess">提出済みの人で予想へ進む</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnGoGuess" data-step>提出済みの人で予想へ進む</button>
           <p class="mr-note">未提出の人は今回パス。作りかけの並びは公開されません。</p>
         </div>
       </section>
@@ -116,7 +116,7 @@
         <div class="mr-panel" id="guestGuessWait" hidden></div>
         <div id="hostGuessTools" hidden>
           <div class="mr-panel"><h3 class="mr-panel__title">予想の提出状況</h3><ul class="mr-people" id="guessProgress"></ul></div>
-          <button type="button" class="btn btn-primary btn-full" id="btnReveal">結果を公開</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnReveal" data-step>結果を公開</button>
           <p class="mr-note">予想していない人はパスになります。</p>
         </div>
       </section>
@@ -124,17 +124,17 @@
         <div class="mr-phase"><h2 class="mr-phase__title" id="revealTitle"></h2><p class="mr-phase__topic" id="revealTopic"></p><p class="mr-phase__sub">みんなの予想は当たったかな？</p></div>
         <div class="mr-panel"><h3 class="mr-panel__title">ランキング</h3><ol class="mr-result-list" id="revealRanking"></ol><p id="revealOut"></p></div>
         <div class="mr-panel"><h3 class="mr-panel__title">1位の予想</h3><ul class="mr-people" id="revealGuesses"></ul></div>
-        <div id="hostRevealTools" hidden><button type="button" class="btn btn-primary btn-full" id="btnNextReveal">次へ進む</button></div>
+        <div id="hostRevealTools" hidden><button type="button" class="btn btn-primary btn-full" id="btnNextReveal" data-step>次へ進む</button></div>
       </section>
       <section class="mr-screen" id="screen-done">
         <div class="mr-phase"><h2 class="mr-phase__title">このお題はここまで</h2><p class="mr-phase__sub">ランキングの違いで面白かったところを話してみよう。</p></div>
         <div class="mr-panel"><h3 class="mr-panel__title">1位予想のポイント</h3><ul class="mr-people" id="scoreList"></ul><p class="mr-note">ポイントは予想にだけ付きます。ランキングの内容に点は付きません。</p></div>
-        <button type="button" class="btn btn-primary btn-full" id="btnNextTopic" hidden>次のお題を選ぶ</button>
+        <button type="button" class="btn btn-primary btn-full" id="btnNextTopic" data-step hidden>次のお題を選ぶ</button>
       </section>
     </main>
   </div>
-  <div class="mr-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="mr-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
-  <script type="module" src="app.js?v=20261224"></script>
+  <div class="mr-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="mr-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button></div></div>
+  <script type="module" src="app.js?v=20261225"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
   <script src="../shared/js/howto.js"></script>
