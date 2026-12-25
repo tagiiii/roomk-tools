@@ -1850,6 +1850,7 @@
       myFinished: false,
       completedAt: null,    // 自分が完成した時刻（現ラウンド。届かなかったときに送りなおす）
       submitting: false,
+      starting: false,
       // タイマー/リスナー/オーバーレイ
       topListeners: [],
       roundRef: null,
@@ -2668,6 +2669,11 @@
 
     // ── ラウンド開始（ルーム全体 transaction）──
     async function startRound() {
+      if (net.starting) return;   // 二度押しの2回目は無視する（始まっているのに「いまは始められないよ」と出るため）
+      net.starting = true;
+      try { await startRoundInner(); } finally { net.starting = false; }
+    }
+    async function startRoundInner() {
       if (net.role !== 'host' || !net.roomRef) return;
       // 設定を反映（waiting のときのみ設定変更可）
       const snap = await net.roomRef.get();
