@@ -1,4 +1,4 @@
-// ババ抜きの E2E その3: 番になったら引くカードが見える所に来る・ホストの通信が切れてもどると考える時間がはじめから・まかせている間は自分の番の合図を出さない・選んで読み込み直すと続きから・「自分でやる」は選び直し。
+// ババ抜きの E2E その3: 番になったら引くカードが見える所に来る・ホストの通信が切れてもどると考える時間がはじめから・まかせている間は自分の番の合図を出さない・選んで読み込み直すと続きから・「自分でやる」は選び直し・まぜても引いたカードが光る。
 // 手札と番は game を REST で直接入れて作る。
 const L = require('./lib.cjs');
 const { check, sleep, rest, roomOf, roomWhen, visible, waitScreen, waitText } = L;
@@ -74,6 +74,18 @@ const game = (room) => (room && typeof room.game === 'string' ? JSON.parse(room.
   await guest.page.click('#btnSelf');
   await guest.page.waitForSelector('#spread button');
   check('take back clears cpu pick', !(await visible(guest, '#spread .is-aim')) && !(await visible(guest, '#btnDraw')));
+  await put(gi, G4, H4);
+  await guest.page.click('#spread button >> nth=3');
+  await guest.page.click('#btnDraw');
+  await roomWhen(code, (r) => game(r).s.turn !== gi);
+  for (let k = 0; k < 4; k++) {
+    const mix = game(await roomOf(code)).s.mix[gi];
+    await guest.page.click('#btnMix');
+    await roomWhen(code, (r) => game(r).s.mix[gi] > mix);
+    await sleep(100);
+    const glow = await guest.page.$$eval('#hand .is-got', (xs) => xs.map((x) => x.getAttribute('aria-label')));
+    check('drawn card still marked after mix ' + k, glow.length === 1 && glow[0] === '♥9', glow);
+  }
 
   await host.page.click('#btnLeave');
   await waitScreen(guest, 'top');

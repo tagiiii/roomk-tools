@@ -1545,12 +1545,13 @@ function renderMine(R, g, myIdx, target) {
   $('gotNote').textContent = note;
   $('gotNote').classList.toggle('is-joker', !!(L && L.kind === 'draw' && L.joker && (L.by === myIdx || L.from === myIdx)));
   const aimed = target === myIdx && R.aim ? R.aim.pos : -1;
-  const gotIdx = L && L.kind === 'draw' && L.by === myIdx && !L.pair ? Number(L.at) : -1;
+  // 引いて手札に入ったカード（まぜて位置が変わっても光らせる）
+  const got = L && L.kind === 'draw' && L.by === myIdx && !L.pair ? L.card : null;
   $('hand').hidden = done;
   $('hand').replaceChildren(...g.hands[myIdx].map((c, k) => {
     const node = cardEl(c);
     if (k === aimed) node.classList.add('is-aimed');
-    if (k === gotIdx && c === L.card) node.classList.add('is-got');
+    if (c === got) node.classList.add('is-got');
     return node;
   }));
   const myTurn = !g.over && g.turn === myIdx && !cpuSeat(R, myIdx);
