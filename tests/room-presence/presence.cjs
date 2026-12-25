@@ -33,7 +33,8 @@ function guestOf(room) {
     const dev = Object.values(room.seats || {}).find((s) => s.name === NAME)?.dev;
     return dev && room.presence?.[dev] ? {} : null;
   }
-  const p = room?.players?.[NAME];
+  const p = room?.players?.[NAME]
+    || Object.values(room?.players || {}).find((x) => x?.name === NAME && x.connections); // kotoba-meter は番号ごとの席
   if (!p || p.connected === false || (p.presenceVersion && !p.connections)) return null;
   return p;
 }
