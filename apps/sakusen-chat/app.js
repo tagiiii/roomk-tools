@@ -788,9 +788,10 @@ function endLocally(expired) {
       console.warn('[sakusen-chat] leftover cleanup failed', error);
     });
   }
-  showEnd(expired
-    ? 'メンターがもどらなかったので、ルームをとじたよ。'
-    : 'おつかれさま。', host || state.isMentor);
+  const expiredText = host
+    ? '接続が長く切れていたので、ルームをとじたよ。'
+    : 'メンターがもどらなかったので、ルームをとじたよ。';
+  showEnd(expired ? expiredText : 'おつかれさま。', host || state.isMentor);
 }
 
 async function finishRoom() {
@@ -1174,47 +1175,64 @@ function previewText(topic) {
   return who + (m.kind === 'image' ? ('画像' + (m.text ? ' ' + m.text : '')) : m.text);
 }
 
+// 話題のボタン。中身は renderTopics が書きかえる
+function topicItem(id) {
+  const li = document.createElement('li');
+  li.dataset.id = id;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'sc-topic';
+  const num = document.createElement('span');
+  num.className = 'sc-topic__num';
+  const body = document.createElement('span');
+  body.className = 'sc-topic__body';
+  const title = document.createElement('span');
+  title.className = 'sc-topic__title';
+  const preview = document.createElement('span');
+  preview.className = 'sc-topic__preview';
+  body.append(title, preview);
+  btn.append(num, body);
+  btn.addEventListener('click', () => openTopic(id));
+  li.append(btn);
+  return li;
+}
+
+// ボタンは作り直さずに使い回す（押している間やキーボードで選んでいる間に「入力中…」などが届いても、
+// 押したことや選択が消えないように）
 function renderTopics() {
   const list = $('topicList');
-  list.replaceChildren();
+  const items = new Map(Array.from(list.children, (li) => [li.dataset.id, li]));
   state.topics.forEach((t, i) => {
     const unread = state.msgsLoaded ? unreadOf(t.id).length : 0;
     const fresh = isFresh(t);
-    const li = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'sc-topic';
+    const li = items.get(t.id) || topicItem(t.id);
+    items.delete(t.id);
+    const btn = li.firstElementChild;
     if (t.id === state.current && talkShown()) btn.setAttribute('aria-current', 'true');
-    if (unread || fresh) btn.classList.add('sc-topic--unread');
+    else btn.removeAttribute('aria-current');
+    btn.classList.toggle('sc-topic--unread', !!(unread || fresh));
     let label = (i + 1) + '番の話題: ' + t.title;
     if (unread) label += '、未読' + unread + '件';
     else if (fresh) label += '、新しい話題';
     btn.setAttribute('aria-label', label);
+    btn.querySelector('.sc-topic__num').textContent = NUMBERS[i] || String(i + 1);
+    btn.querySelector('.sc-topic__title').textContent = t.title;
+    btn.querySelector('.sc-topic__preview').textContent = previewText(t);
 
-    const num = document.createElement('span');
-    num.className = 'sc-topic__num';
-    num.textContent = NUMBERS[i] || String(i + 1);
-    const body = document.createElement('span');
-    body.className = 'sc-topic__body';
-    const title = document.createElement('span');
-    title.className = 'sc-topic__title';
-    title.textContent = t.title;
-    const preview = document.createElement('span');
-    preview.className = 'sc-topic__preview';
-    preview.textContent = previewText(t);
-    body.append(title, preview);
-    btn.append(num, body);
-
+    let count = btn.querySelector('.sc-count');
     if (unread || fresh) {
-      const count = document.createElement('span');
-      count.className = 'sc-count';
+      if (!count) {
+        count = document.createElement('span');
+        count.className = 'sc-count';
+        btn.append(count);
+      }
       count.textContent = unread ? String(unread) : '新しい';
-      btn.append(count);
+    } else {
+      count?.remove();
     }
-    btn.addEventListener('click', () => openTopic(t.id));
-    li.append(btn);
-    list.append(li);
+    if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
   });
+  items.forEach((li) => li.remove());
   $('btnAddOpen').disabled = state.topics.length >= TOPIC_MAX;
 
   const total = totalUnread();
@@ -1267,6 +1285,7 @@ function renderTalk() {
     box.append(empty);
   }
   if (divider) box.scrollTop = Math.max(0, divider.offsetTop - 8);
+  else if (topic.kind === 'mood' && !list.length) box.scrollTop = 0; // まだだれも書いていないときは、質問から見せる
   else scrollBottom();
   renderTyping();
 }
@@ -1804,9 +1823,11 @@ function bindEvents() {
   });
   $('btnPick').addEventListener('click', () => $('fileInput').click());
   $('fileInput').addEventListener('change', () => {
+    const picked = $('fileInput').files.length;
     const file = firstImage($('fileInput').files);
+    $('fileInput').value = ''; // 残しておくと、同じ画像を選び直したときに change が出ない
     if (file) setPending(file);
-    else if ($('fileInput').files.length) toast('この画像は使えなかったよ。別の画像でためしてね');
+    else if (picked) toast('この画像は使えなかったよ。別の画像でためしてね');
   });
   $('btnPendingRemove').addEventListener('click', () => {
     showPending(null);
