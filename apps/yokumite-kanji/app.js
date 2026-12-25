@@ -5,7 +5,7 @@
 import { shuffle } from '../shared/js/utils.js';
 import { UNITS } from './data.js?v=20261022';
 import { KVG } from './kvg-data.js?v=20261022';
-import { AUTH_FAILED, applyPath, createRoom, openLink } from './link.js?v=20261106r5';
+import { AUTH_FAILED, applyPath, createRoom, openLink } from './link.js?v=20261225';
 
 const { RoomkRTDB } = window;
 
@@ -94,6 +94,11 @@ function build(node, attrs, children) {
 
 const el = (tag, attrs = {}, ...children) => build(document.createElement(tag), attrs, children);
 const svg = (tag, attrs = {}, ...children) => build(document.createElementNS(SVG_NS, tag), attrs, children);
+// 中身を入れかえる（標準の replaceChildren は null を「null」という文字にするので、出さないものがある所はこれを使う）
+const refill = (node, ...children) => {
+  node.replaceChildren();
+  return build(node, {}, children);
+};
 const icon = (name) => el('span', { class: 'material-symbols-rounded', 'aria-hidden': 'true' }, name);
 
 function button(label, variant, onClick, { iconName, iconAfter, ...attrs } = {}) {
@@ -688,7 +693,7 @@ function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
     }
     const lastInSet = inSet && set.i >= set.words.length - 1;
     result.hidden = false;
-    result.replaceChildren(
+    refill(result,
       timeUp ? el('p', { class: 'yk-puzzle-result__timeup' }, '時間です。形をたしかめましょう。') : null,
       ...resultWord(word),
       inSet
@@ -1304,12 +1309,12 @@ function renderWatchBoard(unit, word, spec, setInfo) {
       drawFinal(parts);
       status.textContent = timeUp ? '時間です' : 'できました';
       result.hidden = false;
-      result.replaceChildren(
+      refill(result,
         timeUp ? el('p', { class: 'yk-puzzle-result__timeup' }, '時間です。') : null,
         ...resultWord(word));
     },
   };
-  watchBody.replaceChildren(
+  refill(watchBody,
     setInfo ? el('p', { class: 'yk-set-count' }, `問題 ${setInfo.i + 1} / ${setInfo.words.length}`) : null,
     el('div', { class: 'yk-puzzle-head' }, wordHead(word)),
     el('div', { class: 'yk-puzzle-guide' }, el('p', {}, unitTitle(unit)), status),
