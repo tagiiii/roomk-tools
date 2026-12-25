@@ -902,6 +902,9 @@
       const ratio = clamp(state.capacity / yMax, 0, 1);
       line.style.bottom = `${ratio * 100}%`;
       value.textContent = state.capacity;
+      line.setAttribute('aria-valuemin', '0');
+      line.setAttribute('aria-valuemax', String(yMax));
+      line.setAttribute('aria-valuenow', String(state.capacity));
     }
 
     // ─────────────────────────────────────────────
