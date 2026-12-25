@@ -506,6 +506,7 @@ import { shuffle } from '../shared/js/utils.js';
     connectedRef: null, connectedCallback: null, roomCallback: null, isConnected: false,
     presenceDirty: false, presenceAt: 0, leaving: false, busy: false,
     pushT: null, find: '',
+    picks: {},   // 参加する人: 自分が選んだもの { sg, game, cleared }。切れて戻ったとき・読み直したときに在室と一緒にもどす
   };
   let fb = null;   // { authReady, db }。ルームを使うときだけつなぐ（ひらいただけでは通信しない）
   function firebaseOn(){ if (!fb) fb = RoomkRTDB.initFirebase(firebase); return fb; }
@@ -540,7 +541,7 @@ import { shuffle } from '../shared/js/utils.js';
     try { await firebaseOn().authReady; return true; }
     catch { toast('うまくつながらなかったよ。ページを読み直してね'); return false; }
   }
-  function saveSession(){ try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ role:R.role, nickname:R.nickname, roomCode:R.roomCode, uid:uidNow(), joinedAt:R.joinedAt })); } catch { /* 戻れないだけ */ } }
+  function saveSession(){ try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ role:R.role, nickname:R.nickname, roomCode:R.roomCode, uid:uidNow(), joinedAt:R.joinedAt, picks:R.picks })); } catch { /* 戻れないだけ */ } }
   function loadSession(){ try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { return null; } }
   function clearSession(){ try { sessionStorage.removeItem(SESSION_KEY); } catch { /* 何もしない */ } }
   const guestsOf = (room) => Object.entries(room?.players || {}).filter(([, p]) => p && !p.isHost).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
@@ -552,7 +553,7 @@ import { shuffle } from '../shared/js/utils.js';
     if (R.roomRef) RoomkRTDB.cancelRoomOnDisconnect(R.roomRef);
     const wasHost = R.role === 'host';
     Object.assign(R, { role:null, nickname:null, roomCode:null, roomRef:null, room:null, joinedAt:null, timerInterval:null, orphanTimer:null, orphanAt:null,
-      connectedRef:null, connectedCallback:null, roomCallback:null, isConnected:false, presenceDirty:false, presenceAt:0, leaving:false, pushT:null });
+      connectedRef:null, connectedCallback:null, roomCallback:null, isConnected:false, presenceDirty:false, presenceAt:0, leaving:false, pushT:null, picks:{} });
     clearSession();
     if (wasHost){ guestVotes = {}; guestSg = {}; recount(); renderTokens(); renderSugoshi(); renderRoomBits(); }
     $('hostOffOverlay').hidden = true;
@@ -564,9 +565,9 @@ import { shuffle } from '../shared/js/utils.js';
     if (message) toast(message, isError);
   }
 
-  function connectToRoom(role, nickname, code, ref, joinedAt){
+  function connectToRoom(role, nickname, code, ref, joinedAt, picks){
     if (R.roomRef) cleanupRoom();
-    Object.assign(R, { role, nickname, roomCode:code, roomRef:ref, joinedAt:Number(joinedAt) || RoomkRTDB.now() });
+    Object.assign(R, { role, nickname, roomCode:code, roomRef:ref, joinedAt:Number(joinedAt) || RoomkRTDB.now(), picks:picks || {} });
     saveSession();
     if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname);
     R.roomCallback = (snap) => {
@@ -613,7 +614,7 @@ import { shuffle } from '../shared/js/utils.js';
         if (!isExpired(room) && !room.players?.[nick]){
           if (guestsOf(room).length >= MAX_GUESTS) full = true;
           else {
-            const result = await ref.child('players/' + nick).transaction((cur) => (cur ? undefined : { uid, joinedAt }));
+            const result = await ref.child('players/' + nick).transaction((cur) => (cur ? undefined : { uid, joinedAt, ...keptPicks(room) }));
             if (!result.committed && result.snapshot.val()?.uid !== uid) taken = true;
           }
         }
@@ -682,7 +683,10 @@ import { shuffle } from '../shared/js/utils.js';
       if (which !== 'game') up['players/' + nick + '/sg'] = null;
       if (which !== 'sg') up['players/' + nick + '/game'] = null;
     });
-    if (Object.keys(up).length) R.roomRef.update(up).catch((e) => console.warn('[hiroba-roulette] clear failed', e));
+    // 切れている人の分も、消したあとに戻さない（keptPicks が時刻を見くらべる）
+    if (which !== 'game') up['cleared/sg'] = ts();
+    if (which !== 'sg') up['cleared/game'] = ts();
+    R.roomRef.update(up).catch((e) => console.warn('[hiroba-roulette] clear failed', e));
   }
   async function closeRoom(){
     if (R.role !== 'host' || !R.roomRef || R.busy) return;
@@ -814,7 +818,7 @@ import { shuffle } from '../shared/js/utils.js';
       if (isExpired(room)){ await removeExpired(ref, room); return false; }
       const p = room.players?.[saved.nickname];
       if (p && p.uid !== uid) return false;
-      connectToRoom('guest', saved.nickname, saved.roomCode, ref, p ? Number(p.joinedAt) || saved.joinedAt : saved.joinedAt);
+      connectToRoom('guest', saved.nickname, saved.roomCode, ref, p ? Number(p.joinedAt) || saved.joinedAt : saved.joinedAt, saved.picks);
       return true;
     } catch (e){ console.warn('[hiroba-roulette] reconnect failed', e); return false; }
     finally { release?.(); R.busy = false; }
@@ -834,16 +838,33 @@ import { shuffle } from '../shared/js/utils.js';
     R.busy = false;
     leaveLocally('');
   }
+  const clearedAt = (room, field) => room.cleared?.[field] || 0;
+  const myPicks = (room) => room.players?.[R.nickname] || R.picks;
+  // 在室を書き直すときに戻す分。選んだあとに進行役が「えらんだ数を消す」「はじめから」を押していたら戻さない
+  function keptPicks(room){
+    const o = {};
+    ['sg', 'game'].forEach(f => { if (R.picks[f] && (R.picks.cleared?.[f] || 0) === clearedAt(room, f)) o[f] = R.picks[f]; });
+    return o;
+  }
   function choose(field, value){
     if (R.role !== 'guest' || !R.roomRef) return;
-    const me = R.room?.players?.[R.nickname];
-    const next = me && me[field] === value ? null : value;   // もう一度押すと取り消し
-    R.roomRef.child('players/' + R.nickname + '/' + field).set(next).catch((e) => { console.warn('[hiroba-roulette] choose failed', e); toast('送れませんでした。もう一度押してね'); });
+    const room = R.room, nick = R.nickname, uid = uidNow();
+    if (!room) return;
+    const next = myPicks(room)[field] === value ? null : value;   // もう一度押すと取り消し
+    R.picks = { ...R.picks, [field]:next, cleared:{ ...(R.picks.cleared || {}), [field]:clearedAt(room, field) } };
+    saveSession();
+    // 切れているあいだは在室が消えているので、ここでは書かない（つながったときに ensurePresence が在室と一緒に書く）
+    if (!R.isConnected || !room.players?.[nick]){ renderGuest(room); return; }
+    transactRetry(R.roomRef.child('players/' + nick), (cur) => (cur && cur.uid === uid ? { ...cur, [field]:next } : undefined)).catch((e) => { console.warn('[hiroba-roulette] choose failed', e); toast('送れませんでした。もう一度押してね'); });
   }
   function handleRoom(room){
     if (R.role === 'guest'){
       const me = room.players?.[R.nickname];
       if (me && me.uid !== uidNow()){ leaveLocally('同じ名前の人が参加したので、ルームから外れました'); return; }
+      if (me){
+        const now = { sg:me.sg || null, game:me.game || null, cleared:{ sg:clearedAt(room, 'sg'), game:clearedAt(room, 'game') } };
+        if (JSON.stringify(now) !== JSON.stringify(R.picks)){ R.picks = now; saveSession(); }
+      }
     }
     if (R.presenceDirty) ensurePresence(true);
     else if (needsPresence(room)) ensurePresence();
@@ -880,7 +901,7 @@ import { shuffle } from '../shared/js/utils.js';
   function renderGuest(room){
     $('guJoin').hidden = true; $('guRoom').hidden = false;
     $('guCode').hidden = false; $('guCodeText').textContent = R.roomCode; $('guMe').textContent = R.nickname; $('btnGuLeave').hidden = false;
-    const me = room.players?.[R.nickname] || {};
+    const me = myPicks(room);
     const view = room.view;
     // 検索の欄に打っている途中は、作りなおさない（同じ段・同じ選択のまま、候補が変わっただけのとき）
     const key = JSON.stringify([view, room.topic, me.sg, me.game, (room.cands || []).map(c => c && c.id), room.result && room.result.id]);

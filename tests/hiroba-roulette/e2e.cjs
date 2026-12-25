@@ -117,6 +117,20 @@ async function main() {
     await A.page.click('#guRoom .gu-opt:has-text("みんなと遊ぶ")');
     await until(async () => (await sgCount('みんなと遊ぶ')) === 2);
 
+    // 切れているあいだに選ぶ・切れて戻る・読み直す
+    const net = (on) => A.page.evaluate((x) => { const d = firebase.database(); if (x) d.goOnline(); else d.goOffline(); }, on);
+    await net(false);
+    await until(async () => (await sgCount('みんなと遊ぶ')) === 1);
+    await A.page.click('#guRoom .gu-opt:has-text("ラジオ参加")');
+    await net(true);
+    check('切れているあいだに選んだものが、つながったあとに入る', await until(async () => (await sgCount('ラジオ参加')) === 1, 10000));
+    check('ルームから外されない', !(await A.page.isVisible('#guJoin')) && !!(await roomOf(code)).players['そら'].uid);
+    await A.page.click('#guRoom .gu-opt:has-text("みんなと遊ぶ")');
+    await until(async () => (await sgCount('みんなと遊ぶ')) === 2);
+    await A.page.reload();
+    await until(async () => (await sgCount('みんなと遊ぶ')) === 1, 3000);
+    check('参加する人が読み直しても、選んだものがもどる', await until(async () => (await sgCount('みんなと遊ぶ')) === 2, 10000));
+
     // 3段目: ゲーム
     await host.keyboard.press('Enter');
     check('参加する人に候補が8つ出る', await until(() => A.page.$$eval('#guRoom .gu-opts .gu-opt', (a) => a.length).then((n) => n === 8)));
