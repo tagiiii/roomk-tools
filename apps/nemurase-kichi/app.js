@@ -208,7 +208,11 @@ function asList(value) {
   return [];
 }
 
-const objOf = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
+// キーが番号ばかり（名前が「1」など）だと、RTDB は配列にして返す。空でない所だけを、番号をキーにしたオブジェクトにもどす
+const objOf = (value) => {
+  if (!value || typeof value !== 'object') return {};
+  return Array.isArray(value) ? Object.fromEntries(Object.entries(value).filter(([, v]) => v != null)) : value;
+};
 const colorOf = (key) => E.COLORS.find((c) => c.key === key) || null;
 const colorHex = (key) => (colorOf(key) || { hex: '#C4D2D8' }).hex;
 const isBot = (id) => typeof id === 'string' && id.startsWith(BOT_PREFIX);
