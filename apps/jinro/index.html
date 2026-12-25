@@ -1072,7 +1072,8 @@ function updateStartButton(playerCount, total) {
     hint.textContent = `役職の合計(${total})と${state.hostPlays ? '参加者数' : '遊ぶ人数'}(${playerCount})を合わせてください`;
     return;
   }
-  if (wolfCount === 0) {
+  // 狂人・狂信者だけでは始められない（人狼が0人だと、最初の朝に村人チームの勝ちで終わる）
+  if (!(state.roleCounts['人狼'] > 0)) {
     btn.disabled = true; hint.textContent = '人狼を1人以上設定してください'; return;
   }
   if (wolfCount >= vilCount) {
