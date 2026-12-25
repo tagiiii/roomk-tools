@@ -1452,6 +1452,74 @@ function seatTaken(room, name) {
 }
 const guestRoundKey = room => `${room?.status}:${room?.round?.number}:${room?.round?.explainer}`;
 const guestLost = (room, me) => room.players?.[me]?.isHost === undefined; // 席がない・答えだけの切れはし
+// ── ホストの在室を見守る（作りは、ほかのツールの startHostWatch と同じ）──
+// 通信が一度切れると、サーバーは切断を書き、切断の予約も使い終わる。つながるたびに、予約を張り直してから「いる」に戻す
+//（先に「いる」と書くと、続けて切れたときに予約のないまま「いる」になり、あとで本当に閉じても切断にならない）
+const HOST_PRESENCE_RETRY_MS = 3000;
+let hostWatch = null;
+const armHost = ref => ref.onDisconnect().update({
+  hostConnected: false,
+  hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP,
+});
+function stopHostWatch() {
+  if (hostWatch) hostWatch.stop();
+  hostWatch = null;
+}
+function startHostWatch() {
+  stopHostWatch();
+  if (state.role !== 'host' || !state.roomRef) return;
+  const ref = state.roomRef, me = state.nickname;
+  const connectedRef = db.ref('.info/connected'), flagRef = ref.child('hostConnected');
+  const watch = { connected: null, connection: 0, flag: true, needs: false, busy: false, at: 0 };
+  const current = () => hostWatch === watch && state.roomRef === ref && state.role === 'host';
+  const restore = async () => {
+    if (watch.busy || !watch.connected || !current()) return;
+    const connection = watch.connection;
+    watch.busy = true;
+    watch.at = Date.now();
+    try {
+      await armHost(ref);
+      await ref.transaction(room => {
+        if (!current()) return;
+        if (room === null) return null;           // 手元が空のときは、サーバーの値で計算し直させる（ルームがなければ何も起きない）
+        if (room.host !== me) return;
+        if (isRoomExpired(room)) return null;     // 期限切れのルームは復活させない（共通規約）
+        if (room.hostConnected === true && room.hostDisconnectedAt == null) return;
+        return { ...room, hostConnected: true, hostDisconnectedAt: null };
+      }, undefined, false);
+      if (watch.connection === connection) watch.needs = false;
+    } catch (error) {
+      console.warn('[toomawashi] host presence failed', error); // 下の timer がやり直す
+    } finally {
+      watch.busy = false;
+      if (hostWatch !== watch && hostWatch?.path !== watch.path) RoomkRTDB.cancelRoomOnDisconnect(ref).catch(() => {});
+    }
+  };
+  const onConnected = snap => {
+    const before = watch.connected;
+    watch.connected = snap.val() === true;
+    if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
+    watch.connection += 1;
+    watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
+    watch.needs = true;
+    restore();
+  };
+  const onFlag = snap => { watch.flag = snap.val(); };
+  const timer = setInterval(() => {
+    if (!current()) { watch.stop(); return; }
+    if ((watch.needs || watch.flag === false) && Date.now() - watch.at >= HOST_PRESENCE_RETRY_MS) restore();
+  }, 1000);
+  watch.path = ref.toString();
+  watch.stop = () => {
+    clearInterval(timer);
+    connectedRef.off('value', onConnected);
+    flagRef.off('value', onFlag);
+  };
+  hostWatch = watch;
+  connectedRef.on('value', onConnected);
+  flagRef.on('value', onFlag);
+}
+
 const armGuest = (ref, me) => ref.child(`players/${me}`).onDisconnect().remove();
 function guestBack(room, me, seen) {
   const players = room.players || {};
@@ -1515,6 +1583,7 @@ function startGuestWatch() {
     watch.connected = snap.val() === true;
     if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
     watch.connection += 1;
+    watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
     watch.needs = true;
     restore();
   };
@@ -1553,6 +1622,7 @@ const withSeat = (room, me, part) => ({ ...room, players: { ...room.players, [me
 
 function startRoomListener() {
   startGuestWatch();
+  startHostWatch();
   // 参加用のリンク（?room=コード）でひらいたときは、つないだあとにコードをアドレスから外す
   //（再読み込みで古いコードの参加画面に戻らず、保存した記録から同じルームへ戻れるように）
   if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname);
@@ -1607,15 +1677,6 @@ function handleRoom(room) {
     showOverlay('host-off-overlay', false);
     clearTimeout(state.orphanTimer);
     state.orphanTimer = null;
-  }
-
-  // ホスト: 自動再接続で戻ったときの復帰
-  if (state.role === 'host' && room.hostConnected === false) {
-    state.roomRef.update({ hostConnected: true, hostDisconnectedAt: null }).catch(() => {});
-    state.roomRef.onDisconnect().update({
-      hostConnected: false,
-      hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP,
-    });
   }
 
   switch (room.status) {
@@ -1966,6 +2027,7 @@ function leaveCleanup() {
 
 async function leaveGame() {
   stopGuestWatch();
+  stopHostWatch(); // 退出のあとに、在室を書きもどさない
   clearSession();
   if (state.roomRef) {
     // remove の前に予約済み onDisconnect を取り消す（ゴースト room の再生成防止）
