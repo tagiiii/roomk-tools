@@ -729,6 +729,8 @@ async function tryReconnect() {
     if (state.roomRef) return false;
     connectToRoom(saved.role, saved.nickname, saved.roomCode, ref, joinedAt);
     if (saved.role === 'guest') state.ro = room.players?.[saved.nickname] ? room.players[saved.nickname].ro === true : saved.ro === true;
+    // 「読むだけ」の印を、つなぐときに書いた記録にも入れなおす（つぎの再読み込みで消えないように）
+    saveSession();
     return true;
   } catch (error) {
     console.warn('[torisetsu-kaijo] reconnect failed', error);

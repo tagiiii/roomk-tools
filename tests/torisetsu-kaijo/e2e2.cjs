@@ -84,6 +84,11 @@ async function solve(c, code, slot) {
   await roomWhen(code, (r) => r.players['あおい'] && r.players['あおい'].ro === true, 10000);
   await sleep(1500);
   check('ro kept after guest reload', (await L.roomOf(code)).players['あおい'].ro === true && await a.page.evaluate(() => document.getElementById('roSelf').checked));
+  await a.page.reload();
+  await waitScreen(a, 'waiting');
+  await roomWhen(code, (r) => r.players['あおい'] && r.players['あおい'].ro === true, 10000);
+  await sleep(1500);
+  check('ro kept after 2nd guest reload', (await L.roomOf(code)).players['あおい'].ro === true && await a.page.evaluate(() => document.getElementById('roSelf').checked));
   await a.page.uncheck('#roSelf');
   await roomWhen(code, (r) => !r.players['あおい'].ro);
   // 読むだけの印は、読み込み直しても残る
