@@ -179,12 +179,6 @@ const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, 
   check('done: viewer has no buttons in the result', (await H.page.$$eval('.yk-watch-body .yk-puzzle-result button', (e) => e.length)) === 0);
   check('done: viewer draws the final strokes', (await H.page.$$eval('.yk-watch-body .yk-final path', (e) => e.length)) === 16);
   check('done: db', liveOf(await roomOf(code)).puzzle.done === true);
-
-  // つぎの語へ・ばらし直す
-  await P.page.click('.yk-puzzle-result .yk-actions .btn-primary');
-  await waitTitle(P, '？政');
-  await waitText(H, '.yk-watch-body .yk-puzzle-word__text', '？政');
-  check('next: fresh board on the viewer', (await text(H, '.yk-watch-body .yk-puzzle-status')) === 'あと3つ' && await waitSame(P, H));
   check('done: no stray "null" text', !(await text(P, '#app')).includes('null') && !(await watchText(H)).includes('null'));
 
   // 同じ組・同じ並びのにせものが出ても、「もう一度」「ばらし直す」で見る側も新しい盤面になる
@@ -210,6 +204,12 @@ const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, 
   check('reshuffle: same decoys, still a fresh board', (await text(H, '.yk-watch-body .yk-puzzle-status')) === 'あと3つ' && await waitSame(P, H));
   await solve(P);
   await waitText(P, '.yk-puzzle-status', 'できました');
+
+  // つぎの語へ・ばらし直す
+  await P.page.click('.yk-puzzle-result .yk-actions .btn-primary');
+  await waitTitle(P, '？政');
+  await waitText(H, '.yk-watch-body .yk-puzzle-word__text', '？政');
+  check('next: fresh board on the viewer', (await text(H, '.yk-watch-body .yk-puzzle-status')) === 'あと3つ' && await waitSame(P, H));
   await P.page.click('.yk-puzzle-tools .btn >> nth=1');
   await sleep(300);
   check('reshuffle: viewer follows', await waitSame(P, H));
