@@ -1678,6 +1678,8 @@ async function submitProxyAnswer() {
   msg.textContent = err || who + 'さんの答えを出したよ。順番に出るよ';
   msg.classList.toggle('is-error', !!err);
   if (!err && cleanAnswer($('proxyInput').value) === text) $('proxyInput').value = '';
+  // 送っている間に描くと、ホスト自身の「出す」も押せない形になるので、終わったら描きなおす
+  if (state.room) renderRoom(state.room);
 }
 
 // 「いいね！」。asName は、ホストが端末のない参加者の代わりに押すとき。

@@ -197,6 +197,19 @@ async function startTopic(h, g) {
   const lastHist = await g.page.$$eval('#endHistory .og-history__item', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
   check('S3 一本の途中でおしまいにしても、その一本が残る', lastHist[lastHist.length - 1].includes('さいごのいっぽん'), lastHist);
 
+  // ── U. 代わりに出したあとの「出す」・知らせの消し忘れ・書きかけ ──
+  await h.page.click('#btnRestart');
+  await waitScreen(g, 'waiting');
+  if (!(await h.page.$eval('#proxyAdmin', (e) => e.open))) await h.page.click('#proxyAdmin > summary');
+  await addProxy('そら');
+  await waitUntil(async () => (await text(g, '#lobbyPlayers')).includes('そら'));
+  await h.page.click('#btnStart');
+  await startTopic(h, g);
+  await h.page.fill('#proxyInput', 'そらのこたえ');
+  await h.page.click('#btnProxyAnswer');
+  await waitUntil(async () => (await text(h, '#proxyMsg')).includes('そらさん'));
+  check('U1 代わりに出したあとも、ホスト自身の「出す」を押せる', await visible(h, '#btnAnswer') && await waitUntil(async () => !(await h.page.isDisabled('#btnAnswer')), 1500));
+
   await h.page.click('#btnLeave');
   check('Z1 ルームを閉じる', await waitUntil(async () => (await L.screen(g)) === 'top' && (await roomOf(code)) === null));
   await L.finishAll(server);
