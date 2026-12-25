@@ -682,7 +682,7 @@
     <div class="page">
       <div class="ito-header" style="padding-bottom:16px;">
         <div class="ito-header__title">カードを確認しよう</div>
-        <div class="ito-header__sub" id="revealing-sub">自分の数字をタップすると確認完了になります</div>
+        <div class="ito-header__sub" id="revealing-sub">カードをタップして数字を見たら、「確認した！」を押してね</div>
       </div>
 
       <div class="card" id="revealing-host-note" style="display:none; padding:20px; margin-bottom:16px; text-align:center;">
@@ -2541,7 +2541,7 @@
       if (revealingSub) {
         revealingSub.textContent = facilitating
           ? "みんなが自分の数字を確認しています"
-          : "自分の数字をタップすると確認完了になります";
+          : "カードをタップして数字を見たら、「確認した！」を押してね";
       }
 
       const numberEl = document.getElementById("my-number-display");
