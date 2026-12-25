@@ -173,6 +173,12 @@
     .delta-plus    { color: var(--color-success); }
     .delta-minus   { color: var(--color-error); }
     .delta-zero    { color: var(--color-muted); }
+    /* 札が付く行は、せまい画面では札と点を名前の下の段に出す（1段だと名前が1文字ずつ縦に折れる） */
+    @media (max-width: 480px) {
+      .is-median, .is-out { flex-wrap: wrap; row-gap: 4px; }
+      .is-median > .result-name, .is-out > .result-name { flex: 1 1 55%; min-width: 0; }
+      .is-median > .result-badge, .is-out > .result-badge { margin-left: 72px; }
+    }
     .result-no-median {
       padding: 12px 16px; border-radius: 10px; margin-bottom: 10px;
       border: 2px dashed var(--color-border); background: var(--color-surface);
