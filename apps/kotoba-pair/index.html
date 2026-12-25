@@ -1165,7 +1165,7 @@ function startHostWatch() {
   const restore = async () => {
     if (watch.busy || !watch.connected || !current()) return;
     const connection = watch.connection;
-    watch.busy = true;
+    const run = watch.busy = {};
     watch.at = Date.now();
     try {
       await ref.onDisconnect().update({
@@ -1184,7 +1184,7 @@ function startHostWatch() {
     } catch (error) {
       console.warn('[kotoba-pair] host presence failed', error); // 下の timer がやり直す
     } finally {
-      watch.busy = false;
+      if (watch.busy === run) watch.busy = false;
       if (hostWatch !== watch && hostWatch?.path !== watch.path) RoomkRTDB.cancelRoomOnDisconnect(ref).catch(() => {});
     }
   };
@@ -1193,6 +1193,7 @@ function startHostWatch() {
     watch.connected = snap.val() === true;
     if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
     watch.connection += 1;
+    watch.busy = false; // 前の接続で送った予約の返事は、切れるともう届かない。待たずにやり直す
     watch.needs = true;
     restore();
   };
@@ -1259,7 +1260,7 @@ function startGuestWatch() {
   const restore = async () => {
     if (watch.busy || !watch.connected || !current()) return;
     const connection = watch.connection;
-    watch.busy = true;
+    const run = watch.busy = {};
     watch.at = Date.now();
     try {
       let reason = null;
@@ -1282,7 +1283,7 @@ function startGuestWatch() {
     } catch (error) {
       console.warn('[kotoba-pair] guest presence failed', error); // 下の timer がやり直す
     } finally {
-      watch.busy = false;
+      if (watch.busy === run) watch.busy = false;
     }
   };
   const onConnected = snap => {
@@ -1290,6 +1291,7 @@ function startGuestWatch() {
     watch.connected = snap.val() === true;
     if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
     watch.connection += 1;
+    watch.busy = false; // 前の接続で送った予約の返事は、切れるともう届かない。待たずにやり直す
     watch.needs = true;
     restore();
   };
