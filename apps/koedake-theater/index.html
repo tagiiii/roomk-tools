@@ -259,10 +259,10 @@
       <h1 class="kdt-header__title app-title">こえだけシアター</h1>
       <div class="kdt-header__sub app-catch">短いセリフを声だけで演じて、<br>どのシチュエーションか当ててもらおう</div>
       <div class="app-entry__actions">
-        <button class="btn btn-primary btn-full" onclick="goTo('host-setup')">
+        <button data-step class="btn btn-primary btn-full" onclick="goTo('host-setup')">
           <span class="material-symbols-rounded" aria-hidden="true">add_circle</span>ルームを作る
         </button>
-        <button class="btn btn-secondary btn-full" onclick="openJoinFromTop()">
+        <button data-step class="btn btn-secondary btn-full" onclick="openJoinFromTop()">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>ルームに参加する
         </button>
       </div>
@@ -281,10 +281,10 @@
         <label class="form-label" for="host-nickname">ニックネーム（8文字以内）</label>
         <input class="form-input" id="host-nickname" type="text" maxlength="8" placeholder="例: たろう">
       </div>
-      <button class="btn btn-primary btn-full mt-md" onclick="hostCreateRoom()">
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="hostCreateRoom()">
         <span class="material-symbols-rounded" aria-hidden="true">add_home</span>ルームを作成する
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
+      <button data-step class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -307,10 +307,10 @@
                style="text-transform:uppercase;letter-spacing:.2em;font-size:24px;text-align:center">
       </div>
       <p id="join-form-error" class="alert alert-error" role="alert" hidden></p>
-      <button class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
         <span class="material-symbols-rounded" aria-hidden="true">login</span>参加する
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
+      <button data-step class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -332,7 +332,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">link</span>
           リンクをコピー
         </button>
-        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showJoinQr()">
+        <button data-step type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showJoinQr()">
           <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
           QRコードを出す
         </button>
@@ -357,12 +357,12 @@
         </label>
         <p class="kdt-note" style="text-align:left;margin-top:2px">チェックすると、演じる人の候補にも当てる側にも入ります</p>
       </div>
-      <button class="btn btn-primary btn-full" id="btn-start" onclick="startGame()" disabled>
+      <button data-step class="btn btn-primary btn-full" id="btn-start" onclick="startGame()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>ゲームスタート
       </button>
       <p class="kdt-note" id="w-start-note">ホストのほかに2人以上でスタートできます（8人まで）</p>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>退出する
     </button>
   </div>
@@ -401,7 +401,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">casino</span>ランダムに選ぶ
         </button>
       </div>
-      <button class="btn btn-primary btn-full mt-md" id="btn-cast-confirm" onclick="confirmActor()" disabled>
+      <button data-step class="btn btn-primary btn-full mt-md" id="btn-cast-confirm" onclick="confirmActor()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>きめた
       </button>
       <!-- 遊ぶ人が足りないとき（全員が抜けたなど）の案内 -->
@@ -410,7 +410,7 @@
       <details id="cast-host-menu" class="kdt-hostmenu">
         <summary>そのほかの操作</summary>
         <div class="kdt-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-finish-cast" onclick="finishGame()">終わる</button>
+          <button data-step class="btn btn-secondary btn-sm" id="btn-finish-cast" onclick="finishGame()">終わる</button>
           <span class="kdt-hostmenu__note">ここでおしまいにして、これまでのポイントを出す</span>
         </div>
       </details>
@@ -459,18 +459,18 @@
     <div id="act-host-area" class="mt-md" style="display:none">
       <!-- 演じる人の通信が切れているとき（ホストだけ） -->
       <p id="act-host-note" class="kdt-note kdt-few-note" hidden></p>
-      <button class="btn btn-primary btn-full" onclick="moveToVoting()">
+      <button data-step class="btn btn-primary btn-full" onclick="moveToVoting()">
         <span class="material-symbols-rounded" aria-hidden="true">how_to_vote</span>投票へ
       </button>
       <!-- たまに使う操作（開くと出る） -->
       <details id="act-host-menu" class="kdt-hostmenu">
         <summary>そのほかの操作</summary>
         <div class="kdt-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-reselect" onclick="reselectActor()">演じる人を選び直す</button>
+          <button data-step class="btn btn-secondary btn-sm" id="btn-reselect" onclick="reselectActor()">演じる人を選び直す</button>
           <span class="kdt-hostmenu__note">同じカードのまま、演じる人を選ぶところにもどる</span>
         </div>
         <div class="kdt-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-finish-act" onclick="finishGame()">終わる</button>
+          <button data-step class="btn btn-secondary btn-sm" id="btn-finish-act" onclick="finishGame()">終わる</button>
           <span class="kdt-hostmenu__note">ここでおしまいにして、これまでのポイントを出す</span>
         </div>
       </details>
@@ -520,7 +520,7 @@
         どのシチュエーションだったと思う？
       </p>
       <div id="vote-btns"></div>
-      <button class="btn btn-primary btn-full sep" id="btn-vote-confirm" onclick="submitVote()" disabled>
+      <button data-step class="btn btn-primary btn-full sep" id="btn-vote-confirm" onclick="submitVote()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>きめた
       </button>
     </div>
@@ -538,14 +538,14 @@
         <p id="vote-host-count" style="font-size:15px"></p>
         <p id="vote-host-hint" class="kdt-note" style="text-align:left"></p>
       </div>
-      <button class="btn btn-primary btn-full mt-md" id="btn-open-votes" onclick="openVotes()">
+      <button data-step class="btn btn-primary btn-full mt-md" id="btn-open-votes" onclick="openVotes()">
         <span class="material-symbols-rounded" aria-hidden="true">celebration</span>結果を見る
       </button>
       <!-- たまに使う操作（開くと出る） -->
       <details id="vote-host-menu" class="kdt-hostmenu">
         <summary>そのほかの操作</summary>
         <div class="kdt-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-finish-vote" onclick="finishGame()">終わる</button>
+          <button data-step class="btn btn-secondary btn-sm" id="btn-finish-vote" onclick="finishGame()">終わる</button>
           <span class="kdt-hostmenu__note">ここでおしまいにして、これまでのポイントを出す</span>
         </div>
       </details>
@@ -578,7 +578,7 @@
     </div>
 
     <div id="rev-host-area" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" onclick="nextRound()">
+      <button data-step class="btn btn-primary btn-full" onclick="nextRound()">
         <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>次のラウンドへ
       </button>
       <!-- 遊ぶ人が足りないとき（全員が抜けたなど）の案内 -->
@@ -587,7 +587,7 @@
       <details id="rev-host-menu" class="kdt-hostmenu">
         <summary>そのほかの操作</summary>
         <div class="kdt-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-finish" onclick="finishGame()">終わる</button>
+          <button data-step class="btn btn-secondary btn-sm" id="btn-finish" onclick="finishGame()">終わる</button>
           <span class="kdt-hostmenu__note">ここでおしまいにして、ポイントを出す</span>
         </div>
       </details>
@@ -613,7 +613,7 @@
       <div class="kdt-score" id="done-score"></div>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">home</span>退出する
     </button>
   </div>
@@ -628,7 +628,7 @@
   <span class="material-symbols-rounded" aria-hidden="true" style="font-size:48px">signal_disconnected</span>
   <p class="kdt-overlay__title" id="host-off-overlay-title">ホストが一時的に切断されました</p>
   <p class="kdt-overlay__sub">再接続を待っています</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button data-step class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
 </div>
 
 <script>
@@ -766,6 +766,25 @@ function isRoomExpired(room) {
 }
 
 const genCode = RoomkRTDB.generateRoomCode;
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「きめた」の2回目が「投票へ」に当たると、演じる前に投票になる）。
+// どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 // ── 画面管理 ──
 function showScreen(id) {
