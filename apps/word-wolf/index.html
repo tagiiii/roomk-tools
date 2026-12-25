@@ -685,7 +685,8 @@ function stopGuestPresence() {
   presence.connectionRef.off('value', presence.listener);
   guestPresenceWork = afterGuestWork().then(async () => {
     for (const ref of presence.refs) {
-      await ref.onDisconnect().cancel();
+      // 取り消しの返事は待たない（返事が来る前に切れると、待ちつづけて「いる」の印が残る）。消すほうは、切れても送り直される
+      ref.onDisconnect().cancel().catch(() => {});
       await ref.remove();
     }
   }).catch(error => console.warn('[word-wolf] presence cleanup failed', error));
@@ -1281,7 +1282,7 @@ async function leaveGame() {
   if (roomRef) {
     await stopped;
     // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
-    await RoomkRTDB.cancelRoomOnDisconnect(roomRef);
+    await Promise.race([RoomkRTDB.cancelRoomOnDisconnect(roomRef), new Promise(done => setTimeout(done, 3000))]); // 返事が来なくても、退出は続ける
     if (role === 'host') {
       // 自分で消す正常削除と「予期しない消滅」をリスナー側で区別するためのフラグ
       state.expectedRoomRemoval = true;
