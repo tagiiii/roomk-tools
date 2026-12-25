@@ -250,6 +250,24 @@ function goToSettings() {
 initOptionGroup('difficulty-options', (val) => { state.difficulty = val; });
 initOptionGroup('time-options', (val) => { state.timeLimit = Number(val); });
 
+// 二度押しの守り: 1回目で画面が変わったりボタンの場所が動いたりして、2回目が同じ場所に来た別のボタン・カードに当たったときは捨てる
+// （同じボタンの続けての押しと、キーボードの操作は止めない）
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const key = event.target.closest('button, a');
+  const prev = lastTap;
+  const slipped = !!key && !!prev && !!prev.key && key !== prev.key && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, key: slipped ? prev.key : key };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 $('btn-start-game').addEventListener('click', showPreview);
 $('btn-start-round').addEventListener('click', startPlay);
 $('btn-reveal').addEventListener('click', revealAnswers);
