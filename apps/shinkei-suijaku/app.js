@@ -1404,7 +1404,11 @@
     else if (ok === false) setError('proxyError', reason || '足せませんでした。もう一度ためしてね');
   }
 
+  // 「外す」を続けて2回押すと、行がつまって、2回目が次の人に当たる。押してから0.5秒は受けつけない
+  let removedAt = -Infinity;
   async function removeProxy(name) {
+    if (performance.now() - removedAt < 500) return;
+    removedAt = performance.now();
     await hostTransaction((room) => {
       if (room.status === S.PLAYING || !room.proxies?.[name]) return;
       const proxies = { ...room.proxies };
