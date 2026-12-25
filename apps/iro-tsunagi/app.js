@@ -1189,6 +1189,7 @@
         li.append(makeElement('span', 'it-otherlist__name', name), makeElement('span', 'it-otherlist__info', info.text));
         return li;
       }));
+      if (list.offsetHeight > fittedListH) fit();   // 文が長くなって行がふえた
     }
   }
   function renderWatch() {
@@ -1226,6 +1227,7 @@
   const ctx = boardC.getContext('2d');
   let cell = 40;
   let topPx = 20;
+  let fittedListH = 0;   // 大きさを決めたときの、ほかの人の一覧の高さ
   function fit() {
     const narrow = window.innerWidth <= 700;
     const pad = document.querySelector('.it-pad');
@@ -1234,7 +1236,10 @@
     const keys = document.querySelector('.it-keys');
     const padH = pad.offsetHeight + 14 + (narrow ? 80 : 0) + (keys.offsetHeight ? keys.offsetHeight + 12 : 0);
     const barH = document.querySelector('.it-bar').offsetHeight;
-    const listH = !$('othersList').hidden ? $('othersList').offsetHeight + 8 : 0;
+    // ほかの人の一覧は、人数が多いと操作ボタンを画面の外へ押し出すので、高さの上限をつけて中で送る
+    $('othersList').style.maxHeight = Math.max(42, Math.min(108, Math.round(window.innerHeight * 0.32 - 140))) + 'px';
+    fittedListH = $('othersList').offsetHeight;
+    const listH = !$('othersList').hidden ? fittedListH + 8 : 0;
     const msgH = narrow ? 30 : 0;
     const availH = window.innerHeight - barH - padH - listH - msgH - (narrow ? 16 : 32);
     const availW = narrow ? window.innerWidth - 24 - document.querySelector('.it-side').offsetWidth - 8 : 600;
