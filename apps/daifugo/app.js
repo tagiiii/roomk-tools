@@ -1618,8 +1618,9 @@ function renderGame(R) {
 
   // 強さ・しばり
   const modes = [];
-  if (g.rev && g.back) modes.push(['revolution', '革命中にイレブンバック（いまはふつうの強さ）']);
-  else if (g.rev) modes.push(['revolution', '革命中（3がいちばん強い）']);
+  const rev = g.rev && !g.over; // 結果の画面では、続いている状態の札は出さない（卓のふちの色と同じ）
+  if (rev && g.back) modes.push(['revolution', '革命中にイレブンバック（いまはふつうの強さ）']);
+  else if (rev) modes.push(['revolution', '革命中（3がいちばん強い）']);
   else if (g.back) modes.push(['back', 'イレブンバック中（場が流れるまで3がいちばん強い）']);
   const nlNext = E.numLockNext(g);
   if (g.lock && g.numLock != null) modes.push(['lock', '激しばり：' + g.lock.map((x) => E.SUIT_MARK[x]).join('') + 'の' + (nlNext != null ? E.rankLabel(nlNext) : 'ジョーカー') + 'だけ']);
