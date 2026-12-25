@@ -276,7 +276,7 @@
 .bb-dock.is-myturn .bb-status { display: inline-block; padding: 4px 18px; border-radius: 14px; background: var(--color-accent); color: #fff; font-size: 20px; box-shadow: 0 2px 8px rgba(138, 74, 16, 0.35); }
 /* 卓の下のふちに重ねる「あなたの番！」（自分の席は卓の上では隠しているので） */
 .bb-myturn {
-  position: absolute; left: 50%; bottom: -20px; z-index: 4; transform: translateX(-50%); /* 下に固定した手札の欄（3）より上 */
+  position: absolute; left: 50%; bottom: -8px; z-index: 2; transform: translateX(-50%); /* 下に固定した手札の欄（3）より下。手札にかぶせない */
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 18px; border-radius: 999px; white-space: nowrap;
   background: var(--color-accent); color: #fff; font-size: 20px; font-weight: 700; line-height: 1.3;
   border: 3px solid #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); pointer-events: none;
@@ -433,7 +433,7 @@ button.bb-card.is-drop { animation: bb-drop 0.15s ease-out both; }
   .bb-mine { padding: 8px; gap: 6px; }
   .bb-status { font-size: 16px; }
   .bb-dock.is-myturn .bb-status { font-size: 17px; padding: 3px 14px; }
-  .bb-myturn { font-size: 17px; bottom: -18px; padding: 4px 14px; }
+  .bb-myturn { font-size: 17px; padding: 4px 14px; }
   .bb-actions .btn-lg { min-height: 48px; padding-top: 8px; padding-bottom: 8px; }
   .bb-back { width: 12px; height: 18px; margin-left: -7px; }
   .wrapper:has(#screen-game.active) { padding-top: 10px; }
@@ -524,4 +524,12 @@ button.bb-card.is-drop { animation: bb-drop 0.15s ease-out both; }
   .bb-spread .bb-card { --bb-card-w: 42px; --bb-card-h: 60px; border-width: 2px; }
   .bb-hand .bb-card { --bb-card-w: 42px; --bb-card-h: 60px; }
   .bb-center__head { font-size: 14px; }
+  /* 自分の番: 引くカードが上に見えるよう、手札の欄を低くする（手札を小さく、「引く」と「まぜる」を1行に） */
+  .bb-dock.is-myturn .bb-hand .bb-card { --bb-card-w: 34px; --bb-card-h: 48px; }
+  .bb-dock.is-myturn .bb-gotnote { padding: 4px 8px; font-size: 14px; line-height: 1.4; }
+  .bb-dock.is-myturn .bb-mine { grid-template-columns: minmax(0, 1fr) auto; }
+  .bb-dock.is-myturn .bb-mine > * { grid-column: 1 / -1; }
+  .bb-dock.is-myturn #actDraw:not([hidden]) { grid-column: 1; }
+  .bb-dock.is-myturn #actDraw:not([hidden]) + #actMix { grid-column: 2; margin-top: 0; }
+  .bb-dock.is-myturn .bb-mycount { display: none; }
 }

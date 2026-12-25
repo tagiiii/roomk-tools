@@ -1,0 +1,50 @@
+// ババ抜きの E2E その3: 番になったら引くカードが見える所に来る。
+// 手札と番は game を REST で直接入れて作る。
+const L = require('./lib.cjs');
+const { check, sleep, rest, roomOf, roomWhen, visible, waitScreen, waitText } = L;
+const game = (room) => (room && typeof room.game === 'string' ? JSON.parse(room.game) : null);
+
+(async () => {
+  const server = await L.startServer();
+  await L.launch();
+  const host = await L.newClient('host');
+  const guest = await L.newClient('guest', { viewport: { width: 375, height: 667 } });
+  const code = await L.createRoom(host, 'ほすと');
+  await L.joinRoom(guest, 'げすと', code);
+  await host.page.click('.bb-seg__opt:has(input[value="60"])');
+  await roomWhen(code, (r) => r.settings?.time?.limit === 60);
+  await host.page.click('#btnStartGame');
+  await waitScreen(guest, 'game');
+  const base = game(await roomOf(code));
+  const gi = base.seats.findIndex((x) => x.name === 'げすと');
+  let seq = 100;
+  // turn の人の番にする（gHand: 参加者の手札、hHand: ホストの手札）
+  const put = async (turn, gHand, hHand, over = {}) => {
+    seq += 1;
+    const hands = gi === 0 ? [gHand, hHand] : [hHand, gHand];
+    const G = {
+      ...base, auto: {}, timeouts: {}, deadline: Date.now() + 60000, ...over,
+      s: { n: 2, hands, done: [false, false], places: [], turn, seq, over: false, loser: -1, mix: [0, 0], last: { kind: 'draw', by: 1 - turn, from: turn, pos: 0, card: 'S13', pair: null, at: 0, done: [], joker: false } },
+    };
+    await rest('PUT', L.ROOMS + '/' + code + '/game', JSON.stringify(G));
+    await sleep(500);
+  };
+  const G4 = ['S1', 'S2', 'S3', 'S4', 'S5'];
+  const H4 = ['H6', 'H7', 'X', 'H9'];
+
+  const many = (suit, n) => Array.from({ length: n }, (_, k) => suit + (k + 1));
+  await put(1 - gi, many('S', 10), [...many('H', 10), 'X']);
+  await guest.page.evaluate(() => window.scrollTo(0, 0));
+  await put(gi, many('S', 10), [...many('H', 10), 'X']);
+  await sleep(700);
+  const seen = await guest.page.$$eval('#spread button', (xs) => xs.map((b) => {
+    const r = b.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height * 0.8);
+    return !!at && b.contains(at);
+  }));
+  check('cards to draw are visible at turn start', seen.length === 11 && seen.every(Boolean), seen);
+
+  await host.page.click('#btnLeave');
+  await waitScreen(guest, 'top');
+  await L.finishAll(server);
+})().catch((e) => { console.error(e); process.exit(2); });

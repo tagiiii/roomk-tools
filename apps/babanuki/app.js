@@ -24,6 +24,7 @@ const CPU_THINK_MS = 700;      // 番が来てから CPU が選ぶまで
 const AUTO_AFTER = 2;          // 時間切れがこの回数続いたら CPU にまかせる
 const LOG_MAX = 8;
 const FLY_MS = 560;
+const DRAW_ROOM_PX = 64; // 「このカードを引く」が出る分の高さ
 const TURN_GLOW_MS = 1600;     // 番の人の枠の光の1回分（style.css の bb-turn と同じ）
 
 const TIME_OPTS = [[0, 'なし'], [15, '15秒'], [30, '30秒'], [60, '60秒']];
@@ -1501,9 +1502,20 @@ function renderGame(R) {
     state.fxSeq = g.seq;
     runFx(R, g, before, myIdx);
   }
+  if (myTurnStart) requestAnimationFrame(showSpread);
   if (myTurnStart && motionOK()) {
     $('mine').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.025)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
   }
+}
+
+// 自分の番になったとき、引くカードが下に固定した手札の欄にかくれていたら（または上に流れていたら）、見える所まで送る
+function showSpread() {
+  if (state.currentScreen !== 'game' || !$('spread').classList.contains('is-pickable')) return;
+  const top = $('centerHead').getBoundingClientRect().top - 8;
+  // 選ぶと「このカードを引く」が出て手札の欄が高くなる分もあけておく
+  const under = $('spread').getBoundingClientRect().bottom + DRAW_ROOM_PX - $('dock').getBoundingClientRect().top;
+  const by = top < 0 ? top : Math.min(under, top);
+  if (top < 0 || by > 0) window.scrollBy({ top: by, behavior: motionOK() ? 'smooth' : 'auto' });
 }
 
 function renderMine(R, g, myIdx, target) {
