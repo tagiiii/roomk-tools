@@ -831,7 +831,7 @@
     if (busy) return;
     busy = true;
     $('btnCreateRoom').disabled = true;
-    const r = await Net.host(G);
+    const r = await Net.host(() => G);
     busy = false;
     $('btnCreateRoom').disabled = false;
     if (!r.ok) {
@@ -896,7 +896,7 @@
     } catch (_) {
       G = Game.initial(); // 記録が読めなければ、はじめから
     }
-    Net.host(G, saved.code).then((r) => {
+    Net.host(() => G, saved.code).then((r) => {
       if (!r.ok) {
         save();
         toast('ルームにもどれなかった。もう一度ルームを作ってね');

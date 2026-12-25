@@ -35,6 +35,21 @@ const { check, sleep } = L;
   await host.page.waitForFunction(() => document.body.dataset.role === 'host', null, { timeout: 15000 });
   await L.waitHidden(guest, '#hostGone');
 
+  // ── つながるまでのあいだに選んだ段階・遊び方のままルームができる ──
+  const slow = await L.newClient('slow');
+  await slow.context.route(/accounts:/, async (route) => { await sleep(1500); await route.continue(); });
+  await L.open(slow);
+  await slow.page.click('#btnCreateRoom');
+  await slow.page.click('[data-stage="4"]');
+  await slow.page.click('[data-go="order"]');
+  check('create: still connecting', (await slow.page.evaluate(() => document.body.dataset.role)) === 'solo');
+  const ja = await L.text(slow, '#orderJa');
+  await slow.page.waitForFunction(() => document.body.dataset.role === 'host', null, { timeout: 15000 });
+  const slowCode = (await L.text(slow, '#hostCode')).trim();
+  const made = await L.roomWhen(slowCode, (r) => r.game.screen === 'order');
+  await sleep(300);
+  check('create: keeps the chosen stage and game', made.game.screen === 'order' && made.game.stage === 4 && (await L.screen(slow)) === 'screen-order' && (await L.text(slow, '#orderJa')) === ja, made.game.screen);
+
   await L.finishAll(server);
 })().catch(async (e) => {
   console.error(e);

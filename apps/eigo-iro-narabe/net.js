@@ -205,8 +205,9 @@ window.IroNet = (() => {
   }
 
   // ── メンター: ルームを作る ──
-  // G: いまの遊びの状態。reuse: 再読み込みのあと、同じコードのルームに戻るとき
-  async function host(G, reuse) {
+  // current: いまの遊びの状態を返す関数。reuse: 再読み込みのあと、同じコードのルームに戻るとき
+  async function host(current, reuse) {
+    let sent = null; // ルームを作るときに書いた遊びの状態
     try {
       const db = await ready();
       const tries = reuse ? [reuse] : Array.from({ length: 5 }, () => window.RoomkRTDB.generateRoomCode(6));
@@ -217,15 +218,17 @@ window.IroNet = (() => {
           if (cur && cur.hostUid === uid && !isExpired(cur)) {
             // 自分のルーム（作成の送信後に切れた・再読み込みで戻った）
             resumed = true;
+            if (reuse) sent = null; // 戻ったときは、ルームにある状態が正しい
             return Object.assign({}, cur, { hostConnected: true, hostDisconnectedAt: null });
           }
           if (cur && !isExpired(cur)) return undefined; // ほかの人のルーム
+          sent = current();
           return {
             status: 'playing',
             hostUid: uid,
             hostConnected: true,
             createdAt: window.firebase.database.ServerValue.TIMESTAMP,
-            game: plain(G),
+            game: plain(sent),
           };
         });
         if (!committed) continue;
@@ -235,6 +238,8 @@ window.IroNet = (() => {
         roomRef = ref;
         const r = snapshot.val();
         room = { hostConnected: true, guest: (r && r.guest) || null };
+        // つながるまでのあいだに段階や遊び方を選んでいたら、それをルームの状態にする
+        if (sent && current() !== sent) ref.child('game').set(plain(current())).catch(() => hooks.onError());
         watch();
         return { ok: true, code: c, resumed };
       }
