@@ -1031,6 +1031,7 @@ import { shuffle } from '../shared/js/utils.js';
     if (view === 'ask' && (e.key === 't' || e.key === 'T')){ $('btnTopic').click(); return; }
     if (view === 'ask' && e.key === 'Enter'){ go('wheel'); e.preventDefault(); return; }
     if (view === 'wheel' && e.key === ' '){ if (!e.repeat) pressSpin(); e.preventDefault(); return; } // 押しっぱなしでは、くり返さない
+    if (view === 'wheel' && e.key === 'Enter' && e.repeat && e.target.closest('#btnSpin, #hub')){ e.preventDefault(); return; } // Enter も同じ
     if (view === 'wheel' && e.key === 'Escape'){ closeResult(); return; }
   });
 
