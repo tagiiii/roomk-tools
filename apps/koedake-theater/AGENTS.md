@@ -133,7 +133,7 @@ koedake_rooms/{roomCode}/
 
 | 役割 | 挙動 |
 |------|------|
-| ホスト切断 | `hostConnected=false` + `hostDisconnectedAt=ServerValue.TIMESTAMP`。ゲストにオーバーレイ表示。TTL（`ORPHAN_TTL_MS = 2分`）超過でルーム削除 |
+| ホスト切断 | `hostConnected=false` + `hostDisconnectedAt=ServerValue.TIMESTAMP`。ゲストにオーバーレイ表示。TTL（`ORPHAN_TTL_MS = 2分`）超過でルーム削除（ゲストの端末は、`removeIfExpired()` がサーバーの値で期限を確かめなおしてから消し、切れた時刻が変わったら `orphanTimer` を仕掛けなおす。2026-12-25。直す前は、切れているあいだに時間になった端末が戻ると、ホストが続けているルームまで消えた） |
 | ゲスト切断 | `onDisconnect().remove()` で自分の players データのみ削除 |
 | **演者が切断** | acting 画面のホスト用「演じる人を選び直す」で casting に戻し、別の演者を選べる（answerIndex も引き直し） |
 
