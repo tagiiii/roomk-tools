@@ -130,5 +130,22 @@ async function waitRoom(code, test, timeout = 3000) {
   check('focus: Tab goes to the next one', (await at()) === 3, await at());
   await closePop(sora);
 
+  // [radius] よさをたくさん足しても、よさの札が重ならない
+  const ids = await sora.page.evaluate(() => window.YOSA_MAP_DATA.yosa.map((y) => y.id));
+  const round = (await roomOf(code)).round;
+  for (const n of [7, 10, 11, 12, 13, 14]) {
+    await L.rest('PUT', `${L.ROOMS}/${code}/maps/${encodeURIComponent('そら')}`, { r: round, yosa: ids.slice(0, n), done: false, share: true });
+    await sora.page.waitForFunction((k) => document.querySelectorAll('#p-map .mp-node--genre').length === k, n);
+    await sleep(500); // 出てくる動きが終わるのを待つ
+    const hit = await sora.page.evaluate(() => {
+      const r = [...document.querySelectorAll('#p-map .mp-node--genre, #p-map .mp-node--add')].map((g) => [g.querySelector('.mp-genre__text, .mp-add__text').textContent, g.querySelector('rect').getBoundingClientRect()]);
+      const out = [];
+      r.forEach(([a, p], i) => r.slice(i + 1).forEach(([b, q]) => { if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) out.push(a + '×' + b); }));
+      return out;
+    });
+    check(`radius: ${n} yosa do not overlap`, hit.length === 0, hit);
+    if (n === 7 || n === 14) await L.shot(sora, '42-radius-' + n);
+  }
+
   await L.finishAll(server);
 })().catch((error) => { console.error(error); process.exit(1); });

@@ -831,11 +831,22 @@ function drawMap(box, name, mp, keyId, edit) {
   const slots = nG + (canAdd ? 1 : 0); // 「＋」も枝の1つとして並べる
   const per = slots ? (Math.PI * 2) / slots : 0;
   const a0 = slots === 2 ? Math.PI : -Math.PI / 2; // 2つのときは左右に広げる
+  // よさが多いと、よさの札どうしが重なる。重ならない所まで、横に広げる（たてに広げると、画面に入れるために文字が小さくなる）
+  let wide = 1;
+  if (!tree && nG > 6) {
+    const widths = scenes.map((sid) => textW(yosaOf(sid).label, 18) + 62);
+    if (canAdd) widths.push(textW(addLabel, 17) + 58);
+    const hits = () => {
+      const at = widths.map((w, i) => { const a = a0 + per * i; const r = reach(a, w, 48); return { x: Math.cos(a) * r * wide, y: Math.sin(a) * r, w }; });
+      return at.some((p, i) => at.slice(i + 1).some((q) => Math.abs(p.x - q.x) < (p.w + q.w) / 2 + 6 && Math.abs(p.y - q.y) < 48 + 6));
+    };
+    while (wide < 1.8 && hits()) wide += 0.05;
+  }
   if (!tree) scenes.forEach((sid, gi) => {
     const g = yosaOf(sid);
     const a = a0 + per * gi;
     const gr = reach(a, textW(g.label, 18) + 62, 48);
-    const gn = { x: Math.cos(a) * gr, y: Math.sin(a) * gr, kind: 'genre', label: g.label, icon: g.icon, key: `g:${sid}`, g, gid: sid };
+    const gn = { x: Math.cos(a) * gr * wide, y: Math.sin(a) * gr, kind: 'genre', label: g.label, icon: g.icon, key: `g:${sid}`, g, gid: sid };
     nodes.push(gn);
     lines.push({ from: me, to: gn, kind: 'genre', key: `lg:${sid}`, g });
     const items = itemsOf(mp, sid).slice();
@@ -859,7 +870,7 @@ function drawMap(box, name, mp, keyId, edit) {
   if (!tree && canAdd) {
     const a = a0 + per * nG;
     const ar = reach(a, textW(addLabel, 17) + 58, 48);
-    const an = { x: Math.cos(a) * ar, y: Math.sin(a) * ar, kind: 'add', label: addLabel, key: 'add' };
+    const an = { x: Math.cos(a) * ar * wide, y: Math.sin(a) * ar, kind: 'add', label: addLabel, key: 'add' };
     nodes.push(an);
     lines.push({ from: me, to: an, kind: 'ghost', key: 'ladd', g: { color: 'currentColor' } });
   }
