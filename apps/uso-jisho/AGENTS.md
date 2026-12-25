@@ -182,7 +182,7 @@ uso_rooms/{roomCode}/
 | 役割 | 挙動 |
 |------|------|
 | ホスト切断 | `hostConnected=false`＋`hostDisconnectedAt=ServerValue.TIMESTAMP`（`onDisconnect().update()`）。ゲストにはカウントダウン付きオーバーレイ表示。`ORPHAN_TTL_MS = 2分` 超過で期限切れ扱い→削除。画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す |
-| ゲスト切断 | `onDisconnect().remove()` で `players/{nickname}` のみ削除。`entries` / `votes` は残る |
+| ゲスト切断 | `onDisconnect().remove()` で `players/{nickname}` のみ削除。`entries` / `votes` は残る。`done` になったら予約を取り消し、おしまいの画面で閉じた人もポイント一覧に残す（2026-12-25） |
 
 - 再接続: sessionStorage キー `usojisho_session`（nickname / roomCode / role / score）。ホスト復帰時は `hostConnected=true`・`hostDisconnectedAt=null` を戻す。ゲスト復帰時は `players/{nickname}` が消えていれば保存済みスコアで再登録する（提出・投票は `entries` / `votes` に残っているため復元不要）
 - **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。得点は手元の最後の値を戻す（提出・投票は `entries` / `votes` に残っている）。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない。切れているあいだに送った投票は `guestWrite()` が、つながったときにまだ同じ投票の場面なら届け、進んでいたら捨てる

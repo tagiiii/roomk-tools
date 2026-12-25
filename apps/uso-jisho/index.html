@@ -2074,7 +2074,11 @@
   }
   const guestRoundKey = room => `${room?.status}:${room ? writingKeyOf(room) : ''}`;
   const guestLost = (room, me) => room.players?.[me]?.isHost === undefined; // 席がない・答えだけの切れはし
-  const armGuest = (ref, me) => ref.child(`players/${me}`).onDisconnect().remove();
+  // おしまいの画面が出たら予約を取り消す（閉じた人が、ほかの人のポイント一覧から消えないように）
+  const armGuest = (ref, me, room) => {
+    const seat = ref.child(`players/${me}`).onDisconnect();
+    return room?.status === STATUS.DONE ? seat.cancel() : seat.remove();
+  };
   function guestBack(room, me, seen) {
     const seat = { isHost: false, score: seen?.score || 0, uid: myUid() };
     return { ...room, players: { ...room.players, [me]: seat } };
@@ -2629,7 +2633,10 @@
   }
 
   function handleDone(room) {
-    if (state.currentScreen !== 'done') showScreen('done');
+    if (state.currentScreen !== 'done') {
+      showScreen('done');
+      if (state.role === 'guest') armGuest(state.roomRef, state.nickname, room).catch(() => {});
+    }
     renderScoreList('done-score-list', room);
   }
 
