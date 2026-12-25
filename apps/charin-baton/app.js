@@ -1599,6 +1599,30 @@ function quitLocal() {
 }
 
 /* ── 画面の更新 ── */
+// 押している間は描きなおさない。ボタンを押してから離すまでの間に、ほかの人の「まぜる」や退出が届いて描きなおすと、
+// 押していたボタンが作り直されて「押した」が届かない。離したあとに、まとめて描きなおす
+let pressing = false;
+let redrawWaiting = false;
+let pressTimer = null;
+function endPress() {
+  if (!pressing) return;
+  pressing = false;
+  clearTimeout(pressTimer);
+  if (!redrawWaiting) return;
+  redrawWaiting = false;
+  if (state.role === 'local') renderGame();
+  else if (state.room) renderRoom(state.room);
+}
+document.addEventListener('pointerdown', () => {
+  pressing = true;
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(endPress, 2000);
+}, true);
+// 離したあとの「押した」（click）が届いてから、描きなおす
+document.addEventListener('click', endPress);
+['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => setTimeout(endPress, 0), true));
+window.addEventListener('blur', endPress);
+
 function handleRoom(room) {
   if (state.role === 'guest') {
     const me = room.players?.[state.nickname];
@@ -1614,6 +1638,7 @@ function handleRoom(room) {
 }
 
 function renderRoom(room) {
+  if (pressing) { redrawWaiting = true; return; }
   const playing = room.status === STATUS.PLAY && !!gameOf(room);
   const next = playing ? 'game' : 'waiting';
   if (state.currentScreen !== next) {
@@ -1770,6 +1795,7 @@ function viewModel() {
 const canInput = () => { const V = viewModel(); return !!V && V.canAnswer(); };
 
 function renderGame() {
+  if (pressing) { redrawWaiting = true; return; }
   const V = viewModel();
   if (!V) return;
   const D = V.duel;
