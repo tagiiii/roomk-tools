@@ -260,9 +260,28 @@ function playersOf(room) {
 }
 
 function freeColor(room) {
-  const used = new Set(humansOf(room).map((p) => p.color).concat(botsOf(room).map((b) => b.color)));
+  // ゲーム中は、抜けている人の色も使わない（同じ名前で戻ると、もとの色で続きから遊ぶため）
+  const g = room.status === STATUS.PLAY ? gameOf(room) : null;
+  const used = new Set(humansOf(room).map((p) => p.color).concat(botsOf(room).map((b) => b.color), g ? Object.values(g.colors) : []));
   const c = E.COLORS.find((x) => !used.has(x.key));
   return c ? c.key : null;
+}
+
+// 遊ぶ人の色を、重ならないように決める。もとの色はなるべくそのままで、色がない人と、前の人と重なった人にだけ空いている色を付ける
+function playColors(list) {
+  const used = new Set(list.map((p) => p.color));
+  const colors = {};
+  const taken = new Set();
+  list.forEach((p) => {
+    let color = p.color;
+    if (!color || taken.has(color)) {
+      color = (E.COLORS.find((c) => !used.has(c.key)) || { key: 'white' }).key;
+      used.add(color);
+    }
+    taken.add(color);
+    colors[p.id] = color;
+  });
+  return colors;
 }
 
 function gameOf(room) {
@@ -1191,7 +1210,7 @@ async function startGame() {
       id: (Number(current.lastGameId) || 0) + 1,
       uids: {},
       names: {},
-      colors: {},
+      colors: playColors(list),
       bodies: {},
       stage: 'play',
       endsAt: now + E.GAME_LIMIT_S * 1000,
@@ -1199,14 +1218,18 @@ async function startGame() {
       buttonReadyAt: now + E.BUTTON_WAIT_S * 1000,
       ended: false,
     };
+    // 待合室にもどったときも同じ色になるように、決めた色は在室の人とロボットにも書く
+    const players = { ...objOf(current.players) };
+    const bots = { ...objOf(current.bots) };
     list.forEach((p) => {
       g.names[p.id] = p.name;
-      g.colors[p.id] = p.color || freeColor(current) || 'white';
+      const at = p.bot ? bots : players;
+      at[p.id] = { ...at[p.id], color: g.colors[p.id] };
       if (!p.bot) g.uids[p.id] = p.uid;
       if (g.roles[p.id] === 'sleeper') g.cooldown[p.id] = now + FIRST_COOLDOWN_S * 1000;
     });
     count = list.length;
-    return { ...current, status: STATUS.PLAY, lastGameId: g.id, game: plain(g) };
+    return { ...current, players, bots, status: STATUS.PLAY, lastGameId: g.id, game: plain(g) };
   }, 'はじめられませんでした。もう一度ためしてね');
   $('btnStart').disabled = false;
   if (ok) {

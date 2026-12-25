@@ -1,4 +1,4 @@
-// その13: 2026-12-25 の点検で直したこと（数字だけの名前（待合室の人数・待ち時間・投票でねむる・勝ち）・マップを変えた次の回のドアの部屋の一覧・あそびかたをひらいている間のキー）
+// その13: 2026-12-25 の点検で直したこと（数字だけの名前（待合室の人数・待ち時間・投票でねむる・勝ち）・マップを変えた次の回のドアの部屋の一覧・あそびかたをひらいている間のキー・遊ぶ人の色が重ならない（抜けた子が戻る・進行だけの10人））
 const L = require('./lib.cjs');
 const { E, check, sleep } = L;
 
@@ -112,6 +112,50 @@ const part = async (label, fn) => {
     await sleep(500);
     await host.page.keyboard.up('ArrowDown');
     check('とじたら、また歩ける', (await L.me(host)).y > after.y);
+  });
+
+  await part('遊ぶ人の色が重ならない', async () => {
+    const host = await L.newClient('color-host');
+    const a = await L.newClient('color-a');
+    const b = await L.newClient('color-b');
+    const code = await L.createRoom(host, 'ホスト');
+    await L.joinRoom(a, 'あおい', code);
+    await addBots(host, 2);
+    await host.page.click('#btnStart');
+    await L.waitScreen(a, 'game');
+    await setRoles(code, ['*2']);
+    await sleep(300);
+    await okRole(host, a);
+    // あおいが抜けたあとに、びーたが途中から入る → あおいが戻る
+    await a.page.click('#btnMenu');
+    await a.page.click('#btnMenuLeave');
+    await L.waitScreen(a, 'top');
+    await L.open(b, '?room=' + code);
+    await b.page.fill('#guestName', 'びーた');
+    await b.page.click('#btnJoinRoom');
+    await L.waitScreen(b, 'game');
+    await a.page.click('#btnGoJoin');
+    await a.page.fill('#guestName', 'あおい');
+    await a.page.fill('#joinCode', code);
+    await a.page.click('#btnJoinRoom');
+    await L.waitScreen(a, 'game');
+    let r = await L.roomWhen(code, (x) => x.players['あおい'] && x.players['びーた']);
+    check('途中から入った子は、抜けている子とちがう色', r.players['あおい'].color !== r.players['びーた'].color, [r.players['あおい'].color, r.players['びーた'].color]);
+    // 前の回から重なったままのルームでも、次の回のはじめに分かれる
+    await toLobby(host);
+    await L.rest('PUT', L.ROOMS + '/' + code + '/r/players/' + encodeURIComponent('びーた') + '/color', 'blue');
+    // 「進行だけ」で、遊ぶ人をちょうど10人にする
+    await host.page.selectOption('#set-hostPlays', '0');
+    await L.roomWhen(code, (x) => x.settings.hostPlays === 0);
+    await addBots(host, 6);
+    check('遊ぶ人は10人', await L.waitFor(async () => (await L.text(host, '#playerCount')) === '10人'), await L.text(host, '#playerCount'));
+    await host.page.click('#btnStart');
+    r = await L.roomWhen(code, (x) => x.status === 'play');
+    const colors = Object.values(r.game.colors);
+    check('10人とも、ちがう色', colors.length === 10 && new Set(colors).size === 10, r.game.colors);
+    check('重なった2人のうち1人は、もとの色のまま', [r.game.colors['あおい'], r.game.colors['びーた']].includes('blue'), r.game.colors);
+    const same = r.game.players.every((id) => (id.startsWith('*') ? r.bots[id] : r.players[id]).color === r.game.colors[id]);
+    check('待合室の色も同じになる', same, [r.players, r.bots]);
   });
 
   await L.finishAll(server);
