@@ -211,10 +211,10 @@
       <h1 class="app-title">ワードウルフ</h1>
       <p class="app-catch">ひとりだけ違うお題を持つのは誰？</p>
       <div class="app-entry__actions">
-        <button class="btn btn-primary btn-full" onclick="goTo('host-setup')">
+        <button data-step class="btn btn-primary btn-full" onclick="goTo('host-setup')">
           <span class="material-symbols-rounded" aria-hidden="true">add_circle</span>ルームを作る
         </button>
-        <button class="btn btn-secondary btn-full" onclick="openJoinFromTop()">
+        <button data-step class="btn btn-secondary btn-full" onclick="openJoinFromTop()">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>ルームに参加する
         </button>
       </div>
@@ -248,10 +248,10 @@
           <option value="2">2人</option>
         </select>
       </div>
-      <button class="btn btn-primary btn-full mt-md" onclick="hostCreateRoom()">
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="hostCreateRoom()">
         <span class="material-symbols-rounded" aria-hidden="true">add_home</span>ルームを作成する
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
+      <button data-step class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -274,10 +274,10 @@
                style="text-transform:uppercase;letter-spacing:.2em;font-size:24px;text-align:center">
       </div>
       <p id="join-form-error" class="alert alert-error" role="alert" hidden></p>
-      <button class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
         <span class="material-symbols-rounded" aria-hidden="true">login</span>参加する
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
+      <button data-step class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -327,12 +327,12 @@
     </div>
 
     <div id="host-start-area" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" id="btn-start" onclick="startGame()" disabled>
+      <button data-step class="btn btn-primary btn-full" id="btn-start" onclick="startGame()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>ゲームスタート
       </button>
       <p id="w-start-hint" style="font-size:13px;color:var(--color-muted);text-align:center;margin-top:8px">3人以上でスタートできます</p>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>退出する
     </button>
   </div>
@@ -371,7 +371,7 @@
     </div>
 
     <div id="ready-area" style="display:none">
-      <button class="btn btn-primary btn-full" id="btn-ready" onclick="markReady()">
+      <button data-step class="btn btn-primary btn-full" id="btn-ready" onclick="markReady()">
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>確認した！
       </button>
     </div>
@@ -381,10 +381,10 @@
       <ul class="player-list" id="r-player-list"></ul>
       <div id="reveal-reconnect-note" hidden style="font-size:13px;color:var(--color-muted);margin-top:12px">
         接続と準備を待っています。戻らない場合はルームを作り直してください。
-        <button class="btn btn-ghost btn-full" onclick="leaveGame()">退出する</button>
+        <button data-step class="btn btn-ghost btn-full" onclick="leaveGame()">退出する</button>
       </div>
       <div id="host-discuss-btn" style="display:none;margin-top:12px">
-        <button class="btn btn-primary btn-full" onclick="startDiscussion()">
+        <button data-step class="btn btn-primary btn-full" onclick="startDiscussion()">
           <span class="material-symbols-rounded" aria-hidden="true">record_voice_over</span>討論スタート！
         </button>
       </div>
@@ -416,7 +416,7 @@
     </div>
 
     <div id="host-vote-btn" style="display:none;margin-top:16px">
-      <button class="btn btn-primary btn-full" onclick="moveToVoting()">
+      <button data-step class="btn btn-primary btn-full" onclick="moveToVoting()">
         <span class="material-symbols-rounded" aria-hidden="true">how_to_vote</span>投票フェーズへ
       </button>
     </div>
@@ -440,7 +440,7 @@
       </div>
     </div>
 
-    <div id="vote-btns"></div>
+    <div id="vote-btns" data-step></div>
 
     <div id="voted-msg" class="card" style="display:none;text-align:center">
       <span class="material-symbols-rounded" aria-hidden="true" style="font-size:40px;color:var(--color-success)">check_circle</span>
@@ -451,7 +451,7 @@
     <!-- ホスト用：投票を締め切って結果へ -->
     <div id="vote-host-actions" style="display:none;margin-top:24px">
       <p id="vote-host-progress" class="card" hidden style="text-align:center;font-weight:700"></p>
-      <button class="btn btn-ghost btn-full" id="btn-force-close-vote" onclick="hostCloseVoting()">投票を締め切って結果へ</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-force-close-vote" onclick="hostCloseVoting()">投票を締め切って結果へ</button>
       <p id="vote-host-hint" style="font-size:13px;color:var(--color-muted);text-align:center;margin-top:8px"></p>
     </div>
   </div>
@@ -482,11 +482,11 @@
     </div>
 
     <div id="host-again-btn" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" onclick="playAgain()">
+      <button data-step class="btn btn-primary btn-full" onclick="playAgain()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>もう一度
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">home</span>退出する
     </button>
   </div>
@@ -501,13 +501,13 @@
   <span class="material-symbols-rounded" aria-hidden="true" style="font-size:48px">signal_disconnected</span>
   <p class="overlay-title" id="host-off-overlay-title">ホストが一時的に切断されました</p>
   <p class="overlay-sub">再接続を待っています</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button data-step class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
 </div>
 <div class="overlay" id="guest-off-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="guest-off-overlay-title">
   <div class="spinner"></div>
   <p class="overlay-title" id="guest-off-overlay-title">接続を待っています</p>
   <p class="overlay-sub">お題や投票はそのままです。このページでお待ちください</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button data-step class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
 </div>
 
 <script>
@@ -1150,6 +1150,25 @@ async function markReady() {
   });
   if (!committed && state.roomRef === ref) document.getElementById('btn-ready').disabled = false;
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「討論スタート！」の2回目で、討論が飛んで投票にならないように）。
+// 見るのは、進行・投票・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 // ── 討論スタート（ホスト）──
 async function startDiscussion() {
