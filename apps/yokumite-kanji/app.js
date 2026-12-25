@@ -509,7 +509,8 @@ function drawFinal(parts) {
 
 // ── パズル（遊ぶ側） ─────────────────────────────
 // fresh: 制限時間を新しく始める（「もう一度」のとき）。再読み込み・「ばらし直す」では、前と同じ終わりの時刻を使う
-function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
+// solved: もう組み立て終えた問題を、組み立てたところから出す（再読み込みのとき）
+function showPuzzle(unit, index, { inSet = false, fresh = false, solved = false } = {}) {
   const words = playable(unit);
   const word = words[index];
   setShown = inSet;
@@ -523,7 +524,7 @@ function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
   const status = el('p', { class: 'yk-puzzle-status', 'aria-live': 'polite' }, `あと${remaining}つ`);
   const result = el('div', { class: 'yk-puzzle-result', hidden: true });
   // メンターが制限時間を決めたときだけ、残り時間の帯を出す（一人で遊ぶときは時間制限なし）
-  const limitSec = inSet && set.t > 0 ? set.t : 0;
+  const limitSec = inSet && !solved && set.t > 0 ? set.t : 0;
   const bar = limitSec ? timerBar(limitSec) : null;
   const tools = el('div', { class: 'yk-puzzle-tools' },
     button('見本を見る', 'btn-ghost btn-sm', () => {
@@ -640,6 +641,7 @@ function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
     let best = null;
     for (const slot of piece.fits) {
       if (slot.filled) continue;
+  if (solved) finish();
       const dx = slot.owner.cx - piece.cx;
       const dy = slot.owner.cy - piece.cy;
       const gap = Math.hypot(piece.dx - dx, piece.dy - dy);
@@ -664,7 +666,7 @@ function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
     if (finished) return;
     finished = true;
     puzzleTimer = stopTimer(puzzleTimer);
-    if (!timeUp) {
+    if (!timeUp && !solved) {
       store.clear[wordKey(unit, word)] = 1;
       saveStore();
       window.RoomkStats?.count('puzzle-done');
@@ -698,7 +700,11 @@ function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
       ...resultWord(word),
       inSet
         ? el('div', { class: 'yk-actions' },
-          button('もう一度', 'btn-ghost', () => showPuzzle(unit, index, { inSet, fresh: true }), { iconName: 'replay' }),
+          button('もう一度', 'btn-ghost', () => {
+            set.done = set.done.filter((k) => k !== index); // やり直しの途中で再読み込みしたら、その途中にもどす
+            saveSession();
+            showPuzzle(unit, index, { inSet, fresh: true });
+          }, { iconName: 'replay' }),
           lastInSet
             ? button('おわりへ', 'btn-primary', showSetDone, { iconName: 'arrow_forward', iconAfter: true })
             : button('つぎの問題へ', 'btn-primary', () => {
@@ -839,7 +845,8 @@ function showSetScreen() {
 
 function showSetPuzzle() {
   const unit = UNITS.find((u) => u.id === set.unit);
-  showPuzzle(unit, set.words[set.i], { inSet: true });
+  const index = set.words[set.i];
+  showPuzzle(unit, index, { inSet: true, solved: set.done.includes(index) && !set.late.includes(index) });
 }
 
 function showSetDone() {

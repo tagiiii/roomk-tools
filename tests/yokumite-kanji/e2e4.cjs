@@ -211,6 +211,18 @@ async function startOrder(H, unitId, n) {
   await solve(P);
   await waitText(P, '.yk-puzzle-status', 'できました');
   check('timer: bar stops when built', (await text(P, '#app .yk-timer__left')) !== '時間です');
+  // 組み立て終えたあとの再読み込みは、組み立てたところにもどる（終わりの時刻を過ぎても、時間切れにならない）
+  await P.page.evaluate(() => {
+    const s = JSON.parse(sessionStorage.getItem('yokumitekanji_session'));
+    s.set.deadline.at -= 60000;
+    sessionStorage.setItem('yokumitekanji_session', JSON.stringify(s));
+  });
+  await P.page.reload();
+  await waitBar(P, 'メンターに見せています', 15000);
+  await waitSetCount(P, '問題 1 / 3', 15000);
+  check('reload after built: still built', (await text(P, '.yk-puzzle-status')) === 'できました', await text(P, '.yk-puzzle-status'));
+  check('reload after built: not marked as late', (await session(P)).set.late.length === 0 && (await session(P)).set.done.length === 1);
+  await waitText(H, '.yk-watch-body .yk-puzzle-status', 'できました', 10000);
   await P.page.click('.yk-puzzle-result .btn-primary');
   await waitSetCount(P, '問題 2 / 3');
   // 2問目: 少し待ってから再読み込みしても、時間は始まり直さない
