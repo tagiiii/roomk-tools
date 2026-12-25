@@ -890,13 +890,17 @@ function selectPack(index) {
 /* ════════════════════════════════════════════════
    ルーム作成
    ════════════════════════════════════════════════ */
+// 作成・参加は、押してから終わるまで次を受けつけない（続けて押すとルームが2つでき、両方の知らせで画面が動いてしまう）
+let entryBusy = false;
 // 作成が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
 async function hostCreate() {
+  if (entryBusy || state.roomRef) return;
+  entryBusy = true;
   try { await hostCreateInner(); }
   catch (error) {
     console.error('[toomawashi] create failed', error);
     showMsg('ルームを作れなかったよ。もう一度ためしてね');
-  }
+  } finally { entryBusy = false; }
 }
 async function hostCreateInner() {
   const nick = document.getElementById('create-nickname').value.trim();
@@ -972,11 +976,13 @@ function roomCodeImeError(code) {
    ════════════════════════════════════════════════ */
 // 参加が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
 async function guestJoin() {
+  if (entryBusy || state.roomRef) return;
+  entryBusy = true;
   try { await guestJoinInner(); }
   catch (error) {
     console.error('[toomawashi] join failed', error);
     showError('join-error', '入れなかったよ。もう一度ためしてね');
-  }
+  } finally { entryBusy = false; }
 }
 // transaction の最初の計算が空のキャッシュで走らないよう、先に値を購読しておく。
 // transaction の中で null なら「ルームがない」として扱う（前に読んだ値で代用すると、消えたルームを作り直してしまう）

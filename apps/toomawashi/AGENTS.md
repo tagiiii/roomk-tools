@@ -301,6 +301,8 @@ toomawashi_rooms/{roomCode}/
   期限切れのルームを消す処理は、消すか何もしないかだけなので購読の外のままでよい
 - **世代ガード**: ホストの「正解発表」「判定」「説明役交代」は、押した時点の `round.number` /
   `turnIndex` を捕捉して transaction 内で再検証する。連打・遅延クリックで2ラウンド飛ぶのを防ぐ
+- **作成・参加の二度押し**（2026-12-24）: `hostCreate()`・`guestJoin()` は、押してから終わるまでと、ルームに入ったあとは受けつけない（`entryBusy`・`state.roomRef`）。
+  直す前は、続けて押すとルームが2つでき、ホストの画面が両方の知らせで動いて、切断から戻ると待合室に戻ったままになった
 - 二重押し防御: 判定は `status === 'reveal' && round.result == null`、発表は `status === 'explain'`、
   もう1周は `status === 'reveal' && round.result != null` を条件にしている
 
