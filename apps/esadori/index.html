@@ -1772,7 +1772,8 @@ async function tryReconnect() {
     state.roomCode = roomCode;
     state.roomRef = roomRef;
 
-    const { committed, reason } = await writeBackPresence();
+    // 送ったあとに通信が切れると、書き戻せたかどうかの返事が来ずに、例外で終わる。つながったら、もう一度書き戻す（同じ席に書くだけ）
+    const { committed, reason } = await writeBackPresence().catch(writeBackPresence);
     if (!committed) {
       Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null });
       clearSession();
@@ -1785,6 +1786,7 @@ async function tryReconnect() {
     startRoomListener();
     return true;
   } catch {
+    Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null }); // 残すと、つながったときに、席だけが書き戻る
     clearSession();
     return false;
   } finally {
