@@ -31,7 +31,7 @@
     <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
     <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
     <button type="button" class="btn btn-ghost btn-sm" id="btnOpenWatch" hidden>みんなにみせる画面</button>
-    <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
   </div>
 
   <main class="it-wrap">
@@ -114,7 +114,7 @@
             <p class="it-note">この端末だけで鳴る。あそんでいる間、小さめの音楽が流れる。</p>
           </fieldset>
         </details>
-        <button type="button" class="btn btn-primary btn-lg btn-full" id="btnStart">はじめる</button>
+        <button type="button" class="btn btn-primary btn-lg btn-full" id="btnStart" data-step>はじめる</button>
       </div>
     </section>
 
@@ -247,7 +247,7 @@
 
         <!-- 下に固定: 設定が長くても「はじめる」をすぐ押せる -->
         <div id="startBar" class="it-startbar" hidden>
-          <button id="btnStartGame" type="button" class="btn btn-primary btn-full btn-lg">はじめる</button>
+          <button id="btnStartGame" data-step type="button" class="btn btn-primary btn-full btn-lg">はじめる</button>
           <p id="startError" class="it-alert" hidden role="alert"></p>
         </div>
         <p id="lobbyWait" class="it-wait" hidden>ホストがはじめるのを待っているよ</p>
@@ -262,7 +262,7 @@
         <span class="it-hostoff" id="playHostOff" hidden>ホストの通信が切れています</span>
         <button type="button" class="it-quiet" id="btnSpectate" hidden>みんなの盤を見る</button>
         <button type="button" class="it-quiet" id="btnPause">とめる</button>
-        <button type="button" class="it-quiet" id="btnQuit">おわる</button>
+        <button type="button" class="it-quiet" id="btnQuit" data-step>おわる</button>
       </div>
       <div class="it-play">
         <div class="it-msgcol" aria-live="polite">
@@ -320,8 +320,8 @@
         <span class="it-watchbar__timer" id="watchTimer"></span>
         <span class="it-hostoff" id="watchHostOff" hidden>ホストの通信が切れています</span>
         <button type="button" class="it-quiet" id="btnWatchMine" hidden>自分の盤にもどる</button>
-        <button type="button" class="it-quiet" id="btnWatchEnd" hidden>早めにおわる</button>
-        <button type="button" class="it-quiet" id="btnWatchLeave" hidden>トップへ戻る</button>
+        <button type="button" class="it-quiet" id="btnWatchEnd" data-step hidden>早めにおわる</button>
+        <button type="button" class="it-quiet" id="btnWatchLeave" data-step hidden>トップへ戻る</button>
       </div>
       <div class="it-watchgrid" id="watchGrid"></div>
     </section>
@@ -331,8 +331,8 @@
       <div class="it-panel">
         <h2 class="it-end__title" id="endTitle">おしまい</h2>
         <div id="resultBody"></div>
-        <button type="button" class="btn btn-primary btn-lg btn-full mt-md" id="btnAgain">もう一回</button>
-        <button type="button" class="it-quiet it-quiet--center" id="btnTop">はじめの画面へ</button>
+        <button type="button" class="btn btn-primary btn-lg btn-full mt-md" id="btnAgain" data-step>もう一回</button>
+        <button type="button" class="it-quiet it-quiet--center" id="btnTop" data-step>はじめの画面へ</button>
         <p class="it-wait" id="resultWait" hidden>もう一回はホストが選ぶよ</p>
       </div>
     </section>
@@ -352,7 +352,7 @@
     <div class="it-hostover__panel">
       <h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2>
       <p id="hostOffText">しばらく待っても戻らないときは退出してね。</p>
-      <button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button>
+      <button type="button" class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button>
     </div>
   </div>
 
