@@ -845,10 +845,10 @@ let lastClick = null;
 document.addEventListener('click', event => {
   if (event.detail === 0) return; // キーボードの操作は対象にしない
   const prev = lastClick;
-  lastClick = { at: event.timeStamp, x: event.clientX, y: event.clientY };
-  if (!prev || !event.target.closest?.('[data-step]')) return;
-  if (event.timeStamp - prev.at <= DOUBLE_CLICK_MS
-    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_CLICK_PX) {
+  const step = !!event.target.closest?.('[data-step]');
+  const near = !!prev && event.timeStamp - prev.at <= DOUBLE_CLICK_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_CLICK_PX;
+  lastClick = { at: event.timeStamp, x: event.clientX, y: event.clientY, step: step || (near && prev.step) };
+  if (near && (step || prev.step)) {
     event.preventDefault();
     event.stopPropagation();
   }
