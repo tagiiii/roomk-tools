@@ -1282,6 +1282,7 @@ function renderPick(room) {
   $('p-by').hidden = !ctx.pickBy;
   if (ctx.pickBy) segButtons($('p-by-seg'), [['self', `${room.focus}さんが選んだ`], ['other', 'わたしから見えた']], ctx.by, (v) => { state.by = v; render(); });
   ibox.style.cssText = yosaStyle(g);
+  const focused = [...ibox.children].indexOf(document.activeElement); // 作り直しても、キーボードで選んでいる場所を残す
   ibox.textContent = '';
   const picked = itemsOf(mp, pop.yid);
   const free = picked.filter((x) => !g.items.includes(x.t)).map((x) => x.t);
@@ -1316,6 +1317,7 @@ function renderPick(room) {
     });
     ibox.appendChild(add);
   }
+  if (focused >= 0) ibox.children[Math.min(focused, ibox.children.length - 1)].focus({ preventScroll: true });
   $('p-free').hidden = !state.freeOpen || freeFull || !canFree;
   $('p-del').lastChild.textContent = `「${g.label}」をマップから消す`;
   $('p-del-q').textContent = picked.length ? `「${g.label}」と、選んだ${picked.length}こを消す？` : `「${g.label}」を消す？`;

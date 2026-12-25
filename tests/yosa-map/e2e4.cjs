@@ -120,6 +120,14 @@ async function waitRoom(code, test, timeout = 3000) {
   await sleep(250);
   check('press: later updates are drawn', (await sora.page.evaluate(() => document.querySelectorAll('#p-items .ym-item')[4].getAttribute('aria-pressed'))) === 'true');
 
+  // [focus] キーボードで選んだあと、フォーカスが同じボタンに残る
+  await sora.page.locator('#p-items .ym-item').nth(2).focus();
+  await sora.page.keyboard.press('Enter');
+  await sleep(300);
+  const at = () => sora.page.evaluate(() => [...document.querySelectorAll('#p-items .ym-item')].indexOf(document.activeElement));
+  check('focus: stays on the button', (await at()) === 2, await at());
+  await sora.page.keyboard.press('Tab');
+  check('focus: Tab goes to the next one', (await at()) === 3, await at());
   await closePop(sora);
 
   await L.finishAll(server);
