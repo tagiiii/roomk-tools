@@ -499,8 +499,8 @@
   const FIND_NOTES = {
     easy: '日本語の文に色がつく。青と赤のふだを置く。かざりのことばは文の後ろ。',
     normal: '色なし。緑の「なにを」のふだも置く。かざりのことばは文の前か後ろ。',
-    normal3: '色なし。3つめのふだ（緑の「なにを」か黄の「どんな」）も置く。かざりのことばは文の前か後ろ。',
     hard: '日本語の文なし・ことばの日本語なし。かざりのことばが前と後ろに1つずつ。制限時間60秒。',
+    hard5: '日本語の文なし・ことばの日本語なし。かざりのことばが前と後ろに1つずつ（たずねる文では後ろに1つ）。制限時間60秒。',
   };
   function findChunkText(f, k) {
     let t = f.chunks[k].en;
@@ -524,7 +524,9 @@
     scr.classList.toggle('is-nocolor', !lv.color);
     scr.classList.toggle('is-noja', !lv.ja);
     paintLevel();
-    $('findLevelNote').textContent = (G.stage >= 3 && FIND_NOTES[G.level + '3']) || FIND_NOTES[G.level];
+    $('findLevelNote').textContent = G.level === 'normal' && f.cards[2].role !== 'what'
+      ? FIND_NOTES.normal.replace('緑の「なにを」', '「' + D.SEATS[f.cards[2].role].label + '」')
+      : FIND_NOTES[G.level + G.stage] || FIND_NOTES[G.level];
 
     $('findJaBlock').hidden = !lv.jaLine;
     paintChips($('findJa'), f.ja);
