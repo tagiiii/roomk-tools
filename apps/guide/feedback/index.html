@@ -113,6 +113,8 @@
     .fb-count.over { color: var(--color-error); font-weight: 700; }
 
     .fb-send { margin-top: var(--space-sm); }
+    .fb-wait { margin: var(--space-sm) 0 0; font-weight: 700; color: #8A5000; }
+    .fb-wait:empty { display: none; }
 
     /* 送信したあと */
     .fb-done { text-align: center; padding: var(--space-lg) var(--space-md); }
@@ -202,8 +204,9 @@
           </section>
 
           <button type="submit" class="btn btn-primary btn-full fb-send" id="fb-send">
-            <span class="material-symbols-rounded" aria-hidden="true">send</span>送信する
+            <span class="material-symbols-rounded" aria-hidden="true">send</span><span id="fb-send-label">送信する</span>
           </button>
+          <p class="fb-wait" id="fb-wait" role="status"></p>
         </form>
       </div>
 
@@ -275,6 +278,7 @@
       other: [],
     };
     const MAX = 300;
+    const SLOW_MS = 8000; // 送信がこれより長くかかったら、まだ送れていないことを知らせる
     const $ = (id) => document.getElementById(id);
     const appSel = $('fb-app'), text = $('fb-text'), count = $('fb-count'), send = $('fb-send');
 
@@ -374,6 +378,11 @@
       }
       if (body.length > MAX) { RoomkRTDB.showToast(MAX + '字までにしてね'); text.focus(); return; }
       busy = true; send.disabled = true;
+      $('fb-send-label').textContent = '送信中…';
+      // 電波が切れている間、push は失敗にならずに待ち続け、つながったときに届く。待っていることを画面に出す
+      const slow = setTimeout(() => {
+        $('fb-wait').textContent = 'まだ送れていません。電波がもどると送られるので、閉じずに待ってね。';
+      }, SLOW_MS);
       try {
         if (setupError) throw setupError;
         await authReady;
@@ -393,6 +402,9 @@
         console.error('[feedback] send failed', error);
         RoomkRTDB.showToast('送信できませんでした。電波のいいところで、もう一度ためしてね');
       } finally {
+        clearTimeout(slow);
+        $('fb-wait').textContent = '';
+        $('fb-send-label').textContent = '送信する';
         busy = false; send.disabled = false;
       }
     });

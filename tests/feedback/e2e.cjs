@@ -175,6 +175,22 @@ const tryRef = async (page, op, p, value) => page.evaluate(async ({ op, p, value
     await other.waitForSelector('#done-card:not([hidden])', { timeout: 10000 });
     check('ちょうど300なら送れる', Object.keys(await rest('GET', 'feedback')).length === 3);
     await other.context().close();
+    // 通信が切れている間に送ると、まだ送れていないことが出て、つながると送られる
+    const off = await open('Off', '?app=quiz');
+    await sleep(1500);
+    await off.context().setOffline(true);
+    await off.fill('#fb-text', '電波が切れているときに書いた文');
+    await off.click('#fb-send');
+    await sleep(1000);
+    check('送っている間は「送信中…」', (await off.textContent('#fb-send')).includes('送信中…') && await off.isDisabled('#fb-send'));
+    check('はじめのうちは知らせを出さない', (await off.textContent('#fb-wait')) === '');
+    await off.waitForFunction(() => document.getElementById('fb-wait').textContent.includes('まだ送れていません'), null, { timeout: 12000 });
+    check('まだ送れていないことを知らせる', true);
+    await off.context().setOffline(false);
+    await off.waitForSelector('#done-card:not([hidden])', { timeout: 40000 });
+    check('つながると送られる', Object.keys(await rest('GET', 'feedback')).length === 4);
+    check('知らせは消える', (await off.textContent('#fb-wait')) === '');
+    await off.context().close();
   } else {
     // 今のルールのままだと、ワイルドカードに当たって誰でも読める・消せる（提案の根拠）
     // $app_rooms/$roomId に当たるので、feedback/ 全体は読めないが、id を知っていれば1件ずつ読める・書き換えられる・消せる
@@ -194,7 +210,7 @@ const tryRef = async (page, op, p, value) => page.evaluate(async ({ op, p, value
   await page.context().close();
   await browser.close();
   server.close();
-  const realErrors = errors.filter((e) => !/PERMISSION_DENIED|permission_denied/i.test(e));
+  const realErrors = errors.filter((e) => !/PERMISSION_DENIED|permission_denied/i.test(e) && !/^Off: .*(ERR_INTERNET_DISCONNECTED|unload is not allowed)/.test(e)); // 後ろの2つは、通信を切っている間に SDK がつなぎ直そうとして出る
   check('コンソールにエラーなし（権限拒否の意図した分を除く）', realErrors.length === 0, realErrors);
   check('本番あての通信なし', T.violations.length === 0, T.violations);
   console.log(`合格 ${T.pass} / 不合格 ${T.failures.length}`);
