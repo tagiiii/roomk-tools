@@ -2314,6 +2314,10 @@ document.addEventListener('click', (event) => {
   }
   onceAt = event.target.closest?.('[data-once]') ? { t: Date.now(), x: event.clientX, y: event.clientY, del } : null;
 }, true);
+// Enter を押しっぱなしにすると、くり返しの分で、次の人の「外す」まで押される
+document.addEventListener('keydown', (event) => {
+  if (event.repeat && event.key === 'Enter' && event.target.closest?.('.cb-person__del, .cb-seat__del')) event.preventDefault();
+}, true);
 function submitOnEnter(input, handler) {
   input.addEventListener('keydown', (event) => {
     // 日本語入力の確定の Enter では送らない（Safari は確定の Enter を isComposing=false・keyCode 229 で届ける）
