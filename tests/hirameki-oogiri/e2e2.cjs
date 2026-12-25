@@ -215,12 +215,15 @@ async function startTopic(h, g) {
   await waitUntil(async () => (await stage(g)) === 'ゆーいち' && (await text(g, '#answerMsg')).includes('審査が終わったら'));
   await endWindow(code);
   check('U2 審査が終わったら「また出せるよ」の文が消える', await waitUntil(async () => !(await g.page.isDisabled('#btnAnswer')) && (await text(g, '#answerMsg')) === ''), await text(g, '#answerMsg'));
+  await g.page.fill('#answerInput', 'かきかけ');
+  await h.page.fill('#proxyInput', 'だいりのかきかけ');
   await h.page.evaluate(() => { document.getElementById('playMenu').open = true; }); await h.page.click('#btnEnd');
   await waitScreen(g, 'end');
   await h.page.click('#btnRestart');
   await waitScreen(g, 'waiting');
   await h.page.click('#btnStart');
   await startTopic(h, g);
+  check('U4 書きかけの答えは、次のお題に残らない', (await g.page.inputValue('#answerInput')) === '' && (await h.page.inputValue('#proxyInput')) === '');
   check('U3 もう一回あそんだ1問目に、前のゲームの知らせが残らない', (await text(g, '#answerMsg')) === '' && (await text(h, '#proxyMsg')) === '');
 
   await h.page.click('#btnLeave');

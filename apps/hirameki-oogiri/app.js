@@ -1178,6 +1178,8 @@ function renderPlay(room, game) {
   // お題がかわったら、前のお題の知らせは消す（「もう一回あそぶ」のあとは番号が1に戻るので、ゲームの番号も見る）
   const roundKey = game.id + ':' + game.round;
   if ($('answerMsg').dataset.round !== roundKey) {
+    // 締め切りで出せなかった書きかけも、前のお題のものなので消す（開いてはじめて描くときは消さない）
+    if ($('answerMsg').dataset.round) $('answerInput').value = '';
     $('answerMsg').textContent = '';
     $('answerMsg').dataset.round = roundKey;
   }
@@ -1249,6 +1251,7 @@ function renderProxyBox(room, game) {
   $('proxyAnswer').hidden = game.closing;
   const roundKey = game.id + ':' + game.round;
   if ($('proxyMsg').dataset.round !== roundKey) {
+    if ($('proxyMsg').dataset.round) $('proxyInput').value = '';
     $('proxyMsg').textContent = '';
     $('proxyMsg').dataset.round = roundKey;
   }
