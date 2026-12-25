@@ -656,6 +656,12 @@
   .scale{ grid-template-rows:minmax(0,1fr); }
   .rows{ grid-template-rows:repeat(5,auto); }
   .row{ padding-top:4px; padding-bottom:4px; }
+  /* 選択肢: 文や名前がカードに入りきらないときだけ、入るまで1段ずつ小さくする（fitChoices） */
+  .choices.f1{ gap:18px; } .choices.f1 .choice{ padding:14px 16px; gap:8px; } .choices.f1 .num{ font-size:36px; } .choices.f1 .t{ font-size:36px; } .choices.f1 .chip{ font-size:17px; padding:3px 10px; }
+  .choices.f2, .choices.f3{ gap:14px; margin-top:14px; } .choices.f2 .choice, .choices.f3 .choice{ padding:10px 12px; gap:6px; }
+  .choices.f2 .num, .choices.f3 .num{ position:absolute; left:12px; top:12px; font-size:28px; } .choices.f2 .t, .choices.f3 .t{ padding:0 32px; }
+  .choices.f2 .t{ font-size:28px; } .choices.f2 .cn{ font-size:18px; } .choices.f2 .who{ gap:5px; } .choices.f2 .chip{ font-size:15px; padding:1px 8px; }
+  .choices.f3 .t{ font-size:21px; } .choices.f3 .cn{ font-size:16px; } .choices.f3 .who{ gap:3px; } .choices.f3 .chip{ font-size:13px; line-height:1.4; padding:0 6px; border-width:1.5px; }
   .actions{ min-height:58px; }
   .p-send{ position:sticky; bottom:0; background:#fff; padding:10px 0 6px; margin-bottom:-6px; z-index:1; }
   @media (max-width: 600px){ #screen-player .roombar{ flex-wrap:nowrap; gap:8px; padding:8px 10px; font-size:13px; } #screen-player .roombar .code{ font-size:17px; } #screen-player .roombar .btn{ padding:6px 10px; font-size:12px; white-space:nowrap; } }
@@ -1876,8 +1882,15 @@ function wxSvg(room, byValue) {
   if (next === noteOpen) return;
   noteOpen = next; render();
 }));
+function fitChoices(wrap) {
+  const box = wrap.querySelector('.choices'); if (!box || !box.clientHeight) return;
+  for (const [i, f] of ['f1', 'f2', 'f3'].entries()) {
+    if (![...box.children].some((c) => c.scrollHeight > c.clientHeight + 1)) return;
+    box.classList.remove('f' + i); box.classList.add(f);
+  }
+}
 function fitStages() {
-  document.querySelectorAll('.stage-wrap').forEach((w) => { const s = w.clientWidth / 1280; w.querySelectorAll(':scope > .stage').forEach((st) => { st.style.transform = `scale(${s})`; }); });
+  document.querySelectorAll('.stage-wrap').forEach((w) => { fitChoices(w); const s = w.clientWidth / 1280; w.querySelectorAll(':scope > .stage').forEach((st) => { st.style.transform = `scale(${s})`; }); });
 }
 window.addEventListener('resize', fitStages);
 let clockTimer = null;

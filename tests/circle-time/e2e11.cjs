@@ -83,5 +83,30 @@ const DAILY = {
   const early = await L.roomOf((await L.text(S, '#host-code')).trim());
   check('D2 天気・今日は何の日・ニュースが入る', !!early.weather && early.steps.some((s) => s.type === 'choice') && (early.news || []).length > 0, [!!early.weather, early.steps.map((s) => s.type), (early.news || []).length]);
 
+  // ── E. 選択肢の文と名前がカードに収まる ──
+  const NAMES = ['ゆうと', 'さくら', 'ペンギン', 'みかん', 'そらまめ', 'たいよう', 'ココア', 'りんごあめ', 'はると', 'ねこすけ', 'あおい', 'まめしば', 'ゆい', 'そうた', 'ひなの', 'たけし', 'りく', 'さくらこ', 'ゆうま', 'ことね', 'けんたろう', 'なおき', 'まゆ'];
+  await L.rest('PATCH', `${ROOM}/players`, Object.fromEntries(NAMES.map((name, i) => ['many' + i, { name, proxy: true, isHost: false, adult: false }])));
+  const over = () => W.page.evaluate(() => {
+    const foot = document.querySelector('#watch-stage .foot').getBoundingClientRect().top, out = [];
+    document.querySelectorAll('#watch-stage .choice').forEach((card) => {
+      const b = card.getBoundingClientRect();
+      card.querySelectorAll('.t, .chip').forEach((e) => { const q = e.getBoundingClientRect(); if (q.bottom > b.bottom + 1 || q.right > b.right + 1 || q.bottom > foot + 1) out.push(e.textContent); });
+    });
+    return { chips: document.querySelectorAll('#watch-stage .choice .chip').length, out };
+  });
+  const FOOD = ['カレーライス', 'ハンバーグ', 'おすし', 'オムライス', 'からあげ', 'ラーメン'], LONG = 'おうちで映画を見ながらおかしを食べる';
+  for (const [tag, options, n, v] of [['4択に12人', FOOD.slice(0, 4), 12, (i) => i % 4], ['3択の1つに23人', FOOD.slice(0, 3), 23, () => 0], ['長い文の6択に23人', FOOD.map(() => LONG), 23, (i) => i % 6]]) {
+    await L.rest('PATCH', ROOM, {
+      steps: [...steps, { id: 'ask', type: 'choice', title: 'すきなのは？', sub: '', options, answer: null, note: '', mode: 'hide', adhoc: true }], cur: 'ask', view: null, reveal: { ask: true },
+      answers: { ask: Object.fromEntries(NAMES.slice(0, n).map((_, i) => ['many' + i, v(i)])) },
+    });
+    await W.page.waitForFunction(([k, o]) => document.querySelectorAll('#watch-stage .choice .chip').length === k && document.querySelectorAll('#watch-stage .choice').length === o, [n, options.length]);
+    await sleep(400);
+    const m = await over();
+    check(`E ${tag}: 文と名前がカードに収まる`, m.chips === n && m.out.length === 0, m);
+  }
+  await L.rest('PATCH', ROOM, { steps, cur: kokoro, answers: null, reveal: null });
+  await L.rest('PATCH', `${ROOM}/players`, Object.fromEntries(NAMES.map((_, i) => ['many' + i, null])));
+
   await L.finishAll(server);
 })().catch((e) => { console.error('例外', e); process.exit(1); });
