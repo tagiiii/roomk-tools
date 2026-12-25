@@ -7,7 +7,7 @@ const { check, sleep, roomOf, roomWhen, text, waitText, visible, waitScreen, cre
   await L.launch();
   try {
     const host = await L.newClient('host');
-    const sora = await L.newClient('sora');
+    const sora = await L.newClient('sora', { viewport: { width: 375, height: 667 } });
     const code = await createRoom(host, 'メンター');
     await joinRoom(sora, 'そら', code);
     await host.page.click('#btn-start-game');
@@ -38,10 +38,20 @@ const { check, sleep, roomOf, roomWhen, text, waitText, visible, waitScreen, cre
     const r0 = await roomOf(code);
     check('4 切断中に押しても書きこまない', !Object.values(r0.chat || {}).some((m) => m.text === 'きれてる'), r0.chat);
 
-    for (const c of [host, sora]) { await c.page.click('#btn-declare'); await c.page.click('#declare-confirm button:has-text("宣言する")'); }
+    // ほかの人の宣言が届いても、見ている位置は動かない（画面が変わったときだけ先頭へ）
+    await sora.page.click('#btn-declare');
+    await sora.page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const yBefore = await sora.page.evaluate(() => scrollY);
+    await host.page.click('#btn-declare');
+    await host.page.click('#declare-confirm button:has-text("宣言する")');
+    await waitText(sora, '#declared-list', 'メンター');
+    const yAfter = await sora.page.evaluate(() => scrollY);
+    check('4b ほかの人が宣言しても、見ている位置が先頭へもどらない', yBefore > 100 && yAfter > 100, { yBefore, yAfter });
+    await sora.page.click('#declare-confirm button:has-text("宣言する")');
     await roomWhen(code, (r) => r.players['メンター'].declaredAt != null && r.players['そら'].declaredAt != null);
     await host.page.click('#btn-finish-game');
     await waitScreen(sora, 'result');
+    check('4c 答え合わせに変わったら先頭から', (await sora.page.evaluate(() => scrollY)) === 0);
     const score = await text(sora, '#result-score');
     check('5 2人の結果', score.endsWith('/2'), score);
 

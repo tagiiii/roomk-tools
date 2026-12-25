@@ -1126,8 +1126,10 @@
       document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
       const target = document.getElementById("screen-" + id);
       if (target) target.classList.add("active");
+      // 先頭へ戻すのは画面が変わったときだけ（ルームの値が変わるたびに呼ばれるので、読んでいる位置を保つ）
+      const changed = state.currentScreen !== id;
       state.currentScreen = id;
-      window.scrollTo(0, 0);
+      if (changed) window.scrollTo(0, 0);
       if (ENTRY_SCREENS.includes(id)) resetRoomEntry();
     }
 
