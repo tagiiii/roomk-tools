@@ -1859,6 +1859,7 @@
       endTimer: null,       // ホスト: endsAt+2秒での自動終了
       autoDeleteTimer: null,
       orphanTimer: null,
+      orphanAt: null,       // orphanTimer を仕掛けたときの hostDisconnectedAt
       roundBrokenShown: false,
     };
 
@@ -2868,6 +2869,12 @@
     }
 
     // ── ホスト接続状態（ゲスト向けオーバーレイ + TTL）＋ ホスト復帰時のラウンド中断 ──
+    // 期限切れのルームを消す。切れているあいだに頼んだ分は、つながったときに届く。そのあいだにホストが戻っていたら
+    // 消さないように、サーバーの値で期限を確かめなおす（戻って続けているルームを消さない）
+    function removeIfExpired(ref) {
+      if (!ref) return;
+      ref.transaction((room) => (room === null || isRoomExpired(room) ? null : undefined), undefined, false).catch(() => {});
+    }
     function onHostConn() {
       if (net.role === 'guest') {
         const gone = net.hostConnected === false;
@@ -2875,14 +2882,17 @@
         if (gone) {
           const disAt = net.hostDisconnectedAt;
           const expired = disAt != null && (now() - disAt) >= ORPHAN_TTL_MS;
+          // 切れた時刻が新しくなったら、期限のタイマーを仕掛けなおす（古い時刻のまま動くと、期限前で消せずに待つ画面が残る）
+          if (net.orphanTimer && net.orphanAt !== disAt) { clearTimeout(net.orphanTimer); net.orphanTimer = null; }
           if (expired) {
             if (net.orphanTimer) { clearTimeout(net.orphanTimer); net.orphanTimer = null; }
-            if (net.roomRef) net.roomRef.remove().catch(() => {});
+            removeIfExpired(net.roomRef);
           } else if (!net.orphanTimer) {
+            net.orphanAt = disAt;
             const delay = disAt == null ? ORPHAN_TTL_MS : Math.max(0, disAt + ORPHAN_TTL_MS - now());
             net.orphanTimer = setTimeout(() => {
               net.orphanTimer = null;
-              if (net.roomRef) net.roomRef.remove().catch(() => {});
+              removeIfExpired(net.roomRef);
             }, delay);
           }
         } else if (net.orphanTimer) {
