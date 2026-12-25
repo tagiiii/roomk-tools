@@ -363,7 +363,8 @@ function clearSession() {
 function resetView() {
   ['cube', 'zoomBody', 'tabs', 'page', 'says', 'sayList', 'askList', 'shownBody', 'lobbyPeople', 'resultBox'].forEach((id) => $(id).replaceChildren());
   $('shown').hidden = true;
-  $('shown').dataset.key = '';
+  // 中身を消したら「同じ内容なので描かない」の印も消す（入りなおしたとき、空のままにならないように）
+  ['shown', 'resultBox', 'says'].forEach((id) => { $(id).dataset.key = ''; });
   clearTimeout(state.flashTimer);
   clearTimeout(state.boomTimer);
   clearTimeout(state.zoomTimer);

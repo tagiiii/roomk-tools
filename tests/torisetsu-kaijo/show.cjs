@@ -143,6 +143,18 @@ function pickSeed() {
   await page.waitForFunction(() => document.querySelector('#shown').hidden);
   check('read: gone at the end', true);
 
+  // 結果の画面で退出して、入りなおす（結果の中身がまた出る）
+  const before = await text('#resultBox');
+  await page.click('#btnLeave');
+  await page.waitForFunction(() => document.querySelector('.tk-screen.active').id === 'screen-top');
+  await page.click('#btnGoJoin');
+  await page.fill('#guestName', 'そら');
+  await page.fill('#joinCode', M.CODE);
+  await page.click('#btnJoinRoom');
+  await page.waitForFunction(() => document.querySelector('.tk-screen.active').id === 'screen-game');
+  await sleep(300);
+  check('result kept after leave and rejoin', before.includes('ドカーン') && (await text('#resultBox')) === before, await text('#resultBox'));
+
   check('no console errors', errors.length === 0, errors.slice(0, 5));
   check('no production access', bad.length === 0, bad.slice(0, 5));
   console.log(`pass ${pass} / fail ${failures.length}`);
