@@ -66,11 +66,15 @@
 
     /* Naming choice */
     .choice-card {
+      width: 100%; background: none; color: inherit; font: inherit; text-align: left;
       border: 2px solid var(--color-border); border-radius: 10px;
       padding: 16px; cursor: pointer; transition: border-color .15s, background .15s;
       display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px;
     }
-    .choice-card:hover { border-color: var(--color-accent); }
+    .choice-card:hover:not(:disabled) { border-color: var(--color-accent); }
+    .choice-card:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+    .choice-card:disabled { opacity: .45; cursor: not-allowed; }
+    .choice-label, .choice-desc { display: block; }
     .choice-icon { font-size: 28px; color: var(--color-accent); flex-shrink: 0; margin-top: 2px; }
     .choice-label { font-weight: 700; font-size: 0.95rem; margin-bottom: 2px; }
     .choice-desc  { font-size: 0.8rem; color: var(--color-muted); }
@@ -286,13 +290,13 @@
       <p>Metalife で名前を変えた人は上を選んでね</p>
     </div>
     <div class="card">
-      <div class="choice-card" onclick="focusChangedName()">
+      <button type="button" class="choice-card" onclick="focusChangedName()">
         <span class="material-symbols-rounded choice-icon" aria-hidden="true">edit</span>
-        <div>
-          <div class="choice-label">名前を変えた</div>
-          <div class="choice-desc">変更後の名前を入力して参加</div>
-        </div>
-      </div>
+        <span>
+          <span class="choice-label">名前を変えた</span>
+          <span class="choice-desc">変更後の名前を入力して参加</span>
+        </span>
+      </button>
       <div class="form-group" style="padding: 0 4px;">
         <input id="changed-name-input" class="form-input" type="text" maxlength="16"
           placeholder="変更後の名前を入力" aria-label="変更後の名前" style="margin-bottom:8px;">
@@ -301,13 +305,13 @@
         </button>
       </div>
       <hr class="divider">
-      <div class="choice-card" onclick="submitAsVoter()" style="margin-bottom:0">
+      <button type="button" class="choice-card" onclick="submitAsVoter()" style="margin-bottom:0">
         <span class="material-symbols-rounded choice-icon" aria-hidden="true">how_to_vote</span>
-        <div>
-          <div class="choice-label">名前を変えていない</div>
-          <div class="choice-desc">投票役として参加</div>
-        </div>
-      </div>
+        <span>
+          <span class="choice-label">名前を変えていない</span>
+          <span class="choice-desc">投票役として参加</span>
+        </span>
+      </button>
     </div>
   </div>
 
