@@ -641,12 +641,12 @@ function showPuzzle(unit, index, { inSet = false, fresh = false, solved = false 
   });
 
   if (bar) puzzleTimer = startCountdown(bar, endsAt, limitSec, () => finish({ timeUp: true }));
+  if (solved) finish();
 
   function tryPlace(piece) {
     let best = null;
     for (const slot of piece.fits) {
       if (slot.filled) continue;
-  if (solved) finish();
       const dx = slot.owner.cx - piece.cx;
       const dy = slot.owner.cy - piece.cy;
       const gap = Math.hypot(piece.dx - dx, piece.dy - dy);
