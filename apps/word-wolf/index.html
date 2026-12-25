@@ -1506,6 +1506,8 @@ function handleWaiting(room, players) {
 function handleRevealing(room, players) {
   const iPlay = isPlaying(room, state.nickname);
   if (state.currentScreen !== 'revealing') {
+    // 「もう一度」から開始までのあいだ切れていた人は待合室を通らないので、前の回の投票先はここでも消す
+    state.myVote = null;
     state.wordRevealed = false;
     const me = players[state.nickname];
     if (me) { state.myWord = me.word; state.isWolf = me.isWolf; }
