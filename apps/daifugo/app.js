@@ -70,9 +70,10 @@ function fxOf(g) {
 const SPLASH_ORDER = ['revolution', 'revolution-back', 'gekilock', 'eight', 'queen', 'four', 'back', 'spade3', 'five', 'lock', 'numlock'];
 const REASON = {
   shape: (r) => (r.stairs ? '同じ数のカードか、同じマークで続いた3枚以上（階段）を選んでね' : '同じ数のカードを選んでね'),
-  count: () => '場と同じ枚数で出してね',
+  count: (r, dir, g, n) => (n === g.field.play.n ? '場は同じ数の' + n + '枚だよ。同じ数でそろえて出してね' : '場と同じ枚数で出してね'),
   stairs: () => '場は階段だよ。同じ枚数の階段で出してね',
   lock: () => 'しばり中だよ。場と同じマークで出してね',
+  numlock: (r, dir, g) => '数しばり中だよ。次は ' + (E.numLockNext(g) != null ? E.rankLabel(E.numLockNext(g)) : 'ジョーカー') + ' だけ出せるよ',
   weak: (r, dir) => (dir > 0 ? '場より強いカードを選んでね' : 'いまは強さが逆。場より弱い数を選んでね'),
   forbidden: (r, dir) => ['ジョーカー', dir > 0 ? '2' : '3'].concat(r.eightCut ? ['8'] : []).join('・') + ' では、あがれないよ',
 };
@@ -2098,7 +2099,7 @@ function renderMine(R, g, myIdx, actor, dir) {
     $('btnPlay').hidden = asOpts.length > 0;
     $('btnPass').disabled = !g.field;
     if (!state.sel.length) msg = g.field ? '出すカードを選んでね。出せないときはパス' : '出すカードを選んでね';
-    else if (!chk.ok) msg = (REASON[chk.reason] || (() => ''))(g.rules, dir);
+    else if (!chk.ok) msg = (REASON[chk.reason] || (() => ''))(g.rules, dir, g, state.sel.length);
     else if (asOpts.length) msg = 'ジョーカーを何として出す？（強さはいちばん強いまま）';
     else msg = labels(state.sel) + ' を出せるよ';
   } else if (discarding) {
