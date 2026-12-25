@@ -582,6 +582,8 @@
 
   // 進行役だけの操作
   const active = (room) => STEPS.filter((s) => !room.skip[s.id] || s.id === room.cur);
+  // コーナーの番号と総数。飛ばすコーナーは数えない（もくじの番号とそろえる）
+  function secNo(room, st) { const list = active(room).filter((s) => s.sec); return { no: list.indexOf(st) + 1, of: list.length }; }
   function go(dir) {
     return tx((r) => {
       const st = stepOf(r.cur);
@@ -644,8 +646,9 @@
   // ══════════════════════════════════════════════
   const nm = (r, pids) => pids.map((pid) => `<span class="nm">${esc(r.persons[pid].name)}</span>`).join('');
   const hills = () => '';
-  function kicker(st) {
-    return `<p class="pp kick zm"><span class="kick__art">${motif(st.motif)}</span>${esc(st.name)}${st.sec ? `<small>${esc(st.sec)}／4</small>` : ''}</p>`;
+  function kicker(r, st) {
+    const { no, of } = secNo(r, st);
+    return `<p class="pp kick zm"><span class="kick__art">${motif(st.motif)}</span>${esc(st.name)}${st.sec ? `<small>${no}／${of}</small>` : ''}</p>`;
   }
 
   function slOpening(r) {
@@ -656,13 +659,14 @@
       <p class="code">ルームコード<b>${esc(r.code)}</b></p></div>`;
   }
   // コーナーの表紙: 表紙と同じく真ん中にそろえる（番号の札・しるし・見出し・ひとこと）
-  function slCover(st) {
-    return `<div class="seccv zm"><p class="of">${esc(st.sec)}<small>／4</small></p><div class="cvart">${motif(st.motif)}</div>
+  function slCover(r, st) {
+    const { no, of } = secNo(r, st);
+    return `<div class="seccv zm"><p class="of">${no}<small>／${of}</small></p><div class="cvart">${motif(st.motif)}</div>
       <h1>${esc(st.name)}</h1><p class="d">${esc(st.desc)}</p></div>`;
   }
   function slCheckin(r) {
     const q = topicOf(r);
-    return `${hills()}${kicker(stepOf('checkin'))}
+    return `${hills()}${kicker(r, stepOf('checkin'))}
       <div class="pp odai zm${[...q].length > 16 ? ' long' : ''}"><p>${esc(q)}</p></div>
       <div class="pp odai-art">${motif('talk')}</div>
       <p class="foot">声・チャット、どちらでもOK。パスもOK</p>`;
@@ -676,7 +680,7 @@
   function slHeart(r) {
     const rows = D.heart.map((h) => `<li class="pp"><span class="no zm" style="background:${esc(h.tone)}">${esc(h.n)}</span>${ic(h.face)}<span class="t zm">${esc(h.label)}</span><span class="nms">${nm(r, r.order.filter((pid) => r.heart[pid] === h.n))}</span></li>`).join('');
     const pass = r.order.filter((pid) => r.heart[pid] === 'pass');
-    return `${kicker(stepOf('heart'))}<h1 class="q zm">いまの気持ちは？</h1><ol class="lv">${rows}</ol>
+    return `${kicker(r, stepOf('heart'))}<h1 class="q zm">いまの気持ちは？</h1><ol class="lv">${rows}</ol>
       <p class="foot">${pass.length ? `<span class="passed">パス${nm(r, pass)}</span>` : ''}${FOOT}</p>`;
   }
   const wishers = (r, href) => r.order.filter((pid) => r.twant[pid] && r.twant[pid].href === href);
@@ -684,7 +688,7 @@
     if (r.decided || r.tool) {
       const m = D.menu.find((x) => x.key === r.decided);
       const all = decidedTools(r); const start = toolStart(r);
-      const head = `${kicker(stepOf('menu'))}<h1 class="dq zm"><span class="pre">きょうは</span>${esc(m ? m.label : 'これ！')}</h1>`;
+      const head = `${kicker(r, stepOf('menu'))}<h1 class="dq zm"><span class="pre">きょうは</span>${esc(m ? m.label : 'これ！')}</h1>`;
       // ツールは進行役が開く。ルームに入るリンクを送ったら、子どもは自分の画面から入る
       if (r.tool) return `${head}<div class="tpick">${toolArt(r.tool)}<div class="zm"><p class="lead">これを使おう</p><p class="nm1">${esc(r.tool.name)}</p>
         <p class="how">${r.tool.join ? `自分の画面の「${esc(r.tool.name)}に入る」を押してね` : '進行役がひらくよ。画面を見ててね'}</p></div></div>`;
@@ -694,11 +698,11 @@
       return `${head}<ul class="trow n${Math.min(all.length, PER)}">${cards}</ul>${more}`;
     }
     const cards = D.menu.map((m, i) => `<li class="pp c${i % 3}"><span class="no zm">${i + 1}</span><span class="art">${motif(m.motif)}</span><span class="t zm">${esc(m.label)}</span><span class="nms">${nm(r, r.order.filter((pid) => r.wants[pid] === m.key))}</span></li>`).join('');
-    return `${kicker(stepOf('menu'))}<h1 class="q zm">やりたいのは、どれ？</h1><ul class="mn">${cards}</ul><p class="foot">${FOOT}</p>`;
+    return `${kicker(r, stepOf('menu'))}<h1 class="q zm">やりたいのは、どれ？</h1><ul class="mn">${cards}</ul><p class="foot">${FOOT}</p>`;
   }
   function slPlan(r, edit) {
     const pid = r.sel && r.persons[r.sel] ? r.sel : null;
-    if (!pid) return `${kicker(stepOf('plan'))}<h1 class="q zm">これからの予定</h1><p class="none">参加する人の名前を足すと、表が出るよ</p>`;
+    if (!pid) return `${kicker(r, stepOf('plan'))}<h1 class="q zm">これからの予定</h1><p class="none">参加する人の名前を足すと、表が出るよ</p>`;
     const tabs = r.order.length > 1 ? `<p class="tabs zm">${r.order.map((p) => `<span class="${p === pid ? 'on' : ''}">${esc(r.persons[p].name)}</span>`).join('')}</p>` : '';
     const head = days(r).map((d) => { const p = parts(d); return `<p class="dh zm${p.rest ? ' rest' : ''}${d === r.date ? ' today' : ''}${d === r.next.date ? ' next' : ''}"><small>${p.m}/</small>${p.d}<span class="wd">${p.w}</span></p>`; }).join('');
     const body = ROWS.map((row) => `<p class="rh zm">${esc(row.name)}</p>` + days(r).map((d, di) => {
@@ -709,7 +713,7 @@
         ? `<button type="button" class="cell" data-act="cell" data-pid="${esc(pid)}" data-cell="${esc(cell)}" aria-label="${esc(fmtDay(d) + ' ' + row.name)}">${inner || ic('add')}</button>`
         : `<div class="cell">${inner}</div>`;
     }).join('')).join('');
-    return `${kicker(stepOf('plan'))}<h1 class="q small zm"><span class="lead">${esc(r.persons[pid].name)}さんの</span><span class="big">これからの予定</span></h1>${tabs}
+    return `${kicker(r, stepOf('plan'))}<h1 class="q small zm"><span class="lead">${esc(r.persons[pid].name)}さんの</span><span class="big">これからの予定</span></h1>${tabs}
       <div class="tb"><p></p>${head}${body}</div>`;
   }
   // きょうから先の、その日だけのプログラム（日付の早い順）
@@ -719,7 +723,7 @@
     const items = list.map((it, i) => { const p = parts(it.date); return `<li class="pp"><p class="dy zm c${i % 3}"><small>${p.m}/</small>${p.d}<span class="wd">${p.w}</span></p>
       <div class="bd"><p class="t zm${[...it.name].length > 18 ? ' long' : ''}">${esc(it.name)}</p><p class="mt">${ic('schedule')}${esc(it.start)}〜${esc(it.end)}${it.place ? ic('location_on') + esc(it.place) : ''}${it.cat ? `<span class="cat">${esc(it.cat)}</span>` : ''}</p></div></li>`; }).join('');
     const next = r.next.date ? `<div class="pp nextcard zm"><p class="pre">次回は</p><p class="dt">${dateTag(r.next.date)}</p>${r.next.time ? `<p class="tm">${esc(timeText(r.next.time))}</p>` : ''}</div>` : '';
-    return `${hills()}${kicker(stepOf('news'))}<h1 class="q small zm"><span class="lead">room-K ポータルから</span><span class="big">この日だけのプログラム</span></h1>
+    return `${hills()}${kicker(r, stepOf('news'))}<h1 class="q small zm"><span class="lead">room-K ポータルから</span><span class="big">この日だけのプログラム</span></h1>
       ${list.length ? `<ul class="pg">${items}</ul>` : '<p class="none">いまのところ、この日だけのプログラムはないよ</p>'}${next}`;
   }
   // ── みんなの画面に出す QR（進行役が出す・しまう。画面を進めるとしまう）──
@@ -756,7 +760,7 @@
   function slide(r, edit) {
     const st = stepOf(r.cur);
     const qr = r.qr ? slQr(r) : '';
-    if (onCover(r)) return `<div class="sl sl--seccover">${slCover(st)}${qr}</div>`;
+    if (onCover(r)) return `<div class="sl sl--seccover">${slCover(r, st)}${qr}</div>`;
     const html = ({ cover: slOpening, checkin: slCheckin, agenda: slAgenda, heart: slHeart, menu: slMenu, plan: slPlan, news: slNews })[st.id](r, edit);
     return `<div class="sl sl--${st.id}">${html}${qr}</div>`;
   }
@@ -947,7 +951,7 @@
     document.querySelector('.h-grid').dataset.ops = r.cur === 'plan' && !onCover(r) && r.sel && r.persons[r.sel] ? 'side' : '';
     fillSearch();
     setHTML($('h-steps'), STEPS.map((s) => `<li class="${s.id === r.cur ? 'cur' : ''}${r.skip[s.id] ? ' skip' : ''}">
-      <button type="button" class="go" data-act="jump" data-id="${esc(s.id)}"><span class="no">${s.sec || ''}</span>${esc(s.name)}</button>
+      <button type="button" class="go" data-act="jump" data-id="${esc(s.id)}"><span class="no">${(s.sec && secNo(r, s).no) || ''}</span>${esc(s.name)}</button>
       ${s.id === 'cover' ? '' : `<button type="button" class="eye" data-act="skip" data-id="${esc(s.id)}" aria-pressed="${!!r.skip[s.id]}" aria-label="${esc(s.name)}を飛ばす">${ic(r.skip[s.id] ? 'visibility_off' : 'visibility')}</button>`}</li>`).join(''));
     const answering = onBody(r, 'heart') ? r.heart : null;
     $('h-count').textContent = answering && r.order.length ? `答えた ${r.order.filter((p) => answering[p] !== undefined).length}／${r.order.length}人` : '';
@@ -968,7 +972,8 @@
   function gBody(r, me) {
     const st = stepOf(r.cur);
     if (onCover(r)) {
-      return `<section class="g-cover"><p class="g-cover__no zm">${esc(st.sec)}／4　つぎは</p><div class="g-art">${motif(st.motif)}</div><h1 class="zm">${esc(st.name)}</h1><p>${esc(st.desc)}</p></section>`;
+      const { no, of } = secNo(r, st);
+      return `<section class="g-cover"><p class="g-cover__no zm">${no}／${of}　つぎは</p><div class="g-art">${motif(st.motif)}</div><h1 class="zm">${esc(st.name)}</h1><p>${esc(st.desc)}</p></section>`;
     }
     if (st.id === 'cover') {
       return `<section class="g-cover"><p class="g-cover__no zm">${esc(fmtDay(r.date))}</p><div class="g-art">${motif('flag')}</div><h1 class="zm">作戦会議</h1><p>もうすぐはじまるよ</p></section>`;

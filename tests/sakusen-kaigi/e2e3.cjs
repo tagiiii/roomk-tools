@@ -71,6 +71,18 @@ const { check, sleep } = L;
   const want = async () => Object.values((await L.roomOf(code)).twant || {})[0] || {};
   await until(async () => (await want()).name);
   check('N2 子どもが選んだものが、進行役に伝わる（みんなの画面の並びと同じもの）', !!(await want()).name && (await L.stageText(H, '#h-ops .tscroll--wish')).includes((await want()).name) && (await W.page.evaluate(() => document.querySelectorAll('#watch-wrap .trow .tn')[1].textContent)) === (await want()).name, await want());
+
+  // ── コーナーを飛ばしたときの番号 ──
+  await act('#h-steps [data-act=skip][data-id=heart]');
+  await act('#h-steps [data-act=jump][data-id=menu]');
+  await L.waitText(A, '#guest', 'つぎは');
+  await L.waitText(W, '#watch-wrap', '6つの中から');
+  check('O1 飛ばしたコーナーは数えない（子ども・みんなの画面・進行役の流れ）', (await L.stageText(A, '#guest .g-cover__no')).includes('1／3') && (await L.stageText(W, '#watch-wrap .of')).replace(/\s/g, '') === '1／3'
+    && (await H.page.evaluate(() => [...document.querySelectorAll('#h-steps .no')].map((x) => x.textContent).join(','))) === ',,,,1,2,3');
+  await L.shot(A, 'skip-guest');
+  await L.shot(W, 'skip-watch');
+  await act('#h-steps [data-act=skip][data-id=heart]');
+  check('O2 飛ばすのをやめると、もとの番号にもどる', await until(async () => (await L.stageText(A, '#guest .g-cover__no')).includes('2／4')));
   await dead();
   await L.finish(server);
 })().catch((e) => { console.error(e); process.exit(2); });
