@@ -635,9 +635,13 @@ const state = {
 let guestPresence = null;
 let guestPresenceWork = Promise.resolve();
 let hostLifecycleWork = Promise.resolve();
+// 切断の予約の返事は、届く前に通信が切れると、もう来ない。待ちつづけると、つながり直しても「切断」のままになるので、
+// 前の処理を待つのも、予約の返事を待つのも、3秒までにする
+const REPLY_WAIT_MS = 3000;
+const afterWork = work => Promise.race([work, new Promise(done => setTimeout(done, REPLY_WAIT_MS))]);
 const pendingGuestCleanup = new Set();
 function withHostLifecycle(task) {
-  const work = hostLifecycleWork.then(task);
+  const work = afterWork(hostLifecycleWork).then(task);
   hostLifecycleWork = work.catch(() => {});
   return work;
 }
@@ -654,14 +658,17 @@ async function recoverHostReservation(ref, nickname) {
     && room?.host === nickname && room.players?.[nickname]?.isHost === true
     && ROOM_PHASES.includes(room.status) && !isRoomExpired(room)) await registerHostReservation(ref);
 }
+let hostTurn = 0;
 async function activateHost(ref, update) {
+  const turn = ++hostTurn;
+  const undo = async () => { if (turn === hostTurn) await cancelReservations(ref); }; // あとの回が張り直した予約は、取り消さない
   await registerHostReservation(ref);
   try {
     const result = await joinTransaction(ref, update);
-    if (!result.committed) await cancelReservations(ref);
+    if (!result.committed) await undo();
     return result;
   } catch (error) {
-    await cancelReservations(ref);
+    await undo();
     throw error;
   }
 }
@@ -831,7 +838,7 @@ function showGuestConnection() {
 function stopGuestPresence() {
   const p = guestPresence; guestPresence = null;
   if (p) { p.generation++; p.connectionRef.off('value', p.listener); pendingGuestCleanup.add(p); }
-  const work = guestPresenceWork.then(clearPendingGuestReservations);
+  const work = afterWork(guestPresenceWork).then(clearPendingGuestReservations);
   guestPresenceWork = work.catch(error => console.warn('[kaburazu-hint] presence cleanup failed', error));
   return work;
 }
@@ -854,7 +861,7 @@ function startGuestPresence() {
     if (!p.connected) return;
     const current = () => guestPresence === p && p.connected && p.generation === generation
       && state.roomRef === p.roomRef && state.nickname === p.nickname && state.role === 'guest' && !state.expectedRoomRemoval;
-    guestPresenceWork = guestPresenceWork.then(async () => {
+    guestPresenceWork = afterWork(guestPresenceWork).then(async () => {
       await clearPendingGuestReservations();
       if (!current()) return;
       const ref = p.roomRef.child(`players/${p.nickname}/connections`).push(); p.refs.push(ref);
@@ -1226,6 +1233,7 @@ function startRoomListener() {
   // 参加用のリンク（?room=コード）でひらいたときは、つないだあとにコードをアドレスから外す
   //（再読み込みで古いコードの参加画面に戻らず、保存した記録から同じルームへ戻れるように）。?watch= は消さない
   if (state.role !== 'spectator' && new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname);
+  if (state.role === 'host') watchHostConnection(ref);
   ref.on('value', snap => {
     if (state.roomRef !== ref) return;
     // 観戦者は host/guest のコードパス（切断処理・status switch・自動進行）に一切入らない
@@ -1296,7 +1304,7 @@ function handleRoom(room) {
     }
   }
 
-  // 再接続時のホスト復帰
+  // 再接続時のホスト復帰（続けて切れたときは watchHostConnection がやり直す）
   if (state.role === 'host' && room.hostConnected === false) {
     void restoreHostConnection(captureAction(room.status));
   }
@@ -1311,6 +1319,21 @@ function handleRoom(room) {
     case 'finished':   handleFinished(room);            break;
   }
   updateActionControls();
+}
+// ホストの通信を見守る。つながり直すたびに、前の接続で頼んだ予約の返事を待つのをやめ（もう来ない）、
+// まだ「切断」のままなら、戻るまでやり直す
+function watchHostConnection(ref) {
+  const connectedRef = db.ref('.info/connected');
+  let connected = false;
+  const onConnected = snap => {
+    connected = snap.val() === true;
+    if (connected && state.roomRef === ref) delete state.operations.hostReconnect;
+  };
+  const timer = setInterval(() => {
+    if (state.roomRef !== ref || state.role !== 'host') { clearInterval(timer); connectedRef.off('value', onConnected); return; }
+    if (connected && state.lastRoom?.hostConnected === false) void restoreHostConnection(captureAction(state.lastRoom.status));
+  }, 1000);
+  connectedRef.on('value', onConnected);
 }
 async function restoreHostConnection(a) {
   if (a.role !== 'host') return;
