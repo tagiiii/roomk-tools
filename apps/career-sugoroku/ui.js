@@ -1700,7 +1700,7 @@
       // 外す: 端末のない人はそのまま。通信が切れた人（端末があり在室していない。ホスト自身の席は除く）は確認してから（2026-11-07）
       const offline = !!st.dev && st.dev !== room.meta.hostId && !(room.presence && room.presence[st.dev]);
       let remove = null;
-      if (host && !st.dev) remove = h('button', { class: 'cs-quiet', type: 'button', 'aria-label': `${st.name}さんを外す`, onclick: () => NET.removeSeat(sess.code, st.sid).catch(() => toast('外せませんでした')) }, '外す');
+      if (host && !st.dev) remove = h('button', { class: 'cs-quiet', type: 'button', 'aria-label': `${st.name}さんを外す`, onclick: () => removeProxySeat(st.sid) }, '外す');
       else if (host && offline) remove = h('button', { class: 'cs-quiet', type: 'button', 'aria-label': `${st.name}さんを外す`, onclick: (ev) => confirmRemoveOffline(st, ev.currentTarget) }, '外す');
       return h('li', { class: 'cs-seat' }, dotIdx(i), h('span', { class: 'cs-seat__name' }, st.name), tags, remove);
     }) : [h('li', { class: 'cs-seat cs-seat--empty' }, 'まだだれもいません。ルームコードを伝えてね')]));
@@ -1711,6 +1711,13 @@
     $('cs-lobby-leave').hidden = host;
     $('cs-lobby-settings').textContent = `サイコロ: ${room.meta.dice === 1 ? '1つだけ振る（運まかせ）' : '2つ振って、進む目を選ぶ（作戦あり）'}／ステージの表示: ${room.meta.labels === 'age' ? '年齢だけ' : '学校名'}／${list.length}人（${RM.MAX_SEATS}人まで）`;
     renderLobbyWait();
+  }
+  // 端末のない人の席を外す。続けて2回押すと、行がつまって、2回目が次の人に当たるので、押してから0.5秒は受けつけない
+  let removedAt = -Infinity;
+  function removeProxySeat(sid) {
+    if (performance.now() - removedAt < 500) return;
+    removedAt = performance.now();
+    NET.removeSeat(sess.code, sid).catch(() => toast('外せませんでした'));
   }
   // 待合室で通信が切れた人の席を外す（ホストが押したときだけ）。押すまでにつながりなおしていたら外さない（net.js が確かめる）
   function confirmRemoveOffline(st, opener) {
