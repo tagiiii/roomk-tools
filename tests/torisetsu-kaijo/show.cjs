@@ -84,6 +84,16 @@ function pickSeed() {
   list = await says();
   check('read: ask written as number', list.length === 1 && list[0].k === 11 && list[0].f === 'そら', list);
 
+  // 説明書の1行: 記号スイッチの行は、記号の絵も出る。ほかの行は文だけ
+  const glyphLine = E.manual('glyph').lines.findIndex((l) => l.g === 3);
+  await put('l1', { f: 'あお', c: 'glyph', l: glyphLine });
+  await page.waitForFunction(() => document.querySelector('#says').textContent.includes('記号スイッチ'));
+  check('line: glyph picture', (await page.locator('#says .tk-line__pic svg').count()) === 1);
+  await put('l2', { f: 'あお', c: 'cord', l: 2, at: Date.now() + 1 });
+  await page.waitForFunction(() => document.querySelector('#says').textContent.includes('説明書「コード」'));
+  check('line: text only for others', (await page.locator('#says .tk-line__pic svg').count()) === 1);
+  await shot('show-5-lines');
+
   // 見せられないもの: 解除する人ではない人・知らない場所・しかけのない場所・時間がすぎたもの・前の回
   await put('a1', { f: 'あお', z: 's0' });
   await put('a2', { f: 'みどり', z: 'front' });

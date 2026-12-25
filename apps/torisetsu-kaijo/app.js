@@ -1614,12 +1614,17 @@ function renderSays(room, game) {
     const seat = game.seats.indexOf(v.f);
     if (seat < 0 || now - at > SAY_SHOW_MS) return;
     let text = '';
+    let glyph = null;
     if (Number.isInteger(v.k) && SAY_TEXT[v.k]) text = SAY_TEXT[v.k];
     else if (typeof v.c === 'string' && Number.isInteger(v.l) && seat !== game.def) {
       const line = E.lineText(v.c, v.l);
-      if (line) text = '説明書「' + E.manual(v.c).title + '」 ' + line;
+      if (line) {
+        const man = E.manual(v.c);
+        text = '説明書「' + man.title + '」 ' + line;
+        glyph = man.lines[v.l].g ?? null;   // 記号スイッチの行は、記号がないとどの行かわからない
+      }
     }
-    if (text) items.push({ id, at, from: v.f, text });
+    if (text) items.push({ id, at, from: v.f, text, glyph });
   });
   items.sort((a, b) => a.at - b.at);
   const show = items.slice(-3);
@@ -1629,7 +1634,9 @@ function renderSays(room, game) {
   box.dataset.key = key;
   box.replaceChildren(...show.map((x) => {
     const li = el('li', 'tk-say');
-    li.append(el('span', 'tk-say__from', x.from), el('span', 'tk-say__text', x.text));
+    li.append(el('span', 'tk-say__from', x.from));
+    if (x.glyph !== null) { li.classList.add('tk-say--pic'); li.append(art('tk-line__pic', A.glyph(x.glyph))); }
+    li.append(el('span', 'tk-say__text', x.text));
     return li;
   }));
 }
