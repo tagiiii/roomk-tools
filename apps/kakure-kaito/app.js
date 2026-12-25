@@ -2128,6 +2128,7 @@
 
   // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（自分の役を出したり、投票の答えを決めたりしないように）。
   // 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+  // 印のボタンのあとに、ボタンでない物（「外す」で上がってきた「自分（ホスト）も遊ぶ」のチェック欄）に当たったときも捨てる
   // 役をかくすボタン（data-hide）は、出した直後でもすぐ効くように、捨てない
   const DOUBLE_TAP_MS = 500;
   const DOUBLE_TAP_PX = 12;
@@ -2135,11 +2136,12 @@
   document.addEventListener('click', (event) => {
     if (event.detail === 0) return;
     const button = event.target.closest?.('button');
+    const step = !!button?.closest('[data-step]');
     const prev = lastTap;
-    const slipped = !!button?.closest('[data-step]') && !button.matches('[data-hide]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    const slipped = !!prev && (button ? step && !button.matches('[data-hide]') : prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
       && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
     // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
-    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
     if (!slipped) return;
     event.preventDefault();
     event.stopPropagation();
