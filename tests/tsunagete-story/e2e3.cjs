@@ -73,5 +73,29 @@ const slow = (c, ms = 50) => c.context.routeWebSocket(/:9772\//, (ws) => {
   await sleep(500);
   check('X7 つぎの文は、いままでどおり足せる', arr((await roomOf(code)).sents[0].lines).includes('ほしをひろった'), (await roomOf(code)).sents[0].lines);
 
+  // ── 「つぎの文へ」を二重に押しても、最後の文を読まずに次の回へ進まない ──
+  await host.page.click('#btnRound');
+  await L.waitVisible(yu, '#screen-theme');
+  const add = {};
+  for (let i = 0; i < 4; i += 1) add['players/p' + i] = { isHost: false, uid: 'fake' + i, joinedAt: Date.now() + i };
+  await L.rest('PATCH', L.ROOMS + '/' + code, add);
+  await L.waitText(host, '#tVotes', '/ 6人');
+  await host.page.locator('#tChoices .ts-choice').first().click();
+  await L.waitText(host, '#tVotes', '1 / 6');
+  await host.page.click('#btnBegin');
+  await L.waitVisible(host, '#btnReadNow');
+  await sleep(600);
+  await host.page.click('#btnReadNow');
+  await L.waitVisible(host, '#btnNext');
+  await sleep(1500);
+  const before = (await roomOf(code)).round;
+  await host.page.dblclick('#btnNext', { delay: 40 });
+  await sleep(600);
+  room = await roomOf(code);
+  check('X8 「つぎの文へ」を二重に押しても、つぎの文に進むだけ', room.status === 'read' && room.round === before && room.read.idx === 1, [room.status, room.round, room.read]);
+  if (room.status === 'read') await host.page.click('#btnRound');
+  await L.waitVisible(yu, '#screen-theme');
+  check('X9 間をあけて押せば「もう1回書く」で次の回へ進む', (await roomOf(code)).round === before + 1);
+
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1218,6 +1218,22 @@ $('btnRound').addEventListener('click', nextRound);
 $('btnEnd').addEventListener('click', endGame);
 $('btnAgain').addEventListener('click', backToLobby);
 
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （読んでいない文を飛ばして次の回へ進まないように）。キーボードの操作は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  if (lastTap && e.target.closest('[data-step]') && e.timeStamp - lastTap.at < DOUBLE_TAP_MS
+    && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
+    e.preventDefault();
+    e.stopPropagation();
+    return; // 捨てたクリックは数えない（続けて押していても、500ミリ秒ごとには進める）
+  }
+  lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+}, true);
+
 // 日本語の変換中に Enter を押しても、変換の確定だけにする
 let composing = false;
 document.addEventListener('compositionstart', () => { composing = true; });

@@ -67,7 +67,7 @@
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyCode">コードをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
       </div>
 
       <!-- 待合室 -->
@@ -91,7 +91,7 @@
             <div id="themeOpts" class="ts-seg" role="radiogroup" aria-label="お題"></div>
             <p id="themeNote" class="ts-note"></p>
           </fieldset>
-          <button type="button" class="btn btn-primary btn-full ts-btn-main" id="btnStart">はじめる</button>
+          <button type="button" class="btn btn-primary btn-full ts-btn-main" id="btnStart" data-step>はじめる</button>
           <p class="ts-note ts-center" id="startNote"></p>
         </div>
         <div class="card" id="lobbyInfo">
@@ -109,7 +109,7 @@
         <p id="tVotes" class="ts-note ts-center" role="status" hidden></p>
         <div id="tHost" class="ts-hostbox" hidden>
           <div class="ts-hostbox__btns">
-            <button id="btnBegin" type="button" class="btn btn-primary ts-btn-main" disabled>このお題で書きはじめる</button>
+            <button id="btnBegin" data-step type="button" class="btn btn-primary ts-btn-main" disabled>このお題で書きはじめる</button>
             <button id="btnTheme" type="button" class="btn btn-secondary ts-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">casino</span><span>ほかの3つにする</span></button>
           </div>
         </div>
@@ -135,7 +135,7 @@
         <div id="wHost" class="ts-hostbox" hidden>
           <p id="wProgress" class="ts-note"></p>
           <div class="ts-hostbox__btns">
-            <button id="btnReadNow" type="button" class="btn btn-secondary ts-btn-sub">待たずに読む</button>
+            <button id="btnReadNow" data-step type="button" class="btn btn-secondary ts-btn-sub">待たずに読む</button>
           </div>
           <p class="ts-note">まだの所は、候補からおまかせで入るよ</p>
         </div>
@@ -171,11 +171,11 @@
 
         <div id="rHost" class="ts-hostbox" hidden>
           <div class="ts-hostbox__btns">
-            <button id="btnNext" type="button" class="btn btn-primary ts-btn-main" hidden>つぎの文へ</button>
-            <button id="btnRound" type="button" class="btn btn-primary ts-btn-main" hidden>もう1回書く</button>
+            <button id="btnNext" data-step type="button" class="btn btn-primary ts-btn-main" hidden>つぎの文へ</button>
+            <button id="btnRound" data-step type="button" class="btn btn-primary ts-btn-main" hidden>もう1回書く</button>
             <button id="btnReplay" type="button" class="btn btn-secondary ts-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">replay</span><span>もう一度出す</span></button>
             <button id="btnHide" type="button" class="btn btn-secondary ts-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">visibility_off</span><span>この文をとばす</span></button>
-            <button id="btnEnd" type="button" class="btn btn-secondary ts-btn-sub" hidden>おしまい</button>
+            <button id="btnEnd" data-step type="button" class="btn btn-secondary ts-btn-sub" hidden>おしまい</button>
           </div>
         </div>
         <p id="rWait" class="ts-wait" hidden></p>
@@ -188,7 +188,7 @@
           <ol id="endBook" class="ts-book"></ol>
           <p id="endNone" class="ts-wait" hidden>お話はなかったよ</p>
         </div>
-        <button type="button" class="btn btn-primary btn-full ts-btn-main" id="btnAgain" hidden>もう一回（待合室へ）</button>
+        <button type="button" class="btn btn-primary btn-full ts-btn-main" id="btnAgain" data-step hidden>もう一回（待合室へ）</button>
         <p id="endWait" class="ts-wait" hidden>ホストが次の回をはじめるのを待っているよ</p>
       </section>
     </main>
