@@ -2097,20 +2097,22 @@ async function doResolveNight() {
 
 async function checkWolfVoteComplete(room, players) {
   const wolves = Object.entries(players).filter(([, p]) => p.role === '人狼' && p.isAlive);
-  if (wolves.length === 0) return;
-  if (!wolves.every(([, p]) => p.wolfVote)) return;
+  // GM が「スキップ」した人狼（actionDone で票なし）は待たず、残った人狼の票で決める。票が1つもなければ襲撃なし
+  if (!wolves.every(([, p]) => p.wolfVote || p.actionDone)) return;
+  const voters = wolves.filter(([, p]) => p.wolfVote);
+  if (voters.length === 0) return;
   // 最多票を集計して nightAction にセット
   const counts = {};
-  wolves.forEach(([, p]) => { counts[p.wolfVote] = (counts[p.wolfVote] || 0) + 1; });
+  voters.forEach(([, p]) => { counts[p.wolfVote] = (counts[p.wolfVote] || 0) + 1; });
   const maxV = Math.max(...Object.values(counts));
   const tops = Object.keys(counts).filter(k => counts[k] === maxV);
   // すでに決まった対象があればそれを使う（途中で GM が再読み込みしても対象を変えない）
-  const target = wolves.find(([, p]) => p.nightAction)?.[1].nightAction
+  const target = voters.find(([, p]) => p.nightAction)?.[1].nightAction
     || tops[Math.floor(Math.random() * tops.length)];
-  // 全人狼に nightAction と actionDone を1回の update でセットする。
+  // 票を出した人狼に nightAction と actionDone を1回の update でセットする。
   // 2回に分けると、間で GM が再読み込みしたとき nightAction だけ残って夜が進まなくなる
   const update = {};
-  for (const [nick, p] of wolves) {
+  for (const [nick, p] of voters) {
     if (!p.nightAction || !p.actionDone) {
       update[`players/${nick}/nightAction`] = p.nightAction || target;
       update[`players/${nick}/actionDone`] = true;
