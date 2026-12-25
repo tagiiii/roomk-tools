@@ -2094,6 +2094,7 @@ async function guestGoToTop(msg) {
     const playerRef = roomRef.child(`players/${nickname}`);
     await RoomkRTDB.cancelRoomOnDisconnect(playerRef);
     await dropSeat(roomRef, nickname);
+    if (state.roomRef !== roomRef) return; // 続けて2回押した2回目。1回目がもうトップへ戻していて、次の画面を開いているかもしれない
   }
   resetLocalStateAndShowTop(msg);
 }
