@@ -89,7 +89,7 @@ const state = {
   // 書く画面の下書き（この画面だけ）
   draft: { key: null, picks: {}, free: {}, cands: {}, sent: false, sentText: '' },
   // 「そのあと…」の下書き（この画面だけ）
-  line: { key: null, cands: [] },
+  line: { key: null, cands: [], sending: false },
 };
 
 function showScreen(id) {
@@ -876,6 +876,7 @@ function buildLine(room) {
   const L = state.line;
   L.key = `${room.game}-${room.round}-${room.read.idx}`;
   L.cands = pickSome(WORDS.next, 3);
+  L.sending = false;
   $('rFree').hidden = false; // はじめは自分で書く
   $('rFreeInput').value = '';
   $('rFreeOpen').firstChild.textContent = 'list';
@@ -898,7 +899,8 @@ async function sendLine(text) {
   const room = state.room;
   if (!room || room.status !== STATUS.READ) return;
   const t = clean(text, LINE_MAX);
-  if (!t) return;
+  if (!t || state.line.sending) return; // 送っている間の2回目（Enter を続けて押したときなど）は足さない
+  state.line.sending = true;
   const idx = room.read.idx;
   const at = room.read.at;
   try {
@@ -917,6 +919,8 @@ async function sendLine(text) {
   } catch (error) {
     console.warn('[tsunagete-story] line failed', error);
     toast('足せませんでした。もう一度ためしてね');
+  } finally {
+    state.line.sending = false;
   }
 }
 

@@ -54,5 +54,24 @@ const slow = (c, ms = 50) => c.context.routeWebSocket(/:9772\//, (ws) => {
   room = await roomOf(code);
   check('X4 押しているあいだに票が届いても、押したカードに投票される', room.votes?.['ホスト']?.t === arr(room.themeChoices)[0] && !!room.votes['ゆう'], room.votes);
 
+  // ── 「そのあと…」で Enter を続けて2回押しても、足すのは1回 ──
+  await host.page.click('#btnBegin');
+  await L.waitVisible(yu, '#screen-write');
+  room = await roomOf(code);
+  check('X5 項目を外したまま始めると、4つの項目で書く', arr(room.slots).join() === 'when,where,who,what', room.slots);
+  await host.page.click('#btnReadNow');
+  await L.waitVisible(yu, '#rNextBox', 15000);
+  await yu.page.fill('#rFreeInput', 'そらまでとんでいった');
+  await yu.page.focus('#rFreeInput');
+  await yu.page.keyboard.press('Enter');
+  await sleep(60);
+  await yu.page.keyboard.press('Enter');
+  await sleep(700);
+  check('X6 Enter を続けて2回押しても、1つだけ足される', arr((await roomOf(code)).sents[0].lines).length === 1, (await roomOf(code)).sents[0].lines);
+  await yu.page.fill('#rFreeInput', 'ほしをひろった');
+  await yu.page.keyboard.press('Enter');
+  await sleep(500);
+  check('X7 つぎの文は、いままでどおり足せる', arr((await roomOf(code)).sents[0].lines).includes('ほしをひろった'), (await roomOf(code)).sents[0].lines);
+
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });
