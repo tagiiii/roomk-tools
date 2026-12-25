@@ -146,8 +146,7 @@ window.IroNet = (() => {
     const r = snap.val();
     if (!r || !r.status) {
       // ルームが消えた（メンターがやめた・期限切れで消された）
-      if (role === 'guest') end(true);
-      else if (role === 'host') end(false);
+      end(true);
       return;
     }
     if (role === 'guest' && r.guest && r.guest.uid !== uid) {
@@ -186,9 +185,9 @@ window.IroNet = (() => {
     orphanAt = 0;
   }
 
-  // つなぐのをやめる（自分の側だけ片づける）。notify: こどもの画面に「メンターがやめた」と出すか
+  // つなぐのをやめる（自分の側だけ片づける）。notify: 「つながりが終わった」と知らせるか
   function end(notify) {
-    const wasGuest = role === 'guest';
+    const was = role;
     if (stopConnectionWatch) stopConnectionWatch();
     stopConnectionWatch = null;
     if (roomRef) {
@@ -201,7 +200,7 @@ window.IroNet = (() => {
     role = 'solo';
     code = '';
     hooks.onStatus(status());
-    if (wasGuest && notify) hooks.onEnd();
+    if (was !== 'solo' && notify) hooks.onEnd(was);
   }
 
   // ── メンター: ルームを作る ──

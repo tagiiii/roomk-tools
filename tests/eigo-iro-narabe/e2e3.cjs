@@ -50,6 +50,15 @@ const { check, sleep } = L;
   await sleep(300);
   check('create: keeps the chosen stage and game', made.game.screen === 'order' && made.game.stage === 4 && (await L.screen(slow)) === 'screen-order' && (await L.text(slow, '#orderJa')) === ja, made.game.screen);
 
+  // ── ルームが消えたら、メンターの画面にも知らせる（自分でやめたときは出さない）──
+  await slow.page.click('#btnLeave');
+  await sleep(300);
+  check('leave: no notice for the host', !(await L.visible(slow, '#toast')));
+  await L.rest('DELETE', `${L.ROOMS}/${code}`);
+  await L.waitToast(host, 'ルームが終わった');
+  await L.waitToast(guest, 'つながりが終わった');
+  check('room gone: the host keeps the game', (await L.screen(host)) === 'screen-henteko');
+
   await L.finishAll(server);
 })().catch(async (e) => {
   console.error(e);

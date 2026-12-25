@@ -816,7 +816,12 @@
       renderConnect();
       save();
     },
-    onEnd: () => {                              // こども: ルームが終わった
+    onEnd: (was) => {                           // 自分でやめたのではなく、ルームが終わった
+      if (was === 'host') {                     // メンター: 遊びはそのまま続けられる
+        render(null);
+        toast('ルームが終わった。つなぐときは、もう一度ルームを作ってね');
+        return;
+      }
       const prev = G;
       G = Game.initial();
       save();
