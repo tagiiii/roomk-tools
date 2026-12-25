@@ -1400,8 +1400,11 @@ $('proxy-form').addEventListener('submit', async event => {
   event.preventDefault();
   const name = $('proxy-name').value;
   const before = state?.players.length;
+  const typing = document.activeElement === $('proxy-name');
   await act('proxy-add', { name });
   if (state && state.players.length !== before) $('proxy-name').value = '';
+  // 送っているあいだは欄を止めるので、フォーカスが外れる。Enter で足したときだけ欄に戻し、続けて打てるようにする
+  if (typing && document.activeElement === document.body) $('proxy-name').focus();
 });
 $('leave').addEventListener('click', () => {
   if (confirm(state.me === state.host ? '全員のルームを閉じますか？' : 'ルームから退出する？')) act('leave');
