@@ -1396,6 +1396,7 @@ async function nextRound() {
 }
 
 // ── 退出 ──
+const LEAVE_WAIT_MS = 3000;
 function resetState() {
   stopTalkTimer();
   Object.assign(state, {
@@ -1415,18 +1416,19 @@ async function leaveGame() {
   clearTimeout(state.orphanTimer);
   clearSession();
   if (roomRef) {
-    try {
+    const removing = (async () => {
       await stopped;
       // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
       await RoomkRTDB.cancelRoomOnDisconnect(roomRef);
       if (role === 'host') await roomRef.remove();
       else await roomRef.child(`players/${nickname}`).remove();
-    } catch (error) {
-      console.warn('[kossori-word] leave failed', error);
-    }
-    roomRef.off();
+    })().catch(error => console.warn('[kossori-word] leave failed', error));
+    // 通信が切れているときは返事が来ない。止まったままにならないよう、待つのは3秒まで（片付けは、つながったときに続きから進む）
+    await Promise.race([removing, new Promise(resolve => setTimeout(resolve, LEAVE_WAIT_MS))]);
   }
+  // 退出の二度押しなどで、もうトップにもどっているときは何もしない（入り直したルームの購読を外さない）
   if (state.roomRef !== roomRef) return;
+  if (roomRef) roomRef.off();
   resetState();
   showScreen('top');
 }
