@@ -172,7 +172,7 @@
       left: -2px;
       right: 0;
       height: 18px;
-      transform: translateY(-50%);
+      transform: translateY(50%);
       cursor: grab;
       touch-action: none;
       z-index: 5;
@@ -898,7 +898,7 @@
       const line = document.getElementById('kgCapline');
       const value = document.getElementById('kgCaplineValue');
       const ratio = clamp(state.capacity / yMax, 0, 1);
-      line.style.bottom = `calc(${ratio * 100}% - 1px)`;
+      line.style.bottom = `${ratio * 100}%`;
       value.textContent = state.capacity;
     }
 
