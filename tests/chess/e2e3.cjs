@@ -119,6 +119,9 @@ const movesOf = (r) => (r && r.game && r.game.moves ? Object.keys(r.game.moves).
   const boardW = await M.page.$eval('#board .ch-board', (x) => x.getBoundingClientRect().width);
   check('L30 幅 375px で盤を大きく出す', boardW >= 330, boardW);
   await L.shot(M, 'e3-mobile-local');
+  await M.page.setViewportSize({ width: 320, height: 640 });
+  const cut = await M.page.$$eval('#board .ch-piece__name', (xs) => xs.filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent));
+  check('L31 幅 320px でも駒の名前が切れない', cut.length === 0, cut);
   await M.page.setViewportSize({ width: 1100, height: 900 });
 
   // ── ルームの席の CPU ──
