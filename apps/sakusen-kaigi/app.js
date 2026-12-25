@@ -128,7 +128,7 @@
   if (db) {
     db.ref('.info/connected').on('value', (snap) => {
       online = snap.val() === true;
-      if (ctx && !ctx.watch) { ctx.ready = false; if (online) ensurePresence(ctx).catch(() => {}); }
+      if (ctx && !ctx.watch) { ctx.ready = false; ctx.giveUp?.(); if (online) ensurePresence(ctx).catch(() => {}); }
       updateConn();
     });
   }
@@ -219,26 +219,33 @@
   async function ensurePresence(c) {
     if (c !== ctx || !online || c.leaving || c.watch) return;
     if (c.pending) return c.pending;
-    c.pending = (async () => {
+    const turn = c.turn = (c.turn || 0) + 1;
+    const work = (async () => {
       const s = c.session;
       const connectionRef = c.ref.child(`players/${s.id}/connections`).push();
       await connectionRef.onDisconnect().remove();
-      if (c !== ctx || c.leaving || !online) { await connectionRef.onDisconnect().cancel(); return; }
+      if (c !== ctx || c.leaving || !online || c.turn !== turn) { await connectionRef.onDisconnect().cancel(); return; }
       if (s.role === 'host') await c.ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: stamp() });
       const previous = c.connectionRef;
       const result = await transactRetry(c.ref, (room) => {
-        if (c !== ctx || c.leaving || !room || expired(room) || !own(room, s)) return;
+        if (c !== ctx || c.leaving || c.turn !== turn || !room || expired(room) || !own(room, s)) return;
         const p = room.players[s.id];
         p.connections = Object.assign({}, p.connections || {}, { [connectionRef.key]: true });
         if (s.role === 'host') { room.hostConnected = true; room.hostDisconnectedAt = null; }
         return room;
       });
       if (!result.committed) { await connectionRef.onDisconnect().cancel(); return; }
+      if (c.turn !== turn) { await connectionRef.remove(); return; } // 待つあいだに通信が切れた。つながり直した回が書きなおす
       c.connectionRef = connectionRef;
       if (previous && previous.key !== connectionRef.key) { await previous.onDisconnect().cancel(); await previous.remove(); }
       c.ready = true;
     })();
-    try { await c.pending; } finally { c.pending = null; }
+    // 切断の予約の返事は、届く前に通信が切れると、もう来ない。切れたら待つのをやめる（待ちつづけると、つながり直しても
+    // 「切断」のまま戻らず、進行役なら2分後にルームが終わる）
+    const pending = c.pending = Promise.race([work, new Promise((done) => {
+      c.giveUp = () => { if (c.pending !== pending) return; c.turn += 1; c.pending = null; done(); };
+    })]);
+    try { await pending; } finally { if (c.pending === pending) c.pending = null; }
   }
 
   // ── 画面の切りかえ・おしらせ ──
