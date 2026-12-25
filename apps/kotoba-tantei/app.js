@@ -386,6 +386,16 @@ function buildSpectatorUrl(code) {
   return url.toString();
 }
 
+// 自分が参加者一覧にいないとき（ホストが削除したあとなど）
+function renderPlayerMissing() {
+  appEl.innerHTML = `
+    <section class="card cn-panel">
+      <h1 class="cn-title">参加者が見つかりません</h1>
+      <button class="btn btn-ghost btn-full mt-lg" id="leave-room" type="button">ホームへ戻る</button>
+    </section>
+  `;
+}
+
 function renderLobby() {
   state.hostMenuOpen = false;
   if (!state.roomId || !state.playerId) {
@@ -414,6 +424,10 @@ function renderLobby() {
   }
 
   const currentPlayer = state.room.players?.find((p) => p.id === state.playerId);
+  if (!currentPlayer) {
+    renderPlayerMissing();
+    return;
+  }
   const players = state.room.players || [];
   // 開始条件・人数は遊ぶ人だけで数える（進行だけのホストはどのチームにも入らない）
   const playing = playingPlayers(state.room);
@@ -541,12 +555,7 @@ function renderGame() {
 
   const roomPlayer = state.room.players?.find((p) => p.id === state.playerId);
   if (!roomPlayer) {
-    appEl.innerHTML = `
-      <section class="card cn-panel">
-        <h1 class="cn-title">参加者が見つかりません</h1>
-        <button class="btn btn-ghost btn-full mt-lg" id="leave-room" type="button">ホームへ戻る</button>
-      </section>
-    `;
+    renderPlayerMissing();
     return;
   }
   // 進行だけのホストは team / role を持たない視点で描く（未公開カードの正解の色を出さない）

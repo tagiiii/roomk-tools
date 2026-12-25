@@ -207,6 +207,18 @@ const see = (page, text) => page.waitForFunction((t) => document.querySelector('
     }));
     if (process.env.SHOT_DIR) await guest.screenshot({ path: `${process.env.SHOT_DIR}/hint.png`, fullPage: true });
 
+    // 待合室で削除された人の画面
+    await host.click('#abort-to-lobby');
+    await at(last, 'lobby');
+    await host.click('.cn-player:has-text("さいご") [data-remove-player-id]');
+    check('待合室で削除された人の画面に「参加者が見つかりません」と出る', await see(last, '参加者が見つかりません'));
+    if (process.env.SHOT_DIR) {
+      await last.setViewportSize({ width: 375, height: 812 });
+      await last.screenshot({ path: `${process.env.SHOT_DIR}/missing.png` });
+    }
+    await last.click('#leave-room');
+    check('削除された人は「ホームへ戻る」で戻れる', await last.waitForFunction(() => location.hash === '#home' && document.querySelector('[data-route=join]'), null, { timeout: 5000 }).then(() => true, () => false));
+
     check('本番あての通信がない', prod.length === 0, prod.join(' '));
     // このテストで、わざと通信を切ったときの分は数えない
     const unexpected = errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|ERR_FAILED|ERR_TUNNEL_CONNECTION_FAILED|Could not reach Cloud Firestore/.test(e));
