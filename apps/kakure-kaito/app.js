@@ -1941,7 +1941,9 @@
         acts.append(btn('btn btn-secondary btn-sm', '異常なし', 'verified_user', () => act('card', Object.assign({ card: 'safe' }, as))), swap);
       }
       const open = !!S.proxyShow[id];
-      acts.append(btn('kk-quiet', open ? '役をかくす' : '役を見る', open ? 'visibility_off' : 'visibility', () => { S.proxyShow[id] = !open; render(); }));
+      const eye = btn('kk-quiet', open ? '役をかくす' : '役を見る', open ? 'visibility_off' : 'visibility', () => { S.proxyShow[id] = !open; render(); });
+      if (open) eye.dataset.hide = '';
+      acts.append(eye);
       acts.append(btn('kk-quiet', 'チャット用にコピー', 'content_copy', (e) => RoomkRTDB.copyText(secretText(V, id, sec), e.currentTarget, 'チャット用の文をコピーしました', 'コピーできませんでした')));
       row.append(acts);
       if (open) { const c = el('div', 'kk-proxy__card'); c.append(roleCard(V, sec)); row.append(c); }
@@ -2027,6 +2029,7 @@
       const hide = btn('kk-quiet kk-flip__hide', 'カードをふせる', 'visibility_off', () => { S.flipped = false; render(); });
       front.append(hide);
     }
+      hide.dataset.hide = '';
     wrap.append(back, front);
     return wrap;
   }
@@ -2125,12 +2128,13 @@
   // 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
   const DOUBLE_TAP_MS = 500;
   const DOUBLE_TAP_PX = 12;
+  // 役をかくすボタン（data-hide）は、出した直後でもすぐ効くように、捨てない
   let lastTap = null;
   document.addEventListener('click', (event) => {
     if (event.detail === 0) return;
     const button = event.target.closest?.('button');
     const prev = lastTap;
-    const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    const slipped = !!button?.closest('[data-step]') && !button.matches('[data-hide]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
       && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
     // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
     lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };

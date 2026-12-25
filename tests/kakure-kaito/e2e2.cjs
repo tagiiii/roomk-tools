@@ -68,7 +68,7 @@ const { check, sleep } = L;
     check('B11 7人なら怪盗3人', everyone.filter((n) => L.isThiefRole(roles[n])).length === 3, roles);
     check('B12 かしらがいる', !!bossName, roles);
     for (const nm of guests) await C[nm].page.click('#stage .btn-primary');
-    for (const nm of nodev) { await L.proxyRow(H, nm).locator('button', { hasText: '役を伝えた' }).click(); await sleep(150); }
+    for (const nm of nodev) { await L.proxyRow(H, nm).locator('button', { hasText: '役を伝えた' }).click(); await sleep(600); }
     check('B13 代わりに「役を伝えた」', await L.waitFor(async () => Object.keys((await L.roomOf(code)).game.seen || {}).length === 7));
     await H.page.click('#tools .btn-primary');
     await L.waitPhaseAll(gs, 'propose');
@@ -93,12 +93,12 @@ const { check, sleep } = L;
       if (r === 0) check('B15 主任が端末なしでもホストが選べる（または主任が選ぶ）', true, leader);
       await L.waitPhaseAll(gs, 'vote');
       for (const nm of guests) { await L.waitVisible(C[nm], '.kk-choice--yes'); await C[nm].page.click('.kk-choice--yes'); }
-      for (const nm of nodev) { await L.proxyRow(H, nm).locator('button', { hasText: '賛成' }).click(); await sleep(150); }
+      for (const nm of nodev) { await L.proxyRow(H, nm).locator('button', { hasText: '賛成' }).click(); await sleep(600); }
       check('B16 代わりの票も入って開く ' + r, await L.waitFor(async () => (await L.phaseOf(H)) === 'voteResult'));
       await H.page.click('#tools .btn-primary');
       await L.waitPhaseAll(gs, 'mission');
       for (const nm of team) {
-        if (nodev.includes(nm)) { await L.proxyRow(H, nm).locator('button', { hasText: '異常なし' }).click(); await sleep(150); }
+        if (nodev.includes(nm)) { await L.proxyRow(H, nm).locator('button', { hasText: '異常なし' }).click(); await sleep(600); }
         else { await L.waitVisible(C[nm], '.kk-choice--safe'); await C[nm].page.click('.kk-choice--safe'); }
       }
       check('B17 代わりの札も入って結果 ' + r, await L.waitFor(async () => (await L.phaseOf(H)) === 'missionResult'));
@@ -170,7 +170,8 @@ const { check, sleep } = L;
     // ホストの読み込み直し → ホストのまま続きから
     await H.page.reload();
     await L.waitPhase(H, 'propose');
-    check('C3 ホストは読み込み直してもホストのまま', (await L.text(H, '#btnLeave')) === 'ルームを閉じる' && (await L.roomOf(code)).hostConnected === true);
+    // 前の接続の切断が、あとから届くことがある（在室は、アプリが自分で戻す）
+    check('C3 ホストは読み込み直してもホストのまま', (await L.text(H, '#btnLeave')) === 'ルームを閉じる' && await L.waitFor(async () => (await L.roomOf(code)).hostConnected === true));
     // 見回りに行く人を選んで出発
     const leader = await L.leaderName(H);
     const team = names.filter((n) => n !== leader).slice(0, 2);
