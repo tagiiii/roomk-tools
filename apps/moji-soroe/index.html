@@ -923,7 +923,15 @@ function renderMyArea(room) {
     html += '<p class="alert alert-warning ms-gone-note">' + esc(gone) + 'さんを待ってるよ（通信が切れています）。'
       + '戻ってこないときは、下の「そのほかの操作」の「途中で終わる」で終われるよ</p>';
   }
+  // 描き直しでキーボードの位置（フォーカス）が外れないよう、同じボタンがあれば戻す。
+  // 別のボタンに変わったときは移さない（続けて押して、次の操作まで進めてしまわないように）
+  const active = document.activeElement;
+  const focusKey = active && el.contains(active) ? active.getAttribute('onclick') : null;
   el.innerHTML = html;
+  if (focusKey) {
+    const same = [...el.querySelectorAll('button')].find((b) => b.getAttribute('onclick') === focusKey);
+    if (same && !same.disabled) same.focus({ preventScroll: true });
+  }
 }
 
 function renderGameMembers(room) {
