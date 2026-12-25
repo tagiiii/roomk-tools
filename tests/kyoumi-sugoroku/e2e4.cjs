@@ -120,6 +120,18 @@ const { check, sleep } = L;
   await B.page.evaluate(() => firebase.database().goOnline());
   await L.roomWhen(code, (x) => !!x.players['みどり']);
 
+  // ── E. 切れ目のない長い文が、せまい画面からはみ出さない ──
+  await set({ step: 'life5-talk', turn: 1, rollNo: 50, q: { kind: 'erabu', scene: 'chiisai', idx: 0, n: 1 } });
+  await L.waitVisible(A, '.ks-choice--free');
+  await sleep(600);
+  await A.page.click('.ks-choice--free');
+  await A.page.fill('#writeText', 'W'.repeat(30));
+  await A.page.click('#btnWriteSend');
+  await L.waitVisible(A, '#pickA');
+  check('E1 横にはみ出さない', (await L.overflow(A)) === 0 && (await L.text(A, '#pickA')).includes('W'.repeat(30)), await L.overflow(A));
+  await A.page.locator('#pickA').scrollIntoViewIfNeeded();
+  await shot(A, 'e4-e1');
+  await shot(H, 'e4-e1h');
   await close(A, B);
 
   await L.finishAll(server);
