@@ -5,7 +5,7 @@
 - Firebase Realtime Database 使用
 - `apps/shared/css/design-system.css` を読み込む
 
-## 役職一覧（全14種）
+## 役職一覧（全15種）
 
 ### 村人陣営
 | 役職 | 夜の行動 | 特殊効果 |
