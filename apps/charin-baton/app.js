@@ -1260,15 +1260,7 @@ async function addProxy() {
   else if (ok === false) setError('proxyError', reason || '足せませんでした。もう一度ためしてね');
 }
 
-// 「外す」を続けて2回押すと、行がつまって、2回目が次の人に当たる。押してから0.5秒は受けつけない
-let removedAt = -Infinity;
-function canRemoveNow() {
-  if (performance.now() - removedAt < 500) return false;
-  removedAt = performance.now();
-  return true;
-}
 async function removeProxy(name) {
-  if (!canRemoveNow()) return;
   await hostTransaction((room) => {
     if (room.status !== STATUS.WAITING || !room.proxies?.[name]) return;
     const proxies = { ...room.proxies };
@@ -1533,7 +1525,8 @@ function renderLocalSeats() {
     if (list.length > MIN_SEATS) {
       const del = makeElement('button', 'cb-quiet cb-seat__del', 'この人を外す');
       del.type = 'button';
-      del.addEventListener('click', () => { if (canRemoveNow()) { list.splice(i, 1); renderLocalSeats(); } });
+      del.dataset.once = '';
+      del.addEventListener('click', () => { list.splice(i, 1); renderLocalSeats(); });
       card.append(del);
     }
     return card;
@@ -1737,6 +1730,7 @@ function renderWaiting(room) {
     if (host && proxy) {
       const del = makeElement('button', 'cb-quiet cb-person__del', '外す');
       del.type = 'button';
+      del.dataset.once = '';
       del.addEventListener('click', () => removeProxy(name));
       li.append(del);
     }
@@ -2304,6 +2298,7 @@ document.addEventListener('keydown', (event) => {
 /* ── ボタン ── */
 // 進行のボタン（data-once）を押すと画面が切り替わる。二度押しの2回目が、切り替わった画面の同じ場所のボタンに当たって、
 // 答えを見ないまま次へ進んだり、対戦する人がふえたりしないよう、すぐあとの同じ場所の1回は捨てる
+// 「外す」も同じ（行がつまって、次の人の「外す」や、下の「ホストも対戦する」が同じ場所に来る）
 // （数字ボタン・「まぜる」のように続けて押すボタンと、キーボードの操作は対象にしない）
 const ONCE_MS = 500;
 const ONCE_PX = 12;
