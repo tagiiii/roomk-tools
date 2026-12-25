@@ -1927,6 +1927,10 @@
     return box;
   }
 
+  // 知っている人の一覧に出ない役の断り（役のカードと、チャットで送る文で同じにする）
+  const hiddenNote = (V, kind) => (kind === 'thieves' && V.opts.disguise ? '（変装名人はここに出ない）'
+    : kind === 'mates' && V.opts.lone ? '（ひとり怪盗はここに出ない）' : '');
+
   // チャットの個別メッセージで送る文（絵文字は入れない）
   function secretText(V, id, sec) {
     const r = E.ROLES[sec.role];
@@ -1935,9 +1939,9 @@
     if (sec.bossName) lines.push('怪盗のかしら: ' + nameOf(V, sec.bossName) + '（最後に名探偵を見やぶるのは、かしら）');
     (sec.knows || []).forEach((k) => {
       const names = k.ids.map((x) => nameOf(V, x)).join('・');
-      if (k.kind === 'thieves') lines.push('怪盗はこの人たち: ' + (names || 'いない'));
+      if (k.kind === 'thieves') lines.push('怪盗はこの人たち' + hiddenNote(V, k.kind) + ': ' + (names || 'だれも出ません'));
       else if (k.kind === 'detective') lines.push((k.ids.length > 1 ? '名探偵はこのどちらか: ' : '名探偵はこの人: ') + names);
-      else if (k.kind === 'mates') lines.push(k.ids.length ? '仲間の怪盗: ' + names : '仲間の怪盗はここには出ません');
+      else if (k.kind === 'mates') lines.push(k.ids.length ? '仲間の怪盗' + hiddenNote(V, k.kind) + ': ' + names : '仲間の怪盗はここには出ません');
     });
     (sec.lens || []).forEach((x) => lines.push('ルーペで確かめた結果: ' + nameOf(V, x.id) + 'は' + (x.side === 'guard' ? '警備員チーム' : '怪盗チーム')));
     return lines.join('\n');
@@ -2018,9 +2022,9 @@
     if (sec.boss) card.append(el('p', 'kk-role__text kk-role__boss', 'あなたは怪盗のかしら。警備員チームが3回守ったら、最後に名探偵を見やぶるのはあなた。'));
     (sec.knows || []).forEach((k) => {
       let label = '';
-      if (k.kind === 'thieves') label = '怪盗はこの人たち' + (V.opts.disguise ? '（変装名人はここに出ない）' : '');
+      if (k.kind === 'thieves') label = '怪盗はこの人たち' + hiddenNote(V, k.kind);
       else if (k.kind === 'detective') label = k.ids.length > 1 ? '名探偵はこのどちらか（どちらかは、にせ探偵）' : '名探偵はこの人';
-      else if (k.kind === 'mates') label = k.ids.length ? '仲間の怪盗' + (V.opts.lone ? '（ひとり怪盗はここに出ない）' : '') : '仲間の怪盗はここには出ない';
+      else if (k.kind === 'mates') label = k.ids.length ? '仲間の怪盗' + hiddenNote(V, k.kind) : '仲間の怪盗はここには出ない';
       const box = el('div', 'kk-role__knows');
       box.append(el('p', 'kk-role__knows-label', label));
       if (k.ids.length) {
