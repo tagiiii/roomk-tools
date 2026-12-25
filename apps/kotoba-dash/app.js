@@ -1066,7 +1066,10 @@ function renderQuestion(room) {
 
   // ヒント（入力の問題だけ）。もう一回流しても、見たヒントは消えない
   const hintKey = `${room.game}:${Q.idx}`;
-  if (state.hint.key !== hintKey) state.hint = { key: hintKey, n: 0 };
+  if (state.hint.key !== hintKey) {
+    state.hint = { key: hintKey, n: 0 };
+    $('qInput').value = '';   // 前の問題の書きかけを残さない（もう一回流したときは消さない）
+  }
   const hb = $('qHintBar');
   hb.hidden = !(canAnswer && q.input);
   if (!hb.hidden) {

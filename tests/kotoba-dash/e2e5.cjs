@@ -49,6 +49,31 @@ const word = (w, path = 'rtl') => ({ kind: path === 'rtl' ? 'plain' : 'dir', inp
     && await guest.page.evaluate(() => document.querySelectorAll('#resWords li.is-hit').length === 2), await L.text(guest, '#resMe'));
   check('A5 ホストの結果にも出る', (await L.text(host, '#resPeople')).includes('あおい2 こ'), await L.text(host, '#resPeople'));
 
+  // もう一度はじめて、決まった問題を入れる
+  const again = async (qs) => {
+    await rest('PATCH', `${L.ROOMS}/${code}`, { status: 'waiting', qs: null, q: null, inRound: null, answers: null });
+    await L.waitVisible(host, '#screen-lobby');
+    await host.page.click('#btnStart');
+    await L.waitVisible(guest, '#screen-q');
+    await rest('PUT', `${L.ROOMS}/${code}/qs`, qs);
+    await L.waitAnswerable(guest);
+  };
+  const typed = () => guest.page.inputValue('#qInput');
+
+  // 書きかけの文字: もう一回流しても残る。つぎの問題には残らない
+  await again([word('ひまわり'), word('たんぽぽ')]);
+  await guest.page.fill('#qInput', 'ひまわ');
+  await host.page.click('#btnReplay');
+  await guest.page.waitForFunction(() => document.querySelector('#qForm').hidden);
+  await L.waitAnswerable(guest);
+  check('B1 もう一回流しても、書きかけは残る', (await typed()) === 'ひまわ', await typed());
+  await host.page.click('#btnReveal');
+  await host.page.click('#btnNext');
+  await L.waitText(guest, '#qNo', '2 / 2');
+  await L.waitAnswerable(guest);
+  check('B2 つぎの問題の欄は空', (await typed()) === '', await typed());
+  await L.shot(guest, '20-next-empty-375');
+
   // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
   guest.errors = guest.errors.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
   await L.finishAll(server);
