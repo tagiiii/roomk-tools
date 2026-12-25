@@ -65,5 +65,20 @@ const newsIs = async (c, title) => { await waitText(c, '#newsTitle', title, 3000
   check('B2 あとからそろった2つめを知らせる', await newsIs(host, back) && await newsIs(guest, back), { want: back, host: await text(host, '#newsTitle'), guest: await text(guest, '#newsTitle') });
 
 
+  // ── 通信が切れているあいだに、ほかの人が仕上げた・引きついだ札は、作業台に残さない ──
+  const slotTickets = (c) => c.page.evaluate(() => ['slot0', 'slot1'].map((id) => Number((document.getElementById(id).dataset.sig || '').split('|')[0])));
+  const held = await slotTickets(guest);
+  await guest.context.setOffline(true);
+  await sleep(500);
+  await rest('PATCH', `${L.ROOMS}/${code}/play`, { [`claim/${held[0]}`]: 'ほすと', [`done/${held[0]}`]: '-', [`claim/${held[1]}`]: 'ほすと' });
+  await guest.context.setOffline(false);
+  await guest.page.waitForFunction((old) => ['slot0', 'slot1'].every((id) => { const sig = document.getElementById(id).dataset.sig || ''; return /^\d+\|/.test(sig) && !old.includes(Number(sig.split('|')[0])); }), held, { timeout: 12000 }).catch(() => {});
+  const now2 = await slotTickets(guest);
+  check('C1 もどったら、つぎの札になる', now2.every((t) => !held.includes(t)), { held, now2 });
+  const claimed = mapOf((await roomOf(code)).play.claim);
+  check('C2 作業台の札は、自分の名前の札', now2.every((t) => claimed[t] === 'あおい'), { now2, claimed });
+  guest.errors = guest.errors.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x)); // 切っているあいだは、ブラウザーが出す（想定どおり）
+
+
   await L.finishAll(server);
 })().catch((e) => { console.log(e.stack); process.exit(1); });

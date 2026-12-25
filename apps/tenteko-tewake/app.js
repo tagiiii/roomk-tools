@@ -691,6 +691,14 @@ async function fillSlots() {
   drawSlot(idx);
 }
 
+// 通信が切れているあいだに、ほかの人が引きついだ札・仕上げた札は、作業台から外す（つぎの札が入る）
+function dropLostSlots(room) {
+  const claim = mapOf(playOf(room).claim);
+  const done = mapOf(playOf(room).done);
+  P.slots.forEach((slot, i) => {
+    if (slot && !slot.result && (done[slot.t] != null || claim[slot.t] !== state.nickname)) P.slots[i] = null;
+  });
+}
 function removeAsk(slot, s) {
   if (!slot.asks[s]) return;
   delete slot.asks[s];
@@ -717,15 +725,21 @@ function advance(i) {
   if (slot.step >= slot.info.dish.steps.length) finishSlot(i);
   else drawSlot(i);
 }
-// 仕上げた札を書く。通信が切れているあいだの書き込みは、つながったときに届く。
+// 仕上げた札を書く（ほかの人がもう仕上げていたら、書きかえない）。通信が切れているあいだの書き込みは、つながったときに届く。
 // そのときに次の回がはじまっていたら書かない（同じ番号の、まだだれも作っていない札ができたことになる）
 function sendDone(t, code) {
-  if (state.isConnected) return state.roomRef.child(`play/done/${t}`).set(code);
+  const playRef = state.roomRef.child('play');
   const seed = playOf(state.room).seed;
-  return transactRetry(state.roomRef.child('play'), (play) => {
+  const sendLate = () => transactRetry(playRef, (play) => {
     if (!play || play.seed !== seed) return undefined;
     const done = mapOf(play.done);
     return done[t] != null ? undefined : { ...play, done: { ...done, [t]: code } };
+  });
+  if (!state.isConnected) return sendLate();
+  return playRef.child(`done/${t}`).transaction((cur) => (cur == null ? code : undefined)).catch((error) => {
+    // 送ったところで通信が切れた。つながったときに、回を確かめて送り直す
+    if (error?.message !== 'disconnect') throw error;
+    return sendLate();
   });
 }
 function finishSlot(i) {
@@ -946,6 +960,7 @@ function renderPlay(room) {
   document.querySelector('.tw-wrap').classList.toggle('is-watch', !playing);
   drawBoard(room);
   if (playing) {
+    dropLostSlots(room);
     drawAsks(room);
     drawShelf(room);
     for (let i = 0; i < SLOT_COUNT; i += 1) drawSlot(i);
