@@ -364,6 +364,8 @@ function goNext() {
 
   state.index += 1;
   renderQuestion();
+  // 下の「次へ」を押した位置のままだと、次の問題文が画面の上に隠れる
+  window.scrollTo({ top: 0 });
 }
 
 /* ── まとめ（きょうのゲームへの橋渡し） ── */
