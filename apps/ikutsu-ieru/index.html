@@ -1162,17 +1162,31 @@ async function moveToReview() {
 
 // ── ホスト: 次のお題 / 終了 ──
 async function hostNextRound() {
-  if (state.role !== 'host') return;
-  // 利用回数はみんなの答えの画面から進めたときだけ数える（二度押しの2回目は、もう待合室に移っている）
-  const fromReview = state.currentStatus === 'review';
+  if (state.role !== 'host' || state.currentStatus !== 'review') return;
   document.getElementById('w-theme-input').value = '';
   showError('w-error', '');
-  await state.roomRef.update({ status: 'waiting', theme: null, endAt: null });
-  if (fromReview) window.RoomkStats?.count('again');
+  // 利用回数: みんなの答えの画面から次のお題へ進んだ
+  if (await leaveReview({ status: 'waiting', theme: null, endAt: null })) window.RoomkStats?.count('again');
 }
 async function hostFinish() {
-  if (state.role !== 'host') return;
-  await state.roomRef.update({ status: 'finished' });
+  await leaveReview({ status: 'finished' });
+}
+// みんなの答えの画面から進める。通信が切れているあいだに消えたルームへ書くと中身のないルームができるので、
+// ルームがあり、押したときと同じ回のみんなの答えのときだけ書く
+async function leaveReview(changes) {
+  if (state.role !== 'host' || !state.roomRef || state.expectedRoomRemoval) return false;
+  const ref = state.roomRef, me = state.nickname, round = state.round;
+  try {
+    const { committed } = await ref.transaction(room => {
+      if (state.roomRef !== ref || state.role !== 'host' || state.expectedRoomRemoval) return;
+      if (!room || room.host !== me || room.status !== 'review' || (room.round || 0) !== round) return;
+      return { ...room, ...changes };
+    });
+    return committed;
+  } catch (error) {
+    console.warn('[ikutsu-ieru] leave review failed', error);
+    return false;
+  }
 }
 
 // ── review: 名前表示トグル(ホストのみ、ローカル state) ──

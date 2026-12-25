@@ -165,7 +165,7 @@ screen-finished
 | `finish` | みんなの答えの画面(`review`)へ進んだ(時間切れ・「時間前に終了する」のどちらでも。`moveToReview` の transaction の確定のあと) |
 | `again` | みんなの答えの画面から「次のお題」(待合室に戻る。次の `start` は「このお題で始める」で数える) |
 
-- 「次のお題」は transaction ではなく update なので、みんなの答えの画面から押したときだけ数える(二度押しの2回目は、もう待合室に移っている)
+- 「次のお題」は、みんなの答えの画面から進める transaction が確定したときだけ数える
 - 「終了する」(ふりかえり)・退出は数えない。お題・回答の中身や個数は記録しない
 - 参加者の端末は数えない
 
@@ -231,6 +231,7 @@ window.IKUTSU_THEMES = [
 - ゲスト参加: `status === 'waiting'` でのみ成立(`input`/`review`/`finished` の途中参加は弾く)。期限切れは現在値を再検査した削除 transaction を試みる。参加 transaction 完了まで一時 value リスナーを保持し、古い取得値で room を補完しない
 - ラウンド開始(`startRound`): ルーム全体の `transaction()` で `status`/`theme`/`round`/`endAt`/`players.answers=[]` を一括更新。開始直前の参加者が消えない
 - 確定(`moveToReview`): `input → review` も `transaction()` 化。終了直前に書き込まれた回答が `history` から落ちるのを防ぐ
+- 「次のお題」「終了する」(`leaveReview`): ルームがあり、同じ `round` の `review` のときだけ書く。ホストの通信が切れているあいだに期限切れで消えたルームへ書いて、`status` だけのルームを作らない（2026-12-24）
 
 ### 回答の扱い
 - 空文字・空白のみの回答は追加しない
