@@ -1133,7 +1133,7 @@
     stopGuestWatch();
     clearSession();
     goToTop();
-    if (seatRef) dropSeat(seatRef);
+    if (seatRef) entryLast = dropSeat(seatRef); // すぐに同じ名前で参加するときは、これを待つ（enterRoom）
     removeIfExpired(expiredRef);
     if (message) alert(message);
   }
