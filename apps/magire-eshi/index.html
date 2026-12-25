@@ -2383,6 +2383,7 @@ function handleVoting(room, players) {
         if (nick === state.nickname) return;
         const btn = document.createElement('button');
         btn.className = 'mgr-vote-btn';
+        btn.dataset.nick = nick;
         btn.innerHTML = `<span>${esc(nick)}</span>`
           + '<span class="material-symbols-rounded" aria-hidden="true" style="color:var(--color-muted)">arrow_forward_ios</span>';
         btn.onclick = () => {
@@ -2414,6 +2415,8 @@ function handleVoting(room, players) {
   renderCanvas('cv-vote', sortedStrokes(g), null);
   state.myVote = players[state.nickname]?.vote || null;
   document.getElementById('vt-btns').style.display = state.myVote || !plays ? 'none' : 'block';
+  // 投票中に退出した人は候補から消す
+  document.querySelectorAll('#vt-btns .mgr-vote-btn').forEach(btn => { btn.style.display = guests.includes(btn.dataset.nick) ? '' : 'none'; });
   document.getElementById('vt-voted-msg').style.display = state.myVote ? 'block' : 'none';
 
   const voted = guests.filter(n => players[n].vote != null).length;
