@@ -458,7 +458,7 @@ async function claimSeat(key, name) {
       return { ok: false, reason: 'gone' };
     }
     // 席のキーは自分の id なので、先に切断時の予約を張っても他の人の在室は消えない
-    await seatRef.onDisconnect().remove();
+    await reply(seatRef.onDisconnect().remove());
     let reason = 'gone';
     const result = await transactRetry(metaRef, (meta) => {
       reason = 'gone';
@@ -487,11 +487,10 @@ async function claimSeat(key, name) {
   }
 }
 
-// 切断時の予約の取り消しを頼んだ返事は、届く前に通信が切れると、もう来ない。待ちつづけると先へ進めないので、3秒までにする
-const cancelReservation = (ref) => Promise.race([
-  ref.onDisconnect().cancel(),
-  new Promise((done) => setTimeout(done, CANCEL_WAIT_MS)),
-]);
+// 切断時の予約（と、その取り消し）を頼んだ返事は、届く前に通信が切れると、もう来ない。待ちつづけると先へ進めないので、3秒までにする
+// （予約は、つながり直すたびに張り直す）
+const reply = (asked) => Promise.race([asked, new Promise((done) => setTimeout(done, CANCEL_WAIT_MS))]);
+const cancelReservation = (ref) => reply(ref.onDisconnect().cancel());
 
 // 席を取れなかった・失敗したときは、切断時の予約を残さない
 async function enterAsGuest(key, name) {
@@ -928,8 +927,12 @@ async function ensurePresence(force = false) {
 }
 
 function tickRoom() {
+  if (state.leaving) { // 「終わる」の途中で切れたときも、切れていることは知らせる
+    renderConnection();
+    return;
+  }
   const meta = state.meta;
-  if (!meta || state.leaving) return;
+  if (!meta) return;
   if (isExpired(meta)) {
     handleMeta(meta);
     return;
