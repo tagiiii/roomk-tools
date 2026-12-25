@@ -159,6 +159,12 @@ async function main() {
     await B.page.click('#btnGuLeave');
     check('退出すると在室が消える', await until(async () => !(await roomOf(code)).players?.['みどり']));
     check('退出した人は参加の画面にもどる', await until(() => B.page.isVisible('#guJoin')));
+    await B.page.fill('#joinCode', code);
+    await B.page.fill('#guestName', 'みどり');
+    await B.page.click('#btnJoinRoom');
+    check('同じ段のまま入りなおしても、いまの段の中身が出る', await until(() => B.page.textContent('#guRoom').then((t) => t.includes(won))), won);
+    await B.page.click('#btnGuLeave');
+    await until(() => B.page.isVisible('#guJoin'));
 
     // 進行役の切断 → 参加する人に待つお知らせ
     await H.context.setOffline(true);

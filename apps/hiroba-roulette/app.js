@@ -758,6 +758,7 @@ import { shuffle } from '../shared/js/utils.js';
 
   // ───── 参加する人（自分の端末） ─────
   function showGuestJoin(){
+    guestKey = ''; R.find = '';   // 同じ段に入りなおしたときも、中身を描きなおす
     $('guJoin').hidden = false; $('guRoom').hidden = true; $('guRoom').textContent = '';
     $('guCode').hidden = true; $('guMe').textContent = ''; $('btnGuLeave').hidden = true;
     $('guestName').focus({ preventScroll:true });
