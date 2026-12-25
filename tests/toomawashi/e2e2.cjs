@@ -1,5 +1,5 @@
-// とおまわしクイズ E2E その2
-//  A. 作成と参加の二度押し  B. スクロール  C. 進行ボタンの二度押し  D. 最後の番のパス
+// とおまわしクイズ E2E その2: 二度押し・お題が変わるときの入れちがい・画面の位置
+//  A. 作成と参加の二度押し  B. スクロール  C. 進行ボタンの二度押し  D. 最後の番のパス  E. 前のお題への答え
 const L = require('./lib.cjs');
 const { check, sleep } = L;
 const scrollY = (c) => c.page.evaluate(() => Math.round(scrollY));
@@ -78,6 +78,17 @@ async function doubleTap(c, sel) {
   await L.waitToast(A, '次の説明役がいないよ');
   const toast = await L.text(A, '#roomk-toast');
   check('D1 参加者には、ホストに頼む案内', toast.includes('ホストに') && !toast.includes('正解発表'), toast);
+
+  // ── E. お題が変わるのと入れちがいに届いた、前のお題への答え ──
+  await L.rest('PUT', path, base);
+  await L.waitVisible(A, '#round-listener');
+  await A.page.click('#listener-choices button');
+  await L.waitVisible(A, '#listener-mine');
+  const sent = (await L.roomOf(code)).round.answers['ゆう'];
+  await L.rest('PUT', path, { ...base, round: { ...base.round, number: 2, answers: { ゆう: sent } } });
+  await L.waitText(H, '#round-count', '2つめ');
+  await sleep(300);
+  check('E1 次のお題の答えとして出ない', (await L.text(H, '#round-answers')).includes('まだ誰も') && !(await L.visible(A, '#listener-mine')), await L.text(H, '#round-answers'));
 
   await L.finishAll(server);
 })().catch(async (e) => {

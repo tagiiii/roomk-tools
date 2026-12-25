@@ -245,7 +245,7 @@ toomawashi_rooms/{roomCode}/
   │    ├── choiceOrder:   number[]         # ★ 答えの候補の表示順（下記「追加フィールド」）
   │    ├── changed:       boolean          # ★ このラウンドで「お題を変える」を使ったか
   │    ├── answers/
-  │    │    └── {nickname}/ { text: string, at: number }
+  │    │    └── {nickname}/ { text: string, at: number, key: string }   # key は送ったときのお題のしるし（number:itemIndex）
   │    └── result:        null | 'clear' | 'nope' | 'skip'
   └── history/
        └── {round.number}/ { itemIndex, explainer, answers, result }
@@ -293,6 +293,8 @@ toomawashi_rooms/{roomCode}/
 
 ルーム作成・参加・開始・ラウンド送り・判定・スキップ・説明役交代・お題変更・復帰の書き戻しは、
 すべて**ルームルートへの `transaction()`**。回答送信だけは自分のパス `round/answers/{自分}` への `set()`（競合なし）。
+答えには送ったときのお題のしるし `key` を付け、`answerEntries()` が今のお題と違うものを除く
+（スキップ・パス・お題を変えるのと入れちがいに届くと、前のお題への答えが次のお題の答えとして出ていた。2026-12-24）。
 
 - **乱数は transaction コールバックの外で作る**（コールバックは複数回呼ばれうるため純粋に保つ）。
   お題抽選用の `Math.random()` と候補順の `shuffledIndices()` は呼び出し前に1回だけ生成し、

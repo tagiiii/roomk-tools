@@ -1418,7 +1418,7 @@ async function sendAnswer(text) {
   if (!t) { showError('listener-error', '答えを書いてね'); return; }
   hideError('listener-error');
   try {
-    const answer = { text: t, at: firebase.database.ServerValue.TIMESTAMP };
+    const answer = { text: t, at: firebase.database.ServerValue.TIMESTAMP, key: state.roundKey };
     await guestWrite(
       () => state.roomRef.child(`round/answers/${state.nickname}`).set(answer),
       (room, me) => ({ ...room, round: { ...room.round, answers: { ...room.round?.answers, [me]: answer } } }));
@@ -1666,7 +1666,7 @@ function handleExplain(room, players) {
   const isListener = !isExplainer && !isFacilitator;
 
   // ラウンドが変わったら入力欄をリセット
-  const key = `${round.number}:${round.itemIndex}`;
+  const key = itemKey(round);
   if (state.roundKey !== key) {
     state.roundKey = key;
     const input = document.getElementById('listener-input');
@@ -1713,7 +1713,7 @@ function handleExplain(room, players) {
 
   // ── 聞き手ビュー ──
   setHidden('round-listener', !isListener);
-  const myAnswer = (round.answers || {})[state.nickname];
+  const myAnswer = (answerEntries(round).find(([nick]) => nick === state.nickname) || [])[1];
   if (isListener) {
     const choices = Array.isArray(item && item.choices) ? item.choices : [];
     const showChoices = room.showChoices !== false && choices.length > 0;
@@ -1865,10 +1865,13 @@ function choicesHtml(choices, choiceOrder, myText) {
   }).join('');
 }
 
+// お題のしるし。答えに付けて送り、お題が変わるのと入れちがいに届いた前のお題への答えを除く
+const itemKey = round => `${round.number}:${round.itemIndex}`;
+
 function answerEntries(round) {
   const answers = (round && round.answers) || {};
   return Object.entries(answers)
-    .filter(([, a]) => a && typeof a.text === 'string' && a.text !== '')
+    .filter(([, a]) => a && typeof a.text === 'string' && a.text !== '' && (a.key == null || a.key === itemKey(round)))
     .sort((a, b) => (Number(a[1].at) || 0) - (Number(b[1].at) || 0));
 }
 
