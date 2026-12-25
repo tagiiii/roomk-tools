@@ -1086,16 +1086,6 @@ function enterRoom(inner, onError) {
   })();
   return entryLast;
 }
-// 席・ルームの書き込みを送ったあとに通信が切れると、できたかどうかの返事が来ずに、例外で終わる。できていたら、つながったときに消えるように頼んでおく
-// （残ると、もう一度押したときに自分の席とぶつかる・ルームが2つできる）。次に押したときは、この片づけも待つ
-function undoLost(isCurrent, undo) {
-  return async (error) => {
-    const work = undo();
-    if (isCurrent()) entryLast = work; else await work;
-    throw error;
-  };
-}
-const dropRoom = (ref, nickname) => ref.transaction((room) => (!room || room.host === nickname ? null : undefined)).catch(() => {});
 // 参加ごとの番号。席に持たせて、やめるとき（dropSeat）に、その参加で作った席だけを消す（切れているあいだに、同じ名前で、別の端末や
 // 同じブラウザーの別のタブが入り直していることがある。uid では、別のタブを見分けられない）
 const newJoinId = () => db.ref().push().key;
@@ -1121,8 +1111,7 @@ async function hostCreateRoomInner(isCurrent) {
       players: { [nickname]: { isHost: true, seat: 0, uid: myUid() } },
       settings: { hostPlays: true }, // 待合室でホストだけが変える（開始後は変えない）
     };
-    const { committed } = await ref.transaction((room) => (room ? undefined : initialRoom))
-      .catch(undoLost(isCurrent, () => dropRoom(ref, nickname)));
+    const { committed } = await ref.transaction((room) => (room ? undefined : initialRoom));
     if (!isCurrent()) { if (committed) await ref.remove().catch(() => {}); return; }
     if (committed) { roomCode = code; roomRef = ref; break; }
   }
@@ -1237,7 +1226,7 @@ async function guestJoinInner(isCurrent) {
     }
     reason = 'not_waiting';
     return;
-  }).finally(warm.release).catch(undoLost(isCurrent, () => dropSeat(roomRef, nickname, joinId)));
+  }).finally(warm.release);
   if (!isCurrent()) { if (committed) await dropSeat(roomRef, nickname, joinId); return; }
 
   if (!committed) {
