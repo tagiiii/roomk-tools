@@ -1924,10 +1924,13 @@ function setupNightActionUI(room, players) {
     return;
   }
 
+  // 待つ間の文は、退場した人と、行動を待つ人でちがう（「もう一度」で生きてはじまる人に、前の文を残さない）
+  waitPanel.querySelector('.night-waiting').innerHTML = state.isAlive
+    ? '<span class="material-symbols-rounded" style="font-size:32px;display:block;margin-bottom:8px">hourglass_top</span>ほかの人の行動を待っています...'
+    : '<span class="material-symbols-rounded" style="font-size:32px;display:block;margin-bottom:8px">bedtime</span>夜は静かに眠りましょう';
   if (!state.isAlive) {
+    document.getElementById('night-role-sub').textContent = '';
     waitPanel.style.display = 'block';
-    document.getElementById('night-wait-panel').querySelector('.night-waiting').innerHTML =
-      '<span class="material-symbols-rounded" style="font-size:32px;display:block;margin-bottom:8px">bedtime</span>夜は静かに眠りましょう';
     return;
   }
 
