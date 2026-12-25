@@ -1838,6 +1838,24 @@ function place(i) {
 }
 
 /* ── ボタン ── */
+// 二度押しの守り: 1回目で画面が変わったり盤がずれたりして、2回目が同じ場所に来た別のボタン・となりのマスに当たったときは捨てる
+// （結果が消える・トップへ戻る・相手の石まで置く、を防ぐ）。同じボタンの続けての押しと、キーボードの操作は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest('button');
+  const prev = lastTap;
+  const slipped = !!button && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 function submitOnEnter(input, handler) {
   input.addEventListener('keydown', (event) => {
     // 日本語入力の確定の Enter では送らない（Safari は確定の Enter を isComposing=false・keyCode 229 で届ける）

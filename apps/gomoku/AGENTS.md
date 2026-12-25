@@ -100,6 +100,7 @@ apps/gomoku/
 - アイコン: Material Symbols Rounded（ポータルは `grid_on`）
 - RTDB パス: `gomoku_rooms/{roomCode}`、sessionStorage キー: `gomoku_session`（`{role, nickname, roomCode, uid, joinedAt}` だけ）・`gomoku_local`（1台の画面の対局。読み込み直しで続きから）
 - 盤は 225 個のボタン（`role="grid"`）。線はボタンの背景と `::before` で引き、ふちのマスは外へ出さない。マスは作りなおさず使いまわす（キーボードの位置が消えない）。Tab で入るのは1マスだけで、矢印キー・Home/End で動く（roving tabindex）。押せないときは `aria-disabled="true"`（観戦でも盤を読めるよう disabled にしない。押したときは `onCell` で確かめる）
+- 二度押しの守り（2026-12-25）: 前のクリックから500ミリ秒以内・12px以内で、押した物が別のボタン・マスに変わっているクリックは捨てる（`lastTap`）。同じボタンの続けての押し・キーボードの操作は止めない
 - 幅の狭い画面（600px 以下）は盤の大きさを対局の欄の実際の幅（`cqw`）から決める（375px でマスが約 22px）
 
 ### 横断更新
