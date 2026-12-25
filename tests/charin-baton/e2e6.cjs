@@ -66,12 +66,14 @@ const jamBtn = (c) => c.page.evaluate(() => {
   await H.page.keyboard.type('1');
   const sum = await L.traySum(H);
   const before = D.problem.coins.map((c) => c.x + ',' + c.y).join(';');
+  // 小銭がトレーの中を1回まわる（置いたときの傾きは ±30 度まで）
+  const spun = H.page.waitForFunction(() => [...document.querySelectorAll('#tray .cb-tray__svg > g')].some((g) => Number((/rotate\(([-\d.]+)/.exec(g.getAttribute('transform')) || [])[1]) > 60), null, { timeout: 8000 }).then(() => true, () => false);
   await G.page.click('.cb-jambtn');
   const R = await L.roomWhen(code, (r) => r.game.duel.problem.mix === 1);
   const D2 = R.game.duel;
   check('B7 ならべなおした（回数が減る・金額と場面の番号はそのまま）', D2.problem.mix === 1 && D2.jam.join() === '3,2' && D2.rev === D.rev && D2.turn === 0
     && D2.problem.coins.map((c) => c.x + ',' + c.y).join(';') !== before && D2.problem.coins.map((c) => c.v).join() === D.problem.coins.map((c) => c.v).join());
-  check('B8 番の人の入れている数字は残る・金額は同じ・トレーがゆれる', await waitFor(async () => (await H.page.$eval('#tray', (t) => t.classList.contains('is-mixed')))) && (await L.text(H, '#displayNum')) === '1' && (await L.traySum(H)) === sum);
+  check('B8 番の人の入れている数字は残る・金額は同じ・小銭がまわる', await spun && (await L.text(H, '#displayNum')) === '1' && (await L.traySum(H)) === sum);
   check('B9 ボタンは「あと2回」', await waitFor(async () => (await jamBtn(G))?.text === 'cycloneまぜるあと2回'));
   await G.page.click('.cb-jambtn');
   await L.roomWhen(code, (r) => r.game.duel.jam[1] === 1);
