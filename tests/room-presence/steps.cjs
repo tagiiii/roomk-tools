@@ -22,6 +22,14 @@ async function joinHere(c, name, code) {
 // トップの画面にいるか（アプリごとに画面の名前がちがうので、「ルームを作る」のボタンで見る）
 const atTop = () => (document.querySelector('.active')?.id === 'screen-top')
   || [...document.querySelectorAll('button')].some((b) => /ルームを(つくる|作る)/.test(b.textContent) && b.getClientRects().length > 0);
+// 入口の欄（作る・参加する）が、まだ見えているか。席だけができていて、本人は「使われています」で止まっていることがある
+const onForm = () => [...document.querySelectorAll('button')].some((b) => {
+  const n = b.cloneNode(true);
+  n.querySelectorAll('.material-symbols-rounded').forEach((x) => x.remove());
+  return b.getClientRects().length > 0 && /^ルームを(つくる|作る|作成)|^参加する$/.test(n.textContent.replace(/\s+/g, ''));
+});
+// ルームの中の画面にいるか
+const inRoom = async (c) => !(await c.page.evaluate(atTop)) && !(await c.page.evaluate(onForm));
 // ホストのボタンでルームを閉じる。確かめの画面を出すアプリでは、その中のボタンも押す（「やめる」は、閉じるのをやめるボタンのことがあるので押さない）
 async function closeRoom(c) {
   await clickText(c, /(ルームを閉じる|ルームをとじる|解散する|退出する|トップ(へ|に)(戻る|もどる)|やめる)$/);
@@ -45,4 +53,4 @@ async function pressStart(c, app) {
   await clickText(c, startButton(app));
 }
 
-module.exports = { clickText, joinHere, closeRoom, atTop, startButton, beforeStart, pressStart };
+module.exports = { clickText, joinHere, closeRoom, atTop, inRoom, startButton, beforeStart, pressStart };

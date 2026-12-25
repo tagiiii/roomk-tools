@@ -11,7 +11,7 @@
 // 見るのは、つながったあとに、最後に押したとおりの場所にいるか（戻ったなら、待合室が勝手に開かない・席もルームも残らない。作り直したなら、ルームは1つだけ）
 const L = require('./lib.cjs');
 const { check, sleep, rest, roomOf, ROOMS } = L;
-const { atTop } = require('./steps.cjs');
+const { atTop, inRoom } = require('./steps.cjs');
 const DB_PORT = new URL(L.DB).port;
 const ALL = ['lost-h-b', 'lost-h-r', 'lost-h-bcbc', 'hold-h-b', 'off-h-b', 'off-h-bo', 'slow-h-b', 'slow-h-bcbc',
   'lost-g-b', 'lost-g-bo', 'lost-g-bjbj', 'hold-g-b', 'off-g-b', 'off-g-bo', 'slow-g-b', 'slow-g-bjbj',
@@ -28,27 +28,44 @@ const OTHERS = { 'oshitsuke-zukan': 2, 'tatoe-gp': 2, 'kaburazu-hint': 2, jinro:
 const CREATE = /^ルームを(つくる|作る|作成)/, JOIN_TOP = /^ルームに(参加する|入る)/, JOIN = /^参加する$/, BACK = /(戻る|もどる)$/;
 const newName = () => 'v' + Math.random().toString(36).slice(2, 6);
 
-// ブラウザーとサーバーの間の通信を、おくらせる・ためる・切る。armed に合うものがサーバーへ届いたら、その返事を捨てて切る（drop なら、届く前に切る）
+// ブラウザーとサーバーの間の通信を、おくらせる・ためる・切る。armed に合うものがサーバーへ届いたら、その返事を捨てて切る（drop なら、届く前に切る）。
+// sent なら、書き込みがサーバーに受け取られた（ok の）返事を捨てて切る。断られた返事（手元の値が古かった）は通して、次の書き込みを待つ
 async function wire(c) {
-  const line = { armed: null, drop: false, keep: false, wait: 30, lost: 0, held: false, delay: 0, queue: [], writes: 0 };
+  const line = { armed: null, sent: false, drop: false, keep: false, wait: 30, lost: 0, held: false, delay: 0, queue: [], writes: 0 };
   line.flush = () => { line.held = false; line.queue.splice(0).forEach((f) => f()); };
   await c.page.routeWebSocket(new RegExp(`:${DB_PORT}/`), (ws) => {
     const server = ws.connectToServer();
     let dead = false, mute = false;
+    const puts = new Set(), back = []; // 返事を待っている書き込みの番号と、そのあいだに届いたもの
     const go = (f) => { if (line.held) line.queue.push(f); else if (line.delay) setTimeout(f, line.delay); else f(); };
+    const lose = () => {
+      line.armed = null; line.sent = false; line.lost += 1; mute = true;
+      if (!line.keep) setTimeout(() => { dead = true; server.close(); ws.close(); }, line.wait);
+    };
+    const idOf = (m) => Number((String(m).match(/"r":(\d+)/) || [])[1]);
     ws.onMessage((m) => {
       if (dead) return;
-      if (/"a":"p"/.test(String(m))) line.writes += 1;
+      const put = /"a":"p"/.test(String(m));
+      if (put) line.writes += 1;
       go(() => {
         if (dead) return;
         const hit = line.armed?.test(String(m));
+        if (put && line.sent) puts.add(idOf(m));
         if (!(hit && line.drop)) server.send(m);
-        if (!hit) return;
-        line.armed = null; line.lost += 1; mute = true;
-        if (!line.keep) setTimeout(() => { dead = true; server.close(); ws.close(); }, line.wait);
+        if (hit) lose();
       });
     });
-    server.onMessage((m) => { if (!dead && !mute) go(() => { if (!dead) ws.send(m); }); });
+    server.onMessage((m) => {
+      if (dead || mute) return;
+      if (puts.size) {
+        const id = idOf(m);
+        if (puts.has(id) && /"s":"ok"/.test(String(m))) { lose(); return; }
+        puts.delete(id); back.push(m);
+        if (!puts.size) back.splice(0).forEach((x) => ws.send(x));
+        return;
+      }
+      go(() => { if (!dead) ws.send(m); });
+    });
   });
   return line;
 }
@@ -122,8 +139,9 @@ async function run(spec) {
   } else if (mode === 'login') {
     steps.push(await first()); await sleep(600);
   } else if (mode === 'sent') { // 1つの操作なら、「入れなかったよ」と出てから押す。続けて押すなら、返事を待っているあいだに押しはじめる
-    line.armed = /"a":"p"/; line.wait = seq.length > 1 ? 600 : 30; steps.push(await first());
+    line.sent = true; line.wait = seq.length > 1 ? 600 : 30; steps.push(await first());
     for (let i = 0; i < 1000 && !line.lost; i++) await sleep(10);
+    check(spec + ' 書き込みの返事が失われた', line.lost === 1, line.lost);
     await sleep(seq.length > 1 ? 100 : 2000);
   } else if (mode === 'close') {
     steps.push(await first()); await sleep(3000); line.delay = 500;
@@ -144,7 +162,7 @@ async function run(spec) {
     rival = await L.newClient('同じ名前の別の端末'); others.push(rival);
     await L.open(rival); await join(rival, name, target); await sleep(1500);
     rivalSeat = JSON.stringify((await roomOf(target))?.players?.[name]);
-    check(spec + ' 別の端末が、同じ名前で入れた', !!rivalSeat && !await rival.page.evaluate(atTop), rivalSeat);
+    check(spec + ' 別の端末が、同じ名前で入れた', !!rivalSeat && await inRoom(rival), rivalSeat);
   }
   if (mode === 'started') {
     await L.pressStart(host, L.APP).catch(() => {});
@@ -166,7 +184,7 @@ async function run(spec) {
   if (rival) {
     const seen = new Set();
     for (let i = 0; i < 60; i++) { seen.add(JSON.stringify((await roomOf(target))?.players?.[name]) || 'なし'); await sleep(100); }
-    check(spec + ' 別の端末の席は、そのまま', seen.size === 1 && seen.has(rivalSeat) && !await rival.page.evaluate(atTop), [...seen]);
+    check(spec + ' 別の端末の席は、そのまま', seen.size === 1 && seen.has(rivalSeat) && await inRoom(rival), [...seen]);
   }
   const last = seq[seq.length - 1];
   const want = stuck || last === 'r' ? (role === 'h' ? 'c' : 'j') : last;
@@ -175,22 +193,22 @@ async function run(spec) {
     const r = await roomOf(target);
     const seat = r?.players?.[name];
     check(spec + ' わたしはトップにいて、ゲームからは抜けている', await me.page.evaluate(atTop) && (!seat || seat.connected === false) && (MEMBERS_STAY.includes(L.APP) || !r?.match?.members?.[name]), { seat, members: r?.match?.members });
-    check(spec + ' ほかの人は、ゲームを続けている', r?.status !== 'waiting' && !(await Promise.all([host, ...others].map((c) => c.page.evaluate(atTop)))).includes(true), r?.status);
+    check(spec + ' ほかの人は、ゲームを続けている', r?.status !== 'waiting' && !(await Promise.all([host, ...others].map(inRoom))).includes(false), r?.status);
   }
   if (mode === 'gap') {
     const r = await roomOf(target);
     check(spec + ' わたしはトップにいて、席はなく、点はもとのまま', await me.page.evaluate(atTop) && !r.players[name] && had > 0 && await points() === had, { had, now: await points() });
     line.delay = 0; await join(me, name, target); await sleep(2500);
-    check(spec + ' もう一度参加すると、もとの点のまま戻れる', !await me.page.evaluate(atTop) && !!(await roomOf(target)).players[name] && await points() === had, { had, now: await points() });
+    check(spec + ' もう一度参加すると、もとの点のまま戻れる', await inRoom(me) && !!(await roomOf(target)).players[name] && await points() === had, { had, now: await points() });
   }
   for (const [when, wait] of ['started', 'gap'].includes(mode) || rival ? [] : [['6秒', 0], ['11秒', 5000]]) { // 遅れて届いたもので、あとから変わらないか
     await sleep(wait);
     const seat = JSON.stringify((await roomOf(target)) || {}).includes('"' + name + '"');
     const seat2 = !!second && JSON.stringify((await roomOf(second)) || {}).includes('"' + name + '"');
     const mine = (await roomsWith(name)).filter(([k]) => k !== target && k !== second);
-    const top = await me.page.evaluate(atTop);
-    const good = { b: top && !mine.length && !seat && !seat2, c: !top && mine.length === 1 && hostOn(mine[0][1]) !== false && !seat, j: !top && seat && !mine.length && !seat2, o: !top && seat2 && !seat && !mine.length }[want];
-    check(`${spec} ${when}: ${{ b: 'トップにいて、席もルームも残らない', c: '自分のルームが1つだけあり、その画面にいる', j: 'ルームに入っている', o: '別のルームだけに入っている' }[want]}`, good, { 押したもの: steps, top, 自分のルーム: mine.map(([k]) => k), seat, seat2 });
+    const top = await me.page.evaluate(atTop), inside = await inRoom(me);
+    const good = { b: top && !mine.length && !seat && !seat2, c: inside && mine.length === 1 && hostOn(mine[0][1]) !== false && !seat, j: inside && seat && !mine.length && !seat2, o: inside && seat2 && !seat && !mine.length }[want];
+    check(`${spec} ${when}: ${{ b: 'トップにいて、席もルームも残らない', c: '自分のルームが1つだけあり、その画面にいる', j: 'ルームに入っている', o: '別のルームだけに入っている' }[want]}`, good, { 押したもの: steps, top, inside, 自分のルーム: mine.map(([k]) => k), seat, seat2 });
   }
   me.errors = me.errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e) && !(mode === 'sent' && /(create|join) failed Error: disconnect/.test(e))); // 返事が失われたことの記録は、出てよい
   check(spec + ' 画面のエラーがない', !me.errors.length, me.errors.slice(0, 3));

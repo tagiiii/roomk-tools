@@ -11,7 +11,7 @@ const OWN = path.join(__dirname, '..', app, 'lib.cjs');
 const ANY = !!process.env.RP_WORK || !fs.existsSync(OWN);
 const L = require(ANY ? './lib.cjs' : OWN);
 const { check, sleep, roomOf } = L;
-const { atTop, closeRoom, joinHere } = require('./steps.cjs');
+const { atTop, inRoom, closeRoom, joinHere } = require('./steps.cjs');
 const EIGO = !ANY && app === 'eigo-iro-narabe'; // 名前がなく、こどもの席は guest の1つだけ
 const DB_PORT = Number(L.DB ? new URL(L.DB).port : require(path.join(__dirname, '..', app, 'firebase.json')).emulators.database.port);
 const PROXY_PORT = Number(process.env.PROXY_PORT || DB_PORT + 5000);
@@ -493,7 +493,7 @@ async function entering(who) {
   check('予約の返事が失われた', line.lost === 1, line.lost);
   // ホストはルームコードが、参加者は自分の名前が、待合室に出る
   const shown = await target.page.waitForFunction((s) => document.body.innerText.includes(s), who === 'host' ? code : NAME, { timeout: 10000 }).then(() => true, () => false);
-  check('そのまま待合室に入れる', shown && !(await target.page.evaluate(atTop)), Date.now() - t0);
+  check('そのまま待合室に入れる', shown && await inRoom(target), Date.now() - t0);
   const here = (room) => (who === 'host' ? hostOn(room) : !!guestOf(room));
   check('ルームにいる', here(await roomWhen(code, here, 15000)));
   await sleep(5000);
@@ -527,7 +527,7 @@ async function reloaded(who) {
   await sleep(4000);
   check('つながると、自分で在室に戻る', here(await roomOf(code)));
   const shown = await target.page.evaluate(() => document.body.innerText);
-  check('画面は、ルームの中', !(await target.page.evaluate(atTop)) && shown.includes('ほすと') && !(await blocked(target)), shown.slice(0, 200));
+  check('画面は、ルームの中', await inRoom(target) && shown.includes('ほすと') && !(await blocked(target)), shown.slice(0, 200));
 }
 
 // 入る途中で（切断の予約の返事が届く前に）切れて、入口の画面のまま。「戻る」を押して、別のルームに参加しなおす。
@@ -561,7 +561,7 @@ async function wentBack(who) {
   if (who === 'guest') { await closeRoom(other); check('前のルームが閉じた', !(await roomWhen(wrong, (r) => !r))); }
   await sleep(3000);
   check('前のルームの中身が、あとから作られない', !(await roomOf(wrong)), await roomOf(wrong));
-  check('選び直したルームにいつづける', !!guestOf(await roomOf(code)) && !(await me.page.evaluate(atTop)));
+  check('選び直したルームにいつづける', !!guestOf(await roomOf(code)) && await inRoom(me));
   const shown = await me.page.evaluate(() => document.body.innerText);
   check('画面は、選び直したルームのもの', shown.includes('ほすと') && !/閉じられた|終わりました|終わったよ/.test(shown), shown.slice(0, 200));
 }
@@ -598,7 +598,7 @@ async function leaveLost(role, again = false) {
     check('同じ名前で入り直せる', !!(await roomWhen(code, (r) => guestOf(r))), Date.now() - t0);
     await sleep(Math.max(0, 7000 - (Date.now() - t0)));
     check('入り直した席は、あとから消えない', !!guestOf(await roomOf(code)));
-    check('入り直した人の画面は、ルームの中のまま', !(await guest.page.evaluate(atTop)));
+    check('入り直した人の画面は、ルームの中のまま', await inRoom(guest));
     return;
   }
   let left = await top(9000);
