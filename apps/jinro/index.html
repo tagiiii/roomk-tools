@@ -831,7 +831,6 @@ const state = {
   myRole:       null,
   myFaction:    null,
   isAlive:      true,
-  wolfPartners: [],
   sharerPartner: null,
   foxPlayer:    null,
   lastGuarded:  null,
@@ -1626,7 +1625,7 @@ function handleWaiting(room, players) {
     // 前ゲームのローカル状態を初期化（再戦に備えて各クライアントで実施）
     state.myRole = null; state.myFaction = null; state.myVote = null;
     state.isAlive = true; state.roleFlipped = false;
-    state.wolfPartners = []; state.sharerPartner = null; state.foxPlayer = null;
+    state.sharerPartner = null; state.foxPlayer = null;
     state.nightActionDone = false; state.currentDay = 1;
     state.resolveTriggered = false;
     state.renderedVoteRound = 0;
@@ -1750,10 +1749,7 @@ function setupRoleExtraInfo(room, players, me) {
   if (!isPlaying(room, state.nickname)) return;
 
   if (state.myRole === '人狼') {
-    const partners = Object.entries(players)
-      .filter(([n, p]) => p.role === '人狼' && n !== state.nickname)
-      .map(([n]) => n);
-    state.wolfPartners = partners;
+    const partners = wolfPartnersOf(players);
     if (partners.length > 0) {
       extraArea.style.display = 'block';
       extraLabel.textContent = '仲間の人狼';
@@ -1794,6 +1790,13 @@ function setupRoleExtraInfo(room, players, me) {
       .map(([n, p]) => `${esc(n)}：${esc(p.role || '?')}`)
       .join('　');
   }
+}
+
+// 自分以外の人狼。読み込み直しても出せるよう、使うたびにルームから求める
+function wolfPartnersOf(players) {
+  return Object.entries(players)
+    .filter(([n, p]) => p.role === '人狼' && n !== state.nickname)
+    .map(([n]) => n);
 }
 
 function factionLabel(f) {
@@ -1942,12 +1945,13 @@ function setupNightActionUI(room, players) {
       waitPanel.style.display = 'none';
     }
   } else if (state.myRole === '人狼') {
+    const partners = wolfPartnersOf(players);
     const villageAlive = alivePlayers.filter(([, p]) => p.faction !== 'wolf');
     if ((room.day || 1) === 1) {
       // 初日の夜は襲撃なし。仲間の確認だけ
       document.getElementById('night-role-sub').textContent = '初日の夜はおそいません';
-      const wolfList = state.wolfPartners.length > 0
-        ? `仲間：${state.wolfPartners.map(esc).join('、')}`
+      const wolfList = partners.length > 0
+        ? `仲間：${partners.map(esc).join('、')}`
         : 'ほかに人狼はいません';
       area.innerHTML = `<div class="night-panel">
         <p style="font-size:14px;color:#cbd5e1;margin-bottom:10px">${wolfList}</p>
@@ -1956,7 +1960,7 @@ function setupNightActionUI(room, players) {
       waitPanel.style.display = 'block';
     } else {
       document.getElementById('night-role-sub').textContent = '今夜、誰をねらいますか？';
-      area.innerHTML = buildWolfVotePanel(villageAlive);
+      area.innerHTML = buildWolfVotePanel(villageAlive, partners);
       waitPanel.style.display = 'none';
     }
   } else if (state.myRole === '霊媒師') {
@@ -2009,9 +2013,9 @@ function buildPlayerSelectPanel(players, selectId, btnLabel, onclickFn) {
   </div>`;
 }
 
-function buildWolfVotePanel(targets) {
-  const wolfList = state.wolfPartners.length > 0
-    ? `<p style="font-size:13px;color:#94a3b8;margin-bottom:12px">仲間：${state.wolfPartners.map(esc).join('、')}</p>` : '';
+function buildWolfVotePanel(targets, partners) {
+  const wolfList = partners.length > 0
+    ? `<p style="font-size:13px;color:#94a3b8;margin-bottom:12px">仲間：${partners.map(esc).join('、')}</p>` : '';
   const opts = targets.map(([n]) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   return `<div class="night-panel">
     ${wolfList}
@@ -2846,7 +2850,7 @@ function resetLocalState() {
   Object.assign(state, {
     nickname: null, roomCode: null, roomRef: null, isHost: false,
     currentScreen: null, myRole: null, myFaction: null, isAlive: true,
-    wolfPartners: [], sharerPartner: null, foxPlayer: null,
+    sharerPartner: null, foxPlayer: null,
     lastGuarded: null, lastGuardedDay: 0, currentDay: 1, nightActionDone: false, myVote: null,
     timerInterval: null, orphanTimer: null, roomListener: null,
     roleFlipped: false, resolveTriggered: false, hunterResolved: false, hunterWaitNick: null,
