@@ -48,10 +48,16 @@
     }
     db.ref('.info/connected').on('value', (snap) => {
       const on = snap.val() === true;
+      if (!on) waits.splice(0).forEach((giveUp) => giveUp());
       if (on && armed.code) armPresence().then((r) => { if (typeof api.onRearm === 'function') api.onRearm(r); }).catch(() => {});
       if (typeof api.onConnection === 'function') api.onConnection(on);
     });
   }
+
+  // 切断時の予約の返事は、届く前に通信が切れると、もう来ない。切れたら待つのをやめて、つながったあとにやり直す
+  // （待ちつづけると、つながり直しても「切断」のまま戻らず、進行役なら期限でルームが消える）
+  const waits = [];
+  const untilCut = (reply) => Promise.race([reply, new Promise((_, reject) => { waits.push(() => reject(new Error('cut'))); })]);
 
   const now = () => R.now();
   // 匿名認証が失敗していたら、次の操作のときに試し直す（ページを読み込み直さなくても回復できるように）
@@ -364,8 +370,8 @@
     const mine = ref.child('presence/' + dev);
     // 先に切断時の予約（進行役は meta に切断時刻を残す）。途中で失敗したら、両方を取り消してからあとでやり直す
     try {
-      if (host) await metaRef.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TS() });
-      await mine.onDisconnect().remove();
+      if (host) await untilCut(metaRef.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TS() }));
+      await untilCut(mine.onDisconnect().remove());
     } catch (err) {
       if (!same()) return { reason: 'moved' }; // 離れた（取り消しは release がする）
       await disarm(code).catch(() => {});
@@ -390,8 +396,8 @@
       return { reason: 'retry' };
     }
     if (!r.ok) {
-      if (host) await metaRef.onDisconnect().cancel().catch(() => {});
-      await mine.onDisconnect().cancel().catch(() => {});
+      if (host) await untilCut(metaRef.onDisconnect().cancel()).catch(() => {});
+      await untilCut(mine.onDisconnect().cancel()).catch(() => {});
       return { reason: r.reason };
     }
     armTries = 0;
@@ -399,8 +405,9 @@
   }
 
   // この接続がルーム以下に予約した onDisconnect（meta の更新・在室の削除）をまとめて取り消す
+  // 取り消しの途中で通信が切れたら、予約はもう使われているので、待たない
   async function disarm(code) {
-    await R.cancelRoomOnDisconnect(roomRef(code));
+    await untilCut(R.cancelRoomOnDisconnect(roomRef(code))).catch(() => {});
   }
   // ルームから離れる（ルームが消えた・期限切れ・外されたときの片付け）。在室の登録をやめ、切断時の予約を取り消す。
   // 予約が残ったままだと、この接続があとで切れたときに meta だけのゴーストを作ってしまう
