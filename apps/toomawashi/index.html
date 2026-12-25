@@ -695,6 +695,8 @@ function showScreen(name) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const el = document.getElementById('screen-' + name);
   if (el) el.classList.add('active');
+  // 場面が変わったら、いちばん上（お題）から見せる
+  if (state.currentScreen !== name) window.scrollTo(0, 0);
   state.currentScreen = name;
   if (name === 'create') renderPackList();
 }
@@ -1647,6 +1649,8 @@ function handleExplain(room, players) {
     const input = document.getElementById('listener-input');
     if (input) input.value = '';
     hideError('listener-error');
+    // 説明中のまま自分の番になった・お題を変えたときも、お題から見せる
+    if (isExplainer) window.scrollTo(0, 0);
   }
 
   const turnOrder = Array.isArray(room.turnOrder) ? room.turnOrder : [];

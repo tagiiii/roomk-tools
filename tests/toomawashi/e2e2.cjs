@@ -1,7 +1,8 @@
 // とおまわしクイズ E2E その2
-//  A. 作成と参加の二度押し
+//  A. 作成と参加の二度押し  B. スクロール
 const L = require('./lib.cjs');
 const { check, sleep } = L;
+const scrollY = (c) => c.page.evaluate(() => Math.round(scrollY));
 
 (async () => {
   const server = await L.startServer();
@@ -26,6 +27,19 @@ const { check, sleep } = L;
   await L.waitVisible(A, '#screen-waiting');
   await sleep(300);
   check('A2 続けて押しても「その名前は使われているよ」と出ない', !(await A.page.evaluate(() => document.getElementById('join-error').classList.contains('visible'))));
+
+  // ── B. 場面が変わったら、いちばん上から ──
+  await H.page.setViewportSize({ width: 375, height: 667 });
+  await H.page.waitForFunction(() => !document.getElementById('btn-start').disabled);
+  await H.page.evaluate(() => scrollTo(0, 9999));
+  check('B1 「始める」は下のほうにある', (await scrollY(H)) > 0);
+  await H.page.click('#btn-start');
+  await L.waitVisible(H, '#round-explainer');
+  check('B2 お題から見える', (await scrollY(H)) === 0, await scrollY(H));
+  await H.page.evaluate(() => scrollTo(0, 100));
+  await H.page.evaluate(() => setAspect('かたち'));
+  await L.waitText(H, '#round-aspect-text', 'かたち');
+  check('B3 同じお題の描き直しでは動かない', (await scrollY(H)) > 0, await scrollY(H));
 
   await L.finishAll(server);
 })().catch(async (e) => {
