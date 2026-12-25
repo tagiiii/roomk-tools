@@ -40,7 +40,7 @@
       </section>
 
       <section class="sb-screen" id="screen-create">
-        <div class="sb-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack">トップへ戻る</button><h2 class="sb-subhead__title">ルームを作る</h2></div>
+        <div class="sb-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack" data-step>トップへ戻る</button><h2 class="sb-subhead__title">ルームを作る</h2></div>
         <div class="sb-form">
           <label class="sb-form__label" for="hostName">ホストの名前（8文字まで）</label>
           <input class="sb-form__input" id="hostName" maxlength="8" autocomplete="nickname">
@@ -50,7 +50,7 @@
       </section>
 
       <section class="sb-screen" id="screen-join">
-        <div class="sb-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack">トップへ戻る</button><h2 class="sb-subhead__title">ルームに参加する</h2></div>
+        <div class="sb-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack" data-step>トップへ戻る</button><h2 class="sb-subhead__title">ルームに参加する</h2></div>
         <div class="sb-form">
           <p class="sb-form__hint sb-form__hint--lead" id="joinLinkHint" hidden>リンクから開いたので、ルームコードは入っているよ。名前を入れて「参加する」を押してね。</p>
           <label class="sb-form__label" for="guestName">名前（8文字まで）</label>
@@ -63,7 +63,7 @@
       </section>
 
       <section class="sb-screen" id="screen-watch-join">
-        <div class="sb-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnWatchBack">トップへ戻る</button><h2 class="sb-subhead__title">みんなにみせる画面をひらく</h2></div>
+        <div class="sb-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnWatchBack" data-step>トップへ戻る</button><h2 class="sb-subhead__title">みんなにみせる画面をひらく</h2></div>
         <div class="sb-form">
           <p class="sb-form__hint sb-form__hint--lead">画面共有でみんなに見せるための画面です。ルームには入らず、見るだけです。</p>
           <label class="sb-form__label" for="watchCode">ルームコード（6文字）</label>
@@ -79,7 +79,7 @@
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnOpenWatch" hidden>みんなにみせる画面</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
       </div>
 
       <section class="sb-screen" id="screen-waiting">
@@ -103,7 +103,7 @@
             <div class="sb-seg" id="drawChoices" role="group" aria-label="ひく回数"></div>
             <p class="sb-form__hint">回数が多いほど、ビンゴが出やすくなります。</p>
           </div>
-          <button type="button" class="btn btn-primary btn-full" id="btnStartPicking" disabled>このテーマでカードを作る</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnStartPicking" data-step disabled>このテーマでカードを作る</button>
           <p class="sb-note" id="startNote"></p>
         </div>
       </section>
@@ -125,19 +125,19 @@
           <div class="sb-cands" id="pickCands" role="group" aria-label="候補"></div>
           <h3 class="sb-label">カードのならび</h3>
           <div class="sb-card sb-card--preview" id="pickPreview"></div>
-          <button type="button" class="btn btn-primary btn-full sb-gap" id="btnSubmitCard" disabled>このカードで決める</button>
-          <button type="button" class="btn btn-secondary btn-full sb-gap" id="btnAutoPick"><span class="material-symbols-rounded" aria-hidden="true">casino</span>おまかせで選ぶ</button>
+          <button type="button" class="btn btn-primary btn-full sb-gap" id="btnSubmitCard" data-step disabled>このカードで決める</button>
+          <button type="button" class="btn btn-secondary btn-full sb-gap" id="btnAutoPick" data-step><span class="material-symbols-rounded" aria-hidden="true">casino</span>おまかせで選ぶ</button>
           <div class="sb-alt">
             <button type="button" class="sb-quiet-btn sb-avoid-btn" id="btnAvoid" aria-pressed="false"><span class="material-symbols-rounded" aria-hidden="true">block</span><span id="btnAvoidText">おまかせに入れないものを選ぶ</span></button>
-            <button type="button" class="sb-quiet-btn" id="btnClearPick" hidden>選びなおす</button>
-            <button type="button" class="sb-quiet-btn" id="btnCancelProxy" hidden>やめる</button>
+            <button type="button" class="sb-quiet-btn" id="btnClearPick" data-step hidden>選びなおす</button>
+            <button type="button" class="sb-quiet-btn" id="btnCancelProxy" data-step hidden>やめる</button>
           </div>
         </div>
 
         <div class="sb-panel sb-center" id="pickDonePanel" hidden>
           <p id="pickDoneText"></p>
           <div class="sb-card sb-card--preview" id="pickMyCard"></div>
-          <button type="button" class="btn btn-secondary" id="btnRedoCard">カードを作りなおす</button>
+          <button type="button" class="btn btn-secondary" id="btnRedoCard" data-step>カードを作りなおす</button>
         </div>
 
         <div class="sb-panel sb-center" id="pickInfoPanel" hidden><p id="pickInfoText"></p></div>
@@ -150,13 +150,13 @@
         <div class="sb-panel"><h3 class="sb-panel__title">みんなのカード</h3><ul class="sb-people" id="pickingPeople"></ul></div>
 
         <div id="hostPickingTools" hidden>
-          <button type="button" class="btn btn-primary btn-full" id="btnStartPlaying">ビンゴをはじめる</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnStartPlaying" data-step>ビンゴをはじめる</button>
           <p class="sb-note" id="pickingNote"></p>
           <!-- ホストがたまに使う操作は、ここにまとめる（開くと出る） -->
           <details class="sb-panel sb-hostmenu" id="pickingMenu">
             <summary>そのほかの操作</summary>
             <div class="sb-hostmenu__row"><button type="button" class="btn btn-secondary btn-sm" id="btnAddProxy"><span class="material-symbols-rounded" aria-hidden="true">person_add</span>ルームに入れない人のカードを足す</button><span class="sb-hostmenu__note">チャットで聞いた番号で作る</span></div>
-            <div class="sb-hostmenu__row"><button type="button" class="btn btn-secondary btn-sm" id="btnBackToWaiting">テーマを選びなおす</button><span class="sb-hostmenu__note">作ったカードは消える</span></div>
+            <div class="sb-hostmenu__row"><button type="button" class="btn btn-secondary btn-sm" id="btnBackToWaiting" data-step>テーマを選びなおす</button><span class="sb-hostmenu__note">作ったカードは消える</span></div>
           </details>
         </div>
       </section>
@@ -174,10 +174,10 @@
             </div>
             <div class="sb-who" id="whoBox" aria-live="polite"></div>
             <div id="hostPlayingTools" hidden>
-              <button type="button" class="btn btn-primary btn-lg btn-full" id="btnDraw"></button>
+              <button type="button" class="btn btn-primary btn-lg btn-full" id="btnDraw" data-step></button>
               <details class="sb-panel sb-hostmenu" id="playingMenu">
                 <summary>そのほかの操作</summary>
-                <div class="sb-hostmenu__row"><button type="button" class="btn btn-secondary btn-sm" id="btnEndEarly">ここで終わりにする</button><span class="sb-hostmenu__note">のこりをひかずに結果を見る</span></div>
+                <div class="sb-hostmenu__row"><button type="button" class="btn btn-secondary btn-sm" id="btnEndEarly" data-step>ここで終わりにする</button><span class="sb-hostmenu__note">のこりをひかずに結果を見る</span></div>
               </details>
             </div>
             <p class="sb-note" id="playingWait" hidden></p>
@@ -211,18 +211,18 @@
         <h3 class="sb-label">みんなのカード</h3>
         <div class="sb-result-cards" id="resultCards"></div>
         <div class="sb-result-tools" id="hostResultTools" hidden>
-          <button type="button" class="btn btn-primary btn-full" id="btnAgain">ちがうテーマでもう一度</button>
+          <button type="button" class="btn btn-primary btn-full" id="btnAgain" data-step>ちがうテーマでもう一度</button>
         </div>
         <p class="sb-note" id="resultWait" hidden>ホストがつぎを決めるまで待ってね。</p>
       </section>
 
       <section class="sb-screen" id="screen-watch-end">
         <div class="sb-phase"><h2 class="sb-phase__title" id="watchEndTitle">このルームは終わりました</h2><p class="sb-phase__sub">遊んでくれてありがとう。</p></div>
-        <button type="button" class="btn btn-secondary btn-full" id="btnWatchEndTop">トップへ戻る</button>
+        <button type="button" class="btn btn-secondary btn-full" id="btnWatchEndTop" data-step>トップへ戻る</button>
       </section>
     </main>
   </div>
-  <div class="sb-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="sb-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p id="hostOffText">しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
+  <div class="sb-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="sb-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p id="hostOffText">しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button></div></div>
   <script type="module" src="app.js?v=20261225b"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
