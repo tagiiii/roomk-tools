@@ -356,7 +356,7 @@
     </div>
 
     <div id="host-start-area" class="mt-md" hidden>
-      <button class="btn btn-primary btn-full" id="btn-deal" onclick="dealTopic()" disabled>
+      <button class="btn btn-primary btn-full" id="btn-deal" data-step onclick="dealTopic()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>お題をくばる
       </button>
       <button class="btn btn-secondary btn-full sep" id="btn-random" onclick="pickSpeakersRandomly()">
@@ -364,7 +364,7 @@
       </button>
       <p id="w-start-hint" class="ksw-note" style="text-align:center;margin-top:8px"></p>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>退出する
     </button>
   </div>
@@ -398,7 +398,7 @@
         <p id="c-wait-text"></p>
       </div>
     </div>
-    <button type="button" class="ksw-quiet" id="c-back" onclick="backToWaiting()" hidden>話し手をえらび直す</button>
+    <button type="button" class="ksw-quiet" id="c-back" data-step onclick="backToWaiting()" hidden>話し手をえらび直す</button>
   </div>
 </div>
 
@@ -421,10 +421,10 @@
       </details>
       <p class="ksw-sub" id="t-speaker-lead"></p>
       <p class="ksw-hint" id="t-speaker-hint" style="text-align:center">回数は数えなくてOK。2人が「3回以上言えた」と思ったら、どちらかが押してね。</p>
-      <button class="btn btn-primary btn-full mt-md" id="btn-start-talk" onclick="startTalk()">
+      <button class="btn btn-primary btn-full mt-md" id="btn-start-talk" data-step onclick="startTalk()">
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>雑談をはじめる
       </button>
-      <button class="btn btn-primary btn-full mt-md" id="btn-end-talk" onclick="endTalk()">
+      <button class="btn btn-primary btn-full mt-md" id="btn-end-talk" data-step onclick="endTalk()">
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>話しおわった
       </button>
     </div>
@@ -437,8 +437,8 @@
         <p id="t-listener-sub"></p>
       </div>
     </div>
-    <button type="button" class="ksw-quiet" id="t-host-start" onclick="startTalk()" hidden>雑談をはじめる（時間をスタートする）</button>
-    <button type="button" class="ksw-quiet" id="t-force" onclick="endTalk()" hidden>雑談を終わりにして、答える時間にすすむ</button>
+    <button type="button" class="ksw-quiet" id="t-host-start" data-step onclick="startTalk()" hidden>雑談をはじめる（時間をスタートする）</button>
+    <button type="button" class="ksw-quiet" id="t-force" data-step onclick="endTalk()" hidden>雑談を終わりにして、答える時間にすすむ</button>
   </div>
 </div>
 
@@ -467,7 +467,7 @@
     </div>
 
     <div id="a-host-area" class="mt-md" hidden>
-      <button class="btn btn-primary btn-full" id="btn-reveal" onclick="revealTopic()">
+      <button class="btn btn-primary btn-full" id="btn-reveal" data-step onclick="revealTopic()">
         <span class="material-symbols-rounded" aria-hidden="true">campaign</span>お題を発表する
       </button>
     </div>
@@ -501,12 +501,12 @@
     </details>
 
     <div id="r-host-area" class="mt-md" hidden>
-      <button class="btn btn-primary btn-full" id="btn-next" onclick="nextRound()">
+      <button class="btn btn-primary btn-full" id="btn-next" data-step onclick="nextRound()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>つぎのお題へ
       </button>
     </div>
     <p class="ksw-hint" id="r-guest-note" style="text-align:center" hidden>ホストがつぎの準備をするのを待ってね。</p>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>退出する
     </button>
   </div>
@@ -521,13 +521,13 @@
   <span class="material-symbols-rounded" aria-hidden="true" style="font-size:48px">signal_disconnected</span>
   <p class="overlay-title" id="host-off-overlay-title">ホストの接続が切れたよ</p>
   <p class="overlay-sub">もどってくるのを待っているよ</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button class="btn btn-ghost" style="margin-top:16px" data-step onclick="leaveGame()">退出する</button>
 </div>
 <div class="overlay" id="guest-off-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="guest-off-overlay-title">
   <div class="ksw-spinner"></div>
   <p class="overlay-title" id="guest-off-overlay-title">接続を待っているよ</p>
   <p class="overlay-sub">答えはそのまま残っているよ。このページで待ってね</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button class="btn btn-ghost" style="margin-top:16px" data-step onclick="leaveGame()">退出する</button>
 </div>
 
 <script>
@@ -818,6 +818,22 @@ function showScreen(id) {
   state.currentScreen = id;
 }
 function goTo(id) { showScreen(id); }
+
+// 二度押しの2回目が、切り替わった次の画面の同じ場所のボタンに当たって、場面を飛ばしたり退出したりしないようにする。
+// 進行のボタン（data-step）だけ、前のクリックからすぐ（500ミリ秒以内）・同じ場所（12px以内）のクリックを捨てる
+const DOUBLE_CLICK_MS = 500, DOUBLE_CLICK_PX = 12;
+let lastClick = null;
+document.addEventListener('click', event => {
+  if (event.detail === 0) return; // キーボードの操作は対象にしない
+  const prev = lastClick;
+  lastClick = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (!prev || !event.target.closest?.('[data-step]')) return;
+  if (event.timeStamp - prev.at <= DOUBLE_CLICK_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_CLICK_PX) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 function showOverlay(id, show) { $(id).classList.toggle('show', show); }
 
 // ── バリデーション ──
