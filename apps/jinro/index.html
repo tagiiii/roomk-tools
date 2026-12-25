@@ -853,6 +853,8 @@ const state = {
   lastGuarded:  null,
   lastGuardedDay:  0,
   currentDay: 1,
+  shownDay: null,           // いまの画面を描いたときの日
+  shownGame: null,          // いまの画面を描いたときのゲームの番号（はじめるたびに増える）
   nightActionDone: false,
   myVote:       null,
   roleCounts:   { ...DEFAULT_ROLE_COUNTS },
@@ -867,10 +869,10 @@ const state = {
   // 待合室: 遊ぶ人数（進行だけのGMは数えない）と GM が遊ぶか
   playingCount: 0,
   hostPlays:    true,
-};
-
   entryBusy:    false,      // 作る・参加するの連打防止
   entryGen:     0,          // 入口の処理の番号（enterRoom）
+};
+
 // ══════════════════════════════════════════════════
 // ユーティリティ
 // ══════════════════════════════════════════════════
@@ -971,11 +973,11 @@ function countFinish(room) {
 // ══════════════════════════════════════════════════
 // 画面管理
 // ══════════════════════════════════════════════════
-function showScreen(id) {
-  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
 const ENTRY_SCREENS = ['top', 'host-setup', 'guest-join'];
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+function showScreen(id) {
   if (ENTRY_SCREENS.includes(id)) { state.entryGen += 1; state.entryBusy = false; } // 途中の作る・参加するは、取りやめる（enterRoom）
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
   state.currentScreen = id;
   // 夜画面は背景を暗くする
@@ -1178,9 +1180,9 @@ async function hostCreateRoomInner(isCurrent) {
       },
     };
     const { committed } = await ref.transaction((room) => room ? undefined : initialRoom);
+    if (!isCurrent()) { if (committed) ref.remove().catch(() => {}); return; }
     if (committed) {
       roomCode = code;
-    if (!isCurrent()) { if (committed) ref.remove().catch(() => {}); return; }
       roomRef = ref;
       break;
     }
@@ -1207,9 +1209,9 @@ async function hostCreateRoomInner(isCurrent) {
   buildRoleConfigGrid();
   updateRoleTotalUI(1);
   startRoomListener();
+  return true;
 }
 
-  return true;
 // ルームコード: 日本語入力のまま打った全角の英数字は半角に、小文字は大文字にそろえて読む。
 // 入力欄は打っている間に書き換えない（変換中に書き換えると文字が重なり、ローマ字が入らなくなる）
 function normalizeRoomCode(raw) {
@@ -1286,9 +1288,9 @@ async function guestJoinInner(isCurrent) {
 
   const roomRef = db.ref(`jinro_rooms/${roomCode}`);
   const warm = await warmRoomCache(roomRef);
+  if (!isCurrent()) { warm.release(); return; }
   const preSnap = warm.snap;
   if (!preSnap.exists()) { warm.release(); reportJoinError('ルームが見つかりません'); return; }
-  if (!isCurrent()) { warm.release(); return; }
   const preRoom = preSnap.val();
   if (isRoomExpired(preRoom)) {
     warm.release();
@@ -1298,9 +1300,9 @@ async function guestJoinInner(isCurrent) {
   }
   let abortReason = null;
   const { committed, snapshot } = await roomRef.transaction((room) => {
+    if (!isCurrent()) return;
     const currentRoom = room; // null は「ルームがない」（先に購読しているので、空のキャッシュではない）
     if (!currentRoom) { abortReason = 'not_found'; return; }
-    if (!isCurrent()) return;
     if (isRoomExpired(currentRoom)) {
       abortReason = 'expired';
       return null;
@@ -1330,9 +1332,9 @@ async function guestJoinInner(isCurrent) {
       },
     };
   }).finally(warm.release);
+  if (!isCurrent()) { if (committed) roomRef.child(`players/${nickname}`).remove().catch(() => {}); return; }
 
   if (!committed) {
-  if (!isCurrent()) { if (committed) roomRef.child(`players/${nickname}`).remove().catch(() => {}); return; }
     if (abortReason === 'not_found')   { reportJoinError('ルームが見つかりません'); return; }
     if (abortReason === 'host_gone')   { reportJoinError('GMが切断されています'); return; }
     if (abortReason === 'not_waiting') { reportJoinError('このゲームはすでに始まっています'); return; }
@@ -1353,9 +1355,9 @@ async function guestJoinInner(isCurrent) {
   state.roomRef.child(`players/${nickname}/connected`).onDisconnect().set(false);
   saveSession();
   startRoomListener();
+  return true;
 }
 
-  return true;
 // ══════════════════════════════════════════════════
 // ゲームスタート（GM のみ）
 // ══════════════════════════════════════════════════
@@ -1652,6 +1654,20 @@ function handleRoom(room) {
       state.orphanTimer = null;
     }
   }
+  // 次のゲームが始まったら、前のゲームの役や投票を捨てて、いまの役で描き直す。通信が切れているあいだに
+  // 始まって、待合室や役職の画面を見ていない人も、本当の役で遊べるようにする
+  const game = Number(room.gameNo) || 0;
+  if (state.shownGame !== null && state.shownGame !== game && room.status !== 'waiting') {
+    resetGameMemory();
+    const me = players[state.nickname];
+    if (me) { state.myRole = me.role; state.myFaction = me.faction; state.isAlive = me.isAlive; }
+    state.currentScreen = null;
+  }
+  state.shownGame = game;
+  // 通信が切れているあいだに、次の日の同じ場面まで進んでいたら、はじめから描き直す
+  // （場面の名前だけで見ると、前の日の夜や投票の画面が残って、その日の行動ができない）
+  if (state.shownDay !== room.day && state.currentScreen === room.status) state.currentScreen = null;
+  state.shownDay = room.day;
   switch (room.status) {
     case 'waiting':   handleWaiting(room, players);   break;
     case 'role':      handleRole(room, players);       break;
@@ -1667,20 +1683,23 @@ function handleRoom(room) {
 // ══════════════════════════════════════════════════
 // 待機画面
 // ══════════════════════════════════════════════════
+// 前ゲームのローカル状態を初期化（再戦に備えて各クライアントで実施）
+function resetGameMemory() {
+  clearInterval(state.timerInterval);
+  state.myRole = null; state.myFaction = null; state.myVote = null;
+  state.isAlive = true; state.roleFlipped = false;
+  state.sharerPartner = null; state.foxPlayer = null;
+  state.nightActionDone = false; state.currentDay = 1;
+  state.resolveTriggered = false;
+  state.renderedVoteRound = 0;
+  // 前ゲームの護衛メモリ（sessionStorage）を各クライアントで消す。
+  // playAgain は GM 端末でしか走らないため、ここで全員クリアして翌ゲームの連続護衛誤判定を防ぐ
+  state.lastGuarded = null; state.lastGuardedDay = 0;
+  clearGuardMemory();
+}
 function handleWaiting(room, players) {
   if (state.currentScreen !== 'waiting') {
-    clearInterval(state.timerInterval);
-    // 前ゲームのローカル状態を初期化（再戦に備えて各クライアントで実施）
-    state.myRole = null; state.myFaction = null; state.myVote = null;
-    state.isAlive = true; state.roleFlipped = false;
-    state.sharerPartner = null; state.foxPlayer = null;
-    state.nightActionDone = false; state.currentDay = 1;
-    state.resolveTriggered = false;
-    state.renderedVoteRound = 0;
-    // 前ゲームの護衛メモリ（sessionStorage）を各クライアントで消す。
-    // playAgain は GM 端末でしか走らないため、ここで全員クリアして翌ゲームの連続護衛誤判定を防ぐ
-    state.lastGuarded = null; state.lastGuardedDay = 0;
-    clearGuardMemory();
+    resetGameMemory();
     showScreen('waiting');
     document.getElementById('gm-panel').style.display      = state.isHost ? 'block' : 'none';
     document.getElementById('host-start-area').style.display = state.isHost ? 'block' : 'none';
@@ -2129,6 +2148,7 @@ async function submitNightAction(type) {
     actionDone:  true,
   });
   document.getElementById('night-action-area').innerHTML = '';
+  document.getElementById('night-role-sub').textContent = ''; // 「誰を占いますか？」を残さない
   document.getElementById('night-wait-panel').style.display = 'block';
 }
 
@@ -2449,6 +2469,9 @@ function handleVote(room, players) {
     }
     document.getElementById('tiebreak-panel').style.display = 'none';
     document.getElementById('vote-skip-panel').style.display = 'none';
+    // GM だけのボタン。前のルームで GM だった人の画面に残さない（出すのは、下の GM の処理）
+    document.getElementById('vote-force-btn').style.display = 'none';
+    document.getElementById('vote-force-hint').textContent = '';
     showScreen('vote');
   }
   // 投票状況（切断者は「接続中」カウントから除外）
@@ -2899,6 +2922,18 @@ async function leaveGame() {
   resetLocalState();
 }
 
+// 入れたあと、待合室が出る前に「戻る」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
+// 手元を先に片づけて、自分の席（GMはルーム）は、つながったら消えるように頼んでおく（つながったときに、待合室へ変わらないように）
+function entryBack() {
+  const { roomRef: ref, roomListener, isHost, nickname } = state;
+  if (!state.entryBusy || !ref) { goTo('top'); return; }
+  stopGuestWatch();
+  RoomkRTDB.cancelRoomOnDisconnect(ref).catch(() => {});
+  if (roomListener) ref.off('value', roomListener);
+  resetLocalState();
+  (isHost ? ref : ref.child(`players/${nickname}`)).remove().catch(() => {});
+}
+
 // ルームから離れたあとの手元の片付け（タイマー・記録・GM切断のオーバーレイ）とトップへ。
 // 退出（leaveGame）とルームが消えたときの両方で使う
 function resetLocalState() {
@@ -2912,7 +2947,7 @@ function resetLocalState() {
     lastGuarded: null, lastGuardedDay: 0, currentDay: 1, nightActionDone: false, myVote: null,
     timerInterval: null, orphanTimer: null, roomListener: null,
     roleFlipped: false, resolveTriggered: false, hunterResolved: false, hunterWaitNick: null,
-    renderedVoteRound: 0,
+    renderedVoteRound: 0, shownDay: null, shownGame: null,
   });
   showOverlay('host-off-overlay', false);
   showScreen('top');
@@ -2922,18 +2957,6 @@ function resetLocalState() {
 // 再接続
 // ══════════════════════════════════════════════════
 async function tryReconnect() {
-// 入れたあと、待合室が出る前に「戻る」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
-// 手元を先に片づけて、自分の席（GMはルーム）は、つながったら消えるように頼んでおく（つながったときに、待合室へ変わらないように）
-function entryBack() {
-  const { roomRef: ref, roomListener, isHost, nickname } = state;
-  if (!state.entryBusy || !ref) { goTo('top'); return; }
-  stopGuestWatch();
-  RoomkRTDB.cancelRoomOnDisconnect(ref).catch(() => {});
-  if (roomListener) ref.off('value', roomListener);
-  resetLocalState();
-  (isHost ? ref : ref.child(`players/${nickname}`)).remove().catch(() => {});
-}
-
   const session = loadSession();
   if (!session) return false;
   const { nickname, roomCode, isHost } = session;
@@ -3055,6 +3078,7 @@ function buildRoleAssignmentRoom(room, roleCounts) {
     ...room,
     roles: { ...(roleCounts || {}) },
     status: 'role',
+    gameNo: (Number(room.gameNo) || 0) + 1, // 切れていた人が、前のゲームの画面のままかを見分ける
     day: 1,
     totalPlayers: playing.length,
     winner: null,
