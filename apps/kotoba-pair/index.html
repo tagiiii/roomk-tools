@@ -358,7 +358,7 @@
     </div>
 
     <div class="error-msg" id="create-error" role="alert"></div>
-    <button class="btn btn-primary btn-full" id="btn-create" onclick="hostCreate()">
+    <button class="btn btn-primary btn-full" id="btn-create" data-step onclick="hostCreate()">
       <span class="material-symbols-rounded" aria-hidden="true">meeting_room</span>
       ルームをつくる
     </button>
@@ -401,7 +401,7 @@
         <span class="material-symbols-rounded" aria-hidden="true">link</span>
         リンクをコピー
       </button>
-      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="showRoomQr()">
+      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" data-step onclick="showRoomQr()">
         <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
         QRコードを出す
       </button>
@@ -580,10 +580,11 @@ document.addEventListener('click', (event) => {
   if (event.detail === 0) return;
   const button = event.target.closest?.('button');
   const prev = lastTap;
-  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
     && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
   // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
-  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
   if (!slipped) return;
   event.preventDefault();
   event.stopPropagation();
@@ -1812,8 +1813,11 @@ async function passTurn() {
 /* ════════════════════════════════════════════════
    ホスト操作帯
    ════════════════════════════════════════════════ */
+let nextTurnAt = -Infinity;
 async function hostNextTurn() {
   if (state.role !== 'host' || !state.roomRef) return;
+  if (performance.now() - nextTurnAt < DOUBLE_TAP_MS) return; // 続けて2回押すと、1人飛ばしてしまう
+  nextTurnAt = performance.now();
   const room0 = state.room;
   if (!room0 || room0.status !== STATUS.PLAYING) return;
   const seq = room0.boardSeq;
