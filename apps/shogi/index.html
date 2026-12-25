@@ -302,11 +302,11 @@
   <!-- 成る・成らない -->
   <dialog id="promoDialog" class="sh-dialog sh-dialog--promo" aria-labelledby="promoTitle">
     <h2 id="promoTitle" class="sh-h2">成りますか？</h2>
-    <div class="sh-choices">
+    <div class="sh-choices" data-step>
       <button type="button" class="sh-choice" id="btnPromoYes"><span class="sh-choice__piece" id="promoYesPiece"></span><span>成る</span></button>
       <button type="button" class="sh-choice" id="btnPromoNo"><span class="sh-choice__piece" id="promoNoPiece"></span><span>成らない</span></button>
     </div>
-    <button type="button" class="sh-quiet" id="btnPromoCancel">やめる</button>
+    <button type="button" class="sh-quiet" id="btnPromoCancel" data-step>やめる</button>
   </dialog>
 
   <div class="sh-overlay" id="hostOffOverlay" role="dialog" aria-modal="true" aria-labelledby="hostOffTitle" aria-describedby="hostOffText" hidden>
