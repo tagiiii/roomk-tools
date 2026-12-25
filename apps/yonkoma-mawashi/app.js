@@ -1042,7 +1042,7 @@ $('wText').addEventListener('keydown', (e) => {
 });
 $('wText').addEventListener('input', () => { state.draft.text = $('wText').value.replace(/\n/g, ' '); drawPreview(); });
 $('wSend').addEventListener('click', sendWrite);
-$('wRedo').addEventListener('click', () => { state.draft.sent = false; render(); $('wText').focus(); });
+$('wRedo').addEventListener('click', () => { state.draft.sent = false; render(); drawPreview(); $('wText').focus(); }); // drawPreview: 送ったときに止めた「送る」を戻す
 $('wCandOpen').addEventListener('click', () => {
   state.draft.cands = state.draft.cands ? null : genCands(stepOf(state.room), 3);
   drawCands();
