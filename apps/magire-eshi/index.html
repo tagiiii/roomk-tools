@@ -805,6 +805,7 @@ const state = {
   lastRoom: null,
   // 描画
   isPointerDrawing: false,
+  drawPointerId: null, // 線を描いている指（ほかの指や手のひらは無視する）
   currentPoints: [],
   pendingStroke: null,
   turnIndexAtDraw: null,
@@ -1547,16 +1548,18 @@ function toLogicalPoint(e) {
 }
 
 drawCanvas.addEventListener('pointerdown', (e) => {
+  if (state.isPointerDrawing && drawCanvas.hasPointerCapture(state.drawPointerId)) return; // 描いている途中の2本目の指・手のひら
   if (!canDrawNow()) return;
   e.preventDefault();
   drawCanvas.setPointerCapture(e.pointerId);
+  state.drawPointerId = e.pointerId;
   state.isPointerDrawing = true;
   state.currentPoints = [toLogicalPoint(e)];
   state.drawAction = { ...captureAction(), turn: state.lastRoom.game.turnIndex || 0 };
 });
 
 drawCanvas.addEventListener('pointermove', (e) => {
-  if (!state.isPointerDrawing) return;
+  if (!state.isPointerDrawing || e.pointerId !== state.drawPointerId) return;
   e.preventDefault();
   const pt = toLogicalPoint(e);
   const last = state.currentPoints[state.currentPoints.length - 1];
@@ -1594,8 +1597,8 @@ function endPointerStroke() {
   renderCanvas('cv-draw', sortedStrokes(g), state.pendingStroke);
   updateDrawBar(room);
 }
-drawCanvas.addEventListener('pointerup', (e) => { e.preventDefault(); endPointerStroke(); });
-drawCanvas.addEventListener('pointercancel', () => endPointerStroke());
+drawCanvas.addEventListener('pointerup', (e) => { e.preventDefault(); if (e.pointerId === state.drawPointerId) endPointerStroke(); });
+drawCanvas.addEventListener('pointercancel', (e) => { if (e.pointerId === state.drawPointerId) endPointerStroke(); });
 
 function myColor() {
   const g = state.lastRoom && state.lastRoom.game;

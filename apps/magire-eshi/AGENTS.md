@@ -178,7 +178,7 @@ magire_rooms/{roomCode}/
 
 - キャンバスは**論理サイズ 600×450**。CSS で親幅にレスポンシブ縮小し、Pointer Events の座標は
   `getBoundingClientRect()` で論理座標に変換して保存する（端末間で同じ絵になる）。
-- 1筆 = pointerdown〜pointerup の連続した1本の線。描き終わると「これでOK / 描き直す」の
+- 1筆 = pointerdown〜pointerup の連続した1本の線。描いている途中に触れた2本目の指・手のひらは無視する（`drawPointerId`）。描き終わると「これでOK / 描き直す」の
   確認を出し、OK で push キーだけを1回生成する。`{points, color, by}` の追加と手番更新を同じ room transaction で確定する。
   **確定時のみ同期**し、途中経過のリアルタイム同期はしない（転送量削減・Spark 無料枠対策）。
 - points は 2px 未満の移動を間引き、1筆あたり最大600点に制限。座標は整数に丸める。
