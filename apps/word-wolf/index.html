@@ -1079,7 +1079,7 @@ async function startGame() {
       usedPairs: picked.usedPairs,
       players: nextPlayers,
     };
-  });
+  }, undefined, false); // 抽選はやり直されることがある。確定したお題だけを画面に出す
 
   if (!committed) {
     if (abortReason === 'disconnected') showMsg('接続を待っています。戻らない場合は退出してルームを作り直してください');
@@ -1220,7 +1220,7 @@ async function computeResult(room, players) {
     const tops = Object.entries(counts).filter(([, v]) => v === maxV).map(([n]) => n);
     const citizenWin = tops.length === 1 && currentPlayers[tops[0]]?.isWolf === true;
     return { ...currentRoom, status: 'result', citizenWin, voteCounts: counts };
-  });
+  }, undefined, false); // 最後の票と重なると計算し直される。確定した勝敗だけを画面に出す
   // 利用回数: 結果の画面まで進んだ（遊ぶ人が全員抜けたあとの締め切りは数えない）
   if (committed && playerCount > 0) window.RoomkStats?.count('finish');
   if (!committed) state.resultTriggered = false;
