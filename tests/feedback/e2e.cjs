@@ -97,6 +97,12 @@ const tryRef = async (page, op, p, value) => page.evaluate(async ({ op, p, value
   const p2 = await open('A2', '?app=../../etc');
   check('知らない app は other', await p2.$eval('#fb-app', (el) => el.value) === 'other');
   await p2.context().close();
+  // ツール一覧にカードがなく、早見表から開くページも、「？」から来たときに選ばれている
+  for (const id of ['circle-time', 'sakusen-kaigi', 'yasumi-board', 'hiroba-roulette']) {
+    const p3 = await open('A3', '?app=' + id);
+    check(`?app=${id} で選ばれる`, await p3.$eval('#fb-app', (el) => el.value) === id);
+    await p3.context().close();
+  }
 
   // 2. 空のまま送るとトースト、保存されない
   await page.click('#fb-send');
