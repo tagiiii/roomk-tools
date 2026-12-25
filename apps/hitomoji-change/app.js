@@ -346,7 +346,8 @@ function renderPad(v) {
 
 function renderHint(v) {
   const area = $('hintArea');
-  if (!v.hintStage || v.cleared) {
+  // 仮のことばの判定を待つ間は出さない（やりなおしになったら、また出る）
+  if (!v.hintStage || v.cleared || v.pending) {
     area.hidden = true;
     return;
   }
@@ -570,6 +571,11 @@ function cleanupRoom() {
     timerInterval: null, orphanTimer: null, orphanAt: null, lastKey: '', lastPending: null,
   });
   clearSession();
+  // 次に作るルームの待合室に、入れかけの文字と注意の文を残さない
+  $('startNote').textContent = '';
+  setError('proxyError', '');
+  setError('roomCustomError', '');
+  ['proxyName', 'roomCustomStart', 'roomCustomGoal'].forEach((id) => { $(id).value = ''; });
   ui.mode = null;
   ui.selPos = null;
   $('hostOffOverlay').hidden = true;
@@ -987,10 +993,18 @@ async function hostToWaiting() {
 
 async function setRoomSetting(key, value) {
   if (net.role !== 'host') return;
+  let full = false;
   await roomAct((room) => {
+    full = false;
     if (room.status !== S.WAITING) return null;
-    return { ...room, settings: { ...L.settingsOf(room), [key]: value } };
+    const next = { ...room, settings: { ...L.settingsOf(room), [key]: value } };
+    // ホストが加わって定員をこえると、読み込み直した人が入れなくなる
+    if (key === 'hostPlays' && value && L.participants(next).length > L.MAX_PLAYERS) { full = true; return null; }
+    return next;
   });
+  if (full) toast('遊べるのは' + L.MAX_PLAYERS + '人までだよ');
+  // 送れなかったとき・続けて押したときも、チェックの見た目を設定に合わせる
+  if (net.room) $('hostPlays').checked = L.settingsOf(net.room).hostPlays;
 }
 
 async function addProxy() {
@@ -1127,6 +1141,7 @@ function renderWaiting(room) {
   if (!isHost) return;
 
   $('hostPlays').checked = s.hostPlays;
+  if (list.length) $('startNote').textContent = '';   // 「遊ぶ人がいないよ」は、遊ぶ人が入ったら消す
   const seg = $('roomOrder');
   seg.textContent = '';
   ORDER_ITEMS.forEach((o) => {
