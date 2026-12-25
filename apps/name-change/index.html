@@ -93,6 +93,8 @@
     .vote-opt:hover:not(:disabled) { border-color: var(--color-accent); }
     .vote-opt.selected { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
     .vote-opt:disabled { opacity: .35; cursor: not-allowed; }
+    /* ほかの名前で選んでいる人（押すと、こちらへ移る） */
+    .vote-opt.used { color: var(--color-muted); border-style: dashed; }
 
     /* Result list */
     .result-item {
@@ -377,7 +379,7 @@
     </div>
     <div class="alert alert-info">
       <span class="material-symbols-rounded" aria-hidden="true" style="font-size:1rem;vertical-align:middle;">info</span>
-      同じ人を複数の名前に選ぶことはできません
+      同じ人を複数の名前に選ぶことはできません。ほかの名前で選んだ人を押すと、こちらに移ります
     </div>
     <div id="voting-cards"></div>
     <button class="btn btn-primary btn-lg" id="voting-submit-btn" onclick="submitVotes()" disabled>
@@ -1608,22 +1610,18 @@ function pickVote(card, changerNick, guessedNick, clickedBtn) {
   if (!selfPlays(room) || state.voteAction || !canApplyAction(captureAction('voting'), room)
     || room.players[state.nickname].gameRole !== 'voter' || room.players[state.nickname].votes != null
     || clickedBtn.disabled || !card.isConnected) return;
-  // 同カード内の前選択を解除
-  const prev = card.querySelector('.vote-opt.selected');
-  if (prev) {
-    const prevGuess = prev.dataset.original;
-    delete state.myVotes[changerNick];
-    prev.classList.remove('selected');
-    document.querySelectorAll(`.vote-opt[data-original="${CSS.escape(prevGuess)}"]`)
-      .forEach(b => { if (b !== prev) b.disabled = false; });
-  }
+  // 同カード内の前選択と、ほかのカードでの同じ人の選択を外す（「投票する」を押すまでは選び直せる。同じ人は1枚だけ）
+  card.querySelector('.vote-opt.selected')?.classList.remove('selected');
+  document.querySelectorAll('.vote-card').forEach(other => {
+    if (other === card || state.myVotes[other.dataset.changer] !== guessedNick) return;
+    delete state.myVotes[other.dataset.changer];
+    other.classList.remove('answered');
+    other.querySelector('.vote-opt.selected')?.classList.remove('selected');
+  });
   // 新しい選択
   clickedBtn.classList.add('selected');
   state.myVotes[changerNick] = guessedNick;
   card.classList.add('answered');
-  // 他カードで同じ人を選べないようにする
-  document.querySelectorAll(`.vote-opt[data-original="${CSS.escape(guessedNick)}"]`)
-    .forEach(b => { if (b !== clickedBtn) b.disabled = true; });
   updateSubmitBtn();
 }
 
@@ -1633,8 +1631,9 @@ function updateSubmitBtn() {
     || room?.status !== 'voting' || me?.gameRole !== 'voter' || me?.votes != null;
   document.querySelectorAll('.vote-card').forEach(card => {
     card.querySelectorAll('.vote-opt').forEach(btn => {
-      btn.disabled = blocked || Object.entries(state.myVotes).some(([nick, guess]) =>
-        nick !== card.dataset.changer && guess === btn.dataset.original);
+      btn.disabled = blocked;
+      btn.classList.toggle('used', !blocked && Object.entries(state.myVotes).some(([nick, guess]) =>
+        nick !== card.dataset.changer && guess === btn.dataset.original));
     });
   });
   document.getElementById('voting-submit-btn').disabled = blocked || !validVotes(room, state.myVotes);
