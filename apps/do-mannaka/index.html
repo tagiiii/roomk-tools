@@ -1737,10 +1737,12 @@
     if (state.currentScreen !== 'answering') {
       showScreen('answering');
       state.resultTriggered = false;
-      state.myAnswer = null;
+      // ホストが読み込み直したときは、席の答えが残っているので「送信済み」に戻す
+      state.myAnswer = players?.[state.nickname]?.answer ?? null;
+      const sent = state.myAnswer !== null;
       document.getElementById('answer-input').value              = '';
-      document.getElementById('answer-input-area').style.display    = 'block';
-      document.getElementById('answer-submitted-area').style.display = 'none';
+      document.getElementById('answer-input-area').style.display    = sent ? 'none' : 'block';
+      document.getElementById('answer-submitted-area').style.display = sent ? 'block' : 'none';
       hideError('answer-error');
     }
     // 通信が切れて戻り、回答が消えていたら、もう一度送れるように回答欄を出す（読み込み直したときと同じ）
