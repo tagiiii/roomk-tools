@@ -281,10 +281,10 @@ transaction 内の検証（この順に全部）:
 - TTL 判定は `RoomkRTDB.now()` / `isRoomExpired()`（`.info/serverTimeOffset` 補正）で行う
 - **ゴースト room 対策**: `status` を持たない room は TTL を待たず期限切れ扱いにして掃除する
 - 期限切れ削除は transaction で行う（判定と削除の間にホストが復帰した場合、生きているルームを消さない）
-- ホスト復帰時は `hostConnected: true` / `hostDisconnectedAt: null` に戻し、`onDisconnect` 予約を張り直す
+- ホスト復帰時は `hostConnected: true` / `hostDisconnectedAt: null` に戻し、`onDisconnect` 予約を張り直す。画面を開いたまま通信が切れて戻ったときは `startHostWatch()` が transaction で戻す（2026-12-25。直す前は `update()` で、2分をこえて消えたルームに書き込んで中身のないルームを作り直していた）。期限切れのルームは戻さずに消し、ホストも「ルームが閉じられたよ」と出してトップへ戻る
 - リロード復帰は sessionStorage **`kotobapair_session`**（`roomCode` / `nickname` / `role`）。`tryReconnect()` が **transaction で** `players/{自分}` を書き戻す（削除済みルームを `update()` で再生成しないため）。`playing` 中の復帰では `turnOrder` に自分が居なければ末尾に足す
 - **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。`playing` 中で `turnOrder` にいなければ末尾に足す。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない
-- 通信の一時断のつなぎ直しは RTDB SDK に任せる（ゲストの席だけは上の `startGuestWatch()` が戻す）。描画は毎スナップショットから冪等に作り直すため自己修復する
+- 通信の一時断のつなぎ直しは RTDB SDK に任せる（ホストの在室は `startHostWatch()`、ゲストの席は `startGuestWatch()` が戻す）。描画は毎スナップショットから冪等に作り直すため自己修復する
 
 ## 参加用のリンク `?room=CODE`（2026-10-05）
 
