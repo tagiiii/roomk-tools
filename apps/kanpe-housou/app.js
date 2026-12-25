@@ -537,6 +537,7 @@
   const guestCount = (room) => peopleOf(room).filter((p) => !p.isHost).length;
 
   function showScreen(id) {
+    if (S.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
     document.querySelectorAll('.kh-screen').forEach((n) => n.classList.remove('active'));
     $('screen-' + id).classList.add('active');
     S.currentScreen = id;
