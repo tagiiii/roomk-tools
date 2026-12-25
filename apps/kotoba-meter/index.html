@@ -735,6 +735,8 @@ window.MeterCloud = (() => {
       scores: Object.fromEntries(players.map(p => [p.id, room.scores?.[p.id] || 0])),
       roundPoints: result ? (room.roundPoints || {}) : null,
       unanswered: result ? (room.unanswered || {}) : {},
+      // おしまいにした時の名前と点。あとでだれかが退出しても、1位の発表と最後の順位を変えない
+      finalResult: room.status === 'finished' && Array.isArray(room.finalResult) ? room.finalResult : null,
       proxyAnswers: me === room.host && !result ? Object.fromEntries(players.filter(p => p.proxy && p.answered)
         .map(p => [p.id, answers[p.id] === 0 ? null : answers[p.id]])) : {},
       mine: answers[me] === 0 ? null : answers[me] ?? null,
@@ -911,13 +913,14 @@ window.MeterCloud = (() => {
         // おしまい: 最後の順位を出す。点（scores）は残し、ルームは消さない
         if (!['lobby', 'result'].includes(room.status)) { reason = 'ラウンドの前か結果の画面で、おしまいにしてね。'; return; }
         room.status = 'finished'; room.round++;
+        room.finalResult = presenterOrder(room).filter(id => room.players[id]).map(id => ({ id, name: room.players[id].name, score: room.scores?.[id] || 0 }));
         delete room.pendingPresenter; delete room.presenter; delete room.secret; delete room.hint; delete room.answers;
         delete room.hintStartedAt; delete room.timedOut; delete room.roundPoints; delete room.unanswered;
       } else if (action === 'replay') {
         // もう一回あそぶ: 点を0にして、参加した順の最初から
         if (room.status !== 'finished') { reason = 'おしまいの画面から始めてね。'; return; }
         room.status = 'lobby'; room.round++;
-        delete room.scores; delete room.roundPoints; delete room.rotationAfter;
+        delete room.scores; delete room.roundPoints; delete room.rotationAfter; delete room.finalResult;
       } else if (action === 'scores-reset') {
         if (!['lobby', 'result'].includes(room.status)) { reason = '点は、ラウンドの前か結果の画面で0にもどしてね。'; return; }
         delete room.scores; delete room.roundPoints;
@@ -1150,9 +1153,10 @@ function render(next) {
   const lobby = state.phase === 'lobby', hint = state.phase === 'hint', vote = state.phase === 'vote', result = state.phase === 'result';
   const finished = state.phase === 'finished';
   // おしまいの見出し: 1位の人（同点なら並べる）。全員同点なら「みんな同点！」
-  const top = Math.max(0, ...state.players.map(p => state.scores[p.id]));
-  const winners = state.players.filter(p => state.scores[p.id] === top);
-  const finishedTitle = top === 0 || winners.length === state.players.length ? 'みんな同点！' : `1位は ${winners.map(p => p.name).join('さん・')}さん！`;
+  const board = state.finalResult || state.players.map(p => ({ id: p.id, name: p.name, score: state.scores[p.id] }));
+  const top = Math.max(0, ...board.map(p => p.score));
+  const winners = board.filter(p => p.score === top);
+  const finishedTitle = top === 0 || winners.length === board.length ? 'みんな同点！' : `1位は ${winners.map(p => p.name).join('さん・')}さん！`;
   show('front', false); show('watch-end', false); show('game', true);
   // みんなにみせる画面は進行役が開いて共有する（しるしでヒント・スタンプあてゲームと同じ）
   show('room-actions', !watch); show('watch-link', host); show('show-qr', host); show('leave', !watch); show('my-role', host); show('watch-badge', watch);
@@ -1279,17 +1283,17 @@ function render(next) {
   show('finished-area', finished);
   show('replay', host && finished);
   show('finished-wait', !host && !watch && finished);
-  const ranked = [...state.players].sort((a, b) => state.scores[b.id] - state.scores[a.id]);
+  const ranked = [...board].sort((a, b) => b.score - a.score);
   // みんなにみせる画面の結果では上位8人まで（結果と並べて1画面に入れる。全員の順位はそれぞれの画面に出る）
   const shown = watch && result ? ranked.slice(0, 8) : ranked;
   show('ranking-more', shown.length < ranked.length);
   $('ranking-more').textContent = `ほか${ranked.length - shown.length}人は、それぞれの画面で見られるよ。`;
   $('ranking-list').replaceChildren(...shown.map((p, i) => {
-    const pos = ranked.findIndex(q => state.scores[q.id] === state.scores[p.id]) + 1;
-    const li = el('li', `km-rank${pos === 1 && state.scores[p.id] > 0 ? ' is-top' : ''}`);
+    const pos = ranked.findIndex(q => q.score === p.score) + 1;
+    const li = el('li', `km-rank${pos === 1 && p.score > 0 ? ' is-top' : ''}`);
     const pt = state.roundPoints?.[p.id];
     const delta = !result ? '' : p.id === state.presenter ? `出題 +${pt ?? 0}` : pt === undefined ? '—' : `+${pt}`;
-    li.append(el('span', 'km-rank__pos', `${pos}位`), el('span', 'km-rank__name', p.name), el('span', 'km-rank__delta', delta), el('span', 'km-rank__total', `${state.scores[p.id]}点`));
+    li.append(el('span', 'km-rank__pos', `${pos}位`), el('span', 'km-rank__name', p.name), el('span', 'km-rank__delta', delta), el('span', 'km-rank__total', `${p.score}点`));
     return li;
   }));
   $('people-title').textContent = `参加している人（${state.players.length}人）`;
