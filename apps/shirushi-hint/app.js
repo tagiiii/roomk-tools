@@ -1058,6 +1058,7 @@ function renderWaiting(room) {
     if (!host || !room.proxies?.[name]) return null;
     const del = makeElement('button', 'sh-quiet-btn sh-people__del', '外す');
     del.type = 'button';
+    del.dataset.step = '';
     del.setAttribute('aria-label', name + 'さんを外す');
     del.addEventListener('click', () => removeProxy(name));
     return del;
@@ -1298,6 +1299,7 @@ function renderProxyPanel(room, game, q, open, step) {
       q.board.forEach((t, b) => {
         const key = makeElement('button', 'sh-proxy__key', KEYS[b]);
         key.type = 'button';
+        key.dataset.step = ''; // 押すとこの人の行がなくなり、2回目が次の人の候補に当たる
         key.disabled = q.crossed.includes(b);
         key.setAttribute('aria-label', name + 'さんの代わりに ' + KEYS[b] + '（' + TOPICS[t] + '）を選ぶ');
         key.addEventListener('click', () => guess(name, step, b));
@@ -1305,6 +1307,7 @@ function renderProxyPanel(room, game, q, open, step) {
       });
       const none = makeElement('button', 'btn btn-ghost btn-sm', '選ばない');
       none.type = 'button';
+      none.dataset.step = '';
       none.addEventListener('click', () => guess(name, step, -1));
       keys.append(none);
       row.append(keys);
@@ -2021,6 +2024,25 @@ function submitOnEnter(input, handler) {
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) handler();
   });
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（お題を選んだ2回目が「退出する」に当たると、ルームから抜ける）。
+// どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 $('btnGoCreate').addEventListener('click', () => {
   setError('createError', '');
