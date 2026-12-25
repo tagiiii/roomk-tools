@@ -143,7 +143,7 @@
         <div id="wHost" class="ym-hostbox" hidden>
           <p id="wProgress" class="ym-note"></p>
           <div class="ym-hostbox__btns">
-            <button id="btnAdvance" type="button" class="btn btn-secondary ym-btn-sub">待たずに進む</button>
+            <button id="btnAdvance" type="button" data-step class="btn btn-secondary ym-btn-sub">待たずに進む</button>
           </div>
           <p class="ym-note">まだのコマは、候補からおまかせで入るよ</p>
         </div>
@@ -161,9 +161,9 @@
         </div>
         <div id="sHost" class="ym-hostbox" hidden>
           <div class="ym-hostbox__btns">
-            <button id="btnKoma" type="button" class="btn btn-primary ym-btn-main">つぎのコマをめくる</button>
-            <button id="btnNextStory" type="button" class="btn btn-primary ym-btn-main" hidden>つぎの4コマへ</button>
-            <button id="btnRound" type="button" class="btn btn-primary ym-btn-main" hidden>もう1回書く</button>
+            <button id="btnKoma" type="button" data-step class="btn btn-primary ym-btn-main">つぎのコマをめくる</button>
+            <button id="btnNextStory" type="button" data-step class="btn btn-primary ym-btn-main" hidden>つぎの4コマへ</button>
+            <button id="btnRound" type="button" data-step class="btn btn-primary ym-btn-main" hidden>もう1回書く</button>
             <button id="btnNames" type="button" class="btn btn-ghost ym-btn-sub" hidden><span class="material-symbols-rounded" aria-hidden="true">badge</span><span>書いた人を見る</span></button>
             <button id="btnHide" type="button" class="btn btn-secondary ym-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">visibility_off</span><span>この4コマをとばす</span></button>
             <button id="btnEnd" type="button" class="btn btn-secondary ym-btn-sub">おしまい</button>

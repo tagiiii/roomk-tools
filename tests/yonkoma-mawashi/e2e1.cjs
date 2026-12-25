@@ -19,6 +19,9 @@ async function writeKoma(c, text, pic) {
   }, before, { timeout: 8000 });
 }
 
+// 続けてめくるときは、二度押しの守り（500ミリ秒）より間をあける
+async function turnKoma(c) { await sleep(550); await c.page.click('#btnKoma'); }
+
 (async () => {
   await L.loadRules();
   const server = await L.startServer();
@@ -186,10 +189,13 @@ async function writeKoma(c, text, pic) {
   check('show: round label', (await L.text(yu, '#sRound')) === '1本目（3本のうち）');
   check('names: no button while turning', !(await L.visible(host, '#btnNames')));
   check('copy: no button while turning', !(await L.visible(yu, '#btnCopyStory')) && !(await L.visible(host, '#btnCopyStory')));
-  await host.page.click('#btnKoma');
+  // 二度押ししても1コマだけめくれる
+  await host.page.dblclick('#btnKoma', { delay: 30 });
   await yu.page.waitForFunction(() => document.querySelectorAll('#sKomas .ym-koma--blank').length === 2);
-  await host.page.click('#btnKoma');
-  await host.page.click('#btnKoma');
+  await sleep(400);
+  check('double click turns only one koma', (await roomOf(code)).show.shown === 2);
+  await turnKoma(host);
+  await turnKoma(host);
   await yu.page.waitForFunction(() => document.querySelectorAll('#sKomas .ym-koma--blank').length === 0);
   const s0 = arr(room.stories)[arr(room.show.order)[0]].map((k) => k.t);
   check('show: story text matches', (await yu.page.$$eval('#sKomas .ym-koma__text', (ns) => ns.map((n) => n.textContent))).join('|') === s0.join('|'));
@@ -236,7 +242,7 @@ async function writeKoma(c, text, pic) {
   await host.page.click('#btnNextStory');
   await L.waitText(yu, '#sRound', '2本目');
   check('names: cleared on next story', (await count(yu, '#sKomas .ym-koma__by')) === 0 && !(await roomOf(code)).show.names);
-  for (let i = 0; i < 3; i += 1) await host.page.click('#btnKoma');
+  for (let i = 0; i < 3; i += 1) await turnKoma(host);
   await L.waitVisible(host, '#btnNames');
   await host.page.click('#btnHide');
   await L.waitVisible(yu, '#sHidden');
@@ -246,7 +252,7 @@ async function writeKoma(c, text, pic) {
   await host.page.click('#btnNextStory');
   await L.waitText(yu, '#sRound', '3本目');
   check('show last: round only after reading', (await L.visible(host, '#btnEnd')) && !(await L.visible(host, '#btnRound')));
-  for (let i = 0; i < 3; i += 1) await host.page.click('#btnKoma');
+  for (let i = 0; i < 3; i += 1) await turnKoma(host);
   await L.waitVisible(host, '#btnRound');
 
   // もう1回書く: 途中参加の人も書く（4人）。ホストが4回「待たずに進む」
@@ -259,6 +265,7 @@ async function writeKoma(c, text, pic) {
   await writeKoma(late, 'おその起', '星');
   for (let k = 0; k < 4; k += 1) {
     await host.page.waitForFunction((n) => document.querySelector('#wRound').textContent.includes(`${n + 1}コマ目`), k);
+    await sleep(550);
     await host.page.click('#btnAdvance');
   }
   await L.waitVisible(yu, '#screen-show');
@@ -299,6 +306,7 @@ async function writeKoma(c, text, pic) {
   check('host only: no form, has host box', !(await L.visible(host, '#wFormBox')) && (await L.visible(host, '#wHost')) && !(await L.visible(host, '#wWatch')));
   await host.page.click('#btnAdvance');
   await waitStep(yu, 1);
+  await sleep(550);
   await host.page.click('#btnAdvance');
   await waitStep(yu, 2);
   check('see all: no secret', (await count(yu, '#wPrev .ym-koma--secret')) === 0 && (await count(yu, '#wPrev .ym-koma')) === 2);

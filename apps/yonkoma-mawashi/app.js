@@ -1008,6 +1008,21 @@ $('btnShowQr').addEventListener('click', () => {
 });
 $('setHostPlays').addEventListener('change', (event) => setHostPlays(event.currentTarget.checked));
 $('btnStart').addEventListener('click', startGame);
+// 二度押しの守り: 進めるボタン（data-step）は、前のクリックから間をおかずに同じ場所を押したら捨てる
+// （2コマいっぺんにめくれないように。めくったコマは戻せない）。キーボードの操作は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const prev = lastTap;
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (!prev || !event.target.closest('[data-step]')) return;
+  if (event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 $('btnAdvance').addEventListener('click', () => { if (state.room) advance(stepOf(state.room)); });
 $('btnKoma').addEventListener('click', nextKoma);
 $('btnNextStory').addEventListener('click', nextStory);
