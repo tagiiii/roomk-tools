@@ -15,6 +15,7 @@
 | `play-guest` | ゲームをはじめてから、参加者の通信が一度切れて戻る。ルームの中身（得点・役・手札・順番など）が変わらない |
 | `send-guest` | 切れているあいだに参加者が答え・票を送る。同じ回なら届き、次の回がはじまっていたら捨てる（送り方は `presence.cjs` の `SEND`。7本） |
 | `leave-guest` | 一度切れて戻ったあと、自分で退出する。待っても、切れてつながっても、席は戻らない（tatoe-gp は対象外） |
+| `leave-lost` | 退出を押し、切断の予約の取り消しがサーバーに届いて、返事が来る前に切れる。すぐつながり直せば退出でき、「いる」のまま残らない |
 | `kick-guest` | 切れているあいだにホストが「退出」にした人は、つながっても戻らず、トップに戻る（jinro だけ） |
 | `late-host` | ホストの回線が何も言わずに切れたまま読み直し、戻ったあとに、前の接続の切断がサーバーに届く。ホストが自分で在室に戻る・切断の時刻が消える（2分後に期限切れにならない）・参加者の画面をふさがない・本当に閉じたら切断になる |
 | `late-guest` | 同じことを参加者で |
@@ -69,3 +70,6 @@ node tests/room-presence/deep-bugs.cjs do-mannaka   # deep.cjs で見つかっ�
 2026-12-25: `twice-host`・`twice-guest` を足し、ルーム型に流した。切断の予約の返事を待ちつづける作りの22本で、つながり直しても在室に戻らない（toomawashi は、あとで本当に閉じても切断にならない）ので直し、直したあとは合格: koedake-theater・uso-jisho・kakure-number・oshitsuke-zukan・tatoe-gp・name-change・ikutsu-ieru・do-mannaka・magire-eshi・word-wolf・pittari-meter・pita-hame・tatoe-narabe・kossori-word・jinro・toomawashi・kaburazu-hint・kotoba-pair・kotoba-meter・career-sugoroku・circle-time・sakusen-kaigi。
 直す前の失敗を見たのは tatoe-narabe・kakure-number・word-wolf・jinro・kossori-word・toomawashi・kaburazu-hint・kotoba-pair・kotoba-meter・career-sugoroku・circle-time・sakusen-kaigi（残りは同じ作り）。circle-time と sakusen-kaigi は、それぞれの土台で同じ手順を流した。
 共通の土台でルームを作れない eigo-iro-narabe・hiroba-roulette・pittari-beat は、つながるたびにやり直す作りであることを、コードで確かめた。do-mannaka の `close-host` は、閉じるボタンの名前が合わず、直す前から流せない。
+
+2026-12-25: `leave-lost` を足した。word-wolf・name-change・ikutsu-ieru・magire-eshi・tatoe-narabe・kossori-word は、直す前は退出できない（kossori-word はトップに戻るが席が残る）。直したあとは6本とも合格。
+koedake-theater は、1回目の退出が効かず、もう一度押すと退出できる（まだ直していない）。uso-jisho・kakure-number・oshitsuke-zukan・tatoe-gp・pita-hame・kotoba-pair にも、予約の取り消しを上限なしで待つ所がある（コードで見ただけ）。

@@ -1,11 +1,11 @@
 // 在室のたしかめ（どのルーム型でも同じ手順）。各アプリの lib.cjs と、起動ずみのエミュレーターを使う。README.md を参照
-//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | twice-host | twice-guest | late-host | late-guest | same-name | expire-host | stale-guest | stale-watch | close-host | gone-host | play-host | play-guest | send-guest | leave-guest | kick-guest}
+//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | twice-host | twice-guest | late-host | late-guest | same-name | expire-host | stale-guest | stale-watch | close-host | gone-host | play-host | play-guest | send-guest | leave-guest | leave-lost | kick-guest}
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
 const [app, scenario] = process.argv.slice(2);
-if (!app || !['drop-host', 'drop-guest', 'twice-host', 'twice-guest', 'late-host', 'late-guest', 'same-name', 'expire-host', 'stale-guest', 'stale-watch', 'close-host', 'gone-host', 'play-host', 'play-guest', 'send-guest', 'leave-guest', 'kick-guest'].includes(scenario)) throw new Error('使い方は README.md を参照');
+if (!app || !['drop-host', 'drop-guest', 'twice-host', 'twice-guest', 'late-host', 'late-guest', 'same-name', 'expire-host', 'stale-guest', 'stale-watch', 'close-host', 'gone-host', 'play-host', 'play-guest', 'send-guest', 'leave-guest', 'leave-lost', 'kick-guest'].includes(scenario)) throw new Error('使い方は README.md を参照');
 // アプリごとの lib.cjs がないもの（と、RP_WORK を指定したとき）は、共通の土台を使う
 const OWN = path.join(__dirname, '..', app, 'lib.cjs');
 const ANY = !!process.env.RP_WORK || !fs.existsSync(OWN);
@@ -476,6 +476,42 @@ async function sameName() {
   check('前の端末を閉じても、新しい端末の在室は残る', !!last && last.uid === uidB, last);
 }
 
+// 退出を押し、切断の予約の取り消しがサーバーに届いて、その返事が来る前に切れる（取り消しを待ちつづけると、退出できず「いる」のまま残る）
+async function leaveLost() {
+  const host = await L.newClient('host');
+  const guest = await L.newClient('guest');
+  let armed = false, lost = 0;
+  await guest.page.routeWebSocket(new RegExp(`:${DB_PORT}/`), (ws) => {
+    const server = ws.connectToServer();
+    let dead = false;
+    const cut = () => { dead = true; server.close(); ws.close(); };
+    ws.onMessage((m) => {
+      if (dead) return;
+      server.send(m);
+      if (armed && /"a":"oc"/.test(String(m))) { armed = false; lost += 1; dead = true; setTimeout(cut, 30); }
+    });
+    server.onMessage((m) => { if (!dead) ws.send(m); });
+  });
+  const code = await create(host);
+  await join(guest, code);
+  await sleep(2500);
+  check('はじめは在室', !!guestOf(await roomOf(code)));
+  armed = true;
+  const press = async () => {
+    const f = await guest.page.evaluate(() => { const f = ['guestLeave', 'guestLeaveRoom', 'guestGoToTop', 'leaveGame', 'goToTop'].find((n) => typeof window[n] === 'function'); if (f) window[f](); return f; });
+    if (!f) await L.clickText(guest, /(退出する|退出|やめる|トップ(へ|に)(戻る|もどる))$/);
+  };
+  await press();
+  const t0 = Date.now();
+  const top = (ms) => guest.page.waitForFunction(atTop, null, { timeout: ms }).then(() => true, () => false);
+  let left = await top(9000);
+  check('取り消しの返事が失われた', lost === 1, lost);
+  check('退出するとトップにもどる（9秒以内）', left, Date.now() - t0);
+  if (!left) { await press(); left = await top(6000); check('もう一度押すとトップにもどる（6秒以内）', left); }
+  const room = await roomWhen(code, (r) => r && !guestOf(r));
+  check('退出した人が「いる」のまま残らない', !!room && !guestOf(room), room?.players?.[NAME]);
+}
+
 (async () => {
   await L.startServer();
   await L.launch();
@@ -485,6 +521,7 @@ async function sameName() {
   else if (scenario === 'play-guest') await playingGuest();
   else if (scenario === 'send-guest') await sending();
   else if (scenario === 'leave-guest') await leaving();
+  else if (scenario === 'leave-lost') await leaveLost();
   else if (scenario === 'kick-guest') await kicked();
   else if (scenario === 'expire-host') await dropped('host', true);
   else if (scenario === 'stale-guest') await stale();
