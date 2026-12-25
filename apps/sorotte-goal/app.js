@@ -1913,7 +1913,8 @@ function whyBlocked(game, who, dx, dy) {
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 const WASD = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 document.addEventListener('keydown', (event) => {
-  if (state.currentScreen !== 'game' || !$('hostOffOverlay').hidden) return;
+  // あそびかた・QRコードなどを開いている間（うしろの画面は inert）は、コマを動かさない
+  if (state.currentScreen !== 'game' || !$('hostOffOverlay').hidden || $('screen-game').inert) return;
   if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey) return;
   // 文字を打つ欄・ボタンの上では、矢印キーをコマに使わない（ボタンは Enter・スペースで押せるように残す）
   const tag = event.target?.tagName;

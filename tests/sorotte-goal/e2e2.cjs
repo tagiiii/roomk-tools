@@ -93,6 +93,14 @@ const allPos = (c) => c.page.$$eval('.sg-piece--player', (ps) => ps
   check('C10 切れている間に押した分は書かれない', JSON.stringify((await L.gameOf(code)).S.players[1]) === p1);
   A.offlineOk = false;
 
+  // ── C3. あそびかたを開いている間は、矢印キーでコマが動かない ──
+  await A.page.click('.howto-fab');
+  const p2 = JSON.stringify((await L.gameOf(code)).S.players[1]);
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) await A.page.keyboard.press(key);
+  await sleep(500);
+  check('C11 あそびかたを開いている間は動かない', JSON.stringify((await L.gameOf(code)).S.players[1]) === p2);
+  await A.page.keyboard.press('Escape');
+
   // ── D. 12人・13人目は入れない ──
   await H.page.click('#btnLobby');
   await L.waitScreen(H, 'waiting');
