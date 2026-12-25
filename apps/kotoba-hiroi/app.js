@@ -775,8 +775,9 @@ function endPress() {
   if (renderWaiting) { renderWaiting = false; render(); }
 }
 document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
-// 押したボタンの処理が終わったら、その場で描く。「押した」が出ない離し方のときは、離したあとに描く
-document.addEventListener('click', endPress);
+// 押したボタンの処理が終わったら描く。「押した」が出ない離し方のときは、離したあとに描く
+// click の途中で描くと、チェック欄の切り替え（change は click のあとに届く）が、描いた古い値にもどってしまう
+document.addEventListener('click', () => setTimeout(endPress, 0));
 ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
 window.addEventListener('blur', endPress);
 function render() {
