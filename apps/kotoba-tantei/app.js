@@ -1360,6 +1360,7 @@ async function handleEndTurn() {
 
 async function handleForceEndTurn() {
   if (!state.room || state.submitting) return;
+  const expectedTurnTeam = state.room.turnTeam;
   if (!window.confirm("ホスト操作で現在のターンを終了して、次のチームに進めますか？")) return;
 
   state.submitting = true;
@@ -1367,7 +1368,7 @@ async function handleForceEndTurn() {
   renderGame();
 
   try {
-    await forceEndTurn(state.roomId, state.playerId);
+    await forceEndTurn(state.roomId, state.playerId, expectedTurnTeam);
   } catch (error) {
     state.error = error.message || "ターンを進められませんでした";
     state.submitting = false;

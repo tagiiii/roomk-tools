@@ -654,9 +654,10 @@ export async function endTurn(roomId, expectedTurnTeam, actorPlayerId) {
  * ホストが現在のターンを強制終了する。
  * @param {string} roomId
  * @param {string} hostPlayerId
+ * @param {string} expectedTurnTeam  押したときに番だったチーム（確認を出している間に番が変わっていたら進めない）
  * @returns {Promise<void>}
  */
-export async function forceEndTurn(roomId, hostPlayerId) {
+export async function forceEndTurn(roomId, hostPlayerId, expectedTurnTeam) {
   await ensureAuthenticated();
 
   const roomRef = doc(db, ROOMS_COLLECTION, normalizeRoomId(roomId));
@@ -678,6 +679,9 @@ export async function forceEndTurn(roomId, hostPlayerId) {
       throw new Error("ホストだけがターンを進められます");
     }
     assertActorMatchesSession(hostPlayer);
+    if (room.turnTeam !== expectedTurnTeam) {
+      throw new Error("ターンが切り替わりました");
+    }
 
     transaction.update(roomRef, nextTurnUpdates(room.turnTeam));
   });

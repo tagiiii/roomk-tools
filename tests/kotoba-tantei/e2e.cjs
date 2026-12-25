@@ -172,6 +172,25 @@ const see = (page, text) => page.waitForFunction((t) => document.querySelector('
     await flaky(spec2, () => spec2.goto(`${BASE}?watch=${code}`));
     check('みんなにみせる画面: つながりにくくても、つながれば盤面が出る', await spec2.waitForSelector('.cn-spec-board', { timeout: 20000 }).then(() => true, () => false));
 
+    // 「ターンを進める」の確認を出している間に、番が変わる
+    const sendHint = async (page, word) => {
+      await page.waitForSelector('#hint-form');
+      await page.fill('[name=hintWord]', word);
+      await page.click('#hint-form [type=submit]');
+    };
+    await host.click('#force-end-turn');
+    await sendHint(other, 'うみ');
+    await last.waitForSelector('#end-turn:not([disabled])');
+    host.removeAllListeners('dialog');
+    host.once('dialog', async (d) => {
+      await last.click('#end-turn');
+      await guest.waitForSelector('#hint-form');
+      await d.accept();
+      host.on('dialog', (next) => next.accept());
+    });
+    await host.click('#force-end-turn');
+    check('「ターンを進める」の確認中に番が変わったら、次のチームの番を飛ばさない', await see(host, 'ターンが切り替わりました') && await guest.locator('#hint-form').count() === 1);
+
     check('本番あての通信がない', prod.length === 0, prod.join(' '));
     // このテストで、わざと通信を切ったときの分は数えない
     const unexpected = errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|ERR_FAILED|ERR_TUNNEL_CONNECTION_FAILED|Could not reach Cloud Firestore/.test(e));
