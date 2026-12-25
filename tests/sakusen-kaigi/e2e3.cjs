@@ -83,6 +83,17 @@ const { check, sleep } = L;
   await L.shot(W, 'skip-watch');
   await act('#h-steps [data-act=skip][data-id=heart]');
   check('O2 飛ばすのをやめると、もとの番号にもどる', await until(async () => (await L.stageText(A, '#guest .g-cover__no')).includes('2／4')));
+
+  // ── 矢印キー ──
+  await act('#h-steps [data-act=jump][data-id=checkin]');
+  await L.waitText(H, '#h-now', 'チェックイン');
+  await act('#h-covers');
+  await H.page.keyboard.press('ArrowRight');
+  check('P1 チェックを押したあとも、矢印キーで進む', await until(async () => (await L.roomOf(code)).cur === 'agenda'));
+  await H.page.focus('#h-add-name');
+  await H.page.keyboard.press('ArrowRight');
+  await sleep(500);
+  check('P2 文字を入れる欄では、矢印キーで進まない', (await L.roomOf(code)).cur === 'agenda');
   await dead();
   await L.finish(server);
 })().catch((e) => { console.error(e); process.exit(2); });

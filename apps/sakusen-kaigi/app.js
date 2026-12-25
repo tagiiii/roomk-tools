@@ -1288,7 +1288,9 @@
     $('picker-x').addEventListener('click', closePicker);
     $('picker').addEventListener('close', () => { picker = null; });
     document.addEventListener('keydown', (e) => {
-      if (S.role !== 'host' || !S.room || $('picker').open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (S.role !== 'host' || !S.room || $('picker').open) return;
+      // 文字や日付を入れている欄では使わない（チェックを押したあとは使える）
+      if (e.target.matches('input:not([type="checkbox"]), textarea, select')) return;
       if (e.key === 'ArrowRight') go(1);
       if (e.key === 'ArrowLeft') go(-1);
     });
