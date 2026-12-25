@@ -1476,10 +1476,11 @@
       input.dataset.key = key;
       input.value = S.drafts[key] != null ? S.drafts[key] : (words[i] || '');
       inputs.push([i, input]);
-      const om = btn('btn btn-secondary btn-sm kh-hint__omakase', 'おまかせ', 'casino', () => {
+      // 「書きなおす」の2回目が当たって、書いた言葉が消えないように
+      const om = guarded(btn('btn btn-secondary btn-sm kh-hint__omakase', 'おまかせ', 'casino', () => {
         input.value = E.omakase(D.HINTS, g.blanks[i].hint);
         S.drafts[key] = input.value;
-      });
+      }));
       const line = el('div', 'kh-hint__row');
       line.append(input, om);
       row.append(lab, line);
