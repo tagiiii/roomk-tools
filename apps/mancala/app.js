@@ -399,6 +399,7 @@ function resetBoxes() {
   state.pick = -1;
   state.pickKey = null;
   if ($('aidDialog').open) $('aidDialog').close();
+  window.RoomkQR?.close(); // 開いたままだと、もうないルームのQRコードがトップに残る
 }
 
 function startClock() {
@@ -1636,6 +1637,7 @@ function renderGame() {
   // いまの番・直前の手・結果
   const can = V.canPlay() && !state.animating;
   const ad = aidFor(V.aid, g.turn);
+  if (!ad.confirm) state.pick = -1; // 選んでいる途中で「たしかめる」をオフにしたら、印も消す
   const mover = g.hist.length ? g.hist[g.hist.length - 1].turn : null;
   let note = '';
   if (g.auto && E.isPit(g.last)) note = '時間切れ。CPU が' + COLOR[g.auto] + 'の代わりに' + pitWhere(g.last, bottom) + 'からまいたよ。';
@@ -2084,8 +2086,12 @@ $('btnLocalSwap').addEventListener('click', () => {
 $('btnLocalStart').addEventListener('click', startLocal);
 document.querySelectorAll('input[name="localVs"]').forEach((r) => r.addEventListener('change', syncLocalVs));
 
-$('btnPlace').addEventListener('click', () => { if (state.pick >= 0) place(state.pick); });
-$('btnUnpick').addEventListener('click', () => { state.pick = -1; renderGame(); });
+// 「ここからまく」「やめる」は押すと消えるので、先に選んでいた穴へ位置をもどす（そのあとは paintBoard が覚える）
+function focusPickedHole() {
+  if ($('confirmBox').contains(document.activeElement)) $('board')._holes?.[state.pick]?.focus({ preventScroll: true });
+}
+$('btnPlace').addEventListener('click', () => { if (state.pick >= 0) { focusPickedHole(); place(state.pick); } });
+$('btnUnpick').addEventListener('click', () => { focusPickedHole(); state.pick = -1; renderGame(); });
 $('btnUndo').addEventListener('click', () => {
   if (state.role === 'local') {
     const L = state.local;
