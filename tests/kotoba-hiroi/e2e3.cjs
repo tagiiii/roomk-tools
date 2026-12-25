@@ -90,5 +90,22 @@ const PUZ = Object.fromEntries(ctx.window.KOTOBA_HIROI_PUZZLES.map((p) => [p.id,
   check('D1 押した文字が入る', (await guest.page.locator('#pTiles button.is-used').count()) === 1);
   await guest.page.click('#btnClear');
 
+  // ── 切れた人と同じ名前を「端末なし」で足しても、戻ったら1人 ──
+  await toLobby();
+  await guest.context.setOffline(true);
+  await host.page.waitForFunction(() => !document.querySelector('#lobbyPlayers').textContent.includes('あおい'));
+  await host.page.fill('#proxyName', 'あおい');
+  await host.page.click('#btnAddProxy');
+  await L.waitText(host, '#lobbyPlayers', '端末なし');
+  await guest.context.setOffline(false);
+  await guest.page.waitForFunction(() => document.querySelectorAll('#lobbyPlayers li').length === 2);
+  for (let i = 0; i < 40 && !(await roomOf(code)).players['あおい']; i += 1) await sleep(250);
+  await sleep(300);
+  room = await roomOf(code);
+  check('E1 本人が在室に戻り、端末なしのほうは外れる', !!room.players['あおい'] && !room.proxies, [room.players, room.proxies]);
+  check('E2 一覧に同じ名前が2つ並ばない', (await host.page.locator('#lobbyPlayers li', { hasText: 'あおい' }).count()) === 1);
+  // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
+  guest.errors = guest.errors.filter((x) => !/ERR_INTERNET_DISCONNECTED/.test(x));
+
   await L.finishAll(server);
 })().catch((e) => { console.log(e.stack); process.exit(1); });
