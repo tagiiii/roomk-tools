@@ -207,6 +207,23 @@ const sentTo = (c, name) => waitFor(async () => (await text(c, '#chainText')).in
   check('B13 送ってきた人がここまでなら、並びのつぎの人（はる）へ', await sentTo(A, 'はる'));
   check('B14 はるに届く', await waitFor(async () => (await st(B)).pending === 5 || (await st(B)).board.flat().includes(E.JAMA)));
 
+  // 「からにしてつづける」で退出した人（2026-12-25）: 送る相手からはずれ、のこっている人へ届く
+  await H.page.click('#btnQuit');
+  check('B15 早めにおわる → 結果', await waitScreen(H, 'result'));
+  await H.page.click('#btnAgain');
+  await waitScreen(H, 'waiting');
+  await openDetails(H);
+  await H.page.click('label:has(input[name="roomFull"][value="clear"])');
+  await waitFor(async () => (await roomOf(code)).settings.full === 'clear');
+  await H.page.click('#btnStartGame');
+  check('B16 からにしてつづける対戦がはじまる', await waitPlaying(H) && await waitPlaying(A) && await waitPlaying(B));
+  await A.page.click('#btnQuit');
+  await waitFor(async () => !((await roomOf(code)).players || {})['あおい']);
+  await chain2(H);
+  check('B17 退出した人（あおい）をとばして、はるへ', await sentTo(H, 'はる'));
+  check('B18 はるに5こ届く', await waitFor(async () => (await st(B)).pending === 5 || (await st(B)).board.flat().includes(E.JAMA)));
+  check('B19 いない人あてのじゃまはない', !((await roomOf(code)).jama || {})['あおい']);
+
   for (const c of clients) check('console errors: ' + c.label, c.errors.length === 0, c.errors.slice(0, 5));
   check('本番に接続しない', T.violations.length === 0, T.violations.slice(0, 5));
   await browser.close();

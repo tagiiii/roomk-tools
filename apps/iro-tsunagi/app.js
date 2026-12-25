@@ -330,6 +330,7 @@
     const b = room && room.boards && room.boards[name];
     return b && Number(b.round) === R.id ? b : null;
   }
+  const isPresent = (room, name) => (name === room.host ? room.hostConnected !== false : !!(room.players && room.players[name]));
   const isOut = (room, R, name) => !!(boardOf(room, R, name) || {}).out;
   // 対戦の「ここまで」で、のこりが1人（ひとりであそぶ回は0人）になった時刻。まだなら null
   function battleOverAt(room, R) {
@@ -1141,7 +1142,7 @@
   }
   function otherInfo(room, R, name) {
     const b = boardOf(room, R, name) || {};
-    const present = name === room.host ? room.hostConnected !== false : !!(room.players && room.players[name]);
+    const present = isPresent(room, name);
     const bits = [];
     if (isBattle(R)) {
       if (b.out) bits.push('ここまで');
@@ -1622,22 +1623,23 @@
     hud();
   }
   // 並びで自分のつぎの、のこっている人（対戦で「ここまで」になった人はとばす）
-  function nextAlive(room, R, name) {
+  function nextAlive(room, R, name, presentOnly = false) {
     const i = R.players.indexOf(name);
     if (i < 0) return null;
     for (let k = 1; k < R.players.length; k++) {
       const to = R.players[(i + k) % R.players.length];
-      if (!isOut(room, R, to)) return to;
+      if (!isOut(room, R, to) && (!presentOnly || isPresent(room, to))) return to;
     }
     return null;
   }
   // 送る相手: この回で最後にじゃまを送ってきた人（のこっていれば）。まだだれからも来ていなければ、並びのつぎの、のこっている人
+  // どちらも、退出した人・切れている人はとばす（だれもいないときだけ、とばさない）
   function jamaTarget() {
     const R = roundOf(state.room);
     if (!R || !state.roomRef || R.players.length < 2) return null;
     const back = state.backFrom;
-    if (back && back !== state.nickname && R.players.includes(back) && !isOut(state.room, R, back)) return back;
-    return nextAlive(state.room, R, state.nickname);
+    if (back && back !== state.nickname && R.players.includes(back) && !isOut(state.room, R, back) && isPresent(state.room, back)) return back;
+    return nextAlive(state.room, R, state.nickname, true) || nextAlive(state.room, R, state.nickname);
   }
   function receiveJama(room, R) {
     if (!run || !run.battle || run.done) return;
