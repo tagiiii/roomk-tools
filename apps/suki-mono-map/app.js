@@ -81,6 +81,7 @@ const state = {
   // 作っている途中のマップ（この画面だけ。キーは「回:選ぶ時間の番号:名前」。ホストは端末なしの参加者の分も持つ）
   picks: {},
   sendTimers: {},   // 名前ごとの、送るまでのタイマー
+  sending: {},      // 名前ごとの、送っているさいちゅうの印
   // 参加する人のマップは、本人とホストの2台で編集できる。送るときは「前にルームから読んだ形（bases）」との差だけを
   // いまのルームの分に重ねる（同時に押しても、相手の分を消さない）。edits は編集した回数、synced は送り終えた回数
   bases: {},
@@ -190,6 +191,7 @@ function loadSession() {
 function resetDrafts() {
   Object.values(state.sendTimers).forEach((t) => clearTimeout(t));
   state.sendTimers = {};
+  state.sending = {};
   state.picks = {};
   state.bases = {};
   state.edits = {};
@@ -936,10 +938,21 @@ function mergeMap(base, local, cur, max) {
     share: local.share !== base.share ? local.share : cur.share,
   };
 }
-// 自分（か、ホストが代わりに作る人）のマップをルームに書く
-async function pushMap(name) {
+// 自分（か、ホストが代わりに作る人）のマップをルームに書く。1人の分は1つずつ送り、送っているあいだに頼まれた分は、終わってから送る
+function pushMap(name) {
   clearTimeout(state.sendTimers[name]);
   delete state.sendTimers[name];
+  const running = state.sending[name];
+  if (running) { running.again = true; return running.finished; }
+  const job = { again: false };
+  state.sending[name] = job;
+  job.finished = (async () => {
+    do { job.again = false; await sendMap(name); } while (job.again);
+    if (state.sending[name] === job) delete state.sending[name];
+  })();
+  return job.finished;
+}
+async function sendMap(name) {
   const ref = state.roomRef;
   const room = state.room;
   if (!ref || !room || room.status !== STATUS.PICK) return;
@@ -949,6 +962,7 @@ async function pushMap(name) {
   const d = state.picks[key];
   if (!d) return;
   const base = state.bases[key] || emptyMap();
+  const sent = copyMap(d); // 送る形の写し（送っているあいだの編集は、つぎの送信に入れる）
   const ver = state.edits[key] || 0;
   const max = settingsOf(room).maxGenres;
   const uid = firebase.auth().currentUser?.uid;
@@ -960,21 +974,20 @@ async function pushMap(name) {
       const ok = mine ? p?.uid === uid : (cur.hostUid === uid && (!!cur.proxies?.[name] || (!!p && !p.isHost)));
       if (!ok) return undefined;
       const old = cur.maps?.[name];
-      const m = cleanMap(mergeMap(base, d, cleanMap(old && old.r === round ? old : null, max), max), max);
+      const m = cleanMap(mergeMap(base, sent, cleanMap(old && old.r === round ? old : null, max), max), max);
       const items = {};
       m.genres.forEach((gid) => { if (m.items[gid].length) items[gid] = m.items[gid]; });
       const payload = { r: round, genres: m.genres, items, done: m.done, share: m.share };
       return { ...cur, maps: { ...(cur.maps || {}), [name]: payload } };
     });
     if (res.committed && state.picks[key] === d) {
-      // 送れた形が、つぎの「前に読んだ形」。送っているあいだに編集していなければ、相手の編集も重なった形に合わせる
+      // 送れた形（相手の編集も重なっている）が、つぎの「前に読んだ形」。作りかけは、その形に、送っているあいだに編集した分だけを重ねる
+      // （古い作りかけのまま残すと、つぎに送るときに、相手が変えた所を元にもどしてしまう）
       const m = cleanMap(res.snapshot.val()?.maps?.[name], max);
       state.bases[key] = m;
-      if ((state.edits[key] || 0) === ver) {
-        state.picks[key] = copyMap(m);
-        state.synced[key] = ver;
-        render();
-      }
+      state.picks[key] = cleanMap(mergeMap(sent, d, m, max), max);
+      if ((state.edits[key] || 0) === ver) state.synced[key] = ver;
+      render();
     }
   } catch (error) {
     console.warn('[suki-mono-map] map send failed', error);
