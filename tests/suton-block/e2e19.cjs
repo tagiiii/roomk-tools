@@ -1,7 +1,7 @@
 // すとんブロック E2E その19: 「押して選べる」のボタン（2026-12-25）
-// 送る相手を押している間にほかの人の盤が届いても選べる
+// 送る相手を押している間にほかの人の盤が届いても選べる。スマホで6人のとき、操作のボタン2段が画面に収まる
 const L = require('./lib.cjs');
-const { check, sleep, rest, roomOf, roomWhen, text, waitText, waitFor, shot, ROOMS } = L;
+const { check, sleep, rest, roomOf, roomWhen, text, waitText, waitFor, shot, overflow, ROOMS } = L;
 
 const waitFalling = (c, timeout = 9000) => c.page.waitForFunction(() => document.querySelector('#screen-play.active') && document.querySelector('#countdown').hidden, null, { timeout });
 const targetOf = (c, sel) => c.page.$$eval(sel + ' .sb-target.is-target', (els) => els.map((el) => el.querySelector('.sb-mini__name, .sb-otherlist__name')?.textContent));
@@ -57,6 +57,15 @@ const EXTRA = ['そら', 'うみ', 'もり', 'かぜ'];
   await rest('PATCH', `${ROOMS}/${code}/boards/かぜ`, { sent });
   check('V5 外で離すと選ばず、ほかの人の欄は新しくなる', await waitFor(async () => (await text(H, '#others [data-name="かぜ"] .sb-mini__lines')).startsWith(sent + '段'), 1500) && !(await targetOf(H, '#others')).includes('もり'));
   await shot(H, 'e2e19-wide');
+  // ── スマホで、操作のボタン2段が画面に収まる ──
+  for (const [width, height] of [[390, 664], [375, 667], [375, 812]]) {
+    await A.page.setViewportSize({ width, height });
+    await sleep(300);
+    const m = await A.page.evaluate(() => ({ pad: Math.round(document.querySelector('.sb-pad').getBoundingClientRect().bottom + scrollY), rows: [...document.querySelectorAll('#othersList .sb-target')].map((el) => el.offsetHeight), counter: document.querySelector('#counterBtn').offsetHeight }));
+    check(`V6 ${width}×${height}: 操作のボタンが下に切れない`, m.pad <= height && m.rows.length === 4 && m.rows.every((h) => h >= 28) && m.counter >= 44, m);
+    check(`V7 ${width}×${height}: 横にはみ出さない`, (await overflow(A)) <= 0);
+    await shot(A, `e2e19-${width}x${height}`, { fullPage: false });
+  }
 
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });

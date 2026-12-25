@@ -3010,6 +3010,7 @@ function renderOthers() {
   const names = otherPlayers();
   const narrow = (document.documentElement.clientWidth || window.innerWidth) <= 480;
   wrap.classList.toggle('sb-others--one', cpuOn());
+  list.parentElement.classList.toggle('sb-side--choose', narrow && canChooseTarget(roundOf(state.room))); // スマホで選べるときは、一覧が高くなるぶん横の列の余白をつめる
   if (cpuOn()) { renderCpu(narrow); return; }
   wrap.hidden = narrow || !names.length;
   list.hidden = !narrow || !names.length;
