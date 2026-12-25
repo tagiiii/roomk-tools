@@ -78,6 +78,7 @@
       cursor: pointer;
       margin-bottom: 24px;
     }
+    .word-flip-card:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; border-radius: var(--radius-card); }
     .word-flip-inner {
       position: relative; width: 100%; height: 100%;
       transform-style: preserve-3d;
@@ -354,7 +355,8 @@
       </p>
     </div>
 
-    <div class="word-flip-card" id="flip-card" onclick="flipCard()">
+    <div class="word-flip-card" id="flip-card" role="button" tabindex="0" onclick="flipCard()"
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();flipCard()}">
       <div class="word-flip-inner">
         <div class="word-flip-face word-flip-back">
           <span class="material-symbols-rounded" aria-hidden="true" style="font-size:40px;opacity:.7">touch_app</span>
