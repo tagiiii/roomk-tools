@@ -1450,7 +1450,8 @@ function renderPlay(ctl) {
   const isMember = order.indexOf(state.nickname) >= 0;
   const isHost = state.role === 'host';
 
-  if (isMember && state.play.key !== currentPlayKey(m)) setupPlayStep(m, step, type);
+  const isNewStep = isMember && state.play.key !== currentPlayKey(m);
+  if (isNewStep) setupPlayStep(m, step, type);
 
   $('play-count').textContent = (step + 1) + '回目 / 全' + roundsOf(m) + '回';
   if (isMember) {
@@ -1472,6 +1473,8 @@ function renderPlay(ctl) {
   if (isHost) renderHostPanel(ctl);
   $('btn-play-leave').hidden = isHost;
   updateTimerUI();
+  // 回が変わったら、回ってきたお題・絵から見せる（前の回の「完了」を押した位置のままにしない）
+  if (isNewStep) window.scrollTo(0, 0);
 }
 
 function setupPlayStep(m, step, type) {
