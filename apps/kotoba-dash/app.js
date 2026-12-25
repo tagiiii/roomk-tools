@@ -25,7 +25,7 @@ const HINT_MAX = 3;        // ヒントの段（文字数 → 最初の文字 �
 const SPEEDS = {
   slow: { label: 'ゆっくり', note: '4〜5文字の言葉が、少しゆっくり走りぬける', pools: ['middle'], travel: 1400 },
   normal: { label: 'ふつう', note: '4文字から長めの言葉まで走りぬける', pools: ['middle', 'long'], travel: 900 },
-  fast: { label: 'はやい', note: '6文字より長い言葉が、一瞬で走りぬける', pools: ['long'], travel: 550 },
+  fast: { label: 'はやい', note: '長めの言葉が、一瞬で走りぬける', pools: ['long'], travel: 550 },
 };
 const COUNTS = [5, 10];
 const KIND_INFO = {
