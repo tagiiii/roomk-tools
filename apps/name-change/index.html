@@ -656,7 +656,9 @@ function stopGuestPresence() {
   presence.connectionRef.off('value', presence.listener);
   guestPresenceWork = afterGuestWork().then(async () => {
     for (const ref of presence.refs) {
-      await ref.onDisconnect().cancel(); await ref.remove();
+      // 取り消しの返事は待たない（返事が来る前に切れると、待ちつづけて「いる」の印が残る）。消すほうは、切れても送り直される
+      ref.onDisconnect().cancel().catch(() => {});
+      await ref.remove();
     }
   }).catch(error => console.warn('[name-change] presence cleanup failed', error));
   return guestPresenceWork;
@@ -775,7 +777,7 @@ async function goToTop() {
   showGuestConnection();
   try {
     await stopGuestPresence();
-    await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    await Promise.race([RoomkRTDB.cancelRoomOnDisconnect(ref), new Promise(done => setTimeout(done, 3000))]); // 返事が来なくても、退出は続ける
     if (!isHost) await ref.child(`players/${nickname}`).remove();
     ref.off();
     if (state.roomRef === ref) resetRoomState();
