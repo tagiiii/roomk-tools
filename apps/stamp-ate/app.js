@@ -1245,6 +1245,11 @@ function updateGhost() {
 }
 
 /* ── 当てる回 ── */
+// 並べる絵の中身。手元で先に描いたあとに届いた正しい値で中身が変わったら、作り直すための鍵に使う
+function sheetsKey(game, slots) {
+  return JSON.stringify(slots.map((name) => [name, sheetOf(game, name)]));
+}
+
 function guessCaption(room, game) {
   if (isCaptain(room, state.nickname, currentUid())) return 'あなたが当てる番だよ';
   return game.captain + 'さんが当てる番';
@@ -1294,7 +1299,7 @@ function renderGuessing(room) {
 
 function renderGuessPictures(game, slots, choices, guess, operator) {
   const box = $('guessPictures');
-  const key = [game.id, game.round, slots.join('\n'), operator].join('|');
+  const key = [game.id, game.round, sheetsKey(game, slots), operator].join('|');
   if (box.dataset.key !== key) {
     box.replaceChildren();
     slots.forEach((name, index) => {
@@ -1387,7 +1392,7 @@ function renderReveal(room) {
   $('revealMisses').textContent = 'ここまでのちがった数 ' + misses + '（チームの人数の ' + team + ' までならクリア）';
 
   const box = $('revealPictures');
-  const key = [game.id, game.round].join('|');
+  const key = [game.id, game.round, sheetsKey(game, slots), choices.join(','), JSON.stringify(guess)].join('|');
   if (box.dataset.key !== key) {
     box.replaceChildren();
     slots.forEach((name, index) => {
