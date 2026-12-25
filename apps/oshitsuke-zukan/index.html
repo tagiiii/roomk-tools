@@ -557,18 +557,13 @@ async function removeRoomIfExpired(roomRef) {
   } catch { /* noop */ }
 }
 
-let _authWaitBusy = false;
 async function waitAuthOrExplain() {
-  if (_authWaitBusy) return false;
-  _authWaitBusy = true;
   try {
     await authReady;
     return true;
   } catch {
     showMsg('うまくつながらなかったよ。ページを読み込みなおしてね');
     return false;
-  } finally {
-    _authWaitBusy = false;
   }
 }
 
@@ -1089,18 +1084,34 @@ function selectPassTarget(nick)    { state.passing.targetNick = nick; rerenderCu
 // ══════════════════════════════════════════════════
 // 入口の処理（作る・参加するなど）。入口の画面を出すたびに番号を進めて、また押せるようにする（showScreen）。
 // 途中で「戻る」を押したときは番号がちがうので、あとから通っても、できたルームや席を消して、中へは進まない。
-// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）
-async function enterRoom(inner, onError) {
+// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）。
+// 「戻る」のあとすぐに押したときは、前の回の片づけ（entryLast）を3秒まで待つ（まだ残っている自分の席とぶつかって、断られないように）
+let entryLast = null;
+function enterRoom(inner, onError) {
   if (state.entryBusy) return;
   state.entryBusy = true;
   state.roomRef = null; // 前のルームに戻れなかったときの残り
   const gen = state.entryGen;
   const isCurrent = () => gen === state.entryGen;
-  let entered = false;
-  try { entered = await inner(isCurrent); }
-  catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-  finally { if (isCurrent() && !entered) state.entryBusy = false; }
+  const before = Promise.race([entryLast, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  entryLast = (async () => {
+    let entered = false;
+    try { await before; entered = isCurrent() && await inner(isCurrent); }
+    catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+    finally { if (isCurrent() && !entered) state.entryBusy = false; }
+  })();
+  return entryLast;
 }
+// 席・ルームの書き込みを送ったあとに通信が切れると、できたかどうかの返事が来ずに、例外で終わる。できていたら、つながったときに消えるように頼んでおく
+// （残ると、もう一度押したときに自分の席とぶつかる・ルームが2つできる）。次に押したときは、この片づけも待つ
+function undoLost(isCurrent, undo) {
+  return async (error) => {
+    const work = undo();
+    if (isCurrent()) entryLast = work; else await work;
+    throw error;
+  };
+}
+const dropRoom = (ref, nickname) => ref.transaction((room) => (!room || room.host === nickname ? null : undefined)).catch(() => {});
 function hostCreateRoom() {
   return enterRoom(hostCreateRoomInner, (error) => { console.error('[oshitsuke-zukan] create failed', error); showMsg('ルーム作成に失敗しました。もう一度お試しください'); });
 }
@@ -1127,8 +1138,9 @@ async function hostCreateRoomInner(isCurrent) {
       settings: { hostPlays: true }, // 待合室でホストだけが変える（開始後は変えない）
       match: null,
     };
-    const { committed } = await ref.transaction((room) => (room ? undefined : initialRoom));
-    if (!isCurrent()) { if (committed) ref.remove().catch(() => {}); return; }
+    const { committed } = await ref.transaction((room) => (room ? undefined : initialRoom))
+      .catch(undoLost(isCurrent, () => dropRoom(ref, nickname)));
+    if (!isCurrent()) { if (committed) await ref.remove().catch(() => {}); return; }
     if (committed) { roomCode = code; roomRef = ref; break; }
   }
   if (!roomCode || !roomRef) { showMsg('ルーム作成に失敗しました'); return; }
@@ -1241,8 +1253,8 @@ async function guestJoinInner(isCurrent) {
   let abortReason = null;
   const { committed, snapshot } = await roomRef.transaction(
     joinRoomUpdate(nickname, (reason) => { abortReason = reason; }),
-  ).finally(warm.release);
-  if (!isCurrent()) { if (committed) roomRef.child(`players/${nickname}`).remove().catch(() => {}); return; }
+  ).finally(warm.release).catch(undoLost(isCurrent, () => dropSeat(roomRef, nickname)));
+  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nickname); return; }
 
   if (!committed) {
     reportJoinError(joinAbortMessage(abortReason));
@@ -2033,8 +2045,27 @@ function entryBack() {
   stopGuestWatch();
   RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
   resetLocalStateAndShowTop();
-  if (role === 'host') roomRef.remove().catch(() => {});
-  else if (role === 'guest') roomRef.child('players/' + nickname).remove().catch(() => {});
+  if (role === 'host') entryLast = roomRef.remove().catch(() => {});
+  else if (role === 'guest') entryLast = dropSeat(roomRef, nickname);
+}
+// 自分の席を片づける（退出・参加の取りやめ）。待合室では席を消し、ゲームがはじまっていたら「いない」にする（席を消すと、進行中のゲームが壊れる）。
+// 同じ名前で別の端末が入り直していたら、その席は変えない。
+// status 判定と退出処理を同一 transaction で確定する
+// （開始直後に waiting 判定で remove して進行中ゲームを壊す / 削除直後に幽霊ノードを書き戻す、の両方を防ぐ）
+function dropSeat(roomRef, nickname) {
+  const drop = () => roomRef.transaction((room) => {
+    if (room === null) return null; // 手元に値がないだけなら、サーバーの値でもう一度呼ばれる
+    if (seatTaken(room, nickname)) return;
+    if (!room.players?.[nickname]) return room; // 手元の値が古いだけかもしれない（参加の返事が失われたとき）。サーバーの値で確かめる
+    const players = { ...room.players };
+    if (room.status === 'waiting') {
+      delete players[nickname];
+    } else {
+      players[nickname] = { ...players[nickname], connected: false, disconnectedAt: getNow() };
+    }
+    return { ...room, players };
+  });
+  return drop().catch(drop).catch(() => {}); // 送ったあとに切れると捨てられるので、もう一度だけ送る
 }
 
 async function hostGoToTop() {
@@ -2043,6 +2074,7 @@ async function hostGoToTop() {
   if (roomRef) {
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef);
     await roomRef.remove().catch(() => {});
+    if (state.roomRef !== roomRef) return; // 購読のほうが先にトップへ戻している。もう新しいルームを作りはじめているかもしれない
   }
   resetLocalStateAndShowTop();
 }
@@ -2055,18 +2087,7 @@ async function guestGoToTop(msg) {
   if (roomRef && nickname) {
     const playerRef = roomRef.child(`players/${nickname}`);
     await RoomkRTDB.cancelRoomOnDisconnect(playerRef);
-    // status 判定と退出処理を同一 transaction で確定する
-    // （開始直後に waiting 判定で remove して進行中ゲームを壊す / 削除直後に幽霊ノードを書き戻す、の両方を防ぐ）
-    await roomRef.transaction((room) => {
-      if (!room || !room.players || !room.players[nickname]) return;
-      const players = { ...room.players };
-      if (room.status === 'waiting') {
-        delete players[nickname];
-      } else {
-        players[nickname] = { ...players[nickname], connected: false, disconnectedAt: getNow() };
-      }
-      return { ...room, players };
-    }).catch(() => {});
+    await dropSeat(roomRef, nickname);
   }
   resetLocalStateAndShowTop(msg);
 }
