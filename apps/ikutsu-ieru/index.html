@@ -321,7 +321,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">link</span>
           リンクをコピー
         </button>
-        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showRoomQr()">
+        <button data-step type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showRoomQr()">
           <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
           QRコードを出す
         </button>
@@ -1109,7 +1109,7 @@ function renderMyAnswers() {
   list.innerHTML = state.myAnswers.map((a, i) => `
     <li class="ii-answer-item">
       <span class="ii-answer-item__text">${esc(a)}</span>
-      <button class="ii-answer-item__del" aria-label="削除" onclick="removeAnswer(${i})">
+      <button class="ii-answer-item__del" aria-label="削除" data-step onclick="removeAnswer(${i})">
         <span class="material-symbols-rounded">close</span>
       </button>
     </li>
