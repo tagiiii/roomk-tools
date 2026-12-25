@@ -181,6 +181,13 @@ const disabled = (c, i) => c.page.evaluate((s) => document.querySelector(s).disa
   await L.waitScreen(A, 'top');
   room = await L.roomWhen(code, (r) => !r.players['アリス']);
   check('guest left', !room.players['アリス']);
+  // 対局中に退出した・通信が切れた人の名前が、席にだけ残った形。端末なしで足すときは、直し方を出す
+  await L.rest('PATCH', L.ROOMS + '/' + code + '/seats', { w: 'アリス', b: 'カイ' });
+  await H.page.waitForFunction(() => document.querySelector('#seat0').selectedOptions[0]?.textContent.includes('アリス'));
+  await H.page.fill('#proxyName', 'アリス');
+  await H.page.click('#btnAddProxy');
+  await L.waitText(H, '#proxyError', '「アリス」は白の席に残っているよ');
+  check('proxy name left in seat', (await L.text(H, '#proxyError')).includes('白を選びなおしてから足してね'), await L.text(H, '#proxyError'));
   // ホストが端末なしの人と対戦: その人の番に押した投了は、その人の投了になる
   await H.page.selectOption('#seat0', 'ホスト');
   await L.roomWhen(code, (r) => r.seats.w === 'ホスト' && r.seats.b === 'カイ');

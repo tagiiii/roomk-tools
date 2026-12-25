@@ -1139,7 +1139,10 @@ async function addProxy() {
     reason = '';
     if (room.status !== STATUS.WAITING) { reason = 'はじめる前だけ足せるよ'; return; }
     const seats = seatsOf(room);
-    if (room.players?.[name] || room.proxies?.[name] || name === room.host || seats.w === name || seats.b === name) { reason = '「' + name + '」はもういるよ'; return; }
+    if (room.players?.[name] || room.proxies?.[name] || name === room.host) { reason = '「' + name + '」はもういるよ'; return; }
+    // 通信が切れて一覧にいない人の名前が、席にだけ残っているとき
+    const left = KEYS.findIndex((k) => seats[k] === name);
+    if (left >= 0) { reason = '「' + name + '」は' + SIDE[left] + 'の席に残っているよ。' + SIDE[left] + 'を選びなおしてから足してね'; return; }
     if (proxyNames(room).length >= MAX_PROXIES) { reason = '端末なしの参加者は' + MAX_PROXIES + '人までだよ'; return; }
     const next = { ...room, proxies: { ...(room.proxies || {}), [name]: { joinedAt: RoomkRTDB.now() } } };
     const k = KEYS.find((x) => !seats[x]);
