@@ -570,7 +570,7 @@ import { shuffle } from '../shared/js/utils.js';
     if (R.roomRef) cleanupRoom();
     Object.assign(R, { role, nickname, roomCode:code, roomRef:ref, joinedAt:Number(joinedAt) || RoomkRTDB.now(), picks:picks || {} });
     saveSession();
-    if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname);
+    if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname + (role === 'guest' ? '?join' : ''));   // 退出したあとの読み直しでも、参加の画面のまま
     R.roomCallback = (snap) => {
       if (R.roomRef !== ref || R.leaving) return;
       if (!snap.exists()){ leaveLocally(role === 'host' ? 'ルームが閉じられました' : 'ルームが閉じられたよ', false); return; }
@@ -1020,7 +1020,7 @@ import { shuffle } from '../shared/js/utils.js';
     const code = roomParam !== null ? normalizeRoomCode(roomParam) : '';
     const openJoin = (c) => { showGuestJoin(); if (c){ $('joinCode').value = c; $('joinLinkHint').hidden = false; } };
     if (roomParam !== null && !ROOM_CODE_PATTERN.test(code)){
-      toast('ルームコードが正しくないよ'); history.replaceState(null, '', location.pathname);
+      toast('ルームコードが正しくないよ'); history.replaceState(null, '', location.pathname + '?join');
       if (saved?.role === 'guest') reconnectGuest(saved).then(ok => { if (!ok && !R.roomRef){ clearSession(); openJoin(''); } });
       else openJoin('');
     } else if (saved?.role === 'guest' && (!code || saved.roomCode === code)){

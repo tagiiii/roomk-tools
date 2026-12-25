@@ -187,6 +187,8 @@ async function main() {
     check('同じ段のまま入りなおしても、いまの段の中身が出る', await until(() => B.page.textContent('#guRoom').then((t) => t.includes(won))), won);
     await B.page.click('#btnGuLeave');
     await until(() => B.page.isVisible('#guJoin'));
+    await B.page.reload();
+    check('退出したあとに読み直しても、進行役の画面にならない', await until(() => B.page.isVisible('#guJoin')) && !(await B.page.isVisible('#stage')));
 
     // 進行役の切断 → 参加する人に待つお知らせ
     await H.context.setOffline(true);
