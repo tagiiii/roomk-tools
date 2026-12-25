@@ -74,6 +74,17 @@ function showRoute(route) {
   }
 }
 
+// ルームの段階（gamePhase）に合う画面。トラップなどの通知を出している間は、結果が出てもゲーム画面のまま
+function roomRoute(room) {
+  if (room.gamePhase === "in_progress") return "game";
+  if (room.gamePhase === "finished") return state.notification?.visible ? "game" : "finish";
+  return "lobby";
+}
+
+function isRoomRoute(route) {
+  return ["lobby", "game", "finish"].includes(route);
+}
+
 // 参加用のリンク（?room=コード）のコードをアドレスから外す。ハッシュ（画面）とほかのパラメータは残す
 function dropRoomParam() {
   const params = new URLSearchParams(window.location.search);
@@ -154,7 +165,12 @@ async function handleLeaveRoom() {
 }
 
 function render() {
-  const route = getRoute();
+  let route = getRoute();
+  // ブラウザーの「戻る」などで段階とちがう画面が開いたら、いまの段階の画面に置きかえる（履歴は増やさない）
+  if (state.room && isRoomRoute(route) && route !== roomRoute(state.room)) {
+    route = roomRoute(state.room);
+    history.replaceState(null, "", `#${route}`);
+  }
   if (route === "create") return renderCreate();
   if (route === "join") return renderJoin();
   if (route === "watch") return renderWatchJoin();
@@ -626,25 +642,8 @@ function ensureRoomSubscription() {
     //（再読み込みで古いコードの参加画面に戻らず、保存した記録から同じルームへ戻れるように）
     dropRoomParam();
     state.joinLinkCode = "";
-    if (room.gamePhase === "in_progress" && getRoute() === "lobby") {
-      navigate("game");
-      return;
-    }
-    if (room.gamePhase === "finished" && ["game", "lobby"].includes(getRoute())) {
-      if (state.notification?.visible) {
-        renderGame();
-        return;
-      }
-      navigate("finish");
-      return;
-    }
-    if (room.gamePhase === "lobby" && ["game", "finish"].includes(getRoute())) {
-      navigate("lobby");
-      return;
-    }
-    if (getRoute() === "lobby") renderLobby();
-    if (getRoute() === "game") renderGame();
-    if (getRoute() === "finish") renderFinish();
+    // 通信が切れていた間に「もう一度」と「ゲーム開始」の両方が進んでいることもあるので、どの画面からでも段階に合う画面へ移す
+    if (isRoomRoute(getRoute())) showRoute(roomRoute(room));
   }, (error) => {
     // Firebase の生メッセージ（英語）を子ども画面に出さない
     console.error("[kotoba-tantei] room subscription error", error);
@@ -1431,7 +1430,7 @@ async function handleRestartGame() {
 
 function showNotification(message, type = "info") {
   state.notification = { message, type, visible: true };
-  renderGame();
+  render();
   setTimeout(() => {
     closeNotification();
   }, 2500);
@@ -1440,11 +1439,7 @@ function showNotification(message, type = "info") {
 function closeNotification() {
   if (!state.notification?.visible) return;
   state.notification = null;
-  if (state.room?.gamePhase === "finished") {
-    navigate("finish");
-  } else {
-    render();
-  }
+  render();
 }
 
 async function handlePlayerClick(event) {

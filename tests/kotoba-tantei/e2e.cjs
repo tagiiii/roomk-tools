@@ -129,8 +129,39 @@ const see = (page, text) => page.waitForFunction((t) => document.querySelector('
     await seat('さいご', '[data-team=blue]').click();
     check('選ばれているチームのボタンをもう一度押しても、ゲーム開始を押せる', await host.waitForSelector('#start-game:not([disabled])', { timeout: 5000 }).then(() => true, () => false));
 
+    // 画面は、いつもゲームの段階に合わせる（色が見えているカードの枚数も見る）
+    const colored = (page) => page.locator('.cn-card:not(.cn-card--hidden)').count();
+    const at = (page, route) => page.waitForFunction((h) => location.hash === h && document.querySelector('.cn-board, #start-game, .cn-condition-list'), `#${route}`, { timeout: 20000 }).then(() => true, () => false);
+    host.on('dialog', (d) => d.accept());
+    await host.click('#start-game');
+    await at(last, 'game');
+    await last.goBack();
+    await last.waitForTimeout(500);
+    check('ゲーム中に「戻る」を押しても、ゲーム画面のまま', await at(last, 'game') && await last.locator('.cn-turn-banner').count() === 1);
+    await host.click('#host-menu summary');
+    await host.click('[data-finish-winner=red]');
+    check('終わると結果画面で全部の色が見える', await at(last, 'finish') && await colored(last) === 25);
+    await host.click('#restart-game');
+    await at(last, 'lobby');
+    await last.goBack();
+    await last.waitForTimeout(500);
+    check('「もう一度」のあと待合室で「戻る」を押しても、次の盤面が見えない', await at(last, 'lobby') && await colored(last) === 0);
+    await host.click('#start-game');
+    await at(last, 'game');
+    await host.click('#host-menu summary');
+    await host.click('[data-finish-winner=red]');
+    await at(last, 'finish');
+    await last.context().setOffline(true);
+    await host.click('#restart-game');
+    await host.click('#start-game:not([disabled])');
+    await at(host, 'game');
+    await last.context().setOffline(false);
+    check('結果画面で通信が切れている間に次のゲームが始まったら、つながったあとゲーム画面になる', await at(last, 'game') && await colored(last) === 0);
+
     check('本番あての通信がない', prod.length === 0, prod.join(' '));
-    check('コンソールのエラーがない', errors.length === 0, errors.join(' / '));
+    // このテストで、わざと通信を切ったときの分は数えない
+    const unexpected = errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|ERR_FAILED|ERR_TUNNEL_CONNECTION_FAILED|Could not reach Cloud Firestore/.test(e));
+    check('コンソールのエラーがない', unexpected.length === 0, unexpected.join(' / '));
     if (process.env.SHOT) await spec.screenshot({ path: process.env.SHOT });
   } finally {
     await browser.close();
