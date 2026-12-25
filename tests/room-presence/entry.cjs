@@ -1,11 +1,19 @@
 // 「ルームを作る」「参加する」の途中で通信が切れ、待っているあいだに「戻る」を押す・作り直す・別のルームに入る
 //   node tests/room-presence/entry.cjs {アプリのフォルダ名} [場合…]     例: entry.cjs blackjack off-h-b lost-g-bo
-// 場合 = {切れ方}-{役}-{そのあとの操作}。書かなければ、ALL の29通り（1つ20秒あまり）
+// 場合 = {切れ方}-{役}-{そのあとの操作}。書かなければ、ALL の36通り（1つ20秒あまり）
 //   切れ方: off（先に切れている）・lost（切断の予約の返事が失われて切れる）・hold（通信が止まり、あとでまとめて流れる）・slow（返事がおそい）
 //     login（ログインの返事がおそい）・mid（席・ルームの書き込みが流れている途中）
-//     sent（席・ルームの書き込みは届いたのに、返事が失われて切れ、すぐつながり直す）・close（返事がおそいとき、ルームを閉じて、すぐ作る）
+//     close（返事がおそいとき、ルームを閉じて、すぐ作る）
+//     sent（席・ルームの書き込みは届いたのに、返事が失われて切れ、すぐつながり直す。手当ては見送りと決めた（kaizen-backlog の P-19）ので、
+//     ALL には入れていない。sent-h-r・sent-g-r のように名前を渡すと、測るだけはできる）
 //     gap（ゲームの途中で画面を閉じた人が、ラウンドの合間に自分の席へ戻る途中。blackjack・moji-soroe だけ）
 //     taken（lost のあと、切れているあいだに、同じ名前で別の端末が入る）・started（予約が届かずに切れ、席が残ったまま、ホストがゲームをはじめる）
+//     tab（「参加する」が届かず進まなくなった画面を残して、同じブラウザーの別のタブから、同じ名前で入り直す。そのあと、前のタブだけ（1）・両方（2）が
+//     切れてつながり直す。w: 待合室のまま・p: ゲームがはじまっている）
+//     dev（tab と同じで、入り直すのが別の端末。両方が切れて、前の端末が1秒先につながる）
+//     reload（中に入ったあとで読み込み直し、「いる」に戻す書き込みは届いたのに、返事が失われて切れる。w: 待合室・p: ゲーム中）
+//     leave（待合室で「退出する」を押す。w: 席を消す書き込みが、届く前に切れる・d: 届いたのに返事が失われて切れ、そのあいだに、別の端末から
+//     同じ名前で入って、ゲームがはじまる。d は、送り直しを自分で書いている blackjack・moji-soroe だけ）
 //   役: h（ホストで作る）・g（参加する）
 //   操作: b（戻る）・r（同じボタンをもう一度）・c（作る）・j（同じルームに参加）・o（別のルームに参加）
 // 見るのは、つながったあとに、最後に押したとおりの場所にいるか（戻ったなら、待合室が勝手に開かない・席もルームも残らない。作り直したなら、ルームは1つだけ）
@@ -16,7 +24,8 @@ const DB_PORT = new URL(L.DB).port;
 const ALL = ['lost-h-b', 'lost-h-r', 'lost-h-bcbc', 'hold-h-b', 'off-h-b', 'off-h-bo', 'slow-h-b', 'slow-h-bcbc',
   'lost-g-b', 'lost-g-bo', 'lost-g-bjbj', 'hold-g-b', 'off-g-b', 'off-g-bo', 'slow-g-b', 'slow-g-bjbj',
   'login-h-bc', 'login-g-bj', 'mid-h-bc', 'mid-g-bj', 'taken-g-b', 'started-g-b',
-  'sent-h-b', 'sent-h-r', 'sent-g-b', 'sent-g-r', 'sent-g-bj', 'close-h-c', 'gap-g-b'];
+  'close-h-c', 'gap-g-b', 'tab-g-w1', 'tab-g-w2', 'tab-g-p1', 'tab-g-p2', 'dev-g-w2', 'dev-g-p2',
+  'reload-h-w', 'reload-h-p', 'reload-g-w', 'reload-g-p', 'leave-g-w', 'leave-g-d'];
 const MEMBERS_STAY = ['esadori']; // ふつうに退出しても、手番の表（match.members）には残る作り
 // ラウンドの合間の中身（gap）。点は、わたしだけちがう数にしておく
 const GAP = {
@@ -25,6 +34,8 @@ const GAP = {
 };
 const all = (names, v) => Object.fromEntries(names.map((n) => [n, v]));
 const OTHERS = { 'oshitsuke-zukan': 2, 'tatoe-gp': 2, 'kaburazu-hint': 2, jinro: 4 }; // ゲームをはじめるのに、わたしのほかに要る参加者
+const LEAVE_AGAIN = ['blackjack', 'moji-soroe']; // 「退出する」が届かなかったとき、自分で送り直す作り（ほかは SDK が送り直す）
+const guests = () => (L.APP === 'jinro' ? 3 : OTHERS[L.APP] || 1); // 遊ぶホストのほかに、はじめるのに要る参加者
 const CREATE = /^ルームを(つくる|作る|作成)/, JOIN_TOP = /^ルームに(参加する|入る)/, JOIN = /^参加する$/, BACK = /(戻る|もどる)$/;
 const newName = () => 'v' + Math.random().toString(36).slice(2, 6);
 
@@ -50,7 +61,7 @@ async function wire(c) {
       go(() => {
         if (dead) return;
         const hit = line.armed?.test(String(m));
-        if (put && line.sent) puts.add(idOf(m));
+        if ((put || /"a":"m"/.test(String(m))) && line.sent) puts.add(idOf(m)); // m は update
         if (!(hit && line.drop)) server.send(m);
         if (hit) lose();
       });
@@ -94,8 +105,80 @@ async function hostRoom(label, name) {
   throw new Error('ルームができない');
 }
 
+// 前の画面の片づけ（通らなかった「参加する」の後始末）が、あとのタブ・別の端末で入った自分の席を消さないか
+async function runTab(spec) {
+  const device = spec.startsWith('dev'), playing = spec.includes('-p'), both = spec.endsWith('2');
+  const name = newName();
+  const [host, target] = await hostRoom('ホスト', newName());
+  const others = [];
+  const need = playing ? guests() - 1 : 0;
+  for (let i = 0; i < need; i++) { const c = await L.newClient('ほか' + (i + 1)); others.push(c); await L.open(c); await join(c, 'ほか' + (i + 1), target); await sleep(800); }
+  const before = await L.newClient('前の画面');
+  const line = await wire(before);
+  await L.open(before);
+  await sleep(500);
+  line.armed = /"a":"p"/; line.drop = true; line.keep = true;
+  await join(before, name, target);
+  for (let i = 0; i < 1000 && !line.lost; i++) await sleep(10);
+  check(spec + ' 前の画面の「参加する」が、届かないまま止まった', line.lost === 1 && !(await roomOf(target)).players[name], line.lost);
+  const after = device ? await L.newClient('別の端末') : { page: await before.context.newPage(), label: 'あとのタブ' };
+  await L.open(after, '?room=' + target);
+  await sleep(600);
+  await fill(after, 'nick|name', name);
+  await tap(after, JOIN);
+  await sleep(1500);
+  check(spec + ' あとの画面で、同じ名前で入れた', await inRoom(after));
+  if (playing) { await L.pressStart(host, L.APP); await sleep(1500); check(spec + ' はじまった', (await roomOf(target)).status !== 'waiting' && await inRoom(after)); }
+  await Promise.all((both ? [before, after] : [before]).map((c, i) => c.page.evaluate((wait) => { firebase.database().goOffline(); setTimeout(() => firebase.database().goOnline(), wait); }, 300 + (device && i ? 1000 : 0))));
+  await sleep(8000);
+  const r = await roomOf(target), seat = r?.players?.[name];
+  check(spec + ' あとの画面は、ルームに入ったまま', await inRoom(after) && !!seat && seat.connected !== false && (!r.match?.members || !!r.match.members[name]), { seat, members: r?.match?.members && Object.keys(r.match.members) });
+  for (const c of [host, before, ...(device ? [after] : []), ...others]) await c.context.close().catch(() => {});
+}
+
+// 中に入ったあとの、読み込み直し・「退出する」の途中で切れたとき
+async function runInside(spec) {
+  const [mode, role, scene] = spec.split('-');
+  if (scene === 'd' && !LEAVE_AGAIN.includes(L.APP)) { console.log(`  ${spec} 流さない（送り直しを SDK に任せている作り）`); return; }
+  const name = newName(), me = await L.newClient('わたし'), line = await wire(me);
+  let host = me, target;
+  await L.open(me);
+  if (role === 'g') { [host, target] = await hostRoom('ホスト', newName()); await join(me, name, target); } else await create(me, name);
+  await sleep(2000);
+  if (role === 'h') target = (await roomsWith(name))[0][0];
+  const others = [];
+  const need = scene === 'w' ? 0 : guests() - (role === 'g' ? 1 : 0);
+  for (let i = 0; i < need; i++) { const c = await L.newClient('ほか' + (i + 1)); others.push(c); await L.open(c); await join(c, 'ほか' + (i + 1), target); await sleep(800); }
+  if (scene === 'p') { await L.pressStart(host, L.APP); await sleep(1500); check(spec + ' はじまった', (await roomOf(target)).status !== 'waiting' && await inRoom(me)); }
+  const done = async () => { for (const c of [me, host, ...others]) await c.context.close().catch(() => {}); };
+  if (mode === 'leave') {
+    if (scene === 'd') line.sent = true; else { line.armed = /"a":"p"/; line.drop = true; }
+    const pressed = await tap(me, /退出する$/);
+    if (pressed !== 'ok') { console.log(`  ${spec} 流さない（待合室に「退出する」がない作り）`); await done(); return; }
+  } else { line.sent = true; await me.page.reload(); }
+  for (let i = 0; i < 1000 && !line.lost; i++) await sleep(10);
+  check(spec + (line.drop ? ' 書き込みが失われた' : ' 書き込みの返事が失われた'), line.lost === 1, line.lost);
+  let after = null;
+  if (scene === 'd') {
+    await me.page.evaluate(() => firebase.database().goOffline());
+    after = await L.newClient('別の端末'); others.push(after);
+    await L.open(after); await join(after, name, target); await sleep(1500);
+    await L.pressStart(host, L.APP); await sleep(1500);
+    check(spec + ' 別の端末が同じ名前で入って、はじまった', (await roomOf(target)).status !== 'waiting' && await inRoom(after));
+    await me.page.evaluate(() => firebase.database().goOnline());
+  }
+  await sleep(8000);
+  const r = await roomOf(target), seat = r?.players?.[name];
+  if (after) check(spec + ' わたしはトップにいて、別の端末は入ったまま', await me.page.evaluate(atTop) && await inRoom(after) && !!seat && (!r.match?.members || !!r.match.members[name]), { seat, members: r?.match?.members && Object.keys(r.match.members) });
+  else if (mode === 'leave') check(spec + ' わたしはトップにいて、席は残らない', await me.page.evaluate(atTop) && !!r && !seat, { seat });
+  else check(spec + ' ルームに戻れて、「いる」になっている', await inRoom(me) && !!seat && seat.connected !== false && hostOn(r) !== false && (!r.match?.members || !!r.match.members[name]), { inside: await inRoom(me), seat, hostConnected: r && hostOn(r) });
+  await done();
+}
+
 async function run(spec) {
   const [mode, role, seq] = spec.split('-');
+  if (mode === 'tab' || mode === 'dev') { await runTab(spec); return; }
+  if (mode === 'reload' || mode === 'leave') { await runInside(spec); return; }
   if (mode === 'gap' && !GAP[L.APP]) { console.log(`  ${spec} 流さない（ゲームの途中の席に戻れない作り）`); return; }
   const name = newName();
   const me = await L.newClient('わたし');
