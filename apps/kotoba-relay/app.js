@@ -135,7 +135,8 @@ function updateStartButton() {
 
 function pickStarter() {
   if (starterMode() === 'own' && ownStarterText() !== '') return ownStarterText();
-  return starters[Math.floor(Math.random() * starters.length)];
+  const others = starters.filter((s) => s !== state.starter); // 続けて同じ一文にしない
+  return others[Math.floor(Math.random() * others.length)];
 }
 
 // ── 開始 ──
