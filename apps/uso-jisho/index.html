@@ -2146,6 +2146,7 @@
       watch.connected = snap.val() === true;
       if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
       watch.connection += 1;
+      watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
       watch.needs = true;
       restore();
     };
@@ -2232,6 +2233,7 @@
       watch.connected = snap.val() === true;
       if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
       watch.connection += 1;
+      watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
       watch.needs = true;
       restore();
     };
