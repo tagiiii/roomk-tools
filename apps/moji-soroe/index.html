@@ -455,6 +455,7 @@ const state = {
   lastTurnKey:   null,   // 手番が変わったら選択状態を捨てる
   settledAt:     0,      // ラウンドの結果を出した時刻（直後の二重押しを受け付けない。tooSoonAfterSettled）
   goneMenuKey:   null,   // 通信が切れた人を待っているとき「そのほかの操作」を開いたラウンド（1ラウンド1回）
+  lastScene:     null,   // 場面（ラウンド・段階）が変わったら、見える所まで送る
   selectedDiscardId: null,
   selectedIndex: null,   // 手札で選んでいるタイルの位置（ローカルのみ）
   confirmDiscard: false, // 「◯を捨てる」を押した後の確認中（ローカルのみ）
@@ -765,6 +766,8 @@ function handleGame(room) {
   const showAbort = state.role === 'host' && m && m.phase !== PHASE.SETTLED;
   const hostMenu = document.getElementById('host-menu');
   hostMenu.style.display = showAbort ? 'block' : 'none';
+  showScene(m);
+
   if (!showAbort) hostMenu.open = false;
   // 番の人の通信が切れているときは、そのラウンドで1回だけ開いておく（ホストが閉じたらそのまま）
   const goneKey = m ? state.roomCode + '|' + m.matchId + '|' + m.round : null;
@@ -816,6 +819,19 @@ function renderMyArea(room) {
   if (drag.moved) { drag.renderPending = true; return; } // ドラッグ中は描画を保留（ドロップ後に描き直す）
   const el = document.getElementById('game-my');
   const m = room.match;
+// 同じ画面の中で場面が変わる。「あがり」の確かめとラウンドの結果は、言葉と、その下のボタンが見える所まで送る（見えていれば動かない）。次のラウンドは先頭から。
+// 札を引っぱっている途中は、手もとをまだ描き直していないので、離したあとに送る（endDrag）
+function showScene(m) {
+  if (drag.moved) return;
+  const scene = m ? m.matchId + '|' + m.round + '|' + m.phase : 'none';
+  if (scene === state.lastScene) return;
+  const next = m && m.phase === PHASE.TURN && state.lastScene !== m.matchId + '|' + m.round + '|' + PHASE.CHECK;
+  state.lastScene = scene;
+  const panel = document.querySelector('#game-my .ms-claim, #game-my .ms-outcome');
+  if (next) window.scrollTo(0, 0);
+  else if (panel) { panel.nextElementSibling?.scrollIntoView({ block: 'nearest' }); panel.scrollIntoView({ block: 'nearest' }); }
+}
+
   const me = state.nickname;
   const isMember = !!(m && m.members && m.members[me]);
   // 進行だけのホストは手もとなしで、進行の操作（あがりの確定・次のラウンド）だけを出す
@@ -1386,7 +1402,7 @@ function endDrag() {
   handTiles().forEach((t) => t.classList.remove('is-drop'));
   const wasMoved = drag.moved;
   Object.assign(drag, { from: null, el: null, ghost: null, moved: false, pointerId: null, dropIndex: null });
-  if (wasMoved && drag.renderPending && state.lastRoom) { drag.renderPending = false; renderMyArea(state.lastRoom); }
+  if (wasMoved && drag.renderPending && state.lastRoom) { drag.renderPending = false; renderMyArea(state.lastRoom); showScene(state.lastRoom.match); }
 }
 
 document.addEventListener('pointerdown', (e) => {
@@ -1826,7 +1842,7 @@ function resetLocalStateAndShowTop(msg) {
   state.leaving = false;
   Object.assign(state, {
     role: null, nickname: null, roomCode: null, roomRef: null,
-    lastRoom: null, lastTurnKey: null, goneMenuKey: null, selectedDiscardId: null, selectedIndex: null, confirmDiscard: false,
+    lastRoom: null, lastTurnKey: null, lastScene: null, goneMenuKey: null, selectedDiscardId: null, selectedIndex: null, confirmDiscard: false,
   });
   ['top-host-nickname', 'top-guest-nickname', 'top-guest-code'].forEach((id) => {
     const e = document.getElementById(id); if (e) e.value = '';
