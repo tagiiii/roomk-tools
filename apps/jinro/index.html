@@ -2656,8 +2656,8 @@ async function resolveHunterKill(room, hunterTarget) {
     nextPlayers[n] = { ...p };
     if (update[`players/${n}/isAlive`] === false) nextPlayers[n].isAlive = false;
   });
-  const winner = checkVictory({ ...room, players: nextPlayers });
-  if (winner) update.winner = winner;
+  // 一緒に退場した人を引くと決着でなくなることがあるので、追放・夜の解決で書いた勝敗も書き直す（null なら消える）
+  update.winner = checkVictory({ ...room, players: nextPlayers });
   await state.roomRef.update(update);
 }
 
