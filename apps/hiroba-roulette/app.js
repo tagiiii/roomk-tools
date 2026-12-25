@@ -664,6 +664,7 @@ import { shuffle } from '../shared/js/utils.js';
       topic: TOPICS[topicIdx],
       cands: cands.filter(id => byId[id]).map(id => ({ id, n:byId[id].n, g:byId[id].g || '' })),
       result: lastShown || null,
+      people,
       manual: { sg: { ...manualSg }, game: { ...manualVotes } },
     };
   }
@@ -752,6 +753,7 @@ import { shuffle } from '../shared/js/utils.js';
       const ti = TOPICS.indexOf(room.topic); if (ti >= 0){ topicIdx = ti; showTopic(false); }
       const rc = Array.isArray(room.cands) ? room.cands.map(c => c && c.id).filter(id => byId[id]) : [];
       if (rc.length){ cands = rc; }
+      if (Number.isInteger(room.people)){ people = Math.max(1, Math.min(12, room.people)); $('pplText').textContent = `${people}人`; }
       lastShown = room.result || null;
       connectToRoom('host', HOST_NAME, saved.roomCode, ref, saved.joinedAt);
       if (['intro', 'sugoshi', 'ask', 'wheel'].includes(room.view)){ if (room.view !== 'intro') askVisited = true; go(room.view); }

@@ -165,6 +165,7 @@ async function main() {
     await host.reload();
     check('進行役が読み込み直しても同じルームに戻る', await until(() => host.$eval('#roomChipCode', (e) => e.textContent.trim()).then((t) => t === code), 10000));
     check('読み込み直したあとも3段目・数がもどる', await until(async () => (await host.evaluate(() => document.body.dataset.view)) === 'ask' && (await tok(firstId)) === 1 && (await tok(target)) === 1, 10000));
+    check('読み込み直したあとも人数がもどる', (await host.textContent('#pplText')).trim() === '4人', await host.textContent('#pplText'));
 
     // ルーレット
     await host.mouse.move(800, 450);
