@@ -362,7 +362,7 @@
       <span class="material-symbols-rounded" aria-hidden="true">meeting_room</span>
       ルームをつくる
     </button>
-    <button type="button" class="kp-quiet-btn" onclick="goTop()">もどる</button>
+    <button type="button" class="kp-quiet-btn" data-step onclick="goTop()">もどる</button>
   </div>
 </div>
 
@@ -382,7 +382,7 @@
       <span class="material-symbols-rounded" aria-hidden="true">login</span>
       参加する
     </button>
-    <button type="button" class="kp-quiet-btn" onclick="goTop()">もどる</button>
+    <button type="button" class="kp-quiet-btn" data-step onclick="goTop()">もどる</button>
   </div>
 </div>
 
@@ -420,12 +420,12 @@
         <p class="kp-fineprint">外すと進行役になるよ。順番は回ってこないけど、盤面は見えるよ</p>
       </div>
       <p class="kp-page-sub" id="waiting-min-msg" style="text-align:center"></p>
-      <button class="btn btn-primary btn-full btn-lg" id="btn-start-game" onclick="startGame()" disabled>
+      <button class="btn btn-primary btn-full btn-lg" data-step id="btn-start-game" onclick="startGame()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
         ゲームをはじめる
       </button>
     </div>
-    <button type="button" class="kp-quiet-btn" id="btn-lobby-leave" onclick="leaveGame({ confirmHost: true })">退出する</button>
+    <button type="button" class="kp-quiet-btn" data-step id="btn-lobby-leave" onclick="leaveGame({ confirmHost: true })">退出する</button>
   </div>
 </div>
 
@@ -441,7 +441,7 @@
     <div class="kp-board" id="game-board"></div>
 
     <div class="kp-actions" id="game-player-actions">
-      <button class="btn btn-secondary btn-full" id="btn-pass" onclick="passTurn()" disabled>
+      <button class="btn btn-secondary btn-full" data-step id="btn-pass" onclick="passTurn()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">skip_next</span>
         パスする
       </button>
@@ -455,7 +455,7 @@
         ホストの操作
         <span class="material-symbols-rounded kp-hostbar__chev" aria-hidden="true">expand_more</span>
       </button>
-      <div class="kp-hostbar__panel" id="game-host-panel" hidden>
+      <div class="kp-hostbar__panel" data-step id="game-host-panel" hidden>
         <button class="btn btn-secondary btn-full btn-sm" onclick="hostNextTurn()">
           <span class="material-symbols-rounded" aria-hidden="true">skip_next</span>
           次の人へ
@@ -469,7 +469,7 @@
       </div>
     </div>
 
-    <button type="button" class="kp-quiet-btn" id="btn-game-leave" onclick="leaveGame()" hidden>退出する</button>
+    <button type="button" class="kp-quiet-btn" data-step id="btn-game-leave" onclick="leaveGame()" hidden>退出する</button>
   </div>
 </div>
 
@@ -486,7 +486,7 @@
       <ul class="kp-pair-list" id="result-pairs"></ul>
     </div>
     <div id="result-host-controls" hidden>
-      <button class="btn btn-primary btn-full btn-lg" onclick="hostPlayAgain()">
+      <button class="btn btn-primary btn-full btn-lg" data-step onclick="hostPlayAgain()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>
         もういちど遊ぶ
       </button>
@@ -495,7 +495,7 @@
         <div class="kp-chips" id="result-pack-chips"></div>
       </div>
     </div>
-    <button type="button" class="kp-quiet-btn" onclick="leaveGame()">おわる</button>
+    <button type="button" class="kp-quiet-btn" data-step onclick="leaveGame()">おわる</button>
   </div>
 </div>
 
@@ -506,7 +506,7 @@
       <div class="spinner" style="width:40px;height:40px;margin:0 auto 20px"></div>
       <p style="font-size:16px;font-weight:500;color:var(--color-primary)">準備しています<span class="kp-dots"></span></p>
     </div>
-    <button type="button" class="kp-quiet-btn" onclick="leaveGame()">退出する</button>
+    <button type="button" class="kp-quiet-btn" data-step onclick="leaveGame()">退出する</button>
   </div>
 </div>
 
@@ -519,7 +519,7 @@
   <span class="material-symbols-rounded" aria-hidden="true" style="font-size:48px">signal_disconnected</span>
   <p class="overlay-title" id="host-off-overlay-title">ホストの戻りを待っています</p>
   <p class="overlay-sub">少し待っても戻らないときは退出してね</p>
-  <button class="btn btn-ghost" onclick="leaveGame()">退出する</button>
+  <button class="btn btn-ghost" data-step onclick="leaveGame()">退出する</button>
 </div>
 
 <script>
@@ -571,6 +571,24 @@ const state = {
 /* ════════════════════════════════════════════════
    ユーティリティ
    ════════════════════════════════════════════════ */
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「ホストの操作」の2回目で、「ここまでにする」が押されて終わらないように）。
+// 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 const esc = RoomkRTDB.esc;
 const genCode = RoomkRTDB.generateRoomCode;
 const showMsg = RoomkRTDB.showToast;
