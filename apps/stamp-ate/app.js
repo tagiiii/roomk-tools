@@ -1867,7 +1867,10 @@ async function closeStamping() {
     if (room.status !== STATUS.STAMPING || !current || current.id !== gameId || current.round !== round) return;
     return toGuessing(room, seed) || undefined;
   }, '進めませんでした。もう一度ためしてね');
-  if (ok === false) toast('進めませんでした。画面を確かめてね');
+  // 確認の間に全員が完了して、もう当てる番に進んでいるときは、画面でわかるので知らせない
+  const latest = gameOf(state.room);
+  const stuck = state.room?.status === STATUS.STAMPING && latest?.id === gameId && latest?.round === round;
+  if (ok === false && stuck) toast('進めませんでした。画面を確かめてね');
 }
 
 async function nextRound() {
