@@ -98,6 +98,13 @@ async function main() {
     check('参加した人には「プログラムを見ている」が出る', await until(() => A.page.textContent('#guRoom').then((t) => t.includes('プログラムを見ている'))));
     check('人数の表示が2人', await until(() => host.textContent('#roomChipCount').then((t) => t.includes('2人'))));
 
+    // QRコードを出しているあいだは、うしろの画面のキー操作は効かない
+    await host.mouse.move(800, 450);
+    await host.click('#btnShowQr');
+    await until(() => host.isVisible('.roomk-qr.show'));
+    await host.keyboard.press('Enter');
+    check('QRコードは Enter で閉じて、段は進まない', await until(async () => !(await host.$('.roomk-qr.show'))) && (await host.evaluate(() => document.body.dataset.view)) === 'intro');
+
     // 2段目: 過ごし方
     await host.keyboard.press('Enter');
     await until(() => A.page.textContent('#guRoom').then((t) => t.includes('どう過ごしたい')));

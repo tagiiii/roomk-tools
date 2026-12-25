@@ -990,7 +990,7 @@ import { shuffle } from '../shared/js/utils.js';
   addEventListener('keydown', (e) => {
     if (document.body.classList.contains('guest-mode')) return;
     if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (document.querySelector('.howto-overlay:not([hidden]), dialog[open]')) return;
+    if (document.querySelector('.howto-overlay:not([hidden]), dialog[open], .roomk-qr.show')) return;
     const view = document.body.dataset.view;
     if (view === 'intro' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ moveSlot(e.key === 'ArrowLeft' ? -1 : 1); e.preventDefault(); return; }
     if (view === 'intro' && e.key === 'Enter'){ go('sugoshi'); e.preventDefault(); return; }
