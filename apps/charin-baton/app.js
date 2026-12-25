@@ -1624,7 +1624,8 @@ document.addEventListener('pointerdown', () => {
   pressTimer = setTimeout(endPress, 2000);
 }, true);
 // 離したあとの「押した」（click）が届いてから、描きなおす
-document.addEventListener('click', endPress);
+// click の途中で描くと、チェック欄の切り替え（change は click のあとに届く）が、描いた古い値にもどってしまう
+document.addEventListener('click', () => setTimeout(endPress, 0));
 ['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => setTimeout(endPress, 0), true));
 window.addEventListener('blur', endPress);
 
