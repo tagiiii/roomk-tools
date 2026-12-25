@@ -1020,6 +1020,8 @@ function choicesChanged(box, look) {
   box.textContent = '';
   return true;
 }
+// 進行役のホストだけになったとき（だれかが入ると書きはじめられる）
+const NO_WRITER = '書く人がいないよ。だれかが入るのを待ってね';
 function renderTheme(room) {
   if (state.currentScreen !== 'theme') showScreen('theme');
   if (isVote(room)) return renderVote(room);
@@ -1043,9 +1045,9 @@ function renderTheme(room) {
     c.append(el('span', 'ts-choice__title', t.title), el('span', 'ts-choice__ex', `例: ${t.who.slice(0, 3).join('・')}`));
     box.appendChild(c);
   });
-  $('tLead').textContent = host ? '3つのお題から1つ選んでね' : (room.theme ? 'お題が決まりそう！' : 'ホストがお題を選んでいるよ');
+  $('tLead').textContent = !playerNames(room).length ? NO_WRITER : host ? '3つのお題から1つ選んでね' : (room.theme ? 'お題が決まりそう！' : 'ホストがお題を選んでいるよ');
   $('tHost').hidden = !host;
-  $('btnBegin').disabled = !room.theme;
+  $('btnBegin').disabled = !room.theme || !playerNames(room).length;
   $('tWait').hidden = host;
 }
 
@@ -1073,7 +1075,7 @@ function renderVote(room) {
     if (mine === id) c.append(el('span', 'ts-choice__mine', '投票した'));
     box.appendChild(c);
   });
-  $('tLead').textContent = !canVote ? 'みんながお題に投票しているよ'
+  $('tLead').textContent = !voters.length ? NO_WRITER : !canVote ? 'みんながお題に投票しているよ'
     : mine ? 'ほかのお題にかえたいときは、そのカードを押してね' : '書きたいお題を1つ選んで投票してね';
   $('tVotes').hidden = false;
   $('tVotes').textContent = `投票した人 ${n} / ${voters.length}人` + (voters.length && n >= voters.length ? '（みんな投票したよ）' : '');

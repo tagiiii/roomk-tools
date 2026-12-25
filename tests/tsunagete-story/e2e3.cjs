@@ -97,5 +97,25 @@ const slow = (c, ms = 50) => c.context.routeWebSocket(/:9772\//, (ws) => {
   await L.waitVisible(yu, '#screen-theme');
   check('X9 間をあけて押せば「もう1回書く」で次の回へ進む', (await roomOf(code)).round === before + 1);
 
+  // ── 進行役のホストだけになったら、お題の画面に書く人がいないことを出す ──
+  await L.rest('PATCH', L.ROOMS + '/' + code, { 'players/p0': null, 'players/p1': null, 'players/p2': null, 'players/p3': null, 'settings/hostPlays': false, 'settings/themeMode': 'on' });
+  await L.waitText(host, '#btnBegin', 'このお題で');
+  await host.page.locator('#tChoices .ts-choice').first().click();
+  await host.page.waitForFunction(() => !document.querySelector('#btnBegin').disabled);
+  await yu.page.evaluate(() => { window.confirm = () => true; });
+  await yu.page.click('#btnLeave');
+  await L.waitVisible(yu, '#screen-top');
+  await sleep(500);
+  check('X10 書く人がいないときは、書きはじめるボタンを押せず、そのことを出す',
+    await host.page.evaluate(() => document.querySelector('#btnBegin').disabled) && (await L.text(host, '#tLead')).includes('書く人がいないよ'), await L.text(host, '#tLead'));
+  await L.shot(host, 'x2-nobody');
+  await host.page.setViewportSize({ width: 375, height: 812 });
+  await sleep(200);
+  await L.shot(host, 'x2-nobody-375');
+  check('X11 375px ではみ出さない', (await L.overflow(host)) <= 0);
+  await L.joinRoom(yu, 'ゆう', code);
+  await sleep(600);
+  check('X12 だれかが入ると、書きはじめられる', await host.page.evaluate(() => !document.querySelector('#btnBegin').disabled) && !(await L.text(host, '#tLead')).includes('いないよ'));
+
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });
