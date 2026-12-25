@@ -1532,7 +1532,8 @@ function handleRoom(room) {
   if (state.role === 'guest') {
     const hostGone = room.hostConnected === false;
     const expired = isRoomExpired(room);
-    showOverlay('host-off-overlay', hostGone);
+    // おしまいの画面では、ホストを待つ必要がないので覆いを出さない（期限切れの片づけは続ける）
+    showOverlay('host-off-overlay', hostGone && room.status !== STATUS.DONE);
     if (hostGone) {
       const disconnectedAt = getHostDisconnectedAt(room);
       const delay = disconnectedAt == null
