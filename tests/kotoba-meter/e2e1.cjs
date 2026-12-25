@@ -60,7 +60,7 @@ const { check, sleep } = L;
   await W.page.click('#watch-form button[type=submit]');
   await W.page.waitForURL(/\?watch=/);
   await L.gate(W);
-  await L.waitVisible(W, '#game');
+  await L.waitVisible(W, '#watch-badge'); // #game は、ルームの中身が届く前から見えている
   check('B11 みんなにみせる画面の目印と、操作を出さない', await L.visible(W, '#watch-badge') && !(await L.visible(W, '#room-actions')) && !(await L.visible(W, '#leave')));
   await L.waitText(H, '#people-title', '3人');
 
