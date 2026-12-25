@@ -96,9 +96,16 @@ async function newClient(label, opts = {}) {
   // ホストのたまに使う操作（「そのほかの操作」）と待合室の「くわしい設定」は <details> にたたんである（2026-11-06）。
   // このテストの手順はたたむ前に書いたものなので、操作や表示の確かめの前に、たたんだ欄を開いておく
   const openAll = () => page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; })).catch(() => {});
+  // 同じ人が続けて押すときは、二度押しの守り（500ミリ秒・同じ場所）に当たらないよう、人の速さまで間をあける
+  let clickedAt = 0;
   for (const m of ['click', 'fill', 'check', 'uncheck', 'selectOption', 'press']) {
     const orig = page[m].bind(page);
-    page[m] = async (...args) => { await openAll(); return orig(...args); };
+    page[m] = async (...args) => {
+      await openAll();
+      if (m !== 'click') return orig(...args);
+      await new Promise((r) => setTimeout(r, Math.max(0, clickedAt + 560 - Date.now())));
+      try { return await orig(...args); } finally { clickedAt = Date.now(); }
+    };
   }
   client.openAll = openAll;
   clients.push(client);

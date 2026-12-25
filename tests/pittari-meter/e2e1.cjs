@@ -192,6 +192,7 @@ async function reloadedScreen(c) {
 
   // E. ホスト切断の案内の「退出する」
   const stay = D.filter((c) => c !== SP);
+  await H2.context.setOffline(true); // つながっているホストは、自分で「いる」に戻す。案内が出たままになるように、先に切っておく
   await L.rest('PATCH', L.ROOMS + '/' + code2, { hostConnected: false, hostDisconnectedAt: Date.now() });
   await L.waitVisible(stay[0], '#host-disconnect-overlay');
   const stayName = names2[D.indexOf(stay[0])];
@@ -201,6 +202,7 @@ async function reloadedScreen(c) {
   room = await L.roomOf(code2);
   check('E1 ホスト切断の案内から退出しても、自分の players が消える', !room.players[stayName], Object.keys(room.players));
   check('E2 記録が消える', (await session(stay[0])) === null);
+  await H2.context.setOffline(false);
   await L.rest('PATCH', L.ROOMS + '/' + code2, { hostConnected: true, hostDisconnectedAt: null });
 
   // ── ルーム3: ホストが待合室でルームを閉じる ──

@@ -334,11 +334,11 @@
       <h1 class="ptm-hero__title app-title">ピッタリメーター</h1>
       <p class="ptm-hero__sub app-catch">ヒントを頼りに、メーターの位置をぴったり当てるゲーム。ターゲットに近いほど高得点！</p>
       <div class="ptm-hero__buttons app-entry__actions">
-        <button class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
+        <button data-step class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
           <span class="material-symbols-rounded">add_home</span>
           ルームを作る（ホスト）
         </button>
-        <button class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
+        <button data-step class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
           <span class="material-symbols-rounded">login</span>
           ルームに参加する
         </button>
@@ -369,8 +369,8 @@
         <p class="text-muted" style="font-size:12px; margin-top:6px">少人数で全員遊ぶときにチェック。進行に専念するときはそのままでOK</p>
       </div>
       <div class="ptm-error" id="host-nickname-error" role="alert"></div>
-      <button class="btn btn-primary btn-full" id="btn-create-room" onclick="hostCreateRoom()">ルームを作る</button>
-      <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+      <button data-step class="btn btn-primary btn-full" id="btn-create-room" onclick="hostCreateRoom()">ルームを作る</button>
+      <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
     </div>
 
     <div id="host-step-room" style="display:none">
@@ -386,7 +386,7 @@
         <span class="material-symbols-rounded" aria-hidden="true">link</span>
         リンクをコピー
       </button>
-      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
+      <button data-step type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
         <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
         QRコードを出す
       </button>
@@ -396,12 +396,12 @@
       <div class="ptm-players" id="host-player-list"></div>
 
       <div class="mt-lg">
-        <button class="btn btn-primary btn-lg btn-full" id="btn-start-game"
+        <button data-step class="btn btn-primary btn-lg btn-full" id="btn-start-game"
                 disabled onclick="hostStartGame()">
           <span class="material-symbols-rounded">sports_esports</span>
           ゲームを始める
         </button>
-        <button type="button" class="btn btn-ghost btn-full" id="btn-close-room" onclick="hostCloseRoom()">
+        <button data-step type="button" class="btn btn-ghost btn-full" id="btn-close-room" onclick="hostCloseRoom()">
           <span class="material-symbols-rounded" aria-hidden="true">logout</span>
           ルームを閉じる
         </button>
@@ -431,8 +431,8 @@
              maxlength="6" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXXXX" autocomplete="off">
     </div>
     <div class="ptm-error" id="guest-join-error" role="alert"></div>
-    <button class="btn btn-primary btn-full" id="btn-guest-join" onclick="guestJoin()">参加する</button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button data-step class="btn btn-primary btn-full" id="btn-guest-join" onclick="guestJoin()">参加する</button>
+    <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
   </div>
 </div>
 
@@ -449,7 +449,7 @@
     <div class="ptm-label" style="margin-top:24px">参加者</div>
     <div class="ptm-players" id="waiting-player-list"></div>
     <!-- ゲスト用: 退出（2026-11-08） -->
-    <button type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-waiting-leave" onclick="guestLeave()">
+    <button data-step type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-waiting-leave" onclick="guestLeave()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>
       退出する
     </button>
@@ -477,7 +477,7 @@
                placeholder="例：にくまん" autocomplete="off">
       </div>
       <div class="ptm-error" id="hint-error" role="alert"></div>
-      <button class="btn btn-primary btn-lg btn-full" onclick="speakerSubmitHint()">ヒントを送る</button>
+      <button data-step class="btn btn-primary btn-lg btn-full" onclick="speakerSubmitHint()">ヒントを送る</button>
     </div>
 
     <!-- 出題者以外用 -->
@@ -491,25 +491,25 @@
 
     <!-- ホスト用: 出題者が切断したとき -->
     <div id="hinting-host-actions" style="display:none; margin-top:24px">
-      <button class="btn btn-secondary btn-full" onclick="hostChangeSpeaker()">出題者を変える</button>
+      <button data-step class="btn btn-secondary btn-full" onclick="hostChangeSpeaker()">出題者を変える</button>
       <p class="text-muted text-center" style="margin-top:8px; font-size:13px">出題者の接続が切れています。新しいものさしで別の人に交代できます</p>
     </div>
 
     <!-- ホスト用: 遊ぶ人が足りないとき（2026-11-07） -->
     <div class="ptm-few" id="hinting-few" style="display:none">
       <p class="ptm-few__text">遊ぶ人が足りないので、ここで終わりにできるよ</p>
-      <button class="btn btn-secondary btn-full" id="btn-hinting-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
+      <button data-step class="btn btn-secondary btn-full" id="btn-hinting-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
     </div>
     <!-- ホスト用: たまに使う操作（開くと出る） -->
     <details class="card ptm-hostmenu" id="hinting-host-menu" style="display:none">
       <summary>そのほかの操作</summary>
       <div class="ptm-hostmenu__row">
-        <button class="btn btn-secondary btn-sm" id="btn-hinting-menu-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
+        <button data-step class="btn btn-secondary btn-sm" id="btn-hinting-menu-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
         <span class="ptm-hostmenu__note">最終ランキングが出るよ</span>
       </div>
     </details>
     <!-- ゲスト用: 退出（2026-11-08） -->
-    <button type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-hinting-leave" style="display:none" onclick="guestLeave()">
+    <button data-step type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-hinting-leave" style="display:none" onclick="guestLeave()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>
       退出する
     </button>
@@ -541,7 +541,7 @@
           <div class="ptm-meter__ticks" id="guess-ticks"></div>
         </div>
         <div class="mt-lg">
-          <button class="btn btn-primary btn-lg btn-full" onclick="guestDecide()">決めた</button>
+          <button data-step class="btn btn-primary btn-lg btn-full" onclick="guestDecide()">決めた</button>
         </div>
       </div>
       <div id="guessing-decided-area" style="display:none">
@@ -551,7 +551,7 @@
             決めた！（<span id="decided-value">50</span>）
           </div>
           <div class="ptm-decided__sub">みんなが決めるまで待ってね</div>
-          <button class="btn btn-ghost" onclick="guestUndecide()">選び直す</button>
+          <button data-step class="btn btn-ghost" onclick="guestUndecide()">選び直す</button>
         </div>
       </div>
     </div>
@@ -570,7 +570,7 @@
       <div class="ptm-thinking" id="guessing-host-thinking" style="padding:16px 12px">
         <div class="ptm-thinking__text">みんながメーターを動かしているよ</div>
       </div>
-      <button class="btn btn-primary btn-lg btn-full" id="btn-reveal" disabled onclick="hostReveal()">
+      <button data-step class="btn btn-primary btn-lg btn-full" id="btn-reveal" disabled onclick="hostReveal()">
         <span class="material-symbols-rounded">campaign</span>
         結果発表
       </button>
@@ -580,7 +580,7 @@
     <!-- ホスト用: 答える人がいなくなったとき（2026-11-07） -->
     <div class="ptm-few" id="guessing-few" style="display:none">
       <p class="ptm-few__text">答える人がいなくなったので、ここで終わりにできるよ</p>
-      <button class="btn btn-secondary btn-full" id="btn-guessing-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
+      <button data-step class="btn btn-secondary btn-full" id="btn-guessing-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
     </div>
 
     <div class="ptm-progress" id="guessing-progress"></div>
@@ -589,12 +589,12 @@
     <details class="card ptm-hostmenu" id="guessing-host-menu" style="display:none">
       <summary>そのほかの操作</summary>
       <div class="ptm-hostmenu__row">
-        <button class="btn btn-secondary btn-sm" id="btn-guessing-menu-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
+        <button data-step class="btn btn-secondary btn-sm" id="btn-guessing-menu-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
         <span class="ptm-hostmenu__note">最終ランキングが出るよ</span>
       </div>
     </details>
     <!-- ゲスト用: 退出（2026-11-08） -->
-    <button type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-guessing-leave" style="display:none" onclick="guestLeave()">
+    <button data-step type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-guessing-leave" style="display:none" onclick="guestLeave()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>
       退出する
     </button>
@@ -620,14 +620,14 @@
     <!-- ホストのみ -->
     <div id="reveal-host-actions" style="display:none; margin-top:16px">
       <p class="ptm-few__text text-center" id="reveal-few" style="display:none">遊ぶ人が足りないので、ここで終わりにできるよ</p>
-      <button class="btn btn-primary btn-full" id="btn-next-round" onclick="hostNextRound()">次のラウンドへ →</button>
-      <button class="btn btn-ghost btn-full" id="btn-reveal-finish" onclick="hostFinish()">終わる</button>
+      <button data-step class="btn btn-primary btn-full" id="btn-next-round" onclick="hostNextRound()">次のラウンドへ →</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-reveal-finish" onclick="hostFinish()">終わる</button>
     </div>
     <div id="reveal-guest-waiting" class="text-center text-muted mt-lg" style="display:none">
       ホストの操作を待っています…
     </div>
     <!-- ゲスト用: 退出（2026-11-08） -->
-    <button type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-reveal-leave" style="display:none" onclick="guestLeave()">
+    <button data-step type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-reveal-leave" style="display:none" onclick="guestLeave()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>
       退出する
     </button>
@@ -650,7 +650,7 @@
     <div class="ptm-rank" id="done-rank"></div>
 
     <div class="mt-lg">
-      <button class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
+      <button data-step class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
         <span class="material-symbols-rounded">home</span>
         トップへ戻る
       </button>
@@ -671,7 +671,7 @@
   <p class="ptm-overlay__sub">再接続を待っています</p>
   <div class="ptm-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="ptm-overlay__sub">秒後に自動終了します</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px"
+  <button data-step class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px"
           onclick="guestLeave(true)">退出する</button>
 </div>
 
@@ -800,6 +800,25 @@
     // ゴースト（部分 room）。TTL を待たず期限切れ扱いにして掃除する
     return RoomkRTDB.isRoomExpired(room, ORPHAN_TTL_MS) || (!!room && !room.status);
   }
+
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「参加する」の2回目が、待合室の「退出する」に当たって、入ってすぐ出てしまわないように）。
+  // どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  document.addEventListener('click', (event) => {
+    if (event.detail === 0) return;
+    const button = event.target.closest?.('button');
+    const prev = lastTap;
+    const step = !!button?.closest('[data-step]');
+    const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+      && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+    // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+    if (!slipped) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   // ════════════════════════════════════
   // ユーティリティ
