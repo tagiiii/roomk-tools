@@ -633,6 +633,7 @@ const state = {
   expiryAction: null, orphanDeadline: null, legacyNotice: false,
   entryBusy: false,         // 作る・参加する・みるだけの連打防止
   entryGen: 0,              // 入口の処理の番号（enterRoom）
+  joinId: null,             // この参加の番号（newJoinId）
 };
 let guestPresence = null;
 let guestPresenceWork = Promise.resolve();
@@ -1064,6 +1065,9 @@ function undoLost(isCurrent, undo) {
   };
 }
 const dropRoom = (ref, nickname) => ref.transaction((room) => (!room || room.host === nickname ? null : undefined)).catch(() => {});
+// 参加ごとの番号。席に持たせて、やめるとき（dropSeat）に、その参加で作った席だけを消す（切れているあいだに、同じ名前で、別の端末や
+// 同じブラウザーの別のタブが入り直していることがある）
+const newJoinId = () => db.ref().push().key;
 function hostCreate() {
   return enterRoom(hostCreateInner, (error) => { console.error('[kaburazu-hint] create failed', error); showMsg('ルーム作成に失敗しました。接続を確認してもう一度お試しください'); });
 }
@@ -1166,6 +1170,7 @@ async function guestJoinInner(isCurrent) {
   }
 
   let abortReason = null;
+  const joinId = newJoinId();
   const { committed } = await joinTransaction(roomRef, r => {
     if (!isCurrent()) return;
     if (!r) { abortReason = 'not_found'; return; }
@@ -1175,9 +1180,9 @@ async function guestJoinInner(isCurrent) {
     const players = r.players || {};
     if (r.host === nick || players[nick]) { abortReason = 'nick_taken'; return; }
     abortReason = null;
-    return { ...r, players: { ...players, [nick]: { isHost: false, presenceVersion: 1 } } };
-  }).catch(undoLost(isCurrent, () => dropSeat(roomRef, nick)));
-  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nick); return; }
+    return { ...r, players: { ...players, [nick]: { isHost: false, presenceVersion: 1, joinId } } };
+  }).catch(undoLost(isCurrent, () => dropSeat(roomRef, nick, joinId)));
+  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nick, joinId); return; }
 
   if (!committed) {
     const msgs = {
@@ -1195,6 +1200,7 @@ async function guestJoinInner(isCurrent) {
   state.roomCode = code;
   state.role = 'guest';
   state.roomRef = roomRef;
+  state.joinId = joinId;
 
   saveSession();
   startRoomListener();
@@ -2269,22 +2275,19 @@ async function cleanupMissingRoom(ref) {
 // 入れたあと、待合室が出る前に「もどる」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
 // 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく（つながったときに、待合室へ変わらないように）
 function entryBack() {
-  const { roomRef: ref, role, nickname } = state;
+  const { roomRef: ref, role, nickname, joinId } = state;
   if (state.entryBusy && ref && role === 'spectator') { spectatorLeave(); return; } // 残すと、つながったあとに、みるだけの画面が勝手に開く
   if (state.entryBusy && ref && !state.lastRoom) {
-    const mine = (guestPresence?.refs || []).map(item => item.key);
     stopGuestPresence().catch(() => {});
     clearSession(); leaveCleanup();
     ref.onDisconnect().cancel().catch(() => {});
-    entryLast = role === 'host' ? ref.remove().catch(() => {}) : dropSeat(ref, nickname, mine);
+    entryLast = role === 'host' ? ref.remove().catch(() => {}) : dropSeat(ref, nickname, joinId);
   }
   showScreen('top');
 }
-// 参加を取りやめた人の席を消す。自分のもの（mine）でないつながりがある席は、切れているあいだにホストが外して、
-// 同じ名前で別の端末が入り直した席なので、消さない
-function dropSeat(ref, nickname, mine = []) {
-  const drop = () => ref.child(`players/${nickname}`).transaction(seat =>
-    Object.keys(seat?.connections || {}).some(key => !mine.includes(key)) ? undefined : null);
+// 参加を取りやめた人の席を消す。その参加（joinId）で作った席だけ
+function dropSeat(ref, nickname, joinId) {
+  const drop = () => ref.child(`players/${nickname}`).transaction(seat => (seat && seat.joinId !== joinId ? undefined : null));
   return drop().catch(drop).catch(() => {}); // 送ったあとに切れると捨てられるので、もう一度だけ送る
 }
 
