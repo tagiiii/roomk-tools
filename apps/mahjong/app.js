@@ -22,6 +22,8 @@ const DEFAULT_TITLE = document.title;
 const SEATS = 4;
 const MAX_GUESTS = 12;
 const TICK_MS = 250;
+const AWAY_TEXT = 'の通信が切れた。もどるまでCPUが代わりに打つよ';
+const BACK_TEXT = 'がもどってきた';
 const LEAVE_GRACE_MS = 3000;   // 通信が切れてから、CPU が代わりに打つまで待つ時間（読み込み直しならその間にもどれる）
 const CPU_DELAY_MS = 900;
 // 右下の丸ボタン（意見・？。共通の howto.js）が画面の下にかぶる高さ（ボタン 48px＋下のあき 16px＋少しの余り）
@@ -498,6 +500,18 @@ function hostTick() {
     state.cpuKey = null;
   }
 
+  // 読み込み直したあとは、できごとの最後の行から「もう切れている人」を思い出す（同じ「通信が切れた」を2回書かない）
+  if (!state.seenAway) {
+    state.seenAway = {};
+    G.seats.forEach((seat) => {
+      if (seat.cpu) return;
+      const last = G.log.map((l) => l.text).filter((t) => t === seat.name + AWAY_TEXT || t === seat.name + BACK_TEXT).pop();
+      if (last !== seat.name + AWAY_TEXT) return;
+      state.seenAway[seat.id] = true;
+      state.awaySince[seat.id] = now - LEAVE_GRACE_MS;
+    });
+  }
+
   // 席の人の通信が切れた・もどったら、できごとに書く（自分の番にもどったら、考える時間をはじめから）
   const awayNow = {};
   G.seats.forEach((seat, i) => {
@@ -508,7 +522,6 @@ function hostTick() {
     // 読み込み直しですぐもどる人は書かない（切れてから LEAVE_GRACE_MS たったら「通信が切れた」）
     awayNow[seat.id] = st.away && now - state.awaySince[seat.id] >= LEAVE_GRACE_MS;
   });
-  if (!state.seenAway) state.seenAway = awayNow;
   const changed = Object.keys(awayNow).filter((id) => !!state.seenAway[id] !== awayNow[id]);
   if (changed.length) {
     const snapshot = awayNow;
@@ -516,9 +529,9 @@ function hostTick() {
       changed.forEach((id) => {
         const i = GG.seats.findIndex((x) => x.id === id);
         if (i < 0) return;
-        if (snapshot[id]) pushLog(GG, GG.seats[i].name + 'の通信が切れた。もどるまでCPUが代わりに打つよ');
+        if (snapshot[id]) pushLog(GG, GG.seats[i].name + AWAY_TEXT);
         else {
-          pushLog(GG, GG.seats[i].name + 'がもどってきた');
+          pushLog(GG, GG.seats[i].name + BACK_TEXT);
           if (!GG.auto[id] && E.waitingFor(GG.s).includes(i)) resetClock(GG, settings);
         }
       });

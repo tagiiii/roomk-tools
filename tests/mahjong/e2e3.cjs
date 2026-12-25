@@ -280,8 +280,19 @@ const F = (k0, n, copy) => Array.from({ length: n }, (_, i) => id(k0 + i, copy))
   await L.waitText(guest, '#resultTitle', '四風連打');
   check('abort by CPU discard: result shown, wins unchanged', (await L.roomOf(code)).wins === winsBefore);
 
+  // ── だれかが抜けている間にホストが読み込み直しても、「通信が切れた」は1回だけ（2026-12-25） ──
+  await host.page.click('#btnAgain');
+  await guest.page.waitForFunction(() => document.getElementById('result').hidden);
+  await guest.page.click('#btnLeave');
+  await L.waitText(host, '#log', 'うみの通信が切れた');
+  await host.page.reload();
+  await L.waitScreen(host, 'game');
+  await sleep(4500);
+  const cut = async () => (await L.text(host, '#log')).split('うみの通信が切れた').length - 1;
+  check('away line is written once after host reload', (await cut()) === 1, await L.text(host, '#log'));
+
   await host.page.click('#btnLeave');
-  await L.waitScreen(guest, 'top', 10000);
+  await L.waitScreen(host, 'top', 10000);
   await L.finishAll(server);
 })().catch(async (e) => {
   console.error('FATAL', e);
