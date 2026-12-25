@@ -75,5 +75,20 @@ const PUZ = Object.fromEntries(ctx.window.KOTOBA_HIROI_PUZZLES.map((p) => [p.id,
   check('C1 出てくる動きは、見つかったときの1回だけ', pop.join() === [p.answers[0], p.answers[1]].join(), pop);
   await guest.page.click('#btnClear');
 
+  // ── 文字を押しているあいだにほかの人の言葉が届いても、その文字が入る ──
+  await sleep(300);
+  const tile = guest.page.locator('#pTiles button').first();
+  await tile.scrollIntoViewIfNeeded();
+  const tb = await tile.boundingBox();
+  await guest.page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2);
+  await guest.page.mouse.down();
+  await found(p.answers[2]);
+  await L.waitText(host, '#pSlots', p.answers[2]);
+  await sleep(200);
+  await guest.page.mouse.up();
+  await L.waitText(guest, '#pSlots', p.answers[2]);
+  check('D1 押した文字が入る', (await guest.page.locator('#pTiles button.is-used').count()) === 1);
+  await guest.page.click('#btnClear');
+
   await L.finishAll(server);
 })().catch((e) => { console.log(e.stack); process.exit(1); });

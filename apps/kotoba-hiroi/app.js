@@ -679,6 +679,8 @@ function saveWord(game, kind, idx, word, value) {
 async function submitWord() {
   const room = state.room;
   if (!room || room.status !== STATUS.PLAY || room.q.ended || state.sending) return;
+  // 押しているあいだに次の問題になっていたら、前の問題でえらんだ文字は出さない
+  if (state.pkey !== `${room.game}:${room.q.idx}`) return;
   const p = puzzleOf(room);
   if (!p || state.compose.length !== p.len) return;
   const who = state.who;
@@ -755,9 +757,26 @@ function ruleText(room) {
   const s = settingsOf(room);
   return `遊び方: ${MODES[s.mode].label}／むずかしさ: ${LEVELS[s.level].label}／${countOf(s)}問／制限時間: ${limitLabel(s.limit)}／ほかの言葉: ${s.countExtra ? '数に入れる' : '数に入れない'}`;
 }
+// 押している間は描きなおさない。押してから離すまでの間にほかの人の言葉が届くと、押していたボタンが作り直されて
+// 「押した」が届かない。離したあとに、まとめて描きなおす
+let pressing = false;
+let renderWaiting = false;
+let pressTimer = null;
+function endPress() {
+  if (!pressing) return;
+  pressing = false;
+  clearTimeout(pressTimer);
+  if (renderWaiting) { renderWaiting = false; render(); }
+}
+document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
+// 押したボタンの処理が終わったら、その場で描く。「押した」が出ない離し方のときは、離したあとに描く
+document.addEventListener('click', endPress);
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
+window.addEventListener('blur', endPress);
 function render() {
   const room = state.room;
   if (!room || !state.roomRef) return;
+  if (pressing) { renderWaiting = true; return; }
   if (room.status === STATUS.WAITING) return renderLobby(room);
   if (room.status === STATUS.PLAY) return renderPlay(room);
   if (room.status === STATUS.RESULT) return renderResult(room);
