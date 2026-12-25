@@ -1714,7 +1714,7 @@ async function hostCloseVoting() {
   }
 }
 
-// ── ホスト: ラウンド中断（まぎれ絵師の退出時） ──
+// ── ホスト: ラウンド中断（まぎれ絵師の退出時・お題くばりで遊ぶ人が足りなくなったとき） ──
 async function hostAbortRound() {
   if (state.role !== 'host') return;
   const action = captureAction();
@@ -1722,14 +1722,9 @@ async function hostAbortRound() {
     if (!room || !room.game || !canApplyAction(action, room, room.status)) return;
     const s = room.status;
     if (s !== STATUS.REVEAL && s !== STATUS.DRAWING && s !== STATUS.DISCUSSION && s !== STATUS.VOTING) return;
-    return {
-      ...room,
-      status: STATUS.RESULT,
-      game: {
-        ...room.game,
-        result: { outcome: 'aborted', voteCounts: null, reversalGuess: null, reversalJudge: null },
-      },
-    };
+    const result = { outcome: 'aborted', voteCounts: null, reversalGuess: null, reversalJudge: null };
+    if (room.players?.[room.game.fakeArtist]) result.abortReason = 'too_few'; // まぎれ絵師は残っている＝人数が足りない
+    return { ...room, status: STATUS.RESULT, game: { ...room.game, result } };
   });
 }
 
@@ -2083,6 +2078,15 @@ function hostFakeGoneBannerHtml(game, players) {
   </div>`;
 }
 
+// お題くばり: 退出で遊ぶ人が足りなくなると描き始められないので、理由と終わりかたを出す（まぎれ絵師の退出は上のバナー）
+function revealTooFewBannerHtml(room, players) {
+  if (!players[room.game?.fakeArtist] || playingNames(room).length >= MIN_PLAYERS) return '';
+  return `<div class="mgr-host-banner">
+    遊ぶ人が足りなくなったため、このラウンドは続けられません。
+    <button class="btn btn-secondary btn-sm mgr-sep" onclick="hostAbortRound()">このラウンドを終わる</button>
+  </div>`;
+}
+
 // お題くばり: 確認していない人の通信が切れているとき、だれを待っているかと「待たずに描き始める」（2026-11-07）。
 // ボタンは、ほかの遊ぶ人が全員確認済みのときだけ出す（つながっている子の確認は待つ）
 function revealWaitingBannerHtml(room, players) {
@@ -2175,7 +2179,8 @@ function handleReveal(room, players) {
     document.getElementById('rv-host-secrets').style.display = showSecrets ? 'block' : 'none';
     document.getElementById('rv-topic-body').textContent = showSecrets ? `${g.topicWord || ''}（${g.topicCategory || ''}）` : '';
     document.getElementById('rv-fake-body').textContent = showSecrets ? g.fakeArtist || '' : '';
-    document.getElementById('rv-host-banner').innerHTML = hostFakeGoneBannerHtml(g, players) + revealWaitingBannerHtml(room, players);
+    document.getElementById('rv-host-banner').innerHTML = hostFakeGoneBannerHtml(g, players)
+      + (revealTooFewBannerHtml(room, players) || revealWaitingBannerHtml(room, players));
   }
 
   const guests = playingNames(room);
@@ -2441,7 +2446,7 @@ function resultBannerHtml(result) {
     sub = '投票では捕まらなかった（逃げ切り成功）';
   } else if (outcome === 'aborted') {
     title = 'このラウンドはここまで';
-    sub = 'まぎれ絵師が退出しました';
+    sub = result.abortReason === 'too_few' ? '遊ぶ人が足りなくなりました' : 'まぎれ絵師が退出しました';
   } else if (outcome === 'caught') {
     if (judged === 'win') {
       title = 'まぎれ絵師の勝ち！';
