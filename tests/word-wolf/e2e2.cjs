@@ -139,7 +139,9 @@ const result = (c) => c.page.evaluate(() => document.getElementById('result-winn
   };
   await toVoting([H, A, B, D]);
   await setWolf('あ');
-  await Promise.all([pick(B, 'う'), D.page.evaluate(() => leaveGame())]);
+  // 押すのを先に確定させる（同時に流すと、退出が先に届いて「う」のボタンが消え、クリックが30秒待って落ちることがある）
+  await B.page.evaluate(() => [...document.querySelectorAll('.vote-btn')].find((b) => b.textContent.includes('う')).click());
+  await D.page.evaluate(() => leaveGame());
   await sleep(1500);
   check('E1 退出した人のボタンが消える', !(await names(B)).includes('う') && !(await names(A)).includes('う'), { b: await names(B), a: await names(A) });
   check('E2 残った人を選べる', await B.page.evaluate(() => { const b = [...document.querySelectorAll('.vote-btn')]; return b.length > 1 && b.every((x) => !x.disabled) && !!b[0].getClientRects().length; }));
