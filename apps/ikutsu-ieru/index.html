@@ -1038,6 +1038,10 @@ async function changeAnswers(value, index = null) {
   const expected = state.myAnswers.slice();
   state.answerAction = action;
   updateAnswerControls();
+  // 入力欄は送るときに空にする（確定を待つと、すぐ打ち始めた次の答えとくっつく）。送れなかったら、欄が空のときだけ戻す
+  const input = document.getElementById('i-answer');
+  if (index === null) input.value = '';
+  const putBack = () => { if (index === null && !input.value) input.value = value; };
   try {
     const { committed } = await action.ref.transaction(room => {
       if (!canApplyAnswerAction(action, room)) return;
@@ -1049,13 +1053,16 @@ async function changeAnswers(value, index = null) {
       return { ...room, players: { ...room.players, [action.nickname]: { ...player, answers: next } } };
     });
     if (!ownsAnswerAction(action)) return;
-    if (committed && index === null && document.getElementById('i-answer').value.trim() === value) {
-      document.getElementById('i-answer').value = '';
-    }
     // リストは value リスナーに同期する。古い完了 snapshot で新しい表示を戻さない。
-    if (!committed && state.currentStatus === 'input') showError('i-error', '回答が更新されました。接続を確認してもう一度操作してください');
+    if (!committed && state.currentStatus === 'input') {
+      putBack();
+      showError('i-error', '回答が更新されました。接続を確認してもう一度操作してください');
+    }
   } catch {
-    if (ownsAnswerAction(action)) showError('i-error', index === null ? '送信に失敗しました' : '削除に失敗しました');
+    if (ownsAnswerAction(action)) {
+      putBack();
+      showError('i-error', index === null ? '送信に失敗しました' : '削除に失敗しました');
+    }
   } finally {
     if (ownsAnswerAction(action)) {
       state.answerAction = null;
