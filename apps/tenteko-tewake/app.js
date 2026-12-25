@@ -143,6 +143,7 @@ function resetPlay(game) {
   P.claiming = false;
   P.seenDone = -1;
   P.news = null;
+  delete $('playNews').dataset.order; // 残すと、次の回の同じ番号の注文で、知らせが前の回のままになる
   P.newsUntil = 0;
   P.ending = false;
   P.partSt = {};
