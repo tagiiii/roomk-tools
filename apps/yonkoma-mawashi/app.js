@@ -99,6 +99,7 @@ const state = {
   // 書く画面の下書き（この画面だけ）
   draft: { key: null, text: '', pic: '', cands: null, sent: false },
   drawnShow: '',
+  drawnWrite: '',
   // 待っているあいだに自分でめくる、おまかせの4コマ（この画面だけ。ルームには書かない）
   toy: { story: null, shown: 1 },
 };
@@ -208,7 +209,7 @@ function cleanupRoom() {
   Object.assign(state, {
     role: null, nickname: null, roomCode: null, roomRef: null, room: null,
     connectedRef: null, connectedCallback: null, roomCallback: null,
-    presenceTimer: null, isConnected: false, presenceAt: 0, leaving: false, drawnShow: '',
+    presenceTimer: null, isConnected: false, presenceAt: 0, leaving: false, drawnShow: '', drawnWrite: '',
   });
   resetDraft();
   sessionStorage.removeItem(SESSION_KEY);
@@ -884,6 +885,9 @@ function renderWrite(room) {
   const writer = i >= 0;
   $('wRound').textContent = `${(room.round || 0) + 1}回め　${step + 1}コマ目（4コマのうち）`;
   drawSteps(step);
+  // つぎのコマになったら、前のコマで下まで送っていても、見出しと前の人のコマから見せる
+  const at = `${room.game}-${room.round}-${step}`;
+  if (state.drawnWrite !== at) { state.drawnWrite = at; window.scrollTo(0, 0); }
   if (writer && state.draft.key !== draftKey(room)) buildWrite(room);
   const sentHere = writer && state.draft.sent && !!subOf(room, state.nickname);
   $('wStory').hidden = !writer;
@@ -935,7 +939,8 @@ function renderShow(room) {
   // コマの中身も見る（理由は renderWrite と同じ）
   const sig = `${room.game}-${room.round}-${idx}-${shown}-${hidden}-${names}-${cur}-${JSON.stringify(story.slice(0, shown))}`;
   if (sig !== state.drawnShow) {
-    const fresh = state.drawnShow.split('-').slice(0, 3).join('-') === `${room.game}-${room.round}-${idx}`;
+    const was = state.drawnShow.split('-');
+    const fresh = was.slice(0, 3).join('-') === `${room.game}-${room.round}-${idx}`;
     state.drawnShow = sig;
     const box = $('sKomas');
     box.textContent = '';
@@ -946,6 +951,9 @@ function renderShow(room) {
       if (k === shown - 1 && !names && (fresh || shown === 1)) node.classList.add('is-new');
       box.appendChild(node);
     }
+    // つぎの4コマは、「○本目」と1コマ目が見える所まで。めくれたコマが画面の外に出たときも、見える所まで送る（見えていれば動かない）
+    if (!fresh) { box.firstElementChild?.scrollIntoView({ block: 'nearest' }); $('sRound').scrollIntoView({ block: 'nearest' }); }
+    else if (shown > Number(was[3])) box.querySelector('.is-new')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   // ぜんぶめくった4コマは、だれの画面からでも文をコピーできる（とばした4コマは出さない）
   copySrc.story = !hidden && shown >= KOMA && story.length === KOMA ? story : null;
