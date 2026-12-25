@@ -1118,6 +1118,7 @@ function renderWaiting(room) {
       b.type = 'button';
       b.className = 'btn btn-ghost btn-sm hmc-person__remove';
       b.textContent = '外す';
+      b.dataset.step = '';
       b.setAttribute('aria-label', name + 'を外す');
       b.addEventListener('click', onRemove);
       li.appendChild(b);
