@@ -2026,10 +2026,10 @@ function sendPosFor(id, pos, awake, force) {
   if (id === state.nickname) savePos();
 }
 
-// 自分の位置を端末に残す（読み込み直しで、テーブルへ瞬間移動して逃げられないように。同じ回・同じ spawnSeq のときだけ使う）
+// 自分の位置を端末に残す（読み込み直しで、テーブルへ瞬間移動して逃げられないように。同じルーム・同じ回・同じ spawnSeq のときだけ使う）
 function savePos() {
   try {
-    sessionStorage.setItem(POS_KEY, JSON.stringify({ g: state.gameId, s: state.spawnKey, x: Math.round(ME.x * 10) / 10, y: Math.round(ME.y * 10) / 10, f: ME.face }));
+    sessionStorage.setItem(POS_KEY, JSON.stringify({ r: state.roomCode, g: state.gameId, s: state.spawnKey, x: Math.round(ME.x * 10) / 10, y: Math.round(ME.y * 10) / 10, f: ME.face }));
   } catch {
     // 保存できないときは、読み込み直しでテーブルのまわりから
   }
@@ -2037,7 +2037,7 @@ function savePos() {
 function loadPos(spawnKey) {
   try {
     const v = JSON.parse(sessionStorage.getItem(POS_KEY));
-    if (!v || v.s !== spawnKey || !Number.isFinite(v.x) || !Number.isFinite(v.y)) return null;
+    if (!v || v.r !== state.roomCode || v.s !== spawnKey || !Number.isFinite(v.x) || !Number.isFinite(v.y)) return null;
     if (v.x < 0 || v.y < 0 || v.x > E.W || v.y > E.H) return null;
     return { x: v.x, y: v.y, face: v.f < 0 ? -1 : 1 };
   } catch {

@@ -1,4 +1,4 @@
-// その13: 2026-12-25 の点検で直したこと（数字だけの名前（待合室の人数・待ち時間・投票でねむる・勝ち）・マップを変えた次の回のドアの部屋の一覧・あそびかたをひらいている間のキー・遊ぶ人の色が重ならない（抜けた子が戻る・進行だけの10人））
+// その13: 2026-12-25 の点検で直したこと（数字だけの名前（待合室の人数・待ち時間・投票でねむる・勝ち）・マップを変えた次の回のドアの部屋の一覧・あそびかたをひらいている間のキー・遊ぶ人の色が重ならない（抜けた子が戻る・進行だけの10人）・前のルームの位置を使わない）
 const L = require('./lib.cjs');
 const { E, check, sleep } = L;
 
@@ -156,6 +156,37 @@ const part = async (label, fn) => {
     check('重なった2人のうち1人は、もとの色のまま', [r.game.colors['あおい'], r.game.colors['びーた']].includes('blue'), r.game.colors);
     const same = r.game.players.every((id) => (id.startsWith('*') ? r.bots[id] : r.players[id]).color === r.game.colors[id]);
     check('待合室の色も同じになる', same, [r.players, r.bots]);
+  });
+
+  await part('前のルームの位置を、別のルームで使わない', async () => {
+    const host = await L.newClient('pos-host');
+    const host2 = await L.newClient('pos-host2');
+    const g = await L.newClient('pos-guest');
+    const code = await L.createRoom(host, 'ホスト');
+    await L.joinRoom(g, 'げすと', code);
+    await addBots(host, 2);
+    await host.page.click('#btnStart');
+    await L.waitScreen(g, 'game');
+    await setRoles(code, ['*2']);
+    await sleep(300);
+    await okRole(host, g);
+    E.useMap(0);
+    const spot = E.SPOTS.reduce((x, y) => (E.dist(y, E.TABLE) > E.dist(x, E.TABLE) ? y : x));
+    await L.teleport(g, spot.x, spot.y + 0.6);
+    await sleep(900);
+    // 同じルームの読み込み直しは、これまでどおり元の場所から
+    await g.page.reload();
+    await L.waitScreen(g, 'game');
+    await sleep(500);
+    check('読み込み直しは元の場所から', E.dist(await L.me(g), { x: spot.x, y: spot.y + 0.6 }) < 0.3, await L.me(g));
+    const code2 = await L.createRoom(host2, 'ホスト2');
+    await addBots(host2, 2);
+    await L.joinRoom(g, 'げすと', code2);
+    await host2.page.click('#btnStart');
+    await L.waitScreen(g, 'game');
+    await sleep(500);
+    const at = await L.me(g);
+    check('別のルームの1回目は、テーブルのまわりから', E.dist(at, E.TABLE) < E.TABLE.r + 4, [at, E.TABLE]);
   });
 
   await L.finishAll(server);
