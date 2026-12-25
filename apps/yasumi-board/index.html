@@ -212,7 +212,7 @@ async function getJson(name) {
   return null;
 }
 async function load() {
-  S.program = null; S.slots = []; S.shown = '';
+  S.program = null; S.slots = []; S.shown = ''; S.loadedAt = Date.now();
   const [prog, once] = await Promise.all([getJson(`${S.date}.program.json`), getJson('once.json')]);
   S.program = prog;
   S.once = (once && Array.isArray(once.items)) ? once.items : [];
@@ -370,7 +370,8 @@ const fsToggle = () => (document.fullscreenElement ? document.exitFullscreen() :
 document.getElementById('fs').addEventListener('click', fsToggle);
 const dateIn = document.getElementById('date');
 dateIn.value = S.date;
-dateIn.addEventListener('change', () => { if (dateIn.value) { S.date = dateIn.value; load(); } });
+let datePicked = !!qs.get('date'); // ほかの日を選んでいるときは、日が変わってもそのまま
+dateIn.addEventListener('change', () => { if (dateIn.value) { S.date = dateIn.value; datePicked = S.date !== todayJst(); load(); } });
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 'ArrowRight') { S.page++; render(true); }
@@ -392,6 +393,9 @@ addEventListener('resize', fit); fit();
 
 setInterval(() => {
   document.getElementById('clock').textContent = fmt(nowMin());
+  // 前の日から開いたままでも、その日のプログラムにする。朝に用意されるまでは無いので、見つかるまで10分ごとに読み直す
+  const today = todayJst();
+  if (!datePicked && (S.date !== today || (!S.program && Date.now() - S.loadedAt > 600000))) { S.date = today; dateIn.value = today; load(); }
   render(false);
 }, 1000);
 load();
