@@ -1623,6 +1623,8 @@ function renderGame() {
   // CPU と対戦するときの CPU の番は、補助の印を出さない（押せないのに、自分の手の印に見えるため）
   const ad = g.over || (V.cpu && g.turn === V.cpu) ? NO_AID : aidFor(V.aid, g.turn);
   const marks = aidMarks(g, ad);
+  // 選んでいる途中で「置く前にたしかめる」がオフになったら、薄い石を残さない
+  if (!ad.confirm) state.pick = -1;
   const autoNote = g.auto && g.last >= 0 ? '時間切れ。CPU が' + COLOR[g.auto] + 'の代わりに ' + E.coord(g.last) + ' に置いたよ。'
     : local && V.cpu && g.bot === V.cpu && g.last >= 0 ? 'CPU は ' + E.coord(g.last) + ' に置いたよ。' : '';
   let status = '';

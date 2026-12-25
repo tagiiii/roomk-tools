@@ -190,6 +190,13 @@ const at = (s) => E.COLS.indexOf(s[0]) + (Number(s.slice(1)) - 1) * E.SIZE;
     check('N2 勝つ手の「ここに置く」の二度押しで、結果が消えない', (await L.visible(P, '#resultBox')) && (await L.status(P)).includes('の勝ち'), await L.status(P));
     await twice('#btnAgain');
     check('N3 「もう一回」の二度押しで、別のボタンに当たらない', (await L.visible(P, '#screen-game')) && !(await L.visible(P, '#aidDialog')) && (await count()) === 0);
+    // 選んでいる途中で「置く前にたしかめる」をオフにする
+    await put('H8');
+    check('N4 選んでいる場所', (await P.page.locator('#board .is-pick').count()) === 1);
+    await P.page.click('#btnAid');
+    await P.page.uncheck('#dialogAid input[data-key=confirm]');
+    await P.page.click('#btnAidClose');
+    check('N5 オフにすると、薄い石が残らない', (await P.page.locator('#board .is-pick').count()) === 0 && (await count()) === 0);
   } catch (e) {
     check('exception', false, String(e && e.stack || e));
   }
