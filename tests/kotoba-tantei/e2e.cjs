@@ -219,6 +219,15 @@ const see = (page, text) => page.waitForFunction((t) => document.querySelector('
     await last.click('#leave-room');
     check('削除された人は「ホームへ戻る」で戻れる', await last.waitForFunction(() => location.hash === '#home' && document.querySelector('[data-route=join]'), null, { timeout: 5000 }).then(() => true, () => false));
 
+    // 参加に失敗しても、入れた名前とコードが残る
+    await last.click('[data-route=join]');
+    await last.fill('#join-form [name=nickname]', 'ゲスト');
+    await last.fill('#join-form [name=roomId]', code);
+    await last.click('#join-form [type=submit]');
+    await see(last, '同じ名前');
+    check('参加に失敗しても、入れた名前とルームコードが残る', await last.inputValue('#join-form [name=nickname]') === 'ゲスト' && await last.inputValue('#join-form [name=roomId]') === code);
+    if (process.env.SHOT_DIR) await last.screenshot({ path: `${process.env.SHOT_DIR}/join.png` });
+
     check('本番あての通信がない', prod.length === 0, prod.join(' '));
     // このテストで、わざと通信を切ったときの分は数えない
     const unexpected = errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|ERR_FAILED|ERR_TUNNEL_CONNECTION_FAILED|Could not reach Cloud Firestore/.test(e));

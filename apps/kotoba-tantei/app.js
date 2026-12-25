@@ -1127,6 +1127,12 @@ function renderCardConfirmModal(currentPlayer) {
   `;
 }
 
+// フォームを描き直したあとに、入れてあった値を戻す
+function fillForm(selector, values) {
+  const form = appEl.querySelector(selector);
+  Object.entries(values).forEach(([name, value]) => { form.elements[name].value = value; });
+}
+
 async function handleCreate(form) {
   const formData = new FormData(form);
   const nickname = validateNickname(formData.get("nickname"));
@@ -1137,7 +1143,9 @@ async function handleCreate(form) {
 
   state.loading = true;
   state.error = "";
+  const entered = { nickname, wordSetId: wordSet.id, firstTeam };
   renderCreate();
+  fillForm("#create-form", entered);
 
   try {
     const roomId = await createRoom({
@@ -1156,6 +1164,7 @@ async function handleCreate(form) {
     state.error = error.message || "ルーム作成に失敗しました";
     state.loading = false;
     renderCreate();
+    fillForm("#create-form", entered);
   }
 }
 
@@ -1184,6 +1193,7 @@ async function handleJoin(form) {
   state.loading = true;
   state.error = "";
   renderJoin();
+  fillForm("#join-form", { nickname, roomId });
 
   try {
     await joinRoom(roomId, {
@@ -1201,6 +1211,7 @@ async function handleJoin(form) {
     state.error = error.message || "ルーム参加に失敗しました";
     state.loading = false;
     renderJoin();
+    fillForm("#join-form", { nickname, roomId });
   }
 }
 
