@@ -1040,6 +1040,7 @@ function renderProxyAdmin(room, phase) {
     if (phase === STATUS.WAITING) {
       const b = makeElement('button', 'btn btn-ghost btn-sm og-list__btn og-proxy-remove', '外す');
       b.type = 'button';
+      b.dataset.step = ''; // 「足す」の2回目が当たって、足したばかりの人を外さないように
       b.addEventListener('click', () => removeProxy(name));
       li.append(b);
     }
