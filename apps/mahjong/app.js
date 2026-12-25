@@ -1846,7 +1846,8 @@ function renderHint(g, myIdx, myTurn, advice, show) {
     const info = E.waitInfo(g, myIdx);
     if (info.waits.length) {
       box.append(el('span', 'mj-hint__label', '待ち'), ...info.waits.map((k) => tileEl(k, { size: 'sm' })), el('span', 'mj-hint__label', 'が来たらあがり'));
-      if (yaku && !info.yaku) box.append(el('span', 'mj-hint__warn', info.riichiYaku ? '役がない。リーチすれば役がつく' : '役がないので、このままではあがれない'));
+      // 鳴いていない手は、ツモなら「門前清自摸和」がつくので、役がなくてもツモではあがれる
+      if (yaku && !info.ronYaku) box.append(el('span', 'mj-hint__warn', (info.yaku ? '役がないのでロンはできない（ツモはできる）' : '役がないので、このままではあがれない') + (info.riichiYaku ? '。リーチすれば役がつく' : '')));
       if (yaku && info.furiten) box.append(el('span', 'mj-hint__warn', 'フリテン：ロンはできない（ツモはできる）'));
       return;
     }

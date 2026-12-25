@@ -748,18 +748,18 @@
     return shapeWaits(S, seat);
   }
 
-  // ヒント用: 待ち・フリテン・役がつくか（役ありだけ意味がある）
+  // ヒント用: 待ち・フリテン・役がつくか・ロンで役がつくか・リーチすれば役がつくか（役ありだけ意味がある）
   function waitInfo(S, seat) {
     const ws = shapeWaits(S, seat);
-    if (!ws.length || !isYaku(S)) return { waits: ws, furiten: false, yaku: true, riichiYaku: false };
+    if (!ws.length || !isYaku(S)) return { waits: ws, furiten: false, yaku: true, ronYaku: true, riichiYaku: false };
     const me = S.seats[seat];
     // 待ちの牌が来たとき、ロンかツモで役がつくか（海底・河底などの偶然の役は見ない）
-    const yakuAny = ws.some((k) => {
-      const r = { ...yakuContext(S, seat, k * 4, 'ron'), houtei: false };
-      const t = { ...r, tsumo: true, rinshan: false, haitei: false, tenhou: false, chiihou: false };
-      return !!Y.evaluate(r) || !!Y.evaluate(t);
-    });
-    return { waits: ws, furiten: furiten(S, seat), yaku: yakuAny, riichiYaku: !yakuAny && !me.riichi && isMenzen(S, seat) };
+    const ron = (k) => ({ ...yakuContext(S, seat, k * 4, 'ron'), houtei: false });
+    const ronYaku = ws.some((k) => !!Y.evaluate(ron(k)));
+    const yakuAny = ronYaku || ws.some((k) => !!Y.evaluate({ ...ron(k), tsumo: true, rinshan: false, haitei: false, tenhou: false, chiihou: false }));
+    // 次に自分が引いたあとに、山が4枚以上残っていればリーチできる
+    const canRiichi = !me.riichi && isMenzen(S, seat) && S.wall.length - ((seat - S.turn + 4) % 4 || 4) >= 4;
+    return { waits: ws, furiten: furiten(S, seat), yaku: yakuAny, ronYaku, riichiYaku: !ronYaku && canRiichi };
   }
 
   // ── コンピューター ──

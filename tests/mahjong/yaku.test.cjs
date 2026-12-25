@@ -440,6 +440,24 @@ t('かんたんルールには役ありの決まりが入らない', () => {
   assert.strictEqual(E.furiten(S, 0), false);
 });
 
+t('役なしテンパイのヒント: ロンはできない・リーチすれば役がつく', () => {
+  const S = yround(1);
+  setHands(S, [
+    [...F(0, 3, 0), ...F(4, 3, 0), ...F(15, 3, 0), id(19, 0), id(21, 0), id(9, 0), id(9, 1)],
+    [...F(0, 9, 1), ...F(27, 4, 0), id(20, 0)], [...F(9, 9, 2), ...F(27, 4, 1)], [...F(0, 9, 3), ...F(27, 4, 2)],
+  ], id(20, 0));
+  S.turn = 1; S.noCall = false;
+  let info = E.waitInfo(S, 0);
+  assert.deepStrictEqual([info.waits, info.yaku, info.ronYaku, info.riichiYaku], [[20], true, false, true]);
+  // 次に引いたときに山が4枚残らなければ、リーチはすすめない
+  S.wall = S.wall.slice(0, 6);
+  assert.strictEqual(E.waitInfo(S, 0).riichiYaku, false);
+  // リーチしていれば、ロンでも役がつく
+  S.seats[0].riichi = { double: false, at: 1 };
+  info = E.waitInfo(S, 0);
+  assert.deepStrictEqual([info.ronYaku, info.riichiYaku], [true, false]);
+});
+
 for (const level of ['easy', 'normal']) t('コンピューター4人の役あり（' + level + '・60局）', () => {
   const tally = { tsumo: 0, ron: 0, draw: 0, abort: 0, riichi: 0, kan: 0, yakuman: 0 };
   const t0 = Date.now();
