@@ -1968,7 +1968,8 @@ function setupNightActionUI(room, players) {
     }
   } else if (state.myRole === '人狼') {
     const partners = wolfPartnersOf(players);
-    const villageAlive = alivePlayers.filter(([, p]) => p.faction !== 'wolf');
+    // 狂人・狂信者も並べる（人狼は、だれが狂信者かを知らない。並んでいない人がいると、味方だとわかってしまう）
+    const targets = alivePlayers.filter(([, p]) => p.role !== '人狼');
     if ((room.day || 1) === 1) {
       // 初日の夜は襲撃なし。仲間の確認だけ
       document.getElementById('night-role-sub').textContent = '初日の夜はおそいません';
@@ -1982,7 +1983,7 @@ function setupNightActionUI(room, players) {
       waitPanel.style.display = 'block';
     } else {
       document.getElementById('night-role-sub').textContent = '今夜、誰をねらいますか？';
-      area.innerHTML = buildWolfVotePanel(villageAlive, partners);
+      area.innerHTML = buildWolfVotePanel(targets, partners);
       waitPanel.style.display = 'none';
     }
   } else if (state.myRole === '霊媒師') {
