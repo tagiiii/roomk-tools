@@ -802,13 +802,25 @@ function normalizeWord(text) {
   return String(text || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase()
     .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
-function isAutoHit(room, player) {
-  const answer = normalizeWord(player?.answer);
+function isAutoHit(room, text) {
+  const answer = normalizeWord(text);
   if (!answer || !room?.topic) return false;
   return [room.topic].concat(ALIASES[room.topic] || []).some(word => normalizeWord(word) === answer);
 }
-function isHit(room, players, nick) {
-  return isAutoHit(room, players[nick]) || room?.manualHits?.[nick] === true;
+// 発表に出す聞き手と、その答え（{ 名前: 答え }。答えなかった人は空）。
+// 発表したときの控え（result）から出す。発表のあとに退出したり通信が切れたりしても、結果は変わらない
+function resultAnswers(room, players) {
+  if (room.result) return room.result.answers || {};
+  // 控えのない部屋は、直す前の版で発表したもの
+  return answersNow(room, players);
+}
+function answersNow(room, players) {
+  const answers = {};
+  listenerNames(room, players).forEach(nick => { answers[nick] = players[nick].answer || ''; });
+  return answers;
+}
+function hitNames(room, answers) {
+  return Object.keys(answers).filter(nick => isAutoHit(room, answers[nick]) || room.manualHits?.[nick] === true);
 }
 
 // ── 画面管理 ──
@@ -1124,7 +1136,7 @@ async function dealTopic() {
         options,
         used: used.length ? used : null,
         speakers: { [picks[0]]: true, [picks[1]]: true },
-        manualHits: null,
+        manualHits: null, result: null,
         players: nextPlayers,
       };
     });
@@ -1326,7 +1338,7 @@ async function revealTopic() {
   try {
     const { committed } = await ref.transaction(room => {
       if (!room || room.status !== 'answering' || room.host !== me) return;
-      return { ...room, status: 'result' };
+      return { ...room, status: 'result', result: { round: Number(room.round) || 1, answers: answersNow(room, room.players || {}) } };
     });
     // 利用回数: 発表まで進んだ
     if (committed) window.RoomkStats?.count('finish');
@@ -1342,7 +1354,7 @@ async function toggleManualHit(nick) {
   const ref = state.roomRef, me = state.nickname;
   try {
     await ref.transaction(room => {
-      if (!room || room.status !== 'result' || room.host !== me || !room.players?.[nick]) return;
+      if (!room || room.status !== 'result' || room.host !== me || resultAnswers(room, room.players || {})[nick] == null) return;
       const hits = { ...(room.manualHits || {}) };
       if (hits[nick]) delete hits[nick]; else hits[nick] = true;
       return { ...room, manualHits: Object.keys(hits).length ? hits : null };
@@ -1370,7 +1382,7 @@ async function nextRound() {
       Object.entries(players).forEach(([nick, player]) => { nextPlayers[nick] = { ...player, answer: null }; });
       return {
         ...room,
-        status: 'waiting', topic: null, speakers: null, manualHits: null, options: null, talkStarted: null, talkEndsAt: null,
+        status: 'waiting', topic: null, speakers: null, manualHits: null, result: null, options: null, talkStarted: null, talkEndsAt: null,
         spoken: Object.keys(spoken).length ? spoken : null,
         players: nextPlayers,
       };
@@ -1773,8 +1785,9 @@ function handleResult(room, players) {
   $('r-topic').textContent = room.topic || '';
   $('r-speakers').textContent = speakers.length ? `話し手は、${speakersLabel(room)}。` : '';
 
-  const listeners = listenerNames(room, players);
-  const hits = listeners.filter(nick => isHit(room, players, nick));
+  const answers = resultAnswers(room, players);
+  const listeners = Object.keys(answers);
+  const hits = hitNames(room, answers);
   $('r-line').textContent = resultLine(listeners, hits);
 
   setHidden('r-hits-card', !hits.length);
@@ -1789,7 +1802,7 @@ function handleResult(room, players) {
   }
 
   // 外れた答えはホストにだけ見せる（書き方がちがうだけの答えを当たりにするため）
-  const others = isHost ? listeners.filter(nick => hasAnswer(players[nick]) && !isAutoHit(room, players[nick])) : [];
+  const others = isHost ? listeners.filter(nick => answers[nick] && !isAutoHit(room, answers[nick])) : [];
   setHidden('r-fold', !others.length);
   const judge = $('r-others');
   judge.textContent = '';
@@ -1797,7 +1810,7 @@ function handleResult(room, players) {
     const row = document.createElement('div');
     row.className = 'ksw-judge__row';
     const label = document.createElement('span');
-    label.textContent = `${nick}「${players[nick].answer}」`;
+    label.textContent = `${nick}「${answers[nick]}」`;
     const manual = room.manualHits?.[nick] === true;
     const button = document.createElement('button');
     button.type = 'button';
@@ -1968,8 +1981,9 @@ function handleSpectator(room) {
       'ルームに入っている人は、自分の画面に書いて答えてね。入っていない人は、声やチャットで答えてね。',
       listeners.length ? `ルームの聞き手 ${listeners.length}人のうち${done}人が答えたよ。` : '');
   } else {
-    const listeners = listenerNames(room, players);
-    const hits = listeners.filter(nick => isHit(room, players, nick));
+    const answers = resultAnswers(room, players);
+    const listeners = Object.keys(answers);
+    const hits = hitNames(room, answers);
     $('s-progress').textContent = roundLabel(room, '発表');
     setHidden('s-wait', true);
     setHidden('s-result', false);
