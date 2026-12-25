@@ -1061,11 +1061,17 @@
   // ホスト: ルーム作成
   // ════════════════════════════════════
   // 作成が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+  // 処理中の二度押しは無視する（ルームが2つできる・参加できたのに「すでに使われています」が残る）
+  let _enterBusy = false;
   async function hostCreateRoom() {
+    if (_enterBusy) return;
+    _enterBusy = true;
     try { await hostCreateRoomInner(); }
     catch (error) {
       console.error('[do-mannaka] create failed', error);
       showError('host-nickname-error', 'ルーム作成に失敗しました。もう一度お試しください');
+    } finally {
+      _enterBusy = false;
     }
   }
   async function hostCreateRoomInner() {
@@ -1351,10 +1357,14 @@
   // ════════════════════════════════════
   // 参加が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
   async function guestJoin() {
+    if (_enterBusy) return;
+    _enterBusy = true;
     try { await guestJoinInner(); }
     catch (error) {
       console.error('[do-mannaka] join failed', error);
       showError('guest-join-error', '参加に失敗しました。もう一度お試しください');
+    } finally {
+      _enterBusy = false;
     }
   }
   async function guestJoinInner() {
