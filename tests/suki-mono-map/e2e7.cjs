@@ -56,5 +56,20 @@ async function waitFor(fn, timeout = 10000) {
   await host.page.mouse.up();
   check('press: screen updates after release', await waitFor(async () => (await L.text(host, '#p-progress')).includes('1 / 3')));
 
+  // ── 見せあいをはじめる直前に選んだもの ──
+  await node(host, 'ジャンルを足す');
+  await tap(host, '#p-genres .sm-genre', '動物');
+  await sleep(1000);
+  await item(yu, '恐竜');
+  await item(host, 'パンダ');
+  await sleep(50);
+  await host.page.evaluate(() => document.querySelector('#btn-show').click());
+  await L.waitVisible(yu, '#screen-show');
+  check('show: last picks are kept', await waitFor(async () => { const r = await roomOf(code); return itemsOf(r, 'ゆう', 'animal').includes('恐竜') && itemsOf(r, 'ホスト', 'animal').includes('パンダ'); }), (await roomOf(code)).maps);
+  await host.page.click('#btn-back-pick');
+  await L.waitVisible(yu, '#screen-pick');
+  await L.waitVisible(host, '#screen-pick');
+  check('show: picks stay after going back', await waitFor(async () => (await leaves(yu)).includes('恐竜')), await leaves(yu));
+
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });

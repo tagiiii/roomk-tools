@@ -623,6 +623,9 @@ function askFor(room, name) {
 }
 async function startShow() {
   let first = false;
+  // この端末でまだ送っていない分（自分・代わりに作っている人）を送ってから、順番を決める
+  Object.keys(state.sendTimers).forEach((name) => pushMap(name));
+  await Promise.all(Object.values(state.sending).map((job) => job.finished));
   const result = await hostTx((room) => {
     if (room.status !== STATUS.PICK) return undefined;
     first = !room.shown;
@@ -974,10 +977,12 @@ function pushMap(name) {
 async function sendMap(name) {
   const ref = state.roomRef;
   const room = state.room;
-  if (!ref || !room || room.status !== STATUS.PICK) return;
+  if (!ref || !room) return;
   const round = room.round;
   const seq = room.seq || 0;
   const key = `${round}:${seq}:${name}`;
+  // 見せあいがはじまる直前に選んで、まだ送っていなかった分は、はじまったあとでも送る
+  if (room.status !== STATUS.PICK && !(room.status === STATUS.SHOW && isDirty(key))) return;
   const d = state.picks[key];
   if (!d) return;
   const base = state.bases[key] || emptyMap();
@@ -988,7 +993,7 @@ async function sendMap(name) {
   const mine = name === state.nickname;
   try {
     const res = await ref.transaction((cur) => {
-      if (!cur || cur.status !== STATUS.PICK || cur.round !== round || (cur.seq || 0) !== seq) return undefined;
+      if (!cur || (cur.status !== STATUS.PICK && cur.status !== STATUS.SHOW) || cur.round !== round || (cur.seq || 0) !== seq) return undefined;
       const p = cur.players?.[name];
       const ok = mine ? p?.uid === uid : (cur.hostUid === uid && (!!cur.proxies?.[name] || (!!p && !p.isHost)));
       if (!ok) return undefined;
