@@ -325,6 +325,7 @@ function toast(message, isError = true) {
 
 const SCREENS = ['top', 'settings', 'create', 'join', 'waiting', 'game'];
 function showScreen(name) {
+  if ($('screen-' + name).hidden) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   SCREENS.forEach((s) => { $('screen-' + s).hidden = s !== name; });
   // 説明の1行はトップだけ（ほかの画面では盤や質問を上に寄せる）
   $('headerSub').hidden = name !== 'top';
