@@ -463,7 +463,10 @@
     const c = handCounts(S, seat);
     if (type === 'ron') c[kindOf(tileId)] += 1;
     const ev = isYaku(S) ? winEval(S, seat, tileId, how || (type === 'tsumo' ? 'tsumo' : 'ron')) : null;
-    let shape = decompose(c, openCount(S, seat), S.opts);
+    // 役ありは、役を数えたのと同じ分け方で見せる
+    const { d, ...yaku } = ev || {};
+    let shape = d ? { form: 'regular', groups: [{ type: 'pair', kinds: [d.pair, d.pair] }, ...d.groups.map((g) => ({ type: g.t, kinds: g.t === 'run' ? [g.k, g.k + 1, g.k + 2] : [g.k, g.k, g.k] }))] }
+      : decompose(c, openCount(S, seat), S.opts);
     if (!shape) {
       // 国士無双など、組に分けられない形
       const ks = [];
@@ -474,7 +477,7 @@
     S.result = {
       type, winner: seat, from, tile: tileId, shape,
       chankan: how === 'chankan',
-      yaku: ev && !ev.simple ? ev : null,
+      yaku: ev && !ev.simple ? yaku : null,
       dora: isYaku(S) ? S.dead.dora.slice(0, S.doraN) : [],
       ura: isYaku(S) && S.seats[seat].riichi ? S.dead.ura.slice(0, S.doraN) : [],
     };

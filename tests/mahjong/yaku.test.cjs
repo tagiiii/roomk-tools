@@ -440,6 +440,19 @@ t('かんたんルールには役ありの決まりが入らない', () => {
   assert.strictEqual(E.furiten(S, 0), false);
 });
 
+t('結果の組の分け方は、数えた役と同じ', () => {
+  const S = yround(1);
+  setHands(S, [
+    [id(1, 0), id(1, 1), id(2, 0), id(2, 1), id(3, 0), id(3, 1), id(4, 0), id(4, 1), ...F(10, 3, 0), ...F(19, 3, 0)],
+    [...F(9, 9, 3), ...F(27, 4, 0)], [...F(18, 9, 3), ...F(27, 4, 1)], [...F(0, 9, 3), ...F(27, 4, 2)],
+  ], id(4, 1));
+  S.noCall = false;
+  const R = E.act(S, 0, { type: 'tsumo' }).result;
+  assert.ok(R.yaku.yaku.some((y) => y.name === '三色同順'));
+  assert.deepStrictEqual(R.shape.groups.map((g) => g.kinds), [[4, 4], [1, 2, 3], [1, 2, 3], [10, 11, 12], [19, 20, 21]]);
+  assert.strictEqual(R.yaku.d, undefined);
+});
+
 t('役なしテンパイのヒント: ロンはできない・リーチすれば役がつく', () => {
   const S = yround(1);
   setHands(S, [
