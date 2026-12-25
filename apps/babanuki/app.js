@@ -1155,7 +1155,11 @@ function addCpu() {
   }, 'CPUを足せませんでした。もう一度ためしてね');
 }
 
+// 「外す」を続けて2回押すと、行がつまって、2回目が次のCPUに当たる。押してから0.5秒は受けつけない
+let removedAt = -Infinity;
 function removeCpu(key) {
+  if (performance.now() - removedAt < 500) return;
+  removedAt = performance.now();
   return hostTransaction((room) => {
     if (room.status !== STATUS.WAITING || !room.cpus?.[key]) return;
     const cpus = { ...room.cpus };
