@@ -6,6 +6,7 @@
 | 手順 | 内容 |
 |---|---|
 | `drop-host`・`drop-guest` | 画面を開いたまま通信が一度切れ、自動でつながり直す。自分で在室に戻る・本当に閉じたら切断になる |
+| `twice-host`・`twice-guest` | つながり直した直後、切断の予約の返事が届く前に、もう一度切れる。画面を開いていれば、つながったあと在室に戻る・本当に閉じたら切断になる |
 | `expire-host` | `drop-host` のあと2分あまり待つ。ホストが画面を開いているルームは残る |
 | `stale-guest` | 参加者の通信が切れているあいだに期限が来る。そのあいだにホストが戻って続けていたら、参加者がつながってもルームは残る。切れた時刻が新しくなったら古い時刻では消えない・本当に期限が来たら消える（時刻はデータで動かすので、2分は待たない） |
 | `stale-watch` | みんなにみせる画面（`?watch=`）。切れた時刻が新しくなったら、古い時刻で「終了しました」にならない・本当に期限が来たら終わりの表示になる（共通の土台だけ。`RP_WORK` を付ける。見るだけの画面があるツールで） |
@@ -64,3 +65,7 @@ node tests/room-presence/deep-bugs.cjs do-mannaka   # deep.cjs で見つかっ�
 2026-12-23: `deep.cjs` を32本に流した。在室は戻る。`deep-bugs.cjs` の3本は、直す前は失敗し、直したあとは合格。くわしくは `docs/reports/room-presence-2026-12-22.md`。
 
 2026-12-24: 最後の結果画面（4本）と、進んだ場面での105秒の切断（32本・110回）を確かめた。在室の不具合はなし。 見つかった oekaki-dengon のお知らせの違いは直し、`deep-bugs.cjs` に足した。
+
+2026-12-25: `twice-host`・`twice-guest` を足し、ルーム型に流した。切断の予約の返事を待ちつづける作りの22本で、つながり直しても在室に戻らない（toomawashi は、あとで本当に閉じても切断にならない）ので直し、直したあとは合格: koedake-theater・uso-jisho・kakure-number・oshitsuke-zukan・tatoe-gp・name-change・ikutsu-ieru・do-mannaka・magire-eshi・word-wolf・pittari-meter・pita-hame・tatoe-narabe・kossori-word・jinro・toomawashi・kaburazu-hint・kotoba-pair・kotoba-meter・career-sugoroku・circle-time・sakusen-kaigi。
+直す前の失敗を見たのは tatoe-narabe・kakure-number・word-wolf・toomawashi・kaburazu-hint・kotoba-pair・kotoba-meter・career-sugoroku・circle-time・sakusen-kaigi（残りは同じ作り）。circle-time と sakusen-kaigi は、それぞれの土台で同じ手順を流した。
+共通の土台でルームを作れない eigo-iro-narabe・hiroba-roulette・pittari-beat は、つながるたびにやり直す作りであることを、コードで確かめた。do-mannaka の `close-host` は、閉じるボタンの名前が合わず、直す前から流せない。

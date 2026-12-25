@@ -1,11 +1,11 @@
 // 在室のたしかめ（どのルーム型でも同じ手順）。各アプリの lib.cjs と、起動ずみのエミュレーターを使う。README.md を参照
-//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | late-host | late-guest | same-name | expire-host | stale-guest | stale-watch | close-host | gone-host | play-host | play-guest | send-guest | leave-guest | kick-guest}
+//   node tests/room-presence/presence.cjs {アプリのフォルダ名} {drop-host | drop-guest | twice-host | twice-guest | late-host | late-guest | same-name | expire-host | stale-guest | stale-watch | close-host | gone-host | play-host | play-guest | send-guest | leave-guest | kick-guest}
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
 const [app, scenario] = process.argv.slice(2);
-if (!app || !['drop-host', 'drop-guest', 'late-host', 'late-guest', 'same-name', 'expire-host', 'stale-guest', 'stale-watch', 'close-host', 'gone-host', 'play-host', 'play-guest', 'send-guest', 'leave-guest', 'kick-guest'].includes(scenario)) throw new Error('使い方は README.md を参照');
+if (!app || !['drop-host', 'drop-guest', 'twice-host', 'twice-guest', 'late-host', 'late-guest', 'same-name', 'expire-host', 'stale-guest', 'stale-watch', 'close-host', 'gone-host', 'play-host', 'play-guest', 'send-guest', 'leave-guest', 'kick-guest'].includes(scenario)) throw new Error('使い方は README.md を参照');
 // アプリごとの lib.cjs がないもの（と、RP_WORK を指定したとき）は、共通の土台を使う
 const OWN = path.join(__dirname, '..', app, 'lib.cjs');
 const ANY = !!process.env.RP_WORK || !fs.existsSync(OWN);
@@ -166,6 +166,47 @@ async function dropped(who, expire = false, end = null) {
     check('切断の時刻が消える（2分後に期限切れにならない）', (room?.meta || room)?.hostDisconnectedAt == null);
     check('参加者の画面を「待っています」でふさがない', !(await blocked(guest)));
   }
+  await target.context.close();
+  check('そのあと本当に閉じたら、切断になる', !here(await roomWhen(code, (r) => !here(r))));
+}
+
+// つながり直した直後、切断の予約の返事が届く前に、もう一度切れる（電波の弱い場所）。前の接続で頼んだ予約の返事はもう来ないので、
+// それを待ちつづける作りだと、画面を開いていても「切断」のまま戻らず、ホストなら2分後にルームが消える
+async function twice(who) {
+  const host = await L.newClient('host');
+  const guest = await L.newClient('guest');
+  const target = who === 'host' ? host : guest;
+  let armed = false;
+  let lost = 0;
+  let cutNow = () => {};
+  await target.page.routeWebSocket(new RegExp(`:${DB_PORT}/`), (ws) => {
+    const server = ws.connectToServer();
+    let dead = false;
+    const cut = () => { dead = true; server.close(); ws.close(); };
+    cutNow = cut;
+    ws.onMessage((m) => {
+      if (dead) return;
+      server.send(m);
+      if (armed && /"a":"om?"/.test(String(m))) { armed = false; lost += 1; dead = true; setTimeout(cut, 30); } // 返事は返さない
+    });
+    server.onMessage((m) => { if (!dead) ws.send(m); });
+  });
+  const code = await create(host);
+  await join(guest, code);
+  await sleep(1500);
+  const here = (room) => (who === 'host' ? hostOn(room) : !!guestOf(room));
+  check('はじめは在室', here(await roomWhen(code, here)));
+  armed = true;
+  cutNow();
+  const until = Date.now() + 40000;
+  while (!lost && Date.now() < until) await sleep(100);
+  check('予約の返事が来る前に、もう一度切れた', lost === 1);
+  await sleep(1500);
+  await roomWhen(code, here, 30000);
+  await sleep(2000);
+  const room = await roomOf(code);
+  check('つながると、自分で在室に戻る', here(room), room && { hostConnected: room.hostConnected, at: room.hostDisconnectedAt, guest: room.players?.[NAME] });
+  if (who === 'host') check('切断の時刻が消える（2分後に期限切れにならない）', (room?.meta || room)?.hostDisconnectedAt == null);
   await target.context.close();
   check('そのあと本当に閉じたら、切断になる', !here(await roomWhen(code, (r) => !here(r))));
 }
@@ -449,6 +490,7 @@ async function sameName() {
   else if (scenario === 'stale-watch') await staleWatch();
   else if (scenario === 'close-host' || scenario === 'gone-host') await dropped('host', false, scenario.slice(0, -5));
   else if (scenario.startsWith('drop-')) await dropped(scenario.slice(5));
+  else if (scenario.startsWith('twice-')) await twice(scenario.slice(6));
   else await late(scenario.slice(5));
   check('本番あての通信なし', L.T.violations.length === 0, L.T.violations.slice(0, 3));
   console.log(`${app} ${scenario}: pass ${L.T.pass} / fail ${L.T.failures.length}`);
