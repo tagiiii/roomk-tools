@@ -390,13 +390,19 @@ async function ensurePresence(notify = false) {
         if (current) return;
         // お題の途中なら、始めたときの参加順を保つ
         const member = room.roundMembers?.[nickname];
-        return {
+        const joinedAt = member?.uid === uid && member.joinedAt ? member.joinedAt : RoomkRTDB.now();
+        const next = {
           ...room,
-          players: {
-            ...(room.players || {}),
-            [nickname]: { isHost: false, uid, joinedAt: member?.uid === uid && member.joinedAt ? member.joinedAt : RoomkRTDB.now() },
-          },
+          players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt } },
         };
+        // 始める瞬間に通信が切れていた子は roundOrder に入っていない。戻ると提出も予想もできるので、このお題の遊ぶ人に足す
+        // （足さないと、公開・予想の一覧・結果から抜け落ちる）
+        const order = Array.isArray(room.roundOrder) ? room.roundOrder : [];
+        if (room.status !== STATUS.WAITING && room.status !== STATUS.DONE && !order.includes(nickname)) {
+          next.roundOrder = order.concat(nickname);
+          next.roundMembers = { ...(room.roundMembers || {}), [nickname]: { uid, joinedAt } };
+        }
+        return next;
       });
     }
   } catch (error) {
