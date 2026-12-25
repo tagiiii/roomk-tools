@@ -47,20 +47,21 @@ const { check, sleep, waitFor } = L;
   check('B4 相手の番', await waitFor(async () => (await L.turnLine(P)).includes('みどり の番')));
   check('B5 1・10・100円だけ（みんな同じ）', await P.page.$$eval('#tray text', (ts) => ts.every((t) => ['1', '10', '100'].includes(t.textContent))));
   await P.page.click('.cb-passbtn');
-  check('B6 パスの間は小銭をかくす', (await L.trayCount(P)) === 0 && (await L.text(P, '#trayOver')).includes('パス'));
+  // 描き直しは、離したあと（click のあと）にまとめて行うので、出るまで少し待つ
+  check('B6 パスの間は小銭をかくす', await waitFor(async () => (await L.trayCount(P)) === 0 && (await L.text(P, '#trayOver')).includes('パス')));
   await P.page.clock.runFor(3100);
   await L.waitActive(P);
   check('B7 パスのあと同じ人に次の小銭', (await L.turnLine(P)).includes('みどり の番') && (await L.trayCount(P)) === 2);
 
   // 画面の数字ボタンを出す
   await P.page.click('.cb-padtoggle');
-  check('B8 「画面の数字ボタンを出す」で出る', await L.visible(P, '.cb-pad') && (await L.text(P, '.cb-padtoggle')) === '画面の数字ボタンをかくす');
+  check('B8 「画面の数字ボタンを出す」で出る', await waitFor(async () => (await L.visible(P, '.cb-pad')) && (await L.text(P, '.cb-padtoggle')) === '画面の数字ボタンをかくす'));
   await P.page.click('.cb-pad .cb-key >> text=1');
   check('B9 画面のボタンでも入る', (await L.text(P, '#displayNum')) === '1');
   await P.page.click('.cb-pad .cb-key--sub');
   await L.shot(P, 'local-pad-pc', { fullPage: false });
   await P.page.click('.cb-padtoggle');
-  check('B10 かくせる', !(await L.visible(P, '.cb-pad')));
+  check('B10 かくせる', await waitFor(async () => !(await L.visible(P, '.cb-pad'))));
 
   // ── C. 読み込み直し（続きから） ──
   const clocksBefore = await L.clocks(P);
@@ -118,7 +119,7 @@ const { check, sleep, waitFor } = L;
   const ms = await L.traySum(M);
   for (const ch of String(ms)) await M.page.click('.cb-pad .cb-key >> text="' + ch + '"');
   await M.page.click('.cb-okkey');
-  check('F5 数字ボタンで答えられる', (await L.text(M, '#trayBand')).includes('正解！'));
+  check('F5 数字ボタンで答えられる', await waitFor(async () => (await L.text(M, '#trayBand')).includes('正解！')));
   check('F6 対決の画面がはみ出さない', (await L.overflow(M)) <= 0);
   await L.shot(M, 'local-mobile', { fullPage: false });
   await M.page.click('#tools .cb-quiet');
