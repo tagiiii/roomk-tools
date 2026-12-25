@@ -997,6 +997,7 @@
 
   /* ---- 画面遷移 ---- */
   function showScreen(id) {
+    if (state.screen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
     document.querySelectorAll('.ph-screen').forEach((s) => s.classList.remove('is-active'));
     el('screen-' + id).classList.add('is-active');
     state.screen = id;
