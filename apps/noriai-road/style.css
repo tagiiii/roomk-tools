@@ -153,3 +153,9 @@ html.nr-playing .howto-fab, html.nr-playing .howto-feedback-fab { display: none;
   .nr-pad { min-width: 64px; }
   .nr-pad--jump { min-width: 92px; }
 }
+
+/* 札のボタンが2段になると、「もう一回」が下の動かすボタンに重なる（たたき続けていると押してしまう）。小さくして横に並べる */
+@media (max-width: 359px) {
+  .nr-over__btns { flex-wrap: nowrap; }
+  .nr-over__btns .btn { padding: 8px 12px; font-size: 15px; white-space: nowrap; }
+}
