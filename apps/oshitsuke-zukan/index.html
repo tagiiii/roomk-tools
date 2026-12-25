@@ -512,6 +512,7 @@ const state = {
   armingDisconnect: false,       // 張り替え処理の多重実行防止
   entryBusy: false,              // ルーム作成・参加・みるだけの連打防止
   entryGen: 0,                   // 入口の処理の番号（enterRoom）
+  joinId: null,                  // この参加の番号（newJoinId）
   lastRoom:        null,
   lastActionKey:   null,
   choosing: { cardKind: null, claimKind: null, targetNick: null },
@@ -1112,6 +1113,9 @@ function undoLost(isCurrent, undo) {
   };
 }
 const dropRoom = (ref, nickname) => ref.transaction((room) => (!room || room.host === nickname ? null : undefined)).catch(() => {});
+// 参加ごとの番号。席に持たせて、やめるとき（dropSeat）に、その参加で作った席だけを消す（切れているあいだに、同じ名前で、別の端末や
+// 同じブラウザーの別のタブが入り直していることがある。uid では、別のタブを見分けられない）
+const newJoinId = () => db.ref().push().key;
 function hostCreateRoom() {
   return enterRoom(hostCreateRoomInner, (error) => { console.error('[oshitsuke-zukan] create failed', error); showMsg('ルーム作成に失敗しました。もう一度お試しください'); });
 }
@@ -1190,7 +1194,7 @@ function warmRoomCache(ref) {
 
 // 参加の transaction の中身。待合室での読み込み直しで自分を足し直すとき（rejoinWaitingRoom）も同じ条件で入れる。
 // null は「ルームがない」（呼ぶ側で先に購読しているので、空のキャッシュではない）
-function joinRoomUpdate(nickname, setReason) {
+function joinRoomUpdate(nickname, joinId, setReason) {
   return (room) => {
     const currentRoom = room;
     if (!currentRoom) { setReason('not_found'); return; }
@@ -1207,7 +1211,7 @@ function joinRoomUpdate(nickname, setReason) {
       ...currentRoom,
       players: {
         ...players,
-        [nickname]: { isHost: false, seat: maxSeat + 1, connected: true, disconnectedAt: null, uid: myUid() },
+        [nickname]: { isHost: false, seat: maxSeat + 1, connected: true, disconnectedAt: null, uid: myUid(), joinId },
       },
     };
   };
@@ -1251,10 +1255,11 @@ async function guestJoinInner(isCurrent) {
   }
 
   let abortReason = null;
+  const joinId = newJoinId();
   const { committed, snapshot } = await roomRef.transaction(
-    joinRoomUpdate(nickname, (reason) => { abortReason = reason; }),
-  ).finally(warm.release).catch(undoLost(isCurrent, () => dropSeat(roomRef, nickname)));
-  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nickname); return; }
+    joinRoomUpdate(nickname, joinId, (reason) => { abortReason = reason; }),
+  ).finally(warm.release).catch(undoLost(isCurrent, () => dropSeat(roomRef, nickname, joinId)));
+  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nickname, joinId); return; }
 
   if (!committed) {
     reportJoinError(joinAbortMessage(abortReason));
@@ -1271,6 +1276,7 @@ async function guestJoinInner(isCurrent) {
   state.nickname = nickname;
   state.roomCode = roomCode;
   state.roomRef = roomRef;
+  state.joinId = joinId;
   state.armedPlayingDisconnect = false;
 
   roomRef.child(`players/${nickname}`).onDisconnect().remove().catch(() => {}); // 返事は待たない（ルームを作るときと同じ）
@@ -1351,7 +1357,7 @@ function guestBack(room, me) {
   if (room.status !== 'waiting') return 'left'; // メンバーから外れた（handleRoom がトップへ戻す）
   if (Object.keys(gamePlayersOf(room, players)).length >= MAX_PLAYERS) return 'full';
   const maxSeat = Object.values(players).reduce((m, p) => Math.max(m, p.seat ?? 0), -1);
-  return { ...room, players: { ...players, [me]: { isHost: false, seat: maxSeat + 1, connected: true, disconnectedAt: null, uid: myUid() } } };
+  return { ...room, players: { ...players, [me]: { isHost: false, seat: maxSeat + 1, connected: true, disconnectedAt: null, uid: myUid(), joinId: state.joinId } } };
 }
 const GUEST_OUT = { taken: '同じ名前の人が参加したので、ルームから外れました', full: 'ルームがいっぱいで戻れませんでした' };
 function guestOut(ref) {
@@ -2039,24 +2045,24 @@ function resetLocalStateAndShowTop(msg) {
 // 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく。
 // 残しておくと、別のルームに入ったあとで、前のルームの画面に変わったり、トップへ出されたりする
 function entryBack() {
-  const { roomRef, role, nickname } = state;
+  const { roomRef, role, nickname, joinId } = state;
   if (!state.entryBusy || !roomRef || state.lastRoom) { showScreen('top'); return; }
   clearSession();
   stopGuestWatch();
   RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
   resetLocalStateAndShowTop();
   if (role === 'host') entryLast = roomRef.remove().catch(() => {});
-  else if (role === 'guest') entryLast = dropSeat(roomRef, nickname);
+  else if (role === 'guest') entryLast = dropSeat(roomRef, nickname, joinId);
 }
 // 自分の席を片づける（退出・参加の取りやめ）。待合室では席を消し、ゲームがはじまっていたら「いない」にする（席を消すと、進行中のゲームが壊れる）。
-// 同じ名前で別の端末が入り直していたら、その席は変えない。
+// 同じ名前で別の端末が入り直していたら、その席は変えない。joinId: 参加を取りやめたときは、その参加で作った席だけを片づける。
 // status 判定と退出処理を同一 transaction で確定する
 // （開始直後に waiting 判定で remove して進行中ゲームを壊す / 削除直後に幽霊ノードを書き戻す、の両方を防ぐ）
-function dropSeat(roomRef, nickname) {
+function dropSeat(roomRef, nickname, joinId = null) {
   const drop = () => roomRef.transaction((room) => {
     if (room === null) return null; // 手元に値がないだけなら、サーバーの値でもう一度呼ばれる
-    if (seatTaken(room, nickname)) return;
     if (!room.players?.[nickname]) return room; // 手元の値が古いだけかもしれない（参加の返事が失われたとき）。サーバーの値で確かめる
+    if (joinId ? room.players[nickname].joinId !== joinId : seatTaken(room, nickname)) return;
     const players = { ...room.players };
     if (room.status === 'waiting') {
       delete players[nickname];
@@ -2167,8 +2173,9 @@ async function tryReconnect() {
 async function rejoinWaitingRoom(roomRef, roomCode, nickname) {
   const warm = await warmRoomCache(roomRef);
   let abortReason = null;
+  const joinId = newJoinId();
   const { committed, snapshot } = await roomRef.transaction(
-    joinRoomUpdate(nickname, (reason) => { abortReason = reason; }),
+    joinRoomUpdate(nickname, joinId, (reason) => { abortReason = reason; }),
   ).finally(warm.release);
   // 期限切れのルームを transaction の中で消した（return null）ときも committed になる
   const expiredRemoved = committed && abortReason === 'expired' && !snapshot?.val();
@@ -2183,6 +2190,7 @@ async function rejoinWaitingRoom(roomRef, roomCode, nickname) {
   state.nickname = nickname;
   state.roomCode = roomCode;
   state.roomRef = roomRef;
+  state.joinId = joinId;
   state.armedPlayingDisconnect = false;
   roomRef.child(`players/${nickname}`).onDisconnect().remove().catch(() => {}); // 返事は待たない（ルームを作るときと同じ）
   showReconnectOverlay(false);
