@@ -193,7 +193,7 @@
   }
 
   // キーボード: カードを選んでから、箱・席・置き場で Enter
-  let selected = null; // { scr, id }
+  let selected = null; // { scr, id, seq }
   function keyTarget(node, onEnter) {
     node.tabIndex = 0;
     node.addEventListener('keydown', (e) => {
@@ -229,6 +229,7 @@
       selected = null;
       closePicker();
     }
+    if (selected && selected.seq !== G[selected.scr].seq) selected = null; // 次の問題では、何も選んでいない
     $('optJa').checked = G.optJa;
     document.body.classList.toggle('is-hide-ja', !G.optJa);
     renderConnect();
@@ -302,7 +303,7 @@
       c.setAttribute('aria-pressed', String(!!isSel));
       attachPointer(c, {
         onTap: () => {
-          selected = isSel ? null : { scr: 'sort', id: w };
+          selected = isSel ? null : { scr: 'sort', id: w, seq: s.seq };
           renderSort();
         },
         onDrop: (d) => dispatch(Game.act.sortMove(G, w, d.dataset.drop === 'tray' ? '' : d.dataset.drop)),
@@ -407,7 +408,7 @@
       node.setAttribute('aria-pressed', String(!!isSel));
       attachPointer(node, {
         onTap: () => {
-          selected = isSel ? null : { scr: 'order', id: n };
+          selected = isSel ? null : { scr: 'order', id: n, seq: o.seq };
           drawn.order = '';
           renderOrder(null);
         },
@@ -546,7 +547,7 @@
       t.setAttribute('aria-pressed', String(!!isSel));
       attachPointer(t, {
         onTap: () => {
-          selected = isSel ? null : { scr: 'find', id: n };
+          selected = isSel ? null : { scr: 'find', id: n, seq: f.seq };
           drawn.find = '';
           renderFind(null);
         },

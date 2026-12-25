@@ -69,6 +69,17 @@ const { check, sleep } = L;
   await slow.page.waitForFunction(() => document.body.dataset.role === 'host', null, { timeout: 15000 });
   check('reload: back to the own room', (await L.text(slow, '#hostCode')) === own);
 
+  // ── キーボードで選んだ印は、次の文に持ちこさない ──
+  const solo = await L.newClient('solo');
+  await L.open(solo);
+  await solo.page.click('[data-go="order"]');
+  await solo.page.focus('#orderTray .is-card');
+  await solo.page.keyboard.press('Enter');
+  check('keyboard: a card is selected', await L.visible(solo, '#orderTray .is-selected'));
+  await solo.page.focus('#btnOrderNext');
+  await solo.page.keyboard.press('Enter');
+  check('keyboard: nothing selected in the next sentence', !(await L.visible(solo, '#screen-order .is-selected')));
+
   await L.finishAll(server);
 })().catch(async (e) => {
   console.error(e);
