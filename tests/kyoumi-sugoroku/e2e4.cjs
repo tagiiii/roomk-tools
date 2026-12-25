@@ -103,6 +103,23 @@ const { check, sleep } = L;
   room = await L.roomWhen(code, (x) => x.game.q.phase === 'answer', 3000);
   check('C2 そのあと、質問を選べる', room.game.q.phase === 'answer', room.game.q);
 
+  // ── D. 代わりに書いている間に、聞かれた人がいなくなったら、書く欄を閉じる ──
+  await kiku(5, { n: 3, phase: 'answer', target: 2, opts: [0, 1, 2], idx: 0 });
+  await set({ turn: 0 });
+  await L.waitText(H, '#turnNote', 'みどりさんが答える番だよ');
+  await L.waitVisible(H, '#questionCard .ks-choice--free');
+  await sleep(600);
+  // みどりの端末が切れるまでは本人が押すので、切れたあとにホストが代わりに書く場面を、番の人（ほすと）の画面で作る
+  await H.page.click('.ks-choice--free');
+  await L.waitVisible(H, '#modal-write');
+  await B.page.evaluate(() => firebase.database().goOffline());
+  await L.waitText(H, '#modal-question', 'だれに聞く？');
+  await sleep(300);
+  check('D1 相手を選びなおすカードで、書く欄は閉じている', !(await L.visible(H, '#modal-write')) && await L.visible(H, '#modal-choices .ks-choice'));
+  await shot(H, 'e4-d1');
+  await B.page.evaluate(() => firebase.database().goOnline());
+  await L.roomWhen(code, (x) => !!x.players['みどり']);
+
   await close(A, B);
 
   await L.finishAll(server);

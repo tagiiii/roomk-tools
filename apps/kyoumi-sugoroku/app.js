@@ -2194,7 +2194,8 @@ function renderRoomGame(room, game) {
     const lq = L.lifeQuestionOf(game);
     key = lq.kind === L.KIND.MINNA
       ? 'q:' + game.id + ':' + game.rollNo + ':minna:' + lq.idx // 1人選ぶたびに n が進むが、カードは同じ
-      : 'q:' + game.id + ':' + game.rollNo + ':' + lq.n + (lq.open ? ':open' : '');
+      : 'q:' + game.id + ':' + game.rollNo + ':' + lq.n + (lq.open ? ':open' : '')
+        + (L.targetGone(room, game, lq) ? ':gone' : ''); // 聞かれた人がいなくなると、相手を選びなおすカードに変わる
     $('goalCard').hidden = true;
     $('questionCard').hidden = false;
     if (lq.kind === L.KIND.MINNA) {
