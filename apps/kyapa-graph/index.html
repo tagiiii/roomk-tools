@@ -945,7 +945,6 @@
 
       // キーボード操作
       line.addEventListener('keydown', (e) => {
-        const yMax = computeYMax();
         let delta = 0;
         if (e.key === 'ArrowUp')   delta = 1;
         if (e.key === 'ArrowDown') delta = -1;
@@ -953,7 +952,11 @@
         if (e.key === 'PageDown')  delta = -5;
         if (delta === 0) return;
         e.preventDefault();
-        state.capacity = clampInt(state.capacity + delta, 0, yMax);
+        state.capacity = clampInt(state.capacity + delta, 0, computeYMax());
+        // 値が変わると縦の目もりの上限も変わるので、目もりと棒もいっしょに描きなおす
+        const yMax = computeYMax();
+        renderYAxis(yMax);
+        renderBars(yMax);
         renderCapline(yMax);
         save();
       });
