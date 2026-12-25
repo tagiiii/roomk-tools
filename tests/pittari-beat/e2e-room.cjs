@@ -285,6 +285,21 @@ const { check, sleep } = L;
   check('DB: マークの数を変えると版が上がる', room.marks === 2 && room.version === 2, room);
   await q3.page.waitForFunction(() => document.getElementById('pb-guest-setting').textContent.includes('マーク2つ'));
   check('参加者の画面もマーク2つに', true);
+  // やさしいではマークの数を使わない。見えないマークの数だけがちがうときは、点を消さない（版を上げない）
+  const change = async (course, marks) => {
+    await h3.page.click('#pb-host-change-open');
+    if (marks) { await L.pick(h3, '#pb-change-courses', 'ふつう'); await L.pick(h3, '#pb-change-marks', marks); }
+    await L.pick(h3, '#pb-change-courses', course);
+    await h3.page.click('#pb-change-ok');
+    await L.sleep(800);
+    return L.roomOf(code3);
+  };
+  room = await change('やさしい');
+  check('DB: やさしいに変えると版が上がる', room.course === 'easy' && room.version === 3, room);
+  room = await change('やさしい', '3つ');
+  check('DB: 見えないマークの数だけを変えても、版は上がらない', room.course === 'easy' && room.version === 3, room);
+  room = await change('ふつう', '3つ');
+  check('DB: ふつうにもどすと、選んだマークの数で版が上がる', room.course === 'normal' && room.marks === 3 && room.version === 4, room);
   await h3.page.click('#pb-host-change-open');
   await L.pick(h3, '#pb-change-courses', 'やさしい');
   check('やさしいを選ぶとマークの数は隠れる', !(await L.visible(h3, '#pb-change-marks')));

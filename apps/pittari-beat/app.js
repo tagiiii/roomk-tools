@@ -1326,7 +1326,8 @@ async function hostChangeSetting(course, track, marks) {
     await transactRetry(ref, (room) => {
       if (!room || room.hostUid !== uid || isExpired(room)) return;
       const m = marksOf(marks);
-      if (room.course === course && room.track === track && marksOf(room.marks) === m) return;
+      // 「やさしい」ではマークの数を使わない。見えないマークの数だけがちがうときは、同じ内容とみなして点を消さない
+      if (room.course === course && room.track === track && lanesOf(course, room.marks) === lanesOf(course, m)) return;
       return { ...room, course, track, marks: m, version: (Number(room.version) || 1) + 1 };
     });
   } catch (error) {
