@@ -294,7 +294,7 @@
     <button type="button" class="btn btn-primary btn-full" id="btn-create" onclick="hostCreateRoom()">
       <span class="material-symbols-rounded" aria-hidden="true">add_home</span><span class="oek-btn-label">ルームを作る</span>
     </button>
-    <button type="button" class="oek-quiet-btn" onclick="showScreen('top')">トップへ戻る</button>
+    <button type="button" class="oek-quiet-btn" data-step onclick="showScreen('top')">トップへ戻る</button>
   </div>
 </div>
 
@@ -317,7 +317,7 @@
     <button type="button" class="btn btn-primary btn-full" id="btn-join" onclick="guestJoin()">
       <span class="material-symbols-rounded" aria-hidden="true">login</span><span class="oek-btn-label">参加する</span>
     </button>
-    <button type="button" class="oek-quiet-btn" onclick="showScreen('top')">トップへ戻る</button>
+    <button type="button" class="oek-quiet-btn" data-step onclick="showScreen('top')">トップへ戻る</button>
   </div>
 </div>
 
@@ -368,7 +368,7 @@
     </div>
 
     <div id="lobby-host-actions" class="mt-md" hidden>
-      <button type="button" class="btn btn-primary btn-full" id="btn-start" onclick="hostStartGame()" disabled>
+      <button type="button" class="btn btn-primary btn-full" data-step id="btn-start" onclick="hostStartGame()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>始める
       </button>
       <p class="oek-hint" id="lobby-hint"></p>
@@ -380,7 +380,7 @@
       <p class="oek-setting-line" id="lobby-limit-text"></p>
     </div>
 
-    <button type="button" class="oek-quiet-btn" id="btn-lobby-leave" onclick="leaveFromLobby()">退出する</button>
+    <button type="button" class="oek-quiet-btn" data-step id="btn-lobby-leave" onclick="leaveFromLobby()">退出する</button>
   </div>
 </div>
 
@@ -471,12 +471,12 @@
       </div>
 
       <div class="oek-actions">
-        <button type="button" class="btn btn-primary btn-full" id="btn-done" onclick="submitDone()">
+        <button type="button" class="btn btn-primary btn-full" data-step id="btn-done" onclick="submitDone()">
           <span class="material-symbols-rounded" aria-hidden="true">check</span>完了
         </button>
         <div class="oek-done" id="play-done-box" hidden>
           <p class="oek-done__text"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span>完了！ ほかの人を待っているよ</p>
-          <button type="button" class="btn btn-secondary btn-full" id="btn-undone" onclick="submitUndone()">
+          <button type="button" class="btn btn-secondary btn-full" data-step id="btn-undone" onclick="submitUndone()">
             <span class="material-symbols-rounded" aria-hidden="true">edit</span>なおす
           </button>
         </div>
@@ -488,7 +488,7 @@
     <div class="card mt-md" id="play-host" hidden>
       <p class="oek-section-label">みんなの様子</p>
       <ul class="oek-list" id="play-host-list"></ul>
-      <button type="button" class="btn btn-secondary btn-full mt-md" id="btn-close-step" onclick="hostCloseStep()">
+      <button type="button" class="btn btn-secondary btn-full mt-md" data-step id="btn-close-step" onclick="hostCloseStep()">
         <span class="material-symbols-rounded" aria-hidden="true">skip_next</span><span id="btn-close-step-label">しめきって次へ</span>
       </button>
     </div>
@@ -497,12 +497,12 @@
     <details class="card oek-hostmenu" id="play-host-menu" hidden>
       <summary>そのほかの操作</summary>
       <div class="oek-hostmenu__row">
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-finish-early" onclick="hostFinishEarly()">途中で終わる</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-step id="btn-finish-early" onclick="hostFinishEarly()">途中で終わる</button>
         <span class="oek-hostmenu__note">ここまでの分で見せあいに進む</span>
       </div>
     </details>
 
-    <button type="button" class="oek-quiet-btn" id="btn-play-leave" onclick="guestLeave()" hidden>退出する</button>
+    <button type="button" class="oek-quiet-btn" data-step id="btn-play-leave" onclick="guestLeave()" hidden>退出する</button>
   </div>
 </div>
 
@@ -516,21 +516,21 @@
     <h2 class="oek-play-title" id="show-title"></h2>
     <ol class="oek-album" id="show-album"></ol>
     <div class="oek-show-actions" id="show-host" hidden>
-      <button type="button" class="btn btn-primary btn-full" id="btn-show-next" onclick="hostShowNext()">
+      <button type="button" class="btn btn-primary btn-full" data-step id="btn-show-next" onclick="hostShowNext()">
         <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span><span id="btn-show-next-label">つぎへ</span>
       </button>
-      <button type="button" class="oek-quiet-btn" id="btn-show-all" onclick="hostShowAll()">この列をまとめて見せる</button>
+      <button type="button" class="oek-quiet-btn" data-step id="btn-show-all" onclick="hostShowAll()">この列をまとめて見せる</button>
     </div>
     <!-- ホストがたまに使う操作は、ここにまとめる（開くと出る） -->
     <details class="card oek-hostmenu" id="show-host-menu" hidden>
       <summary>そのほかの操作</summary>
       <div class="oek-hostmenu__row">
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-show-end" onclick="hostShowEnd()">見せあいを終える</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-step id="btn-show-end" onclick="hostShowEnd()">見せあいを終える</button>
         <span class="oek-hostmenu__note">のこりは見せずに、おしまいの画面に進む</span>
       </div>
     </details>
     <p class="oek-hint" id="show-guest-hint" hidden>ホストが1つずつめくっていくよ</p>
-    <button type="button" class="oek-quiet-btn" id="btn-show-leave" onclick="guestLeave()" hidden>退出する</button>
+    <button type="button" class="oek-quiet-btn" data-step id="btn-show-leave" onclick="guestLeave()" hidden>退出する</button>
   </div>
 </div>
 
@@ -542,13 +542,13 @@
     <div class="oek-chips" id="end-chips" role="group" aria-label="見る列"></div>
     <ol class="oek-album" id="end-album"></ol>
     <div class="oek-show-actions" id="end-host" hidden>
-      <button type="button" class="btn btn-primary btn-full" id="btn-again" onclick="hostPlayAgain()">
+      <button type="button" class="btn btn-primary btn-full" data-step id="btn-again" onclick="hostPlayAgain()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>もう一回あそぶ
       </button>
-      <button type="button" class="oek-quiet-btn" onclick="hostCloseRoom()">ルームを閉じる</button>
+      <button type="button" class="oek-quiet-btn" data-step onclick="hostCloseRoom()">ルームを閉じる</button>
     </div>
     <p class="oek-hint" id="end-guest-hint" hidden>ホストが次を決めるまで、自由に見返してね</p>
-    <button type="button" class="oek-quiet-btn" id="btn-end-leave" onclick="guestLeave()" hidden>退出する</button>
+    <button type="button" class="oek-quiet-btn" data-step id="btn-end-leave" onclick="guestLeave()" hidden>退出する</button>
   </div>
 </div>
 
@@ -556,7 +556,7 @@
 <div class="oek-overlay" id="reconnect-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="reconnect-overlay-title">
   <div class="spinner"></div>
   <p class="oek-overlay__title" id="reconnect-overlay-title">つなぎ直しているよ...</p>
-  <button type="button" class="oek-quiet-btn" id="btn-reconnect-cancel" onclick="cancelReconnect()" hidden>トップへ戻る</button>
+  <button type="button" class="oek-quiet-btn" data-step id="btn-reconnect-cancel" onclick="cancelReconnect()" hidden>トップへ戻る</button>
 </div>
 
 <!-- ホスト切断の帯（ゲスト用・遊んでいる途中は画面を覆わない） -->
@@ -572,7 +572,7 @@
   <p class="oek-overlay__sub">戻ってくるのを待っているよ</p>
   <div class="oek-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="oek-overlay__sub">秒後に自動で終わるよ</p>
-  <button type="button" class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestLeave('', true)">退出する</button>
+  <button type="button" class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" data-step onclick="guestLeave('', true)">退出する</button>
 </div>
 
 <script>
@@ -807,6 +807,22 @@ const esc = RoomkRTDB.esc;
 const showMsg = RoomkRTDB.showToast;
 const getNow = RoomkRTDB.now;
 const $ = (id) => document.getElementById(id);
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （次の回の絵を白紙のまま「完了」にしたり、見せあいを1枚飛ばしたりしないように）。絵を描く操作と、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  if (lastTap && event.target.closest?.('[data-step]') && event.timeStamp - lastTap.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
+    event.preventDefault();
+    event.stopPropagation();
+    return; // 捨てたクリックは数えない（続けて押していても、500ミリ秒ごとには進める）
+  }
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+}, true);
 
 // status の無い ctl は、削除後に onDisconnect が発火して再生成されたゴースト。期限切れ扱いにする
 function isRoomExpired(ctl) {
@@ -2104,6 +2120,8 @@ function undoStroke() {
 // 「全部消す」は2回押しで確かめる。confirm() は画面を止めるので、その間に回が進むと、
 // 次の人に渡った絵を消してしまう（別エージェント監査の指摘）
 let clearArmTimer = null;
+let clearArmedAt = 0;
+const CLEAR_CONFIRM_MS = 500; // すばやく2回押した（二度押し）だけでは消さない
 function disarmClear() {
   if (clearArmTimer) { clearTimeout(clearArmTimer); clearArmTimer = null; }
   const btn = $('tool-clear');
@@ -2124,8 +2142,10 @@ function clearDrawing() {
     btn.setAttribute('aria-label', 'もう一度押すと全部消える');
     $('tool-clear-text').textContent = 'もう一度押すと消える';
     clearArmTimer = setTimeout(disarmClear, 3000);
+    clearArmedAt = performance.now();
     return;
   }
+  if (performance.now() - clearArmedAt < CLEAR_CONFIRM_MS) return;
   disarmClear();
   p.strokes = [];
   p.pointsUsed = 0;
