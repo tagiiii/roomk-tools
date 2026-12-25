@@ -2361,12 +2361,13 @@ async function tryReconnect() {
 
     const ref = db.ref(`${DB_PREFIX}/${roomCode}`);
     if (role === 'host') {
-      // 予約の返事が来る前に通信が切れると、ここで待っても終わらない。画面へ進めば、つながり直したときに watchHostConnection がやり直す
+      // 予約の返事が来る前に通信が切れると、ここで待っても終わらない。画面へ進めば、つながり直したときに watchHostConnection がやり直す。
+      // 書き戻しの返事だけが失われたとき（disconnect の例外で終わる）も同じ
       const result = await afterWork(withHostLifecycle(() => activateHost(ref, current => {
         if (!current || isRoomExpired(current) || !ROOM_PHASES.includes(current.status)
           || current.host !== nickname || current.players?.[nickname]?.isHost !== true) return;
         return { ...current, hostConnected: true, hostDisconnectedAt: null };
-      })));
+      }))).catch(error => { if (error?.message !== 'disconnect') throw error; });
       if (result && !result.committed) { clearSession(); showOverlay('reconnect-overlay', false); return false; }
       if (result) room = result.snapshot.val();
     }
