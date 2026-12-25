@@ -224,10 +224,10 @@
       <h1 class="bj-hero__title app-title">ブラックジャック</h1>
       <p class="bj-hero__sub app-catch">カードを引いて、合計21ちょうどをめざそう。<br>21を超えたらバースト！<br>ポイントをかけてディーラーと勝負するよ。</p>
       <div class="bj-hero__buttons app-entry__actions">
-        <button class="btn btn-primary btn-lg btn-full" onclick="showScreen('host-setup')">
+        <button data-step class="btn btn-primary btn-lg btn-full" onclick="showScreen('host-setup')">
           <span class="material-symbols-rounded">add_home</span>ルームを作る
         </button>
-        <button class="btn btn-secondary btn-lg btn-full" onclick="openJoinFromTop()">
+        <button data-step class="btn btn-secondary btn-lg btn-full" onclick="openJoinFromTop()">
           <span class="material-symbols-rounded">login</span>ルームに参加する
         </button>
         <p class="bj-hint">相手はディーラー（アプリ）だから、1人でも遊べるよ。</p>
@@ -245,7 +245,7 @@
       <label class="form-label" for="top-host-nickname">ニックネーム（1〜8文字）</label>
       <input class="form-input" id="top-host-nickname" type="text" maxlength="8" placeholder="例：たろう" autocomplete="off">
     </div>
-    <button class="btn btn-primary btn-full" onclick="hostCreateRoom()">
+    <button data-step class="btn btn-primary btn-full" onclick="hostCreateRoom()">
       <span class="material-symbols-rounded">add_home</span>ルームを作る
     </button>
     <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
@@ -268,7 +268,7 @@
              style="text-transform:uppercase;letter-spacing:.2em;font-size:22px;text-align:center">
     </div>
     <p id="join-form-error" class="alert alert-error" role="alert" hidden></p>
-    <button class="btn btn-primary btn-full" onclick="guestJoin()">
+    <button data-step class="btn btn-primary btn-full" onclick="guestJoin()">
       <span class="material-symbols-rounded">login</span>参加する
     </button>
     <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
@@ -290,7 +290,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">link</span>
           リンクをコピー
         </button>
-        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showRoomQr()">
+        <button data-step type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showRoomQr()">
           <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
           QRコードを出す
         </button>
@@ -313,7 +313,7 @@
     </div>
 
     <div id="lobby-host-actions" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" id="btn-start" onclick="hostStartGame()" disabled>
+      <button data-step class="btn btn-primary btn-full" id="btn-start" onclick="hostStartGame()" disabled>
         <span class="material-symbols-rounded">play_arrow</span>始める
       </button>
       <p class="bj-hint" id="lobby-hint"></p>
@@ -324,7 +324,7 @@
       <p style="margin-top:12px;font-weight:700;color:var(--color-primary)">ホストが始めるのを待っているよ</p>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveLobby()">
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="leaveLobby()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -346,11 +346,11 @@
     <details class="card bj-hostmenu" id="host-menu" style="display:none">
       <summary>そのほかの操作</summary>
       <div class="bj-hostmenu__row">
-        <button class="btn btn-secondary btn-sm" id="btn-abort" type="button" onclick="hostFinish(true)">途中で終わる</button>
+        <button data-step class="btn btn-secondary btn-sm" id="btn-abort" type="button" onclick="hostFinish(true)">途中で終わる</button>
         <span class="bj-hostmenu__note">いまのラウンドはなしになるよ</span>
       </div>
     </details>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" onclick="guestGoToTop()" style="display:none">
+    <button data-step class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -362,14 +362,14 @@
     <div id="result-main"></div>
 
     <div id="result-host-actions" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" id="btn-rematch" onclick="hostRematch()">
+      <button data-step class="btn btn-primary btn-full" id="btn-rematch" onclick="hostRematch()">
         <span class="material-symbols-rounded">replay</span>もう一度
       </button>
-      <button class="btn btn-ghost btn-full" onclick="hostGoToTop()">
+      <button data-step class="btn btn-ghost btn-full" onclick="hostGoToTop()">
         <span class="material-symbols-rounded">home</span>トップへ戻る
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" onclick="guestGoToTop()" style="display:none">
+    <button data-step class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">home</span>退出する
     </button>
   </div>
@@ -388,7 +388,7 @@
   <p class="bj-overlay__sub">戻ってくるのを待っているよ</p>
   <div class="bj-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="bj-overlay__sub">秒後に自動で終わるよ</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestGoToTop()">退出する</button>
+  <button data-step class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestGoToTop()">退出する</button>
 </div>
 
 <script>
@@ -437,6 +437,25 @@ const state = {
 
 // ══════════════════════════════════════════════════
 // ユーティリティ
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「参加する」の2回目が待合室の「退出する」に、「カードを引く」の2回目が、描き直された「カードを引く」に当たって、入ってすぐ出たり2枚引いたりしないように）。
+// どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 // ══════════════════════════════════════════════════
 const esc = RoomkRTDB.esc;
 const showMsg = RoomkRTDB.showToast;
@@ -890,8 +909,8 @@ function renderMyArea(room) {
   if (m.phase === 'acting') {
     if (myState == null) {
       html += '<div class="bj-action-grid">'
-        + '<button type="button" class="bj-action-btn" onclick="submitHit()"><span class="material-symbols-rounded">add_card</span>カードを引く</button>'
-        + '<button type="button" class="bj-action-btn" onclick="submitStand()"><span class="material-symbols-rounded">back_hand</span>これでストップ</button>'
+        + '<button data-step type="button" class="bj-action-btn" onclick="submitHit()"><span class="material-symbols-rounded">add_card</span>カードを引く</button>'
+        + '<button data-step type="button" class="bj-action-btn" onclick="submitStand()"><span class="material-symbols-rounded">back_hand</span>これでストップ</button>'
         + '</div>';
     } else {
       if (myState === 'bust') html += '<div><span class="bj-state-badge bj-state-badge--bust">バーストしちゃった…</span></div>';
@@ -924,8 +943,8 @@ function renderMyArea(room) {
 }
 
 function hostSettledButtons() {
-  return '<button class="btn btn-primary btn-full mt-md" onclick="hostNextRound()"><span class="material-symbols-rounded">arrow_forward</span>次のラウンド</button>'
-    + '<button class="btn btn-secondary btn-full" onclick="hostFinish(false)"><span class="material-symbols-rounded">flag</span>ここで終わる</button>';
+  return '<button data-step class="btn btn-primary btn-full mt-md" onclick="hostNextRound()"><span class="material-symbols-rounded">arrow_forward</span>次のラウンド</button>'
+    + '<button data-step class="btn btn-secondary btn-full" onclick="hostFinish(false)"><span class="material-symbols-rounded">flag</span>ここで終わる</button>';
 }
 
 // 進行だけのホストの画面: 手札・かける・引くは出さず、待ち状況と進行の操作だけ
