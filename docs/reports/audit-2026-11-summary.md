@@ -33,7 +33,7 @@
 
 ## 確かめるときの落とし穴（今回つまずいたこと）
 
-- **隔離エミュレーターは、`firebase.json` のルールを自動では当てないことがある。** `?ns=demo-…` に対する読み書きが、未ログインでも通ってしまった。ルールを確かめるときは `PUT {DB}/.settings/rules.json?ns=…`（`Authorization: Bearer owner`）で明示的に読み込ませる（`tests/feedback/e2e.cjs` と同じ）。既存の多くの E2E はルールを読み込ませておらず、ルールなしで通っている。
+- **隔離エミュレーターは、`firebase.json` のルールを自動では当てないことがある。** `?ns=demo-…` に対する読み書きが、未ログインでも通ってしまった。ルールを確かめるときは `PUT {DB}/.settings/rules.json?ns=…`（`Authorization: Bearer owner`）で明示的に読み込ませる（`tests/feedback/e2e.cjs` と同じ）。RTDB の E2E は、`tests/load-rules.cjs` か各 lib の中で、始める前に読み込ませる（2026-12-25 から）。
 - **本番の API キーにはリファラー制限がある。** REST で匿名ログインするときは `Referer: https://tagiiii.github.io/roomk-tools/` を付ける。付けないと ID トークンが取れず、書けるはずの所まですべて 401 に見える。
 - **「重なり」「見えている」を DOM で数えるときは、閉じた `<details>` の中を除く。** `getClientRects()` は閉じた折りたたみの中の要素でも幅を返すことがあり、誤検出した。
 - **GitHub Pages の公開が syncing_files で10分の時間切れをくり返したときは、失敗したジョブの再実行や同じ SHA の workflow_dispatch では直らない。** 空のコミットで新しい SHA にして push すると通った（11-07）。公開されたかは、変えたファイルの中身（shasum）を公開中のものとマージ後のものとで比べて確かめる。
