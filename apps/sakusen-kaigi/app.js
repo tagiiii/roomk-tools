@@ -250,6 +250,7 @@
 
   // ── 画面の切りかえ・おしらせ ──
   function showScreen(id) {
+    if (!$('screen-' + id).classList.contains('active')) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
     document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('active', el.id === 'screen-' + id));
     document.body.classList.toggle('watching', id === 'watch');
     document.body.dataset.role = ['host', 'guest', 'watch'].includes(id) ? id : '';
@@ -1037,10 +1038,13 @@
       ${list.length ? `<ul class="g-pg">${list.map((it) => `<li><b class="zm">${esc(fmtDay(it.date))}</b><span>${esc(it.name)}<small>${esc(it.start)}〜${esc(it.end)}${it.place ? '　' + esc(it.place) : ''}</small></span></li>`).join('')}</ul>` : '<p class="g-foot">いまのところ、この日だけのプログラムはないよ</p>'}</section>
       ${r.next.date ? `<section class="g-next zm"><p>次回は</p><b>${esc(fmtDay(r.next.date))} ${esc(timeText(r.next.time))}</b></section>` : ''}`;
   }
+  // 進行役が「次へ」で場面を進めたら、参加者の画面は先頭から見せる（同じ場面の描き直しでは動かさない。進行役は、続けて「次へ」を押すので動かさない）
+  let guestScene = '';
   function renderGuest() {
     const r = S.room; const list = active(r); const i = list.findIndex((s) => s.id === r.cur);
     const prog = list.map((s, k) => `<i class="${k < i ? 'done' : k === i ? 'cur' : ''}"></i>`).join('');
     keepScroll($('guest'), [r.cur, r.view, r.decided, G.wide, !!r.tool].join('|'), () => setHTML($('guest'), `<header class="g-top"><p class="g-top__t zm">作戦会議</p><p class="g-top__me">${esc(r.persons[S.me].name)}</p><div class="g-prog" aria-hidden="true">${prog}</div></header><main class="g-main" data-step="${esc(onCover(r) ? 'seccover' : r.cur)}">${gBody(r, S.me)}</main>`));
+    if (guestScene !== r.cur + '|' + r.view) { guestScene = r.cur + '|' + r.view; window.scrollTo(0, 0); }
   }
 
   // 押している間は描きなおさない。押してから離すまでの間に画面を描きなおすと、押していたボタンが作り直されて
