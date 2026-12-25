@@ -1563,10 +1563,11 @@
         }
 
         // ホスト切断時は切断時刻を残す。誰も残っていなくても次回アクセス時に期限切れ判定できる。
-        await roomRef.onDisconnect().update({
+        // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
+        roomRef.onDisconnect().update({
           hostConnected: false,
           hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP,
-        });
+        }).catch(() => {});
         if (!isCurrent()) {
           // 作っている間に入口の画面へ戻った: できたルームを消して、ルームへは進まない
           await RoomkRTDB.cancelRoomOnDisconnect(roomRef);
@@ -2938,10 +2939,11 @@
           // Presence starts after the room subscription has primed the cache.
         } else {
           await roomRef.update({ hostConnected: true, hostDisconnectedAt: null });
-          await roomRef.onDisconnect().update({
+          // 返事は待たない（ルームを作るときと同じ）
+          roomRef.onDisconnect().update({
             hostConnected: false,
             hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP,
-          });
+          }).catch(() => {});
         }
         startRoomListener();
         if (state.role === 'guest') startGuestPresence();
