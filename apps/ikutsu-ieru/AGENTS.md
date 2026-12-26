@@ -58,6 +58,7 @@ ikutsu_rooms/{roomCode}/
     answers: string[]                // 現ラウンドの回答配列
     presenceVersion: 1              // 新版ゲストの接続保持方式
     connections/{connectionId}: true // 切断予約はこの子の remove のみ
+    uid: string                      // ゲストだけ。退出のとき、自分の席かを確かめる(2026-12-26)
   history/{round}/
     theme: string
     answers: { [nick]: string[] }    // review 固定用スナップショット(答える人だけ。進行だけのホストは入れない)
