@@ -2038,8 +2038,8 @@
       console.error('[uso-jisho] leave failed', error);
       return null;
     });
-    // 送れなかったときは、自分の行だけ消す書き込みを残す（つながりしだい届く）
-    if (!result) roomRef.child(`players/${me}`).remove().catch(() => {});
+    // 送れなかったときは、自分の行だけ消す書き込みを残す（つながりしだい届く。そのあいだに同じ名前で入った、別の端末の行は消さない）
+    if (!result) roomRef.child(`players/${me}`).transaction((seat) => (seat && (seat.isHost || (seat.uid && seat.uid !== myUid())) ? undefined : null)).catch(() => {});
     goToTop();
   }
 
