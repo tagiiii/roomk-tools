@@ -1293,6 +1293,7 @@ async function handleRoomGone() {
   const roomRef = state.roomRef;
   clearSession();
   if (roomRef) await RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
+  if (state.roomRef !== roomRef) return; // 待つあいだに、別のルームに入った
   resetLocalStateAndShowTop('ルームが閉じられたよ');
 }
 
@@ -1904,6 +1905,7 @@ async function hostGoToTop() {
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef);
     await roomRef.remove().catch(() => {});
+    if (state.roomRef !== roomRef) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている
   }
   resetLocalStateAndShowTop();
 }
@@ -1966,7 +1968,7 @@ async function guestGoToTop(msg) {
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef); // players/{nick} の remove 予約も取り消す
     if (nick) await removeSelfFromRoom(roomRef, nick, (cur) => seatTaken(cur, nick)).catch(() => { again = true; }); // 待つあいだに同じ名前で入った、別の端末の席は消さない
   }
-  resetLocalStateAndShowTop(msg);
+  if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
   // 送ったあとに通信が切れると捨てられて、席が残る。つながったら届くように、もう一度送る（上の片づけが購読を外すので、そのあとで）。
   // 退出は届いていて、返事だけが失われていることもあるので、あとから同じ名前で入った人の席（番号がちがう）があったら、そのままにする。
   // 見るのは待合室の席（なければゲームの席）。古い画面のホストがはじめたゲームの席には、番号が入っていない。
@@ -1986,7 +1988,7 @@ async function bailToTop(msg) {
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
   }
-  resetLocalStateAndShowTop(msg);
+  if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
 }
 
 // ══════════════════════════════════════════════════
