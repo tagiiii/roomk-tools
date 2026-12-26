@@ -137,7 +137,7 @@ const state = {
   presenceTimer: null,
 };
 // 遊んでいるあいだの、この端末だけの状態（札の途中の手順はルームに書かない）
-const P = { game: null, slots: [], claiming: false, seenDone: null, news: null, newsUntil: 0, ending: false, zukanGame: null, fresh: [], partSt: {} };
+const P = { game: null, slots: [], claiming: false, seenDone: null, news: null, newsUntil: 0, ending: false, endAsked: false, waitShown: false, zukanGame: null, fresh: [], partSt: {} };
 function resetPlay(game) {
   P.game = game == null ? null : game;
   P.slots = Array.from({ length: SLOT_COUNT }, () => null);
@@ -147,6 +147,8 @@ function resetPlay(game) {
   delete $('playNews').dataset.order; // 残すと、次の回の同じ番号の注文で、知らせが前の回のままになる
   P.newsUntil = 0;
   P.ending = false;
+  P.endAsked = false;
+  P.waitShown = false;
   P.partSt = {};
   for (let i = 0; i < SLOT_COUNT; i += 1) { const box = $('slot' + i); if (box) { box.dataset.sig = ''; box.textContent = ''; } }
 }
@@ -206,7 +208,7 @@ function warmRoomCache(ref) {
   });
 }
 // 送信したあとに通信が切れると Error('disconnect')、同じ端末が配下へ書くと Error('set') で、ルームの transaction は中止される。
-// 少しだけやり直す。update は、前の送信が届いていたら成功として扱うように書く
+// 少しだけやり直す。update は、前の送信が届いていたら成功として扱うように書く。
 const TX_RETRY_MAX = 3;
 async function transactRetry(ref, update) {
   for (let attempt = 0; ; attempt++) {
@@ -253,6 +255,7 @@ function cleanupRoom() {
   resetPlay(null);
   sessionStorage.removeItem(SESSION_KEY);
   $('hostOffOverlay').hidden = true;
+  $('playHostOff').hidden = true;
   $('roomBar').hidden = true;
 }
 
@@ -329,10 +332,13 @@ async function ensurePresence(notify = false) {
   try {
     if (role === 'host') {
       await ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP });
-      await transactRetry(ref, (room) => {
-        if (!room || room.hostUid !== firebase.auth().currentUser?.uid) return undefined;
-        return { ...room, hostConnected: true, hostDisconnectedAt: null };
-      });
+      if (state.roomRef !== ref || state.leaving) return;
+      if (state.room && state.room.hostUid !== firebase.auth().currentUser?.uid) return;
+      // ルーム全体でなく、「いる」の印だけを戻す。参加者は札を進めつづけているので、ルーム全体の transaction は
+      // ほかの人の書きこみとぶつかりつづけ、回線が遅いと、戻っているのに2分の期限が来てルームが消える。
+      // 印が false のときだけ true にする（ルームがもう消えていれば null のままで、中身のないルームはできない）
+      await transactRetry(ref.child('hostConnected'), (flag) => (flag === false ? true : flag === null ? null : undefined));
+      await transactRetry(ref.child('hostDisconnectedAt'), (at) => (at === null ? undefined : null));
     } else {
       const playerRef = ref.child('players/' + nickname);
       await playerRef.onDisconnect().remove();
@@ -352,8 +358,12 @@ async function ensurePresence(notify = false) {
 }
 
 function handleRoom(room) {
-  if (state.role === 'guest' && room.hostConnected === false) {
-    $('hostOffOverlay').hidden = false;
+  const hostOff = state.role === 'guest' && room.hostConnected === false;
+  // 遊んでいるあいだは、画面をかくさずに知らせだけを出す（ゲージは進みつづけるので、かくすと止められない）
+  const playing = room.status === STATUS.PLAY;
+  $('hostOffOverlay').hidden = !hostOff || playing;
+  $('playHostOff').hidden = !hostOff || !playing;
+  if (hostOff) {
     // 切れたままのあいだに切れた時刻だけが新しくなったら（ホストの通信が短く揺れたとき）、期限のタイマーを仕掛けなおす。
     // 古い時刻のまま動くと「まだ期限前」で消せず、待つ画面のまま残る
     if (state.orphanTimer && state.orphanAt !== RoomkRTDB.getHostDisconnectedAt(room)) { clearTimeout(state.orphanTimer); state.orphanTimer = null; }
@@ -367,7 +377,6 @@ function handleRoom(room) {
       }, delay);
     }
   } else {
-    $('hostOffOverlay').hidden = true;
     clearTimeout(state.orphanTimer);
     state.orphanTimer = null;
   }
@@ -1279,6 +1288,13 @@ function tick() {
   const span = Math.max(1, (play.endAt || 0) - (play.startAt || 0));
   $('hudBar').style.width = `${phase === 'ready' ? 100 : Math.max(0, Math.min(100, (((play.endAt || 0) - t) / span) * 100))}%`;
   $('hudBar').classList.toggle('is-last', phase === 'go' && (play.endAt || 0) - t <= 10000);
+  // 時間切れの「おしまい」はホストの画面が出すので、0:00 のあとはホストの戻りを待つ
+  const offNext = phase === 'over' ? 'もどったら、おしまいの画面に進むよ' : '札はこのまま進められるよ';
+  if ($('playHostOffNext').textContent !== offNext) $('playHostOffNext').textContent = offNext;
+  // 0:00 のあとは札を進められないので、下へ送って遊んでいた人にも見えるように、1回だけ知らせの所まで送る
+  const waiting = phase === 'over' && !$('playHostOff').hidden;
+  if (waiting && !P.waitShown) requestAnimationFrame(() => $('playHostOff').scrollIntoView({ block: 'nearest' }));
+  P.waitShown = waiting;
   const ready = $('playReady');
   ready.hidden = phase === 'go';
   if (phase === 'ready') {
@@ -1287,9 +1303,12 @@ function tick() {
     $('readySub').textContent = `${themeOf(room).name}を、手分けして仕上げよう`;
   } else if (phase === 'over') {
     $('readyText').textContent = 'おしまい！';
-    $('readySub').textContent = '';
-    if (state.role === 'host') endGame();
+    $('readySub').textContent = state.role === 'host' && !state.isConnected ? '通信がもどったら、おしまいの画面に進むよ' : '';
+    if (state.role === 'host') P.endAsked = true;
   }
+  // 切れているあいだは「おしまい」を書かず、在室が戻ってから書く。先に「おしまい」だけが届くと、
+  // 参加者の画面が「ホストの戻りを待っています」で一瞬ふさがり、押そうとした指が「退出する」に当たる
+  if (P.endAsked && state.isConnected && room.hostConnected !== false) endGame();
   const news = $('playNews');
   const showNews = !!P.news && Date.now() < P.newsUntil && phase !== 'ready';
   news.hidden = !showNews;
@@ -1407,7 +1426,11 @@ $('btnShowQr').addEventListener('click', () => {
 });
 $('setHostPlays').addEventListener('change', (event) => setHostPlays(event.currentTarget.checked));
 $('btnStart').addEventListener('click', startGame);
-$('btnEndNow').addEventListener('click', () => { if (window.confirm('ここでおしまいにする？ できた数の画面に進むよ')) endGame(); });
+$('btnEndNow').addEventListener('click', () => {
+  if (!window.confirm('ここでおしまいにする？ できた数の画面に進むよ')) return;
+  P.endAsked = true; // 書くのは tick()
+  if (!state.isConnected) toast('通信がもどったら、おしまいの画面に進むよ', false);
+});
 $('btnAgain').addEventListener('click', backToLobby);
 // Enter でも作成・参加できる（日本語の変換の確定は除く）
 [['hostName', createRoom], ['guestName', joinRoom], ['joinCode', joinRoom]].forEach(([id, fn]) => {
