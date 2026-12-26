@@ -2136,7 +2136,7 @@
         ref.child(`players/${nick}`).onDisconnect().remove().catch(() => {}); // 返事は待たない（ルームを作るときと同じ）
         if (!isCurrent()) {
           // 参加している間に入口の画面へ戻った: 自分の分を消して、ルームへは進まない
-          await ref.child(`players/${nick}`).onDisconnect().cancel().catch(() => {});
+          ref.child(`players/${nick}`).onDisconnect().cancel().catch(() => {}); // 返事は待たない（待つあいだに切れると、席が残る）
           await ref.child(`players/${nick}`).remove().catch(() => {});
           return false;
         }
@@ -2915,6 +2915,7 @@
       stopListeners();
       await RoomkRTDB.cancelRoomOnDisconnect(ref);
       try { await ref.remove(); } catch (e) { console.error(e); }
+      if (net.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている
       teardownToTop();
     }
 
@@ -3048,9 +3049,15 @@
       if (ref) { await RoomkRTDB.cancelRoomOnDisconnect(ref); }
       try {
         if (role === 'host' && ref) await ref.remove();
-        else if (role === 'guest' && ref && nick) await ref.child(`players/${nick}`).remove().catch(() => {});
+        else if (role === 'guest' && ref && nick) await dropSeat(ref, nick);
       } catch (e) { console.error(e); }
+      if (ref && net.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている（次に入ったルームから外さない）
       teardownToTop();
+    }
+    // 自分の席だけを消す。待つあいだに同じ名前で入った、別の端末の席は残す。送ったあとに切れると捨てられるので、もう一度だけ送る
+    function dropSeat(ref, nick) {
+      const drop = () => ref.child(`players/${nick}`).transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null));
+      return drop().catch(drop).catch(() => {});
     }
 
     // ═════════ 再接続 ═════════
