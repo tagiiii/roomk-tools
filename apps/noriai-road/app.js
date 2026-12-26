@@ -675,7 +675,7 @@ async function leaveRoom() {
   try {
     await RoomkRTDB.cancelRoomOnDisconnect(ref);
     if (role === 'host') await ref.remove();
-    else await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid === uid ? null : undefined));
+    else await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid !== uid ? undefined : null)); // 手元に席がないだけのときも、サーバーの値で確かめて消す
   } catch (error) {
     console.warn('[noriai-road] leave failed', error);
     toast('退出できませんでした。もう一度ためしてね');
