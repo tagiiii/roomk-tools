@@ -1074,7 +1074,7 @@ let entryLast = null;
 function enterRoom(inner, onError) {
   if (state.entryBusy) return;
   state.entryBusy = true;
-  state.roomRef = null; // 前のルームに戻れなかったときの残り
+  Object.assign(state, { roomRef: null, leaving: false }); // 前のルームに戻れなかったときの残り
   const gen = state.entryGen;
   const isCurrent = () => gen === state.entryGen;
   const before = Promise.race([entryLast, new Promise((resolve) => setTimeout(resolve, 3000))]);
@@ -2145,7 +2145,7 @@ async function tryReconnect() {
     const writeBack = (left) => writeBackPresence().catch((error) => { if (!left) throw error; return writeBack(left - 1); });
     const { committed, reason } = await writeBack(5);
     if (!committed) {
-      Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null });
+      Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null, leaving: false });
       clearSession();
       if (reason === 'not_member') showMsg('メンバーからはずれたよ', false);
       else if (reason === 'taken') showMsg(SEAT_TAKEN_MSG, false);
@@ -2156,7 +2156,8 @@ async function tryReconnect() {
     startRoomListener();
     return true;
   } catch {
-    Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null }); // 残すと、つながったときに、席だけが書き戻る
+    // 残すと、つながったときに、席だけが書き戻る。退出中の印（bailToTop が待っているあいだに、先にここへ来たとき）が残ると、次のルームで席が戻らない
+    Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null, leaving: false });
     clearSession();
     return false;
   } finally {
