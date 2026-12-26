@@ -84,6 +84,7 @@ const state = {
   busy: false,
   sending: false,      // 答えを出している途中
   stepping: false,     // ホストが時間の進みを書きこんでいる途中
+  pressing: 0,         // 返事を待っている「いいね！」の数（あるあいだは、ルーム全体の書きこみを先に自分の画面へ出さない。roomTransaction の注）
   watchTimer: null,
   ipponShown: null,
   lastStatusKey: null,
@@ -604,7 +605,7 @@ async function ensurePresence(force = false) {
         if (!room || room.hostUid !== uid || isExpired(room)) return;
         if (room.hostConnected === true && room.hostDisconnectedAt == null) return;
         return { ...room, hostConnected: true, hostDisconnectedAt: null };
-      });
+      }, undefined, !state.pressing);
     } else if (role === 'guest') {
       // 名前がほかの人のものになっていたら、その人の在室に切断の予約を張らない
       if (nameTaken(state.room, nickname, uid)) {
@@ -628,7 +629,7 @@ async function ensurePresence(force = false) {
           players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt, mode } },
           roster: { ...(room.roster || {}), [nickname]: { uid, joinedAt } },
         };
-      });
+      }, undefined, !state.pressing);
       if (!owned && result.committed && !lost) await ref.child('players/' + nickname).onDisconnect().remove();
       if (lost && state.roomRef === ref && !state.leaving) {
         await RoomkRTDB.cancelRoomOnDisconnect(ref);
@@ -875,7 +876,7 @@ async function leaveRoom() {
         const game = gameOf(next);
         if (game && next.status === STATUS.PLAY && checkIppon(next, game, RoomkRTDB.now())) return withGame(next, game);
         return next;
-      });
+      }, undefined, !state.pressing);
     }
   } catch (error) {
     console.warn('[hirameki-oogiri] leave failed', error);
@@ -1478,14 +1479,16 @@ function leaveWatch() {
 }
 
 /* ── 操作 ── */
-// ルーム全体の transaction。update が undefined を返したら何もしない。committed を返す（例外は null）
+// ルーム全体の transaction。update が undefined を返したら何もしない。committed を返す（例外は null）。
+// 自分の「いいね！」（game/cur だけの transaction）の返事を待っているあいだは、先に自分の画面へ出さない（3つめの引数）。
+// 出すと、そのあいだに届いたほかの人の書きこみ（答え・締め切り・かくす）に気づかないまま、上から書いて消してしまう
 async function roomTransaction(update, failMessage) {
   if (!state.roomRef || (state.role !== 'host' && state.role !== 'guest')) return null;
   try {
     const result = await state.roomRef.transaction((room) => {
       if (!room || isExpired(room)) return;
       return update(room);
-    });
+    }, undefined, !state.pressing);
     return result.committed;
   } catch (error) {
     console.warn('[hirameki-oogiri] action failed', error);
@@ -1720,6 +1723,7 @@ async function pressAnswer(aid, asName) {
     const me = room.players?.[who];
     if (!me || me.uid !== uid || !isJudge(modeOf(me))) return;
   }
+  state.pressing += 1;
   try {
     const result = await state.roomRef.child('game/cur').transaction((cur) => {
       if (!cur || typeof cur !== 'object' || cur.a?.id !== aid || (cur.state || 'open') !== 'open') return;
@@ -1733,6 +1737,8 @@ async function pressAnswer(aid, asName) {
   } catch (error) {
     console.warn('[hirameki-oogiri] press failed', error);
     toast('押せませんでした。もう一度ためしてね');
+  } finally {
+    state.pressing -= 1;
   }
 }
 
@@ -1851,7 +1857,7 @@ async function stepTick(force = false) {
       const game = gameOf(room);
       if (!game || !stepGame(room, game, RoomkRTDB.now())) return;
       return withGame(room, game);
-    });
+    }, undefined, false); // 一本になる「いいね！」を送っている最中に始まるので、先に自分の画面へ出さない（roomTransaction の注）
   } catch (error) {
     console.warn('[hirameki-oogiri] step failed', error);
   } finally {

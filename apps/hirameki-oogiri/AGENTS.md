@@ -142,6 +142,7 @@ oogiri_rooms/{roomCode}/
 ## transaction 設計
 
 「いいね！」だけ `game/cur` への transaction、ほかはすべてルーム全体への `transaction()`。
+自分の「いいね！」の返事を待っているあいだ（`state.pressing`）は、ルーム全体の transaction を先に自分の画面へ出さない（3つめの引数を `false`）。既定のままだと、そのあいだに届いたほかの人の答え・ホストの締め切りを、「一本になった」の書きこみが消す（2026-12-26。[rtdb.md](../../docs/development/rtdb.md)「Realtime Database 実装ルール」）。
 
 | 操作 | 実行者 | 検証 → 書き込み |
 |---|---|---|
