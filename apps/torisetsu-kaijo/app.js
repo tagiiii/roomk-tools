@@ -500,6 +500,7 @@ async function ensurePresence(force = false) {
         hostConnected: false,
         hostDisconnectedAt: serverTimestamp(),
       });
+      if (state.roomRef !== ref) return; // 待つあいだに、ルームが閉じられて片づいた
       // 手元の値で確かめてから、要る欄だけを書く（ルーム全体の transaction は、解除する人が書いている間は通りにくい）
       const room = state.room;
       if (room.hostUid === uid && !isExpired(room) && !(room.hostConnected === true && room.hostDisconnectedAt == null)) {
@@ -516,6 +517,7 @@ async function ensurePresence(force = false) {
       }
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
+      if (state.roomRef !== ref) return; // ホストと同じ
       let full = false;
       let taken = false;
       // ルームの様子は手元の値で確かめ、書くのは自分の在室だけ（ほかの人が入っていたら書かない）
