@@ -2873,12 +2873,13 @@
       net.autoDeleteTimer = setTimeout(async () => {
         net.autoDeleteTimer = null;
         try {
-          const s = await net.roomRef.get();
-          const r = s.val();
-          if (r && r.status === 'finished' && r.gameId === guardGame) {
-            await RoomkRTDB.cancelRoomOnDisconnect(net.roomRef);
-            await net.roomRef.remove().catch(() => {});
-          }
+          const ref = net.roomRef;
+          const over = (r) => !!r && r.status === 'finished' && r.gameId === guardGame;
+          if (!over((await ref.get()).val())) return;
+          await RoomkRTDB.cancelRoomOnDisconnect(ref);
+          // 待つあいだに「もう一度遊ぶ」ではじまっていたら、消さずに、取り消した予約を張り直す
+          const { snapshot } = await ref.transaction((r) => (r === null || over(r) ? null : undefined), undefined, false);
+          if (snapshot.exists() && net.roomRef === ref) ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TS() }).catch(() => {});
         } catch (_) {}
       }, AUTODELETE_MS);
     }
