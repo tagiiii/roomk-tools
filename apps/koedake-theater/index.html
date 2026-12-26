@@ -1293,17 +1293,21 @@ async function leaveGame() {
   clearTimeout(state.doneTimer);
   state.doneToken = null;
   clearSession();
-  if (state.roomRef) {
-    state.roomRef.off(); // 先に購読を外す（自分で消したルームを「終了しました」と知らせないため）
+  const { roomRef: ref, role, nickname } = state;
+  if (ref) {
+    ref.off(); // 先に購読を外す（自分で消したルームを「終了しました」と知らせないため）
     // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
-    await RoomkRTDB.cancelRoomOnDisconnect(state.roomRef);
-    if (state.role === 'host') {
-      await state.roomRef.remove().catch(() => {});
-    } else {
-      await state.roomRef.child(`players/${state.nickname}`).remove().catch(() => {});
-    }
+    await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    if (role === 'host') await ref.remove().catch(() => {});
+    else await dropSeat(ref, nickname);
+    if (state.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている（次に入ったルームから外さない）
   }
   resetLocalRoom();
+}
+// 自分の席だけを消す。待つあいだに同じ名前で入った、別の端末の席は残す。送ったあとに切れると捨てられるので、もう一度だけ送る
+function dropSeat(ref, nickname) {
+  const drop = () => ref.child(`players/${nickname}`).transaction((seat) => (!seat?.uid || seat.uid === myUid() ? null : undefined));
+  return drop().catch(drop).catch(() => {});
 }
 // ルームから離れたあとの手元の片づけとトップへ
 function resetLocalRoom() {
