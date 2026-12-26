@@ -960,7 +960,7 @@ async function removeExpired(ref, fallback) {
     await ref.transaction((data) => {
       const current = data || fallback;
       return current && isExpired(current) ? null : undefined;
-    });
+    }, undefined, false); // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「閉じられた」と見ないため）
   } catch (error) {
     console.warn('[quiz] expired room cleanup failed', error);
   }
