@@ -3,7 +3,22 @@
 // 「ありがとう」が届く・絵が読める・375px・全員の結果がそろう。動きのコマ（f-*.png）も撮る
 const path = require('path');
 const L = require('./lib.cjs');
-const { check, sleep, text, visible, waitVisible, waitText, overflow, roomOf, shot } = L;
+const { check, sleep, text, visible, waitVisible, waitText, overflow, roomOf, rest, shot } = L;
+const DATA = require(path.join(__dirname, '..', '..', 'apps', 'tenteko-tewake', 'data.js'));
+const Engine = require(path.join(__dirname, '..', '..', 'apps', 'tenteko-tewake', 'engine.js'));
+
+// ホストの作業台1に、「ゲージ＋押しつづける」（流し）と「押しつづける＋3回押す」（まど）の札が続けて来るようにする。
+// 札はくじで決まるので、そのままだと、1分のあいだにどれかの押し方が1回も出ないことがある。
+// 自分が取った札は番号の小さい順に作業台1・2へ入るので、あいだに1まいはさむ（はじまる前に、取ったことにしておく）
+async function dealHost(code, name) {
+  const { play } = await roomOf(code);
+  const theme = DATA.themes.find((t) => t.id === play.theme);
+  const ids = Array.from({ length: 80 }, (_, t) => Engine.ticketInfo(theme, play.seed, play.parts, t).dish.id);
+  const want = ['nagashi', 'mado'];
+  const a = ids.findIndex((id) => want.includes(id));
+  const c = ids.findIndex((id, t) => t > a + 1 && want.includes(id) && id !== ids[a]);
+  await rest('PATCH', `${L.ROOMS}/${code}/play/claim`, { [a]: name, [a + 1]: name, [c]: name });
+}
 
 // 代役: わたす・ありがとう・手順を押す。届いた「ありがとう」を見たら覚えておく
 function startBot(c) {
@@ -42,6 +57,8 @@ const frame = async (c, sel, name) => { const n = c.page.locator(sel); if (await
   await L.seg(host, 'minOpts', '2分');
   check('A1 theme pictures load', (await host.page.evaluate(() => document.querySelectorAll('#themeOpts .tw-pic.has-img').length)) === 4);
   await host.page.click('#btnStart');
+  await waitVisible(host, '#screen-play');
+  await dealHost(code, names[0]);
   await Promise.all(cs.map((c) => c.page.waitForFunction(() => !!document.querySelector('#slot0 .tw-slot__dish'), null, { timeout: 15000 })));
   let room = await roomOf(code);
   check('A2 four parts for eight players', room.play.parts === 4 && room.play.seats.length === 8 && room.play.theme === 'souji', room.play);
