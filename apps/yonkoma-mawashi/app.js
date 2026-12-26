@@ -492,7 +492,9 @@ async function leaveRoom() {
       await ref.remove();
     } else {
       // 書く順番は残す（来なかったコマは、進むときにおまかせで埋まる）
-      await ref.child('players/' + nickname).remove();
+      // 待つあいだに同じ名前で入った、別の端末の席は消さない（消すと、その人が書いているコマを飛ばして進む）
+      const uid = firebase.auth().currentUser?.uid;
+      await transactRetry(ref.child('players/' + nickname), (seat) => (!seat || seat.uid === uid ? null : undefined));
     }
   } catch (error) {
     console.warn('[yonkoma-mawashi] leave failed', error);
