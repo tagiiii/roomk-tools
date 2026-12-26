@@ -1168,7 +1168,8 @@ const DOUBLE_TAP_MS = 500;
 const DOUBLE_TAP_PX = 12;
 let lastTap = null;
 // 「この回はおしまい」は、だれかが抜けたときに急に出る。投票や「確認した！」を押そうとした指が、同じ場所に出た
-// 「退出する」「もう一度」に当たらないように、出てから1秒は受けつけない（ホストの「退出する」に当たると、ルームごと消える）
+// 「退出する」「もう一度」に当たらないように、出てから1秒は受けつけない（ホストの「退出する」に当たると、ルームごと消える）。
+// 続けて押しているあいだは、1秒をすぎても受けつけない（二度押しの続きとして捨てる）
 const OVER_GUARD_MS = 1000;
 let overShownAt = -Infinity;
 document.addEventListener('click', (event) => {
@@ -1176,15 +1177,11 @@ document.addEventListener('click', (event) => {
   const button = event.target.closest?.('button');
   const prev = lastTap;
   const step = !!button?.closest('[data-step]');
-  if (step && event.timeStamp - overShownAt < OVER_GUARD_MS) {
-    event.preventDefault();
-    event.stopPropagation();
-    return;
-  }
-  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
-    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  const early = step && event.timeStamp - overShownAt < OVER_GUARD_MS;
+  const slipped = early || (!!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX);
   // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
-  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev?.button : button, step: slipped ? !!prev?.step : step };
   if (!slipped) return;
   event.preventDefault();
   event.stopPropagation();

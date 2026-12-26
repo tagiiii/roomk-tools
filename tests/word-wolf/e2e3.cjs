@@ -7,7 +7,7 @@
 //  F. 市民が抜けても・ウルフの通信が切れただけでも、続く
 //  G. ホストの通信が切れているあいだに、ウルフが待つ画面の「退出する」を押す（ホストが戻ると、おしまいになる）
 //  H. 進行だけのホスト: 遊ぶ人が全員抜けても、ホストは待合室へ戻れる
-//  I. 投票を押そうとした指が、急に出た画面の「退出する」「もう一度」に当たっても、効かない
+//  I. 投票を押そうとした指が、急に出た画面の「退出する」「もう一度」に当たっても、効かない（続けて押しているあいだも）
 //  J. 「投票を締め切って結果へ」・最後の票と、ウルフの「退出する」が重なる（ホストの回線が遅く、結果の書きこみが届く前に抜ける）
 //  K. だまって切れていた参加者が、次の回がはじまってから戻る: 新しい回のお題・新しい回の結果に描き直す
 //  L. ホストが、通信が切れたことに気づかずにウルフへ投票し、そのあいだにウルフが待つ画面から抜ける。戻ったあとも、ホストの操作がみんなに届く
@@ -240,11 +240,30 @@ async function wire(c) {
   await again([H, D]);
   for (const [c, n] of [[A, 'あ'], [B, 'い']]) await L.joinRoom(c, n, code);
   await start([H, A, B, D], ['あ']);
-  const tapAgain = tapAtOnce(H, AGAIN);
+  // 画面が変わったところで「もう一度」、そのあと「退出する」を0.25秒おきに押しつづける
+  const mash = H.page.evaluate(([again, leaveBtn]) => new Promise((done) => {
+    const tap = (q) => document.querySelector(q).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    const wait = setInterval(() => {
+      if (state.currentScreen !== 'result') return;
+      clearInterval(wait);
+      tap(again);
+      let n = 0, last = performance.now(), gap = 0;
+      const timer = setInterval(() => {
+        gap = Math.max(gap, performance.now() - last);
+        last = performance.now();
+        tap(leaveBtn);
+        n += 1;
+        if (n === 7) { clearInterval(timer); done(gap); }
+      }, 250);
+    }, 20);
+  }), [AGAIN, LEAVE]);
   await leave(A);
-  await tapAgain;
   await sleep(700);
   check('I すぐの「もう一度」も効かず、「この回はおしまい」が見える', (await L.roomOf(code)).status === 'result' && (await over(D)).winner === OVER);
+  const gap = await mash;
+  await sleep(300);
+  // 検査の機械がおそくて、押す間が0.5秒近くあいたときは、押しなおしと同じなので見ない
+  if (gap < 450) check('I 続けて押しているあいだは、1秒をすぎても「退出する」が効かない', (await L.roomOf(code))?.status === 'result' && (await screenOf(H)) === 'result', { gap });
   // キーボードの操作は、すぐでも効く
   await H.page.evaluate((q) => document.querySelector(q).click(), AGAIN);
   for (const c of [H, B, D]) await screenIs(c, 'waiting');
