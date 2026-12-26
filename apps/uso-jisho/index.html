@@ -2029,8 +2029,9 @@
     const result = await roomRef.transaction((room) => {
       if (!room) return;
       const player = room.players && room.players[me];
-      if (!player || player.isHost || room.status === STATUS.DONE) return;
-      const players = { ...room.players };
+      // 手元に席がないだけのときも、サーバーの値で確かめて消す
+      if (room.status === STATUS.DONE || player?.isHost || seatTaken(room, me)) return;
+      const players = { ...(room.players || {}) };
       delete players[me];
       return { ...room, players };
     }).catch((error) => {
