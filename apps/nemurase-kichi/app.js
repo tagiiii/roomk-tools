@@ -1026,11 +1026,14 @@ async function leaveRoom() {
     } else {
       let endedHere = false;
       let hadSeat = false;
+      let alreadyLeft = false;
       const result = await ref.transaction((room) => {
         endedHere = false;
         if (!room) return;
         const mine = room.players?.[nickname];
         hadSeat = !!mine;
+        // 前に押した「退出する」が届いていて、返事だけが来なかったとき（席がなく、抜けた印がある）。位置はまだ残っている
+        alreadyLeft = !mine && room.game?.uids?.[nickname] === uid && !!room.game.left?.[nickname];
         // 手元に席がないだけのときも、サーバーの値で確かめて消す。同じ端末の別のタブで入り直した席は、参加の時刻がちがう
         if (mine && (mine.uid !== uid || (mine.joinedAt ?? joinedAt) !== joinedAt)) return;
         const players = { ...(room.players || {}) };
@@ -1047,7 +1050,7 @@ async function leaveRoom() {
         return next;
       });
       if (result.committed && endedHere) window.RoomkStats?.count('finish');
-      if (result.committed && (hadSeat || steady())) { // 切れて席が消えたなら、位置も消えている。別の端末・別のタブの人の位置は消さない
+      if (result.committed && (hadSeat || alreadyLeft || steady())) { // 切れて席が消えたなら、位置も消えている。別の端末・別のタブの人の位置は消さない
         await rootRef.child('p/' + nickname).remove();
         await rootRef.child('g/' + nickname).remove();
       }
