@@ -11,6 +11,7 @@
 //  J. 「投票を締め切って結果へ」・最後の票と、ウルフの「退出する」が重なる（ホストの回線が遅く、結果の書きこみが届く前に抜ける）
 //  K. だまって切れていた参加者が、次の回がはじまってから戻る: 新しい回のお題・新しい回の結果に描き直す
 //  L. ホストが、通信が切れたことに気づかずにウルフへ投票し、そのあいだにウルフが待つ画面から抜ける。戻ったあとも、ホストの操作がみんなに届く
+//  M. ホストの票は届いたのに、返事が来る前に通信が切れる。切れたまま選び直しているあいだに、最後の票が入る（戻ったときに、全員の票がそろう）。結果のあとも、ホストの操作がみんなに届く
 const L = require('./lib.cjs');
 const { check, sleep } = L;
 
@@ -20,9 +21,9 @@ const screenIs = (c, id, timeout = 15000) => c.page.waitForFunction((s) => state
 const screenOf = (c) => c.page.evaluate(() => state.currentScreen);
 
 // 通信を切る・つなぐ・おくらせる（切ると、サーバーもすぐ切断に気づく。切れているあいだは、つなぎ直しも通さない。lag は片道のミリ秒。
-// hush は、だまって止まる形: 端末もサーバーも切れたことに気づかない。wake でつなぎ直す）
+// hush は、だまって止まる形: 端末もサーバーも切れたことに気づかない。wake でつなぎ直す。deaf は、サーバーから届くものだけを捨てる）
 async function wire(c) {
-  const net = { down: false, hushed: false, links: [], lag: 0 };
+  const net = { down: false, hushed: false, deaf: false, links: [], lag: 0 };
   await c.context.route(/127\.0\.0\.1:9752\//, (route) => (net.down ? route.abort() : route.continue()));
   await c.context.routeWebSocket(/127\.0\.0\.1:9752/, (ws) => {
     if (net.down) { ws.close(); return; }
@@ -31,7 +32,7 @@ async function wire(c) {
     const pass = (to) => { // 順番は変えない
       let last = Promise.resolve();
       return (message) => {
-        if (net.hushed) return;
+        if (net.hushed || (net.deaf && to === ws)) return;
         const due = Date.now() + net.lag;
         last = last.then(() => sleep(Math.max(0, due - Date.now()))).then(() => { try { to.send(message); } catch { /* 切ったあと */ } });
       };
@@ -351,6 +352,35 @@ async function wire(c) {
   const lobby = await Promise.all([H, B, D].map((c) => screenIs(c, 'waiting', 8000).then(() => true, () => false)));
   const back = await L.roomOf(code);
   check('L 「もう一度」で、みんなが待合室へ', lobby.every(Boolean) && back.status === 'waiting' && back.hostConnected === true, { lobby, status: back.status, hostConnected: back.hostConnected });
+
+  // M（戻ったとき、票の送り直しの途中で「全員の票がそろった」と気づく。前は L と同じ形で、「もう一度」がだれにも届かなかった）
+  await L.joinRoom(A, 'あ', code);
+  await start([H, A, B, D], ['あ']);
+  await discuss([H, A, B, D]);
+  await vote([H, A, B, D]);
+  await A.page.locator('.vote-btn', { hasText: 'い' }).click();
+  await B.page.locator('.vote-btn', { hasText: 'あ' }).click();
+  await H.page.waitForFunction(() => /^2 \/ 4/.test(document.getElementById('vote-wait').textContent));
+  hostNet.deaf = true;
+  await H.page.locator('.vote-btn', { hasText: 'あ' }).click();
+  const until = Date.now() + 5000;
+  while (Date.now() < until && !(await L.roomOf(code)).players[HOST].vote) await sleep(50);
+  await D.page.locator('.vote-btn', { hasText: 'あ' }).click(); // 選んだ印が見えてから0.4秒で送る
+  await hostNet.cut();
+  hostNet.deaf = false;
+  await H.page.waitForFunction(() => !state.myVote, null, { timeout: 8000 });
+  await H.page.locator('.vote-btn', { hasText: 'あ' }).click();
+  await sleep(900);
+  const votes = Object.values((await L.roomOf(code)).players).filter((p) => p.vote).length;
+  hostNet.back();
+  const counted = await Promise.all([H, A, B, D].map((c) => screenIs(c, 'result', 40000).then(() => true, () => false)));
+  const sum = await L.roomOf(code);
+  check('M 戻ると、結果へ', votes === 4 && counted.every(Boolean) && sum.citizenWin === true && sum.voteCounts?.['あ'] === 3, { votes, counted, counts: sum.voteCounts, win: sum.citizenWin });
+  await curtainGone('M', [A, B, D]);
+  await H.page.click('#host-again-btn button');
+  const lobby2 = await Promise.all([H, A, B, D].map((c) => screenIs(c, 'waiting', 8000).then(() => true, () => false)));
+  const back2 = await L.roomOf(code);
+  check('M 「もう一度」で、みんなが待合室へ', lobby2.every(Boolean) && back2.status === 'waiting' && back2.hostConnected === true, { lobby: lobby2, status: back2.status, hostConnected: back2.hostConnected });
 
   // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
   for (const c of [H, A, D]) c.errors = c.errors.filter((x) => !/ERR_FAILED|WebSocket/.test(x));

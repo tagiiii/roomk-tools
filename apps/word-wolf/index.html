@@ -1256,10 +1256,12 @@ async function submitVote(target) {
 // ── 結果計算（ホストのみ）──
 async function computeResult(room, players) {
   if (state.resultTriggered) return;
+  const ref = state.roomRef;
   state.resultTriggered = true;
+  await null; // 全員の票がそろった知らせ（value）の中から呼ばれる。わけは endIfWolfGone と同じ
 
   let playerCount = 0;
-  const { committed } = await state.roomRef.transaction((currentRoom) => {
+  const { committed } = await ref.transaction((currentRoom) => {
     if (!currentRoom || currentRoom.status !== 'voting') return;
     playerCount = 0;
     if (wolfGone(currentRoom)) return closeWithoutWolf(currentRoom); // 最後の票・締め切りと、ウルフの退出が重なったとき
