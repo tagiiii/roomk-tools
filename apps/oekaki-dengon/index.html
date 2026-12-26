@@ -784,7 +784,7 @@ const state = {
   actionBusy: false,
   lastCtl: null,
   epoch: 0,
-  leavingEpoch: null, // トップへ戻る処理を始めた世代（bailToTop / guestLeave）
+  leavingEpoch: null, // トップへ戻る処理を始めた世代（bailToTop / guestLeave / hostCloseRoom）
   play: newPlayState(),
   tool: { color: 0, width: 1, tone: 0, mode: 'pen' }, // mode: 'pen' | 'eraser' | 'fill' | 'circle' | 'triangle' | 'rect'
   input: { path: null, data: undefined },          // 回ってきた材料（undefined = 読み込み中）
@@ -3021,8 +3021,9 @@ function resetLocalStateAndShowTop(msg) {
 }
 
 async function hostCloseRoom() {
-  if (state.role !== 'host') return;
+  if (state.role !== 'host' || state.leavingEpoch === state.epoch) return; // 続けて2回押したとき
   if (!confirm('ルームを閉じると、みんなの画面もトップに戻るよ。いい？')) return;
+  state.leavingEpoch = state.epoch;
   clearSession();
   const roomRef = state.roomRef;
   if (state.ctlRef) state.ctlRef.off();
@@ -3177,8 +3178,8 @@ async function handleReconnected() {
   const nick = state.nickname;
   let result;
   try { result = await writeBackPresence(); } catch { return; }
-  if (state.epoch !== epoch) {
-    // 書き戻し中に退出した → 復活させてしまった presence を消して終わり
+  if (state.epoch !== epoch || state.leavingEpoch === epoch) {
+    // 書き戻し中に退出した・閉じた → 復活させてしまった presence を消して終わり（予約は張らない。消えたルームの切れはしができる）
     if (result.committed && nick) ctlRef.child('players/' + nick).remove().catch(() => {});
     return;
   }
