@@ -18,6 +18,12 @@
 | `leave-lost` | 退出を押し、切断の予約の取り消しがサーバーに届いて、返事が来る前に切れる。すぐつながり直せば退出でき、「いる」のまま残らない |
 | `leave-again` | 退出を続けて2回押して、すぐ入り直す。1回目の残りの片付けが、あとから来て新しい席を消さない |
 | `close-lost` | ホストが閉じるボタンを押し、切断の予約の取り消しの返事が来る前に切れる。すぐつながり直せばルームが消え、ホストはトップに戻る |
+| `close-again` | 「ルームを閉じる」を続けて2回押して、すぐ新しいルームを作る。1回目の残りの片付けが、あとから来て新しいルームを消さない・新しいルームの画面から戻されない |
+| `leave-down`・`close-down` | 圏外のまま「退出する」（ホストは「ルームを閉じる」）を押し、5秒たってからつながる。押し直さなくても出られて、席やルームが残らない。そのあと画面を閉じても、切れはしが戻ってこない（圏外では押せないことを、その場で知らせる kotoba-meter は、つながったあとにもう一度押す） |
+| `leave-gone`・`close-gone` | 押した直後、取り消しの返事が来る前に切れて、5秒つながらない。確かめることは同じ |
+| `leave-late`・`close-late` | 回線が何も言わずに切れたまま押す。サーバーは、つながり直したあとで、前の接続の切断に気づく。確かめることは同じ |
+| `taken-down`・`taken-gone` | 切れたまま退出を押し、つながるまでのあいだに、同じ名前で別の端末が入る。つながったあとに動く退出の続きが、別の端末の席を消さない（切れても席が残る作りでは、同じ名前で入れないので流さない） |
+| `leave-back` | 圏外のまま退出してトップにもどり、つながらないうちに、同じ端末で同じルームに入り直す。つながったあと、前の退出の続きが、入り直した席を消さない（つながるまで退出の画面のままのツールでは流さない） |
 | `enter-host`・`enter-guest` | 「ルームを作る」「参加する」を押し、切断の予約の返事が来る前に切れる。すぐつながり直せば、押し直さなくても入れて、在室になる |
 | `back-host`・`back-guest` | 同じ所で切れたあと、入口の画面の「もどる」を押す。つながっても待合室が勝手に開かず、ルームも席も残らない（「接続を待っています」が画面をふさぐアプリは、押せないので確かめない） |
 | `reload-host`・`reload-guest` | 読み込み直した直後、切断の予約の返事が来る前に、もう一度切れる。つながれば、もとのルームに戻る |
@@ -34,7 +40,7 @@
 node tests/room-presence/presence.cjs tenteko-tewake late-host
 ```
 
-アプリごとの `lib.cjs` がないもの（または `RP_WORK` を指定したとき）は、共通の土台を使う。`RP_WORK`（リポジトリの外の作業フォルダ）を決め、`sync-site.sh` で写しを作り、
+アプリごとの `lib.cjs` がないもの（または `RP_WORK` を指定したとき）は、共通の土台を使う。画面の文字（「ルームを作る」「参加する」と名前の欄）では入れない5本（eigo-iro-narabe・hiroba-roulette・pittari-beat・circle-time・sakusen-kaigi）は、作り方・入り方・出方を `lib.cjs` の `SPECIAL` に書いてある。`RP_WORK`（リポジトリの外の作業フォルダ）を決め、`sync-site.sh` で写しを作り、
 このフォルダの `firebase.json` のポートでエミュレーターを `--project demo-roomk-rp` で起動しておく。ルールは検査が `database.rules.json` から読み込ませる。
 
 - 切断は、ブラウザーとエミュレーターの間に中継をはさみ、前の接続の通信だけを捨てて作る（`setOffline` では、サーバーがすぐ切断に気づくので作れない）
@@ -107,4 +113,6 @@ node tests/room-presence/entry.cjs blackjack       # 作る・参加するの途
 `remove-twice.cjs` は、「外す」がある21本に流した。18本は、直す前は2人外れ（kimochi-ate は 1024x768 でだけ）、直したあとは8通りとも合格。最後の1人で2回押すほうは、21本を4つの大きさで流した。4本（kakure-kaito・charin-baton・sorotte-goal・hit-blow）は、直す前はホストの役目が変わり（hit-blow は 1920x1080 でだけ見た）、直したあとは21本とも合格。
 `entry.cjs` は、作る・参加するを直した7本（blackjack・esadori・moji-soroe・oshitsuke-zukan・kaburazu-hint・tatoe-gp・jinro）に流し、36通りとも合格（ゲームの途中の席に戻れない・待合室に「退出する」がないなど、作りがちがって流せない場合は「流さない」と出る）。直す前の版では、`gap-g-b`・`close-h-c`（oshitsuke-zukan）・`reload-*`（jinro をのぞく6本）・`leave-g-w`（blackjack・moji-soroe）・`tab-*` か `dev-*`（jinro・blackjack・moji-soroe・kaburazu-hint）などが落ちる。`leave-g-d` は、番号を見ずに送り直すと落ちる。ほかの多くのアプリは、切れているあいだの「戻る」のあと、つながると待合室が開く（直していない）。
 oshitsuke-zukan の `stale-guest` は、2項目が落ちる。待合室でホストが切れているあいだに参加者が読み込み直すと、理由を出して「参加する」の画面を開く作りなので、この手順には合わない（不具合ではない）。
-同じ日に、共通の土台で動く61本へ `close-lost`・`enter-host`・`enter-guest`・`leave-again`・`swap.cjs`・`double.cjs`・`top.cjs` も流した（`back-*`・`reload-*` は、直したアプリだけ）。結果と、共通部品（`apps/shared/js/rtdb-utils.js`）を直さないと残るものは `docs/reports/audit-2026-12-25.md` に書いてある。
+同じ日に、共通の土台で動く61本へ `close-lost`・`enter-host`・`enter-guest`・`leave-again`・`swap.cjs`・`double.cjs`・`top.cjs` も流した（`back-*`・`reload-*` は、直したアプリだけ）。結果は `docs/reports/audit-2026-12-25.md` に書いてある。このとき残った「退出・閉じるの途中で切れると出られない」は、次の日に共通の部品で直した。
+
+2026-12-26: 共通の部品（`cancelRoomOnDisconnect`）を直し、ルーム型の68本に `leave-*`・`close-*`（10通り）・`taken-*`・`leave-back` を流した。退出は、共通の土台で動く65本がどれも合格。閉じるは、そのうち検査が押せる「閉じる」のある62本がどれも合格（do-mannaka・kakure-number・tatoe-gp にはない）。nemurase-kichi と sakusen-chat は共通の土台で動かないので、それぞれの Firebase で別に確かめた。yokumite-kanji は読んだだけ。
