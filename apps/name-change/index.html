@@ -797,7 +797,12 @@ async function goToTop() {
   try {
     await stopGuestPresence();
     await Promise.race([RoomkRTDB.cancelRoomOnDisconnect(ref), new Promise(done => setTimeout(done, 3000))]); // 返事が来なくても、退出は続ける
-    if (!isHost) await ref.child(`players/${nickname}`).remove();
+    if (!isHost) {
+      // 切れているあいだにGMが外し、同じ名前で別の端末が入っていることがある。自分の席だけを消す
+      const seat = ref.child(`players/${nickname}`);
+      const uid = (await seat.child('uid').get()).val();
+      if (!uid || uid === firebase.auth().currentUser?.uid) await seat.remove();
+    }
     ref.off();
     if (state.roomRef === ref) resetRoomState();
     // GMのdone削除タイマーは旧ref/deleteAtを保持し、TOP後も継続する。
@@ -1015,7 +1020,7 @@ async function guestJoinInner(isCurrent) {
         ...roomForJoin,
         players: {
           ...players,
-          [nick]: { isHost: false, gameRole: null, changedName: null, votes: null, ready: false, presenceVersion: 1 }
+          [nick]: { isHost: false, gameRole: null, changedName: null, votes: null, ready: false, presenceVersion: 1, uid: firebase.auth().currentUser?.uid ?? null }
         }
       };
     });

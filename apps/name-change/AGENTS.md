@@ -74,7 +74,8 @@ namechange_rooms/{roomCode}/
             ├── votes:       object | null   # { changerNick: guessedNick }（voter のみ）
             ├── ready:       boolean         # naming フェーズで選択済みか
             ├── presenceVersion: 1          # 保持型guestのみ
-            └── connections/{接続ID}: true   # 接続ごとにremove予約
+            ├── connections/{接続ID}: true   # 接続ごとにremove予約
+            └── uid:         string          # ゲストのみ。退出のとき、自分の席かを確かめる（2026-12-26）
 ```
 
 ## 特有のルール・制約
