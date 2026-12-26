@@ -1233,6 +1233,7 @@ async function handleRoomGone() {
   const roomRef = state.roomRef;
   clearSession();
   if (roomRef) await RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
+  if (state.roomRef !== roomRef) return; // 待つあいだに、別のルームに入った
   resetLocalStateAndShowTop('ルームが閉じられたよ');
 }
 
@@ -1584,6 +1585,7 @@ async function hostGoToTop() {
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef);
     await roomRef.remove().catch(() => {});
+    if (state.roomRef !== roomRef) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている
   }
   resetLocalStateAndShowTop();
 }
@@ -1625,7 +1627,7 @@ async function bailToTop(msg) {
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
   }
-  resetLocalStateAndShowTop(msg);
+  if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
 }
 
 // ══════════════════════════════════════════════════
