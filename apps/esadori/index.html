@@ -1596,7 +1596,11 @@ async function guestGoToTop(msg) {
     state.leaving = true;
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef); // players/{nick} の remove 予約も取り消す
-    if (nick) await roomRef.child('players/' + nick).remove().catch(() => {});
+    if (nick) { // 待つあいだに同じ名前で入った、別の端末の席は残す。送ったあとに切れると捨てられるので、もう一度だけ送る
+      const drop = () => roomRef.child('players/' + nick).transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null));
+      await drop().catch(drop).catch(() => {});
+    }
+    if (state.roomRef !== roomRef) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている
   }
   resetLocalStateAndShowTop(msg);
 }
