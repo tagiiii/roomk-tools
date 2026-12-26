@@ -2031,14 +2031,18 @@ async function leaveGame() {
   stopGuestWatch();
   stopHostWatch(); // 退出のあとに、在室を書きもどさない
   clearSession();
-  if (state.roomRef) {
+  const { roomRef: ref, role, nickname } = state;
+  if (ref) {
     // remove の前に予約済み onDisconnect を取り消す（ゴースト room の再生成防止）
-    await RoomkRTDB.cancelRoomOnDisconnect(state.roomRef);
-    if (state.role === 'host') {
-      await state.roomRef.remove().catch(() => {});
-    } else if (state.nickname) {
-      await state.roomRef.child(`players/${state.nickname}`).remove().catch(() => {});
+    await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    if (role === 'host') {
+      await ref.remove().catch(() => {});
+    } else if (nickname) {
+      // 自分の席だけを消す。待つあいだに同じ名前で入った、別の端末の席は残す。送ったあとに切れると捨てられるので、もう一度だけ送る
+      const drop = () => ref.child(`players/${nickname}`).transaction((seat) => (!seat?.uid || seat.uid === myUid() ? null : undefined));
+      await drop().catch(drop).catch(() => {});
     }
+    if (state.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている（次に入ったルームから外さない）
   }
   leaveCleanup();
   showScreen('top');
