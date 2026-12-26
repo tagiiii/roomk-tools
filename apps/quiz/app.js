@@ -1484,12 +1484,16 @@ async function leaveRoom() {
     if (role === 'host') {
       await ref.remove();
     } else {
+      const uid = currentUid();
       await ref.transaction((data) => {
         if (!data) return;
+        const seat = data.players?.[nickname];
+        if (seat && seat.uid !== uid) return; // 待つあいだに、同じ名前で別の端末が入った。席と得点は、その人のもの
         const next = { ...data, players: { ...(data.players || {}) }, scores: { ...(data.scores || {}) } };
         delete next.players[nickname];
         // 結果発表のあいだは点数を残す（消すと、全員の画面の順位と表彰が書きかわる）。次の開始・パックのえらび直しで作り直す
-        if (data.status !== ROOM_STATUS.FINAL) delete next.scores[nickname];
+        const score = next.scores[nickname];
+        if (data.status !== ROOM_STATUS.FINAL && (!score?.uid || score.uid === uid)) delete next.scores[nickname];
         return next;
       });
     }
