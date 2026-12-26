@@ -913,11 +913,15 @@
       if (state.role === 'guest' && state.roomRef && state.nickname) {
         const ref = state.roomRef;
         const nick = state.nickname;
-        const removing = (async () => {
-          await RoomkRTDB.cancelRoomOnDisconnect(ref);
-          await ref.child(`players/${nick}`).remove();
-        })().catch((error) => console.warn('[kakure-number] leave failed', error));
-        await Promise.race([removing, new Promise((resolve) => setTimeout(resolve, 3000))]);
+        ref.off(); // このあと席を読むとき、手元の値ではなくサーバーの値を見る
+        await Promise.race([RoomkRTDB.cancelRoomOnDisconnect(ref), new Promise((resolve) => setTimeout(resolve, 3000))]);
+        // 圏外のままでも、ここで頼んでおく（つながったとき、入り直しの「参加する」より先に届く）。
+        // 待つあいだに同じ名前で入った、別の端末の席は消さない（消すと「まだの人」が0人になり、答え合わせへ進んでしまう）
+        const seat = ref.child(`players/${nick}`);
+        seat.get().then((snap) => {
+          const now = snap.val();
+          return now && (!now.uid || now.uid === myUid()) ? seat.remove() : null;
+        }).catch((error) => console.warn('[kakure-number] leave failed', error));
       }
       leaveGame();
     } finally {
