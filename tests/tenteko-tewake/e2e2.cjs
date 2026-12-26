@@ -77,7 +77,8 @@ const frame = async (c, sel, name) => { const n = c.page.locator(sel); if (await
     if (st.itemPic) seen.item = true;
     if (st.done) {
       if (!seen.result) { seen.result = true; for (const ms of [0, 200, 500]) { await sleep(ms ? 200 : 0); await frame(host, '#slot0', 'f-result-' + ms); } check('B4 dish picture on result', st.dishPic); }
-      await host.page.click('#slot0 .tw-act[data-kind="next"]').catch(() => {});
+      // 仕上がった札は1.6秒でひとりでに次へ進み、「次へ」が消える。消えたボタンを長く待たない
+      await host.page.click('#slot0 .tw-act[data-kind="next"]', { timeout: 500 }).catch(() => {});
     } else if (st.kind === 'tap' && st.hold) {
       const before = await sigOf(host);
       const box = await host.page.locator('#slot0 .tw-act--hold').boundingBox();
@@ -109,7 +110,7 @@ const frame = async (c, sel, name) => { const n = c.page.locator(sel); if (await
       seen.heat = true;
     } else if (st.kind) {
       if (st.kind === 'ask' && !seen.ask) { seen.ask = true; await frame(host, '#slot0', 'f-ask'); }
-      await host.page.click(`#slot0 .tw-act[data-kind="${st.kind}"]`).catch(() => {});
+      await host.page.click(`#slot0 .tw-act[data-kind="${st.kind}"]`, { timeout: 500 }).catch(() => {});
     }
     await sleep(120);
   }
