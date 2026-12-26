@@ -1074,7 +1074,13 @@
     // 在室の予約（players/自分 の remove）を取り消してから消す。逆にすると、あとで同じ名前で入った人を
     // このタブの切断で消してしまう
     await settleWithin(RoomkRTDB.cancelRoomOnDisconnect(ref), CANCEL_WAIT_MS);
-    ref.child(`players/${nick}`).remove().catch(() => {});
+    if (state.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップへ戻している
+    // 切れているあいだに、同じ名前で別の端末が入っていることがある。つながったら、自分の席だけを消す
+    const seat = ref.child(`players/${nick}`);
+    seat.get().then((snap) => {
+      const now = snap.val();
+      return now && (!now.uid || now.uid === myUid()) ? seat.remove() : null;
+    }).catch(() => {});
     leaveGame();
   }
 
@@ -1088,6 +1094,7 @@
     ref.off();
     // 切断の予約（hostConnected:false の update）を取り消してから消す。残すとタブを閉じたときにゴーストができる
     await settleWithin(RoomkRTDB.cancelRoomOnDisconnect(ref), CANCEL_WAIT_MS);
+    if (state.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップへ戻している
     ref.remove().catch(() => {});
     leaveGame();
   }
