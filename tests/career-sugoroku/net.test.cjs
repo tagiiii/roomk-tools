@@ -61,6 +61,8 @@ function harness(room, opts = {}) {
   const db = {
     ref(p) {
       return {
+        get root() { return { child: (q) => db.ref(q) }; },
+        toString: () => p,
         child: (q) => db.ref(p + '/' + q),
         on(ev, cb) { if (!p.startsWith('.info')) Promise.resolve().then(() => cb(snap(getAt(p)))); },
         off() {},

@@ -159,7 +159,7 @@ online/{名前}:  { uid, playing }             // いまつながっているか
 ## 共通モジュールの使用箇所
 
 - `../shared/css/design-system.css`（トークン・ボタン・フォーム）
-- `../shared/js/rtdb-utils.js?v=20261005`（初期化・時刻・期限切れ・コピー・トースト）
+- `../shared/js/rtdb-utils.js?v=20261226`（初期化・時刻・期限切れ・コピー・トースト）
 - `../shared/js/stats.js?v=1`（利用回数）
 - `../shared/js/howto.js`（あそびかた・説明スライド）
 

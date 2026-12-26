@@ -183,6 +183,6 @@ waiting ─このテーマでカードを作る→ picking ─ビンゴをはじ
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン、`.pop-in` |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | stats.js（`?v=1`） | 起動回数（`open`）と、ホストが選んだテーマ（`theme-{id}`）。加えて共通の項目名（docs/development/shared-modules.md「ルーム型で共通に使う項目名」。2026-10-12）。「1回」は「ビンゴをはじめる」から結果までの1ゲーム。すべてホストの端末で、transaction の確定のあとに数える: `room-create`（ルームができた）・`start` と `players-{N}`（「ビンゴをはじめる」。N はカードの枚数＝遊ぶ人の人数で、ホストが代わりに作ったカードも入る）・`finish`（結果へ進んだ。「ここで終わりにする」でも数える）・`again`（「ちがうテーマでもう一度」）。「このテーマでカードを作る」は従来どおり `theme-{id}` だけで、「テーマを選びなおす」は数えない |
 | howto.js | 「あそびかた」モーダル |

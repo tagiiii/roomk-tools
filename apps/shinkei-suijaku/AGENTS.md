@@ -28,7 +28,7 @@
 ## 技術スタック
 
 `index.html` + `app.js`（1台の画面とルームの画面・通信）+ `logic.js`（ルームの決まり。DOM も Firebase も使わない。`window.SS_LOGIC`、node では `module.exports`）+ `data.js` + `style.css`。
-1台の画面は通信しない（Firebase に接続しない。stats.js の利用回数だけ）。ルームは Firebase compat SDK 13.3.0（app / auth / database）+ 匿名認証、`../shared/js/rtdb-utils.js?v=20261005`・`../shared/js/room-qr.js?v=20261022`・`overlay-a11y.js`・`focus-keep.js`。
+1台の画面は通信しない（Firebase に接続しない。stats.js の利用回数だけ）。ルームは Firebase compat SDK 13.3.0（app / auth / database）+ 匿名認証、`../shared/js/rtdb-utils.js?v=20261226`・`../shared/js/room-qr.js?v=20261022`・`overlay-a11y.js`・`focus-keep.js`。
 
 - RTDB パス: `shinkeisuijaku_rooms/{roomCode}`、sessionStorage キー: `shinkeisuijaku_session`
 - 5つのファイルはセットで変わるので、変えたら `?v=` をそろえて上げる

@@ -98,7 +98,7 @@ apps/kanpe-housou/
 
 - 分割型。index.html・app.js・engine.js・data.js・style.css を変えたら `?v=` をそろえて上げる
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`・`../shared/js/room-qr.js?v=20261022`
+- `../shared/js/rtdb-utils.js?v=20261226`・`../shared/js/room-qr.js?v=20261022`
 - CSS 接頭辞: **`kh-`**（BEM）。画面切替は `.kh-screen` / `.active`。ルームの中は `body[data-phase]`（lobby・write・read・judge・result・end）
 - 描画は DOM API（textContent）だけ。innerHTML は使わない
 - アイコン: Material Symbols Rounded（ポータルは `mic`）
@@ -281,7 +281,7 @@ kanpe_rooms/{roomCode}/
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン、`.card`・`.form-input` |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`copyText`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`copyText`・`showToast` |
 | room-qr.js（`?v=20261022`） | 「QRコードを出す」（`RoomkQR.show`） |
 | stats.js（`?v=1`） | 起動回数（`open`）と、上の「利用回数」 |
 | howto.js | 「あそびかた」モーダル |

@@ -99,7 +99,7 @@ apps/noriai-road/
 
 - 分割型。index.html・app.js・engine.js・style.css を変えたら `?v=` をそろえて上げる
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`・`../shared/js/room-qr.js?v=20261022`・`overlay-a11y.js`・`focus-keep.js`
+- `../shared/js/rtdb-utils.js?v=20261226`・`../shared/js/room-qr.js?v=20261022`・`overlay-a11y.js`・`focus-keep.js`
 - CSS 接頭辞: **`nr-`**（BEM）。画面切替は `.nr-screen` / `.active`
 - 描画は canvas。DOM は `textContent` と要素の作成だけ（`innerHTML` は使わない）
 - アイコン: Material Symbols Rounded（ポータルは `directions_run`）

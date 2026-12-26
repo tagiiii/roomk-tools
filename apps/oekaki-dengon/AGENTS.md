@@ -117,7 +117,7 @@ apps/oekaki-dengon/
 ```
 
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`（`initFirebase` / `now` / `isRoomExpired` / `generateRoomCode` / `esc` / `cancelRoomOnDisconnect` / `copyRoomCode` / `showFormError` / `showToast`）
+- `../shared/js/rtdb-utils.js?v=20261226`（`initFirebase` / `now` / `isRoomExpired` / `generateRoomCode` / `esc` / `cancelRoomOnDisconnect` / `copyRoomCode` / `showFormError` / `showToast`）
 - `../shared/css/design-system.css` のトークン・`btn` クラスを再利用
 - CSS 接頭辞: **`oek-`**（BEM）。画面切替は `.screen` / `.active`
 - アイコン: Material Symbols Rounded（`draw` ほか）

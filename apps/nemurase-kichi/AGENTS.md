@@ -232,7 +232,7 @@ apps/nemurase-kichi/
 
 - 分割型。index.html・app.js・engine.js・minigames.js・firebase-config.js・style.css を変えたら `?v=` をそろえて上げる
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`・`../shared/js/room-qr.js?v=20261022`
+- `../shared/js/rtdb-utils.js?v=20261226`・`../shared/js/room-qr.js?v=20261022`
 - CSS 接頭辞: **`nk-`**（BEM）。画面切替は `.nk-screen` / `.active`
 - 描画はマップと人を canvas、ほかは DOM API（textContent）。innerHTML は使わない
 - アイコン: Material Symbols Rounded（ポータルは `bedtime`）
@@ -462,7 +462,7 @@ TOP（screen-top）
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン、`.card`・`.form-input` |
-| rtdb-utils.js（`?v=20261005`） | `initServerTime`（firebase-config.js から）・`generateRoomCode`・`now`・`isRoomExpired`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initServerTime`（firebase-config.js から）・`generateRoomCode`・`now`・`isRoomExpired`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | room-qr.js（`?v=20261022`） | 「QRコードを出す」（`RoomkQR.show`） |
 | stats.js（`?v=1`） | 起動回数（`open`）と、上の「利用回数」（本体のプロジェクト） |
 | howto.js | 「あそびかた」モーダル（`slides: 'slides.html'` で「説明スライドを見る」） |

@@ -233,7 +233,7 @@ waiting ─はじめる→ casting ─この人で始める→ answering ─公�
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | room-qr.js（`?v=20261022`） | `RoomkQR.show`（「QRコードを出す」） |
 | stats.js（`?v=1`） | 起動回数（`open`）と、ルームの進み方の回数（「利用回数」の節） |
 | howto.js | 「あそびかた」モーダル |

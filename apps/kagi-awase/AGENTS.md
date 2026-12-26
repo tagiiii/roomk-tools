@@ -77,7 +77,7 @@ apps/kagi-awase/
 
 - 構成はスタンプあてゲーム（`apps/stamp-ate/`）と同じ分割型。接続・切断・再接続・みんなにみせる画面の作りもスタンプあてゲームのものを使っている。index.html・app.js・style.css を変えたら `?v=` をそろえて上げる
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`（`initFirebase` / `now` / `isRoomExpired` / `getHostDisconnectedAt` / `generateRoomCode` / `cancelRoomOnDisconnect` / `copyRoomCode` / `showToast`）
+- `../shared/js/rtdb-utils.js?v=20261226`（`initFirebase` / `now` / `isRoomExpired` / `getHostDisconnectedAt` / `generateRoomCode` / `cancelRoomOnDisconnect` / `copyRoomCode` / `showToast`）
 - CSS 接頭辞: **`kag-`**（BEM。`ka-` は気持ち当てゲーム、`kg-` はキャパグラフが使用）。画面切替は `.kag-screen` / `.active`
 - 描画はすべて DOM API（textContent）。innerHTML は使わない
 - RTDB パス: `kagiawase_rooms/{roomCode}`、sessionStorage キー: `kagiawase_session`（`{role, nickname, roomCode, uid, joinedAt}` だけ。カギの数字は入れない）
@@ -275,6 +275,6 @@ kagiawase_rooms/{roomCode}/
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | stats.js（`?v=1`） | 起動回数（`open`）と、共通の項目名（docs/development/shared-modules.md「ルーム型で共通に使う項目名」）。「1回」は待合室からおしまいの画面までの1ゲーム。transaction の確定のあとに、確定させた1台だけが数える: `room-create`（ルームができた。ホスト）・`start` と `players-{N}`（「はじめる」。N は遊ぶ人の人数。ホスト）・`finish`（おしまいの画面 `end` へ進んだ。クリア・ワナ・警報のどれでも。最後の手を打った番の人の端末で、ゲストのこともある）・`again`（「もう一回あそぶ」。ホスト）。「ゲームをやめる」「この番をとばす」「しめきる」は数えない（2026-10-12） |
 | howto.js | 「あそびかた」モーダル |

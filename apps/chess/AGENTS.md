@@ -87,7 +87,7 @@ apps/chess/
 
 - `apps/shogi/` を型にした分割型（ルームへの出入り・切断・再接続・持ち時間・ルームの CPU・みんなにみせる画面は将棋と同じ作り）。index.html・app.js・engine.js・style.css を変えたら `?v=` をそろえて上げる
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`・`../shared/js/room-qr.js?v=20261022`
+- `../shared/js/rtdb-utils.js?v=20261226`・`../shared/js/room-qr.js?v=20261022`
 - CSS 接頭辞: **`ch-`**（BEM）。画面切替は `.ch-screen` / `.active`
 - 描画はすべて DOM API（textContent）。innerHTML は使わない
 - 駒の形は国際チェスの記号（U+265A〜265F の中を塗った形）を Noto Sans Symbols 2（Google Fonts の `text=` でその6字だけ）で出し、白は白い字に黒いふち・黒は黒い字に白いふち（CSS）。字は JS のエスケープで書き、絵文字の形にならないよう U+FE0E を付ける
@@ -214,7 +214,7 @@ chess_rooms/{roomCode}/
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン、`.card`・`.form-input` |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | room-qr.js（`?v=20261022`） | 「QRコードを出す」（`RoomkQR.show`） |
 | stats.js（`?v=1`） | 起動回数（`open`）と、上の「利用回数」 |
 | howto.js | 「あそびかた」モーダル |

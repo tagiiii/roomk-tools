@@ -69,7 +69,7 @@ Realtime Database 単一ファイルアプリ向けの共有ヘルパー。`wind
 | `generateRoomCode(length = 6)` | 紛らわしい文字を除外した英数字ルームコードを生成 |
 | `esc(value)` | XSS対策のHTMLエスケープ（シングルクォートを含む） |
 | `initFirebase(firebase)` | Firebase compat SDKを共通設定で初期化し、`{ authReady, db }` を返す。サーバー時刻補正も開始 |
-| `cancelRoomOnDisconnect(ref)` | `ref` へ予約した `onDisconnect` を接続単位でまとめて取り消す。room を `remove()` する経路では必ず await して remove の前に呼ぶ（ゴースト room 防止） |
+| `cancelRoomOnDisconnect(ref)` | `ref` へ予約した `onDisconnect` を接続単位でまとめて取り消す。room を `remove()` する経路では必ず await して remove の前に呼ぶ（ゴースト room 防止）。返事が来る前に通信が切れたら、切れるたびにもう一度頼む（つながったときに、ほかの予約より先に届く）。先へ進むのは、つながっていて返事が来たときだけ（時間では区切らない）。同じ `ref` を待っているもの（続けて2回押したとき）は、いっしょに先へ進む。待ったあとに確かめることは [rtdb.md](rtdb.md)「退出・閉じるの続きは、つながったあとに動く」（2026-12-26） |
 | `showToast(message, isError = true, durationMs = 3000)` | CSS依存なしの固定表示トースト（DOM id: `roomk-toast`） |
 
 ### room-qr.js（非モジュール通常スクリプト）

@@ -52,7 +52,7 @@ apps/kyoumi-sugoroku/
 
 - index.html・app.js・logic.js・art.js・style.css はセットで変わるので、変えたら `?v=` をそろえて上げる（app.js の `import ... from './logic.js?v=…'`・`'./art.js?v=…'` も）
 - `QUESTIONS` は app.js に置く（`scripts/content-audit.mjs` が app.js から読む）
-- Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証、`../shared/js/rtdb-utils.js?v=20261005`、`../shared/js/room-qr.js?v=20261022`
+- Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証、`../shared/js/rtdb-utils.js?v=20261226`、`../shared/js/room-qr.js?v=20261022`
 - ゲームの通信は、ルームを作る・参加する・再読み込みでルームにもどるときだけ準備する（`firebaseReady`）。1台の画面では Firebase を初期化せず、接続もしない
 - 共通の `shared/js/utils.js` の `shuffle`（1台の画面の質問の山）・`popIn`（質問・ゴールのカード）
 - 描画は DOM API（textContent）。名前は innerHTML に入れない
@@ -347,7 +347,7 @@ playing ─待合室に戻る（ホスト・確認あり）→ waiting
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン、`.form-input` |
 | utils.js | `shuffle`（1台の画面の質問の山）・`popIn`（質問・ゴールのカード） |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | room-qr.js（`?v=20261022`） | 「QRコードを出す」 |
 | stats.js（`?v=1`） | 起動回数（`open`）と、上の「利用回数」 |
 | howto.js | 「あそびかた」モーダル |
