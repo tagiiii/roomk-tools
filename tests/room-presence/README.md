@@ -115,4 +115,4 @@ node tests/room-presence/entry.cjs blackjack       # 作る・参加するの途
 oshitsuke-zukan の `stale-guest` は、2項目が落ちる。待合室でホストが切れているあいだに参加者が読み込み直すと、理由を出して「参加する」の画面を開く作りなので、この手順には合わない（不具合ではない）。
 同じ日に、共通の土台で動く61本へ `close-lost`・`enter-host`・`enter-guest`・`leave-again`・`swap.cjs`・`double.cjs`・`top.cjs` も流した（`back-*`・`reload-*` は、直したアプリだけ）。結果は `docs/reports/audit-2026-12-25.md` に書いてある。このとき残った「退出・閉じるの途中で切れると出られない」は、次の日に共通の部品で直した。
 
-2026-12-26: 共通の部品（`cancelRoomOnDisconnect`）を直し、ルーム型の68本に `leave-*`・`close-*`（10通り）・`taken-*`・`leave-back` を流した。退出は、共通の土台で動く65本がどれも合格。閉じるは、そのうち検査が押せる「閉じる」のある62本がどれも合格（do-mannaka・kakure-number・tatoe-gp にはない）。nemurase-kichi と sakusen-chat は共通の土台で動かないので、それぞれの Firebase で別に確かめた。yokumite-kanji は読んだだけ。
+2026-12-26: 共通の部品（`cancelRoomOnDisconnect`）を直し、ルーム型の68本に `leave-*`・`close-*`（10通り）・`taken-*`・`leave-back` を流した。退出は、共通の土台で動く65本がどれも合格。閉じるは、そのうち検査が押せる「閉じる」のある62本がどれも合格（do-mannaka・kakure-number・tatoe-gp にはない）。共通の土台で動かない3本は別に確かめた（nemurase-kichi と sakusen-chat は、それぞれの Firebase で。yokumite-kanji は、見せるのをやめる・とじるの途中で切れる5つの場面を、その場の台本で）。`taken-*` は、切れているあいだに同じ名前で入れる53本、`leave-back` は、切れたまま先にトップへもどる作りのものだけが対象（ほかは「流さない」と出る）。
