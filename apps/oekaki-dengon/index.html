@@ -3038,7 +3038,7 @@ async function hostCloseRoom() {
 
 // ゲストの退出（自分だけ抜ける）。skipConfirm は画面側の確認が不要な経路
 async function guestLeave(msg, skipConfirm) {
-  if (state.role !== 'guest') return;
+  if (state.role !== 'guest' || state.leavingEpoch === state.epoch) return; // 続けて2回押したとき
   const inGame = state.lastCtl && state.lastCtl.status === 'playing'
     && state.lastCtl.match && state.lastCtl.match.phase === 'play';
   if (!skipConfirm && inGame && !confirm('ゲームの途中だよ。退出する？（同じニックネームで入りなおせるよ）')) return;
@@ -3047,10 +3047,17 @@ async function guestLeave(msg, skipConfirm) {
   const roomRef = state.roomRef;
   const ctlRef = state.ctlRef;
   const nick = state.nickname;
+  const sid = state.sid;
   if (ctlRef) ctlRef.off();
   if (roomRef) {
     await settleWithin(RoomkRTDB.cancelRoomOnDisconnect(roomRef), ARM_TIMEOUT_MS);
-    if (ctlRef && nick) ctlRef.child('players/' + nick).remove().catch(() => {});
+    if (ctlRef && nick) { // 切れているあいだに同じ名前で入った、別の画面の席は消さない
+      const seat = ctlRef.child('players/' + nick);
+      seat.get().then((snap) => {
+        const now = snap.val();
+        return now && (!now.sid || now.sid === sid) ? seat.remove() : null;
+      }).catch(() => {});
+    }
   }
   resetLocalStateAndShowTop(msg || '');
 }
