@@ -30,7 +30,7 @@ tatoenarabe_rooms/{roomCode}/
   host, hostConnected, hostDisconnectedAt, status, roundId, theme, themeOptions,
   recentThemes, discussionEndsAt
   settings/hostPlays       # ホストもプレイヤーとして参加するか（作成時 true。キーなしの旧ルームも true 扱い）
-  players/{nick}/          # isHost, number, ready, declaredAt（guest は presenceVersion, connections も。端末なしの参加者は proxy: true）
+  players/{nick}/          # isHost, number, ready, declaredAt（guest は presenceVersion, connections, uid も。端末なしの参加者は proxy: true。uid は、退出のとき自分の席かを確かめるのに使う。2026-12-26）
   chat/{pushId}/           # name, text, at, roundId（たとえのチャット。開始・もう一度プレイで消す）
 ```
 

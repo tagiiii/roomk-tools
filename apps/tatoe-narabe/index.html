@@ -1696,7 +1696,7 @@
           abortReason = null;
           return {
             ...currentRoom,
-            players: { ...players, [nick]: { isHost: false, number: 0, ready: false, declaredAt: null, presenceVersion: 1 } },
+            players: { ...players, [nick]: { isHost: false, number: 0, ready: false, declaredAt: null, presenceVersion: 1, uid: firebase.auth().currentUser?.uid ?? null } },
           };
         });
 
@@ -2275,7 +2275,10 @@
         if (role === "host" && roomRef) {
           await roomRef.remove();
         } else if (role === "guest" && roomRef && nick) {
-          await roomRef.child(`players/${nick}`).remove().catch(() => {});
+          // 切れているあいだに同じ名前で入った、別の端末の席は消さない。ホストが足した「端末なしの参加者」も別の人（uid がない）
+          const seat = roomRef.child(`players/${nick}`);
+          const now = (await seat.get()).val();
+          if (now && now.proxy !== true && (!now.uid || now.uid === firebase.auth().currentUser?.uid)) await seat.remove();
         }
       } catch (e) { console.error(e); }
       if (state.roomRef !== roomRef) return;
