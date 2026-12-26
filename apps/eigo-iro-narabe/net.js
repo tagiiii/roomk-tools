@@ -9,8 +9,8 @@
 //   game: G                                       … 遊びの状態。2人とも transaction(G => reduce(G, action)) で変える
 //   createdAt
 //
-// ルームを消すのは、メンターの「つなぐのをやめる」・メンターが切れて2分たったとき（こどもの画面か、
-// 次に参加しようとした人が消す）・週1回の掃除（scripts/rooms-sweep.mjs）。
+// ルームを消すのは、メンターの「つなぐのをやめる」・メンターが切れて2分たったとき（こどもの画面・
+// 戻ってきたメンターの画面・次に参加しようとした人が消す）・週1回の掃除（scripts/rooms-sweep.mjs）。
 'use strict';
 
 window.IroNet = (() => {
