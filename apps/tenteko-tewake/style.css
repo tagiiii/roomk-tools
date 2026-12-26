@@ -67,6 +67,8 @@
 .tw-hud__time.is-last { color: var(--color-accent); }
 .tw-hud__count { justify-self: end; display: flex; align-items: baseline; gap: 4px; color: var(--color-muted); font-size: .95rem; }
 .tw-hud__count b { font-family: 'Zen Maru Gothic', var(--font-base); font-size: 2rem; color: var(--color-accent); line-height: 1; }
+.tw-hostoff { margin-bottom: 0; font-weight: 700; text-align: center; }
+.tw-hostoff > span { display: inline-block; }
 .tw-ready { text-align: center; background: var(--g-pale); border-radius: var(--radius-card); padding: 20px 12px; }
 .tw-ready__text { margin: 0; font-family: 'Zen Maru Gothic', var(--font-base); font-size: 3.4rem; font-weight: 700; color: var(--g-ink); line-height: 1.1; }
 .tw-ready__sub { margin: 4px 0 0; color: var(--color-text); font-weight: 700; }

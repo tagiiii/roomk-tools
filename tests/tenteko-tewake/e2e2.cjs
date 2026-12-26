@@ -3,7 +3,22 @@
 // 「ありがとう」が届く・絵が読める・375px・全員の結果がそろう。動きのコマ（f-*.png）も撮る
 const path = require('path');
 const L = require('./lib.cjs');
-const { check, sleep, text, visible, waitVisible, waitText, overflow, roomOf, shot } = L;
+const { check, sleep, text, visible, waitVisible, waitText, overflow, roomOf, rest, shot } = L;
+const DATA = require(path.join(__dirname, '..', '..', 'apps', 'tenteko-tewake', 'data.js'));
+const Engine = require(path.join(__dirname, '..', '..', 'apps', 'tenteko-tewake', 'engine.js'));
+
+// ホストの作業台1に、「ゲージ＋押しつづける」（流し）と「押しつづける＋3回押す」（まど）の札が続けて来るようにする。
+// 札はくじで決まるので、そのままだと、1分のあいだにどれかの押し方が1回も出ないことがある。
+// 自分が取った札は番号の小さい順に作業台1・2へ入るので、あいだに1まいはさむ（はじまる前に、取ったことにしておく）
+async function dealHost(code, name) {
+  const { play } = await roomOf(code);
+  const theme = DATA.themes.find((t) => t.id === play.theme);
+  const ids = Array.from({ length: 80 }, (_, t) => Engine.ticketInfo(theme, play.seed, play.parts, t).dish.id);
+  const want = ['nagashi', 'mado'];
+  const a = ids.findIndex((id) => want.includes(id));
+  const c = ids.findIndex((id, t) => t > a + 1 && want.includes(id) && id !== ids[a]);
+  await rest('PATCH', `${L.ROOMS}/${code}/play/claim`, { [a]: name, [a + 1]: name, [c]: name });
+}
 
 // 代役: わたす・ありがとう・手順を押す。届いた「ありがとう」を見たら覚えておく
 function startBot(c) {
@@ -42,6 +57,8 @@ const frame = async (c, sel, name) => { const n = c.page.locator(sel); if (await
   await L.seg(host, 'minOpts', '2分');
   check('A1 theme pictures load', (await host.page.evaluate(() => document.querySelectorAll('#themeOpts .tw-pic.has-img').length)) === 4);
   await host.page.click('#btnStart');
+  await waitVisible(host, '#screen-play');
+  await dealHost(code, names[0]);
   await Promise.all(cs.map((c) => c.page.waitForFunction(() => !!document.querySelector('#slot0 .tw-slot__dish'), null, { timeout: 15000 })));
   let room = await roomOf(code);
   check('A2 four parts for eight players', room.play.parts === 4 && room.play.seats.length === 8 && room.play.theme === 'souji', room.play);
@@ -60,12 +77,15 @@ const frame = async (c, sel, name) => { const n = c.page.locator(sel); if (await
     if (st.itemPic) seen.item = true;
     if (st.done) {
       if (!seen.result) { seen.result = true; for (const ms of [0, 200, 500]) { await sleep(ms ? 200 : 0); await frame(host, '#slot0', 'f-result-' + ms); } check('B4 dish picture on result', st.dishPic); }
-      await host.page.click('#slot0 .tw-act[data-kind="next"]').catch(() => {});
+      // 仕上がった札は1.6秒でひとりでに次へ進み、「次へ」が消える。消えたボタンを長く待たない
+      await host.page.click('#slot0 .tw-act[data-kind="next"]', { timeout: 2000 }).catch(() => {});
     } else if (st.kind === 'tap' && st.hold) {
       const before = await sigOf(host);
-      const box = await host.page.locator('#slot0 .tw-act--hold').boundingBox();
-      await host.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      const hold = host.page.locator('#slot0 .tw-act--hold');
+      // 「たのまれごと」が届くたびに、作業台は下へずれる。画面の外なら見える所まで送り、押す直前にずれて外したときは、押しなおす
+      await hold.hover({ timeout: 2000 }).catch(() => {});
       await host.page.mouse.down();
+      if (!(await hold.evaluate((el) => el.matches(':active'), null, { timeout: 2000 }).catch(() => false))) { await host.page.mouse.up(); await sleep(120); continue; }
       await sleep(450);
       if (!seen.hold) await frame(host, '#slot0', 'f-hold');
       await sleep(800);
@@ -86,13 +106,14 @@ const frame = async (c, sel, name) => { const n = c.page.locator(sel); if (await
     } else if (st.kind === 'heat') {
       await host.page.click('#slot0 .tw-act[data-kind="heat"]');
       if (!seen.heat) { await sleep(700); await frame(host, '#slot0', 'f-cook-raw'); }
-      await host.page.waitForSelector('#slot0 .tw-gauge__fill.is-zone', { timeout: 12000 });
-      if (!seen.heat) { await frame(host, '#slot0', 'f-cook-just'); check('B3 picture shows just right', await host.page.evaluate(() => !!document.querySelector('#slot0 .tw-slot__pic.is-just'))); }
-      await host.page.click('#slot0 .tw-act[data-kind="stop"]');
+      // 「ちょうど」の絵は、ゲージが緑のあいだだけ出る。コマを撮るあいだに過ぎることがあるので、撮る前に見る
+      const just = await host.page.waitForFunction(() => !!document.querySelector('#slot0 .tw-gauge__fill.is-zone') && !!document.querySelector('#slot0 .tw-slot__pic.is-just'), null, { timeout: 12000 }).then(() => true, () => false);
+      if (!seen.heat) { check('B3 picture shows just right', just); await frame(host, '#slot0', 'f-cook-just'); }
+      await host.page.click('#slot0 .tw-act[data-kind="stop"]', { timeout: 2000 }).catch(() => {});
       seen.heat = true;
     } else if (st.kind) {
       if (st.kind === 'ask' && !seen.ask) { seen.ask = true; await frame(host, '#slot0', 'f-ask'); }
-      await host.page.click(`#slot0 .tw-act[data-kind="${st.kind}"]`).catch(() => {});
+      await host.page.click(`#slot0 .tw-act[data-kind="${st.kind}"]`, { timeout: 2000 }).catch(() => {});
     }
     await sleep(120);
   }

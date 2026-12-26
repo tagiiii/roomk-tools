@@ -84,6 +84,7 @@ const state = {
   busy: false,
   sending: false,      // 答えを出している途中
   stepping: false,     // ホストが時間の進みを書きこんでいる途中
+  pressing: 0,         // 返事を待っている「いいね！」の数（あるあいだは、ルーム全体の書きこみを先に自分の画面へ出さない。roomTransaction の注）
   watchTimer: null,
   ipponShown: null,
   lastStatusKey: null,
@@ -604,7 +605,7 @@ async function ensurePresence(force = false) {
         if (!room || room.hostUid !== uid || isExpired(room)) return;
         if (room.hostConnected === true && room.hostDisconnectedAt == null) return;
         return { ...room, hostConnected: true, hostDisconnectedAt: null };
-      });
+      }, undefined, !state.pressing);
     } else if (role === 'guest') {
       // 名前がほかの人のものになっていたら、その人の在室に切断の予約を張らない
       if (nameTaken(state.room, nickname, uid)) {
@@ -628,7 +629,7 @@ async function ensurePresence(force = false) {
           players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt, mode } },
           roster: { ...(room.roster || {}), [nickname]: { uid, joinedAt } },
         };
-      });
+      }, undefined, !state.pressing);
       if (!owned && result.committed && !lost) await ref.child('players/' + nickname).onDisconnect().remove();
       if (lost && state.roomRef === ref && !state.leaving) {
         await RoomkRTDB.cancelRoomOnDisconnect(ref);
@@ -875,7 +876,7 @@ async function leaveRoom() {
         const game = gameOf(next);
         if (game && next.status === STATUS.PLAY && checkIppon(next, game, RoomkRTDB.now())) return withGame(next, game);
         return next;
-      });
+      }, undefined, !state.pressing);
     }
   } catch (error) {
     console.warn('[hirameki-oogiri] leave failed', error);
@@ -1163,6 +1164,12 @@ function renderPlay(room, game) {
 
   // 答えを書く（回答者だけ）
   const canAnswer = !!me && isAnswerer(mode) && !game.closing;
+  // 受付が開き直って欄がまた出るときは、消えていたあいだの「締め切ったよ」を残さない。
+  // 通信が切れて戻ったときも欄はまた出るので、ほかの知らせ（「出せなかったよ。もう一度押してね」）は消さない
+  if (canAnswer && $('answerForm').hidden && $('answerMsg').textContent === '締め切ったよ') {
+    $('answerMsg').textContent = '';
+    $('answerMsg').classList.remove('is-error');
+  }
   $('answerForm').hidden = !canAnswer;
   $('playClosed').hidden = !game.closing;
   $('playClosed').textContent = (game.endBy === 'ippon' ? '一本が出たので、答えの受付はおしまい'
@@ -1251,6 +1258,10 @@ function renderProxyBox(room, game) {
     sel.dataset.ids = ids;
     if (px.includes(keep)) sel.value = keep;
   }
+  if (!game.closing && $('proxyAnswer').hidden) {
+    $('proxyMsg').textContent = '';
+    $('proxyMsg').classList.remove('is-error');
+  }
   $('proxyAnswer').hidden = game.closing;
   const roundKey = game.id + ':' + game.round;
   if ($('proxyMsg').dataset.round !== roundKey) {
@@ -1306,12 +1317,16 @@ function renderIppon(room, game, phase) {
   if (kind) {
     const reject = kind === 'reject';
     box.classList.toggle('is-reject', reject);
+    // ホストは、一本を出しているあいだも「却下」を押せる。箱がかぶらないよう、上と下の空いているほうに出す
+    box.classList.toggle('is-host', !reject && isHost());
     $('ipponTitle').textContent = reject ? '却下！' : '一本！';
     $('ipponText').textContent = reject ? 'またの回答を、お待ちしております' : c.a.text;
     $('ipponName').textContent = reject ? '' : c.a.by + 'さん';
     const key = c.a.id + ':' + kind;
     if (state.ipponShown !== key) {
       state.ipponShown = key;
+      const at = $('btnReject').getBoundingClientRect();
+      box.classList.toggle('is-low', at.bottom > 0 && at.top + at.bottom < window.innerHeight);
       box.hidden = false;
       box.classList.remove('is-on');
       void box.offsetWidth;
@@ -1319,7 +1334,7 @@ function renderIppon(room, game, phase) {
     }
   } else {
     box.hidden = true;
-    box.classList.remove('is-on', 'is-reject');
+    box.classList.remove('is-on', 'is-reject', 'is-host', 'is-low');
   }
 }
 
@@ -1465,14 +1480,16 @@ function leaveWatch() {
 }
 
 /* ── 操作 ── */
-// ルーム全体の transaction。update が undefined を返したら何もしない。committed を返す（例外は null）
+// ルーム全体の transaction。update が undefined を返したら何もしない。committed を返す（例外は null）。
+// 自分の「いいね！」（game/cur だけの transaction）の返事を待っているあいだは、先に自分の画面へ出さない（3つめの引数）。
+// 出すと、そのあいだに届いたほかの人の書きこみ（答え・締め切り・かくす）に気づかないまま、上から書いて消してしまう
 async function roomTransaction(update, failMessage) {
   if (!state.roomRef || (state.role !== 'host' && state.role !== 'guest')) return null;
   try {
     const result = await state.roomRef.transaction((room) => {
       if (!room || isExpired(room)) return;
       return update(room);
-    });
+    }, undefined, !state.pressing);
     return result.committed;
   } catch (error) {
     console.warn('[hirameki-oogiri] action failed', error);
@@ -1707,6 +1724,7 @@ async function pressAnswer(aid, asName) {
     const me = room.players?.[who];
     if (!me || me.uid !== uid || !isJudge(modeOf(me))) return;
   }
+  state.pressing += 1;
   try {
     const result = await state.roomRef.child('game/cur').transaction((cur) => {
       if (!cur || typeof cur !== 'object' || cur.a?.id !== aid || (cur.state || 'open') !== 'open') return;
@@ -1720,6 +1738,8 @@ async function pressAnswer(aid, asName) {
   } catch (error) {
     console.warn('[hirameki-oogiri] press failed', error);
     toast('押せませんでした。もう一度ためしてね');
+  } finally {
+    state.pressing -= 1;
   }
 }
 
@@ -1732,6 +1752,12 @@ async function rejectAnswer(aid) {
     if (room.status !== STATUS.PLAY || !c || c.a.id !== aid || c.state === 'reject') return;
     c.state = 'reject';
     c.holdUntil = RoomkRTDB.now() + REJECT_MS;
+    // 一本で締め切ったのに、その一本がなくなったら、答えの受付を開き直す（一本のないまま結果へ進まないように）。
+    // 先に出た一本が残っているとき・ホストか時間で締め切ったときは、締め切ったまま
+    if (game.closing && game.endBy === 'ippon' && !game.history[game.history.length - 1]?.ippons.length) {
+      game.closing = false;
+      game.endBy = null;
+    }
     return withGame(room, game);
   }, '却下できませんでした。もう一度ためしてね', false);
   if (ok === false) toast('もう出し終わった答えなので、却下できなかったよ');
@@ -1761,7 +1787,9 @@ async function closeAnswers() {
   if (!window.confirm('答えを締め切る？（順番を待っている答えが出たら、結果へ進むよ）')) return;
   await hostTransaction((room) => {
     const game = gameOf(room);
-    if (room.status !== STATUS.PLAY || !game || game.closing || game.id !== at.id || game.round !== at.round) return;
+    if (room.status !== STATUS.PLAY || !game || game.id !== at.id || game.round !== at.round) return;
+    // 確認の窓を出しているあいだに一本で締め切っていたら、ホストの締め切りに変える（その一本を却下しても、開き直さない）
+    if (game.closing && game.endBy !== 'ippon') return;
     game.closing = true;
     game.endBy = 'host';
     stepGame(room, game, RoomkRTDB.now());
@@ -1830,7 +1858,7 @@ async function stepTick(force = false) {
       const game = gameOf(room);
       if (!game || !stepGame(room, game, RoomkRTDB.now())) return;
       return withGame(room, game);
-    });
+    }, undefined, false); // 一本になる「いいね！」を送っている最中に始まるので、先に自分の画面へ出さない（roomTransaction の注）
   } catch (error) {
     console.warn('[hirameki-oogiri] step failed', error);
   } finally {

@@ -137,16 +137,19 @@ const state = {
   presenceTimer: null,
 };
 // 遊んでいるあいだの、この端末だけの状態（札の途中の手順はルームに書かない）
-const P = { game: null, slots: [], claiming: false, seenDone: null, news: null, newsUntil: 0, ending: false, zukanGame: null, fresh: [], partSt: {} };
+const P = { game: null, slots: [], claiming: false, sent: new Set(), seenDone: null, news: null, newsUntil: 0, ending: false, endAsked: false, waitShown: false, zukanGame: null, fresh: [], partSt: {} };
 function resetPlay(game) {
   P.game = game == null ? null : game;
   P.slots = Array.from({ length: SLOT_COUNT }, () => null);
   P.claiming = false;
+  P.sent = new Set(); // 仕上げを送った札。返事が来るまでは done に出ないので、同じ札をもう一度作業台に入れないために覚えておく
   P.seenDone = null;
   P.news = null;
   delete $('playNews').dataset.order; // 残すと、次の回の同じ番号の注文で、知らせが前の回のままになる
   P.newsUntil = 0;
   P.ending = false;
+  P.endAsked = false;
+  P.waitShown = false;
   P.partSt = {};
   for (let i = 0; i < SLOT_COUNT; i += 1) { const box = $('slot' + i); if (box) { box.dataset.sig = ''; box.textContent = ''; } }
 }
@@ -206,15 +209,30 @@ function warmRoomCache(ref) {
   });
 }
 // 送信したあとに通信が切れると Error('disconnect')、同じ端末が配下へ書くと Error('set') で、ルームの transaction は中止される。
-// 少しだけやり直す。update は、前の送信が届いていたら成功として扱うように書く
+// 少しだけやり直す。update は、前の送信が届いていたら成功として扱うように書く。
+// ルームの一部だけの transaction（partly）の返事を待っているあいだは、決まる前に自分の画面へ出さない（3つめの引数）。
+// 出すと、そのあいだに届いたほかの人の書きこみに気づかないまま、上から書いて消してしまう。
+// leaf は、中に何もない1つの値だけを書くとき（ホストの在室の印）。消すものがないので、すぐ自分の画面へ出す
 const TX_RETRY_MAX = 3;
-async function transactRetry(ref, update) {
+let partsWaiting = 0;
+async function transactRetry(ref, update, leaf = false) {
+  await null; // ルームの知らせ（value）の中で、すぐに transaction を始めない。SDK がやり直しの途中だと、中でエラーになる
   for (let attempt = 0; ; attempt++) {
     try {
-      return await ref.transaction(update);
+      return await ref.transaction(update, undefined, leaf || !partsWaiting);
     } catch (error) {
       if (!['disconnect', 'set'].includes(error?.message) || attempt >= TX_RETRY_MAX) throw error;
     }
+  }
+}
+// 札（claim・done・asks・play 全体）や在室の印など、ルームの一部だけの transaction は、これに通して数える
+async function partly(run) {
+  partsWaiting += 1;
+  try {
+    await null; // transactRetry と同じ理由
+    return await run();
+  } finally {
+    partsWaiting -= 1;
   }
 }
 async function waitAuth() {
@@ -253,6 +271,7 @@ function cleanupRoom() {
   resetPlay(null);
   sessionStorage.removeItem(SESSION_KEY);
   $('hostOffOverlay').hidden = true;
+  $('playHostOff').hidden = true;
   $('roomBar').hidden = true;
 }
 
@@ -329,10 +348,15 @@ async function ensurePresence(notify = false) {
   try {
     if (role === 'host') {
       await ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: firebase.database.ServerValue.TIMESTAMP });
-      await transactRetry(ref, (room) => {
-        if (!room || room.hostUid !== firebase.auth().currentUser?.uid) return undefined;
-        return { ...room, hostConnected: true, hostDisconnectedAt: null };
-      });
+      if (state.roomRef !== ref || state.leaving) return;
+      if (state.room && state.room.hostUid !== firebase.auth().currentUser?.uid) return;
+      // ルーム全体でなく、「いる」の印だけを戻す。参加者は札を進めつづけているので、ルーム全体の transaction は
+      // ほかの人の書きこみとぶつかりつづけ、回線が遅いと、戻っているのに2分の期限が来てルームが消える。
+      // 印が false のときだけ true にする（ルームがもう消えていれば null のままで、中身のないルームはできない）。
+      // 自分の画面には、返事を待たずに出す（leaf）。待つと、期限ぎりぎりで戻ったとき、返事が来る前にこの画面だけが
+      // 「期限が切れた」と見てルームから抜け、参加者だけが残る
+      await partly(() => transactRetry(ref.child('hostConnected'), (flag) => (flag === false ? true : flag === null ? null : undefined), true));
+      await partly(() => transactRetry(ref.child('hostDisconnectedAt'), (at) => (at === null ? undefined : null), true));
     } else {
       const playerRef = ref.child('players/' + nickname);
       await playerRef.onDisconnect().remove();
@@ -352,8 +376,12 @@ async function ensurePresence(notify = false) {
 }
 
 function handleRoom(room) {
-  if (state.role === 'guest' && room.hostConnected === false) {
-    $('hostOffOverlay').hidden = false;
+  const hostOff = state.role === 'guest' && room.hostConnected === false;
+  // 遊んでいるあいだは、画面をかくさずに知らせだけを出す（ゲージは進みつづけるので、かくすと止められない）
+  const playing = room.status === STATUS.PLAY;
+  $('hostOffOverlay').hidden = !hostOff || playing;
+  $('playHostOff').hidden = !hostOff || !playing;
+  if (hostOff) {
     // 切れたままのあいだに切れた時刻だけが新しくなったら（ホストの通信が短く揺れたとき）、期限のタイマーを仕掛けなおす。
     // 古い時刻のまま動くと「まだ期限前」で消せず、待つ画面のまま残る
     if (state.orphanTimer && state.orphanAt !== RoomkRTDB.getHostDisconnectedAt(room)) { clearTimeout(state.orphanTimer); state.orphanTimer = null; }
@@ -367,7 +395,6 @@ function handleRoom(room) {
       }, delay);
     }
   } else {
-    $('hostOffOverlay').hidden = true;
     clearTimeout(state.orphanTimer);
     state.orphanTimer = null;
   }
@@ -612,8 +639,11 @@ async function startGame() {
 async function endGame() {
   if (P.ending) return;
   P.ending = true;
-  const result = await hostTx((room) => (room.status === STATUS.PLAY ? { ...room, status: STATUS.RESULT } : undefined),
-    'おしまいにできませんでした。もう一度ためしてね');
+  // ホストの在室も、いっしょに戻す（書けたときは、ホストはつながっている）。ホストの端末が眠っているあいだに 0:00 になると、
+  // 起きたときに「おしまい」が在室より先に届き、参加者のおしまいの画面が、待つ画面で一瞬ふさがる
+  const result = await hostTx((room) => (room.status === STATUS.PLAY
+    ? { ...room, status: STATUS.RESULT, hostConnected: true, hostDisconnectedAt: null } : undefined),
+  'おしまいにできませんでした。もう一度ためしてね');
   if (!result?.committed) P.ending = false;
 }
 async function backToLobby() {
@@ -665,7 +695,7 @@ async function fillSlots() {
   const held = new Set(P.slots.filter(Boolean).map((s) => s.t));
   const nums = Object.keys(claim).map(Number).sort((a, b) => a - b);
   // 1. 自分が取ったままの札（読み直したあとなど）  2. いなくなった人の札  3. まだだれも取っていない、いちばん小さい番号
-  let t = nums.find((n) => claim[n] === me && done[n] == null && !held.has(n));
+  let t = nums.find((n) => claim[n] === me && done[n] == null && !held.has(n) && !P.sent.has(n));
   let expected = me;
   if (t == null) {
     t = nums.find((n) => done[n] == null && claim[n] !== me && !room.players?.[claim[n]]);
@@ -679,7 +709,7 @@ async function fillSlots() {
   if (expected !== me) {
     P.claiming = true;
     try {
-      const result = await state.roomRef.child(`play/claim/${t}`).transaction((cur) => ((cur == null ? null : cur) === expected ? me : undefined));
+      const result = await partly(() => state.roomRef.child(`play/claim/${t}`).transaction((cur) => ((cur == null ? null : cur) === expected ? me : undefined)));
       if (!result.committed) return;
     } catch (error) {
       console.warn('[tenteko-tewake] claim failed', error);
@@ -720,6 +750,7 @@ function useState(room, slot) {
 }
 function advance(i) {
   const slot = P.slots[i];
+  if (!slot) return; // 直前の書きこみ（removeAsk）で期限切れに気づき、部屋がもう片づいている
   slot.step += 1;
   slot.heatStart = null;
   slot.taps = 0;
@@ -733,13 +764,13 @@ function advance(i) {
 function sendDone(t, code) {
   const playRef = state.roomRef.child('play');
   const seed = playOf(state.room).seed;
-  const sendLate = () => transactRetry(playRef, (play) => {
+  const sendLate = () => partly(() => transactRetry(playRef, (play) => {
     if (!play || play.seed !== seed) return undefined;
     const done = mapOf(play.done);
     return done[t] != null ? undefined : { ...play, done: { ...done, [t]: code } };
-  });
+  }));
   if (!state.isConnected) return sendLate();
-  return playRef.child(`done/${t}`).transaction((cur) => (cur == null ? code : undefined)).catch((error) => {
+  return partly(() => playRef.child(`done/${t}`).transaction((cur) => (cur == null ? code : undefined))).catch((error) => {
     // 送ったところで通信が切れた。つながったときに、回を確かめて送り直す
     if (error?.message !== 'disconnect') throw error;
     return sendLate();
@@ -750,7 +781,10 @@ function finishSlot(i) {
   const code = Engine.makeCode(slot.flaws) || CLEAN;
   slot.result = Engine.resultName(slot.info.dish, code);
   slot.flashUntil = Date.now() + FLASH_MS;
+  const { sent } = P;
+  sent.add(slot.t);
   sendDone(slot.t, code).catch((error) => {
+    sent.delete(slot.t); // 届かなかった札は、もう一度作業台に入れて作りなおせるようにする
     console.warn('[tenteko-tewake] done failed', error);
     toast('送れませんでした。通信を確かめてね');
   });
@@ -864,7 +898,7 @@ function tapButton(i, slot, step) {
 // たのまれたものをわたす
 async function giveAsk(key) {
   try {
-    await state.roomRef.child(`play/asks/${key}`).transaction((cur) => (cur && cur.from ? { ...cur, ok: true } : undefined));
+    await partly(() => state.roomRef.child(`play/asks/${key}`).transaction((cur) => (cur && cur.from ? { ...cur, ok: true } : undefined)));
   } catch (error) {
     console.warn('[tenteko-tewake] give failed', error);
   }
@@ -1279,6 +1313,15 @@ function tick() {
   const span = Math.max(1, (play.endAt || 0) - (play.startAt || 0));
   $('hudBar').style.width = `${phase === 'ready' ? 100 : Math.max(0, Math.min(100, (((play.endAt || 0) - t) / span) * 100))}%`;
   $('hudBar').classList.toggle('is-last', phase === 'go' && (play.endAt || 0) - t <= 10000);
+  // 時間切れの「おしまい」はホストの画面が出すので、0:00 のあとはホストの戻りを待つ
+  // 自分の通信も切れているあいだは、作業台が出ない（canPlay）ので、「進められる」とは書かない
+  const offNext = !canPlay(room) ? 'この画面の通信も切れているので、もどるまで待ってね'
+    : phase === 'over' ? 'もどったら、おしまいの画面に進むよ' : '札はこのまま進められるよ';
+  if ($('playHostOffNext').textContent !== offNext) $('playHostOffNext').textContent = offNext;
+  // 0:00 のあとは札を進められないので、下へ送って遊んでいた人にも見えるように、1回だけ知らせの所まで送る
+  const waiting = phase === 'over' && !$('playHostOff').hidden;
+  if (waiting && !P.waitShown) requestAnimationFrame(() => $('playHostOff').scrollIntoView({ block: 'nearest' }));
+  P.waitShown = waiting;
   const ready = $('playReady');
   ready.hidden = phase === 'go';
   if (phase === 'ready') {
@@ -1287,9 +1330,12 @@ function tick() {
     $('readySub').textContent = `${themeOf(room).name}を、手分けして仕上げよう`;
   } else if (phase === 'over') {
     $('readyText').textContent = 'おしまい！';
-    $('readySub').textContent = '';
-    if (state.role === 'host') endGame();
+    $('readySub').textContent = state.role === 'host' && !state.isConnected ? '通信がもどったら、おしまいの画面に進むよ' : '';
+    if (state.role === 'host') P.endAsked = true;
   }
+  // 切れているあいだは「おしまい」を書かず、在室が戻ってから書く。先に「おしまい」だけが届くと、
+  // 参加者の画面が「ホストの戻りを待っています」で一瞬ふさがり、押そうとした指が「退出する」に当たる
+  if (P.endAsked && state.isConnected && room.hostConnected !== false) endGame();
   const news = $('playNews');
   const showNews = !!P.news && Date.now() < P.newsUntil && phase !== 'ready';
   news.hidden = !showNews;
@@ -1407,7 +1453,11 @@ $('btnShowQr').addEventListener('click', () => {
 });
 $('setHostPlays').addEventListener('change', (event) => setHostPlays(event.currentTarget.checked));
 $('btnStart').addEventListener('click', startGame);
-$('btnEndNow').addEventListener('click', () => { if (window.confirm('ここでおしまいにする？ できた数の画面に進むよ')) endGame(); });
+$('btnEndNow').addEventListener('click', () => {
+  if (!window.confirm('ここでおしまいにする？ できた数の画面に進むよ')) return;
+  P.endAsked = true; // 書くのは tick()
+  if (!state.isConnected) toast('通信がもどったら、おしまいの画面に進むよ', false);
+});
 $('btnAgain').addEventListener('click', backToLobby);
 // Enter でも作成・参加できる（日本語の変換の確定は除く）
 [['hostName', createRoom], ['guestName', joinRoom], ['joinCode', joinRoom]].forEach(([id, fn]) => {

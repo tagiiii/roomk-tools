@@ -476,10 +476,11 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="result-votes-card">
       <p class="section-lbl">投票結果</p>
       <div id="result-votes"></div>
     </div>
+    <p id="result-wait" hidden style="text-align:center;color:var(--color-muted)">ホストが次の回をはじめるのを待っているよ</p>
 
     <div id="host-again-btn" class="mt-md" style="display:none">
       <button data-step class="btn btn-primary btn-full" onclick="playAgain()">
@@ -777,6 +778,16 @@ function playingNames(room, players) {
 // 投票済み人数と結果の集計で同じ定義を使う
 function isCountedVote(room, nick, player) {
   return !!player?.vote && isPlaying(room, nick) && isPlaying(room, player.vote);
+}
+// 遊んでいる途中に、ウルフがひとりもいなくなったか。「退出する」で抜けると席ごと消える（通信が切れただけなら席は残るので、続ける）
+const PLAY_PHASES = ['revealing', 'discussing', 'voting'];
+function wolfGone(room) {
+  return !!room && PLAY_PHASES.includes(room.status)
+    && !Object.values(room.players || {}).some(player => player?.isWolf === true);
+}
+// 勝ち負けをつけずに、その回をおしまいにする（2つのお題だけを見せて、「もう一度」へ進む）
+function closeWithoutWolf(room) {
+  return { ...room, status: 'result', noContest: true, citizenWin: null, voteCounts: null };
 }
 function tooFewMsg(hostPlays) {
   return hostPlays ? '3人以上で始められます' : 'ホストのほかに3人以上で始められます';
@@ -1156,15 +1167,21 @@ async function markReady() {
 const DOUBLE_TAP_MS = 500;
 const DOUBLE_TAP_PX = 12;
 let lastTap = null;
+// 「この回はおしまい」は、だれかが抜けたときに急に出る。投票や「確認した！」を押そうとした指が、同じ場所に出た
+// 「退出する」「もう一度」に当たらないように、出てから1秒は受けつけない（ホストの「退出する」に当たると、ルームごと消える）。
+// 続けて押しているあいだは、1秒をすぎても受けつけない（二度押しの続きとして捨てる）
+const OVER_GUARD_MS = 1000;
+let overShownAt = -Infinity;
 document.addEventListener('click', (event) => {
   if (event.detail === 0) return;
   const button = event.target.closest?.('button');
   const prev = lastTap;
   const step = !!button?.closest('[data-step]');
-  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
-    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  const early = step && event.timeStamp - overShownAt < OVER_GUARD_MS;
+  const slipped = early || (!!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX);
   // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
-  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev?.button : button, step: slipped ? !!prev?.step : step };
   if (!slipped) return;
   event.preventDefault();
   event.stopPropagation();
@@ -1239,11 +1256,15 @@ async function submitVote(target) {
 // ── 結果計算（ホストのみ）──
 async function computeResult(room, players) {
   if (state.resultTriggered) return;
+  const ref = state.roomRef;
   state.resultTriggered = true;
+  await null; // 全員の票がそろった知らせ（value）の中から呼ばれる。わけは endIfWolfGone と同じ
 
   let playerCount = 0;
-  const { committed } = await state.roomRef.transaction((currentRoom) => {
+  const { committed } = await ref.transaction((currentRoom) => {
     if (!currentRoom || currentRoom.status !== 'voting') return;
+    playerCount = 0;
+    if (wolfGone(currentRoom)) return closeWithoutWolf(currentRoom); // 最後の票・締め切りと、ウルフの退出が重なったとき
     const currentPlayers = currentRoom.players || players || {};
     playerCount = playingNames(currentRoom, currentPlayers).length;
     const counts = {};
@@ -1258,9 +1279,29 @@ async function computeResult(room, players) {
     const citizenWin = tops.length === 1 && currentPlayers[tops[0]]?.isWolf === true;
     return { ...currentRoom, status: 'result', citizenWin, voteCounts: counts };
   }, undefined, false); // 最後の票と重なると計算し直される。確定した勝敗だけを画面に出す
-  // 利用回数: 結果の画面まで進んだ（遊ぶ人が全員抜けたあとの締め切りは数えない）
+  // 利用回数: 結果の画面まで進んだ（ウルフが抜けておしまいにした回は数えない）
   if (committed && playerCount > 0) window.RoomkStats?.count('finish');
   if (!committed) state.resultTriggered = false;
+}
+
+// ── ウルフが全員抜けた回をおしまいにする（ホストのみ）──
+async function endIfWolfGone(room) {
+  if (state.role !== 'host' || state.resultTriggered || !wolfGone(room)) return;
+  const ref = state.roomRef;
+  state.resultTriggered = true;
+  await null; // 知らせ（value）の中で、すぐに transaction を始めない。SDK がやり直しの途中だと中でエラーになり、そのあとこのルームへ何も送れなくなる
+  const { committed } = await ref.transaction(current => (wolfGone(current) ? closeWithoutWolf(current) : undefined), undefined, false)
+    .catch(error => {
+      console.warn('[word-wolf] end without wolf failed', error);
+      return { committed: false };
+    });
+  if (committed || state.roomRef !== ref) return;
+  state.resultTriggered = false;
+  // 通信が切れて届かなかったときは、少し待ってから見なおす
+  setTimeout(() => {
+    if (state.roomRef !== ref) return;
+    ref.get().then(snap => { if (state.roomRef === ref) endIfWolfGone(snap.val()); }).catch(() => {});
+  }, 1000);
 }
 
 // ── もう一度 ──
@@ -1283,6 +1324,7 @@ async function playAgain() {
     return {
       ...room,
       status: 'waiting',
+      noContest: null,
       citizenWin: null,
       voteCounts: null,
       players: nextPlayers,
@@ -1488,6 +1530,11 @@ function handleRoom(room) {
       state.orphanTimer = null;
     }
   }
+  endIfWolfGone(room);
+  // 切れているあいだに次の回がはじまっていた人は、画面の種類が同じまま（お題の確認どうし・結果どうし）なので、新しい回のものに描き直す。
+  // usedPairs（使ったお題の組）は、はじめるたびに変わる
+  const round = JSON.stringify(room.usedPairs || null);
+  if (state.round !== round) { state.round = round; state.currentScreen = null; }
   switch (room.status) {
     case 'waiting':    handleWaiting(room, players);    break;
     case 'revealing':  handleRevealing(room, players);  break;
@@ -1727,8 +1774,16 @@ async function hostCloseVoting() {
 function handleResult(room, players) {
   if (state.currentScreen !== 'result') {
     clearInterval(state.timerInterval);
-    document.getElementById('result-winner').textContent =
-      room.citizenWin ? '市民の勝ち！ウルフをつかまえた！' : 'ウルフの勝ち！正体がバレなかった！';
+    // ウルフが抜けておしまいになった回は、勝ち負け・票・だれがウルフだったかを出さない
+    const noContest = room.noContest === true;
+    document.getElementById('result-winner').innerHTML = noContest ? '抜けた人がいたので、<br>この回はおしまい'
+      : room.citizenWin ? '市民の勝ち！ウルフをつかまえた！' : 'ウルフの勝ち！正体がバレなかった！';
+    document.getElementById('result-votes-card').hidden = noContest;
+    document.getElementById('result-wait').hidden = !noContest || state.role === 'host';
+    if (noContest) {
+      overShownAt = performance.now();
+      document.getElementById('roomk-toast')?.remove(); // 「投票できませんでした」などを、おしまいの画面に残さない
+    }
     document.getElementById('result-citizen').textContent   = room.citizenWord || '';
     document.getElementById('result-wolf-word').textContent = room.wolfWord    || '';
 

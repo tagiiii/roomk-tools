@@ -137,6 +137,11 @@ const { committed } = await roomRef.transaction((room) => {
 - ルームコード確保は「存在確認してから `set()`」ではなく、ルームルートに対する `transaction()` で行う
 - 参加処理は `status` 判定と `players` 追加を別々にしない
 - ゲーム開始時に参加者一覧を固定する処理も、読み取り後の `update()` ではなくルーム全体 `transaction()` で行う
+- **子の場所（`game/cur`・`play/claim/3` など）の transaction の返事を待っているあいだに、同じ端末で親（ルーム全体・`play` 全体など）の transaction を始めるときは、3つめの引数（`applyLocally`）を `false` にする**（2026-12-26。SDK 13.3.0 で確かめた）
+  - 既定のままだと、ほかの人の書き込みが消える。親の結果が先に自分の画面へ出るので、そのあいだに届いた書き込みに気づかず、子の返事が来たとたんに、古い内容を「いまの内容を見て書いた」として送る。答え・札・「おしまい」・抜けた人が、元に戻る
+  - hirameki-oogiri は `state.pressing`、tenteko-tewake は `partly()` で子の返事待ちを数え、あるあいだだけ `false` にしている（ふだんは既定のままなので、押した結果がすぐ画面に出る）。`play` 全体も、ルームから見れば子なので数える
+  - 子の `set()`・`update()`・`remove()`（親の transaction が `Error('set')` で中止されるだけ）、親 → 子、親 → 親の順では起きない
+- **ルームの知らせ（`on('value')`）の中で、すぐに transaction を始めない**（2026-12-26。SDK 13.3.0 で確かめた）。「全員そろったので次へ」のように、届いた内容を見て書くときは、`await null` を1行はさむ。同じ端末の別の transaction がやり直しの途中だと、SDK の中でエラー（`INTERNAL ASSERT FAILED: removeWrite called with nonexistent writeId`）になり、そのあとの書き込みがサーバーに届かなくなる・取り消した内容が戻る。word-wolf の `endIfWolfGone()`・`computeResult()`、tenteko-tewake の `transactRetry()`・`partly()` に入れた
 - `status` はアプリ内で定数化することを推奨する
 - `leaveGame()` / `goToTop()` では `setInterval()` / `setTimeout()` / overlay 状態を必ず片付ける
 
@@ -172,6 +177,9 @@ async function transactRetry(ref, update) {
 |------|------|
 | **ホスト切断** | `hostConnected=false` と `hostDisconnectedAt=ServerValue.TIMESTAMP` を保存。ゲストにはオーバーレイを表示し、TTL 超過後は期限切れ扱いにする |
 | **ゲスト切断** | `onDisconnect().remove()` でそのプレイヤーデータのみ削除 |
+
+- 参加者の端末だけで続けられて、時間やゲージが進みつづける画面は、オーバーレイでふさがない。上に「ホストの通信が切れています」の知らせだけを出す（hirameki-oogiri の `play`。2026-11-07／tenteko-tewake の `play`。2026-12-26 P-37）。待合室・結果の画面と、2分の期限切れは共通のまま
+  - 参加者の書き込みが1秒に何回も続く画面では、**ホストの在室を戻すのを、ルーム全体の transaction にしない**。ほかの人の書き込みとぶつかるたびにやり直しになり、回線が遅いと、戻っているのに2分の期限が来てルームが消える（tenteko-tewake で、8人・往復0.5秒のとき、残り10秒で戻ると6回のうち5回消えた）。`hostConnected` だけを「false のときだけ true にする」transaction で戻す（null のときは null のまま返す。消えたルームは作り直さない）
 
 ```js
 // ホスト
