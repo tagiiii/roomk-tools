@@ -707,16 +707,16 @@
         await ref.transaction((room) => {
           if (!room) return;
           const mine = room.players && room.players[nickname];
-          if (mine ? mine.uid !== uid : !(room.roundUids && room.roundUids[nickname] === uid)) return;
+          if (mine && mine.uid !== uid) return; // 手元に席がないだけのときも、サーバーの値で確かめて消す
+          const inRound = !!mine || !!(room.roundUids && room.roundUids[nickname] === uid);
           const players = Object.assign({}, room.players || {});
           delete players[nickname];
           // 対戦の「ここまで」で回の途中に出たら、その人はここまでにする（のこりの人だけで決着がつくように）
           const R = room.status === STATUS.PLAY ? roundOf(room) : null;
-          if (R && isOutMode(R) && R.players.includes(nickname) && !isOut(room, R, nickname)) {
+          if (inRound && R && isOutMode(R) && R.players.includes(nickname) && !isOut(room, R, nickname)) {
             const b = boardOf(room, R, nickname) || { round: R.id, score: 0 };
             return Object.assign({}, room, { players, boards: Object.assign({}, room.boards || {}, { [nickname]: Object.assign({}, b, { out: true, outAt: RoomkRTDB.now() }) }) });
           }
-          if (!mine) return;
           return Object.assign({}, room, { players });
         });
       }
