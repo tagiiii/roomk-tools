@@ -5,6 +5,7 @@
 //  C. 時間が 0:00 になったら、知らせの文が変わり、下へ送っていた人にも見える所まで送る。ホストが戻ると、待つ画面をはさまずに、おしまいの画面へ
 //  D. 待合室・おしまいの画面では、これまでどおり待つ画面を出す
 //  E. 切れて2分たつと、遊んでいる途中でもルームは消える。待たずに「退出する」こともできる
+//  F. 期限ぎりぎりで戻り、「いる」の印がサーバーに届く前に期限が来ても、ホストの画面だけがルームから抜けない
 const L = require('./lib.cjs');
 const { check, sleep, text, visible, waitVisible, waitHidden, overflow, rest, roomOf, shot } = L;
 
@@ -13,7 +14,15 @@ const mapOf = (v) => Object.fromEntries(Object.entries(v || {}).filter(([, x]) =
 // 通信を切る・つなぐ・おくらせる（切ると、サーバーもすぐ切断に気づく。切れているあいだは、つなぎ直しも通さない。lag は片道のミリ秒）
 async function wire(c) {
   const net = { down: false, links: [], lag: 0 };
-  await c.context.route(/127\.0\.0\.1:9522\//, (route) => (net.down ? route.abort() : route.continue()));
+  // つなぎ直しのはじめは、WebSocket でない送り方が使われる。こちらも同じだけおくらせる
+  await c.context.route(/127\.0\.0\.1:9522\//, async (route) => {
+    if (net.down) return route.abort().catch(() => {});
+    if (!net.lag) return route.continue().catch(() => {});
+    await sleep(net.lag);
+    const response = net.down ? null : await route.fetch({ timeout: 0 }).catch(() => null);
+    await sleep(net.lag);
+    return (response && !net.down ? route.fulfill({ response }) : route.abort()).catch(() => {});
+  });
   await c.context.routeWebSocket(/127\.0\.0\.1:9522/, (ws) => {
     if (net.down) { ws.close(); return; }
     const server = ws.connectToServer();
@@ -200,6 +209,36 @@ const onTop = (c) => c.page.evaluate(() => {
   await rest('PATCH', at, { hostDisconnectedAt: Date.now() - 119000 });
   await waitVisible(ao, '#screen-top', 15000).catch(() => {});
   check('E3 2分たつと、ルームは消えてトップへ', await visible(ao, '#screen-top') && (await roomOf(code)) === null && !(await visible(ao, '#hostOffOverlay')) && !(await visible(ao, '#playHostOff')));
+
+  // ── F. 期限ぎりぎりで戻ったとき ──
+  // 参加者の端末は切っておく（先に期限切れで片づけないように）。ホストが「いる」の印を送ったすぐあとに、期限が来たことにする。
+  // 印の返事は0.8秒かかるので、期限の切れたルームの知らせ（0.4秒）が、返事より先にホストへ届く
+  net.back();
+  await host.page.evaluate(() => sessionStorage.clear()); // もうないルームへ戻ろうとして、作る欄が閉じるのと重ならないように
+  const code2 = await L.createRoom(host, 'ホスト');
+  const at2 = `${L.ROOMS}/${code2}`;
+  await L.joinRoom(ao, 'あお', code2);
+  await host.page.waitForFunction(() => !document.querySelector('#btnStart').disabled);
+  await host.page.click('#btnStart');
+  await host.page.waitForFunction(() => document.querySelector('#slot0 .tw-step') && document.querySelector('#playReady').hidden, null, { timeout: 15000 });
+  await net.cut();
+  await waitVisible(ao, '#playHostOff', 15000);
+  await ao.page.evaluate(() => firebase.database().goOffline());
+  let marked = null;
+  await host.page.exposeFunction('__marked', async () => { marked = marked || rest('PATCH', at2, { hostDisconnectedAt: Date.now() - 121000 }); await marked; });
+  await host.page.evaluate(() => {
+    const proto = Object.getPrototypeOf(firebase.database().ref());
+    const { transaction } = proto;
+    proto.transaction = function (...args) { if (/\/hostConnected$/.test(this.toString())) window.__marked(); return transaction.apply(this, args); };
+  });
+  net.lag = 400;
+  net.back();
+  const until2 = Date.now() + 20000;
+  while (Date.now() < until2 && !(marked && (await roomOf(code2))?.hostConnected === true)) await sleep(50);
+  await sleep(1500);
+  const back = await roomOf(code2);
+  check('F1 期限ぎりぎりで戻っても、ホストの画面はルームに残る', !!marked && await visible(host, '#screen-play') && back?.hostConnected === true && back.hostDisconnectedAt === undefined, { marked: !!marked, top: await visible(host, '#screen-top'), host: back?.hostConnected, at: back?.hostDisconnectedAt });
+  net.lag = 0;
 
   // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
   host.errors = host.errors.filter((x) => !/ERR_FAILED|WebSocket/.test(x));

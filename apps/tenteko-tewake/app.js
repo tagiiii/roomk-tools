@@ -211,14 +211,15 @@ function warmRoomCache(ref) {
 // 送信したあとに通信が切れると Error('disconnect')、同じ端末が配下へ書くと Error('set') で、ルームの transaction は中止される。
 // 少しだけやり直す。update は、前の送信が届いていたら成功として扱うように書く。
 // ルームの一部だけの transaction（partly）の返事を待っているあいだは、決まる前に自分の画面へ出さない（3つめの引数）。
-// 出すと、そのあいだに届いたほかの人の書きこみに気づかないまま、上から書いて消してしまう
+// 出すと、そのあいだに届いたほかの人の書きこみに気づかないまま、上から書いて消してしまう。
+// leaf は、中に何もない1つの値だけを書くとき（ホストの在室の印）。消すものがないので、すぐ自分の画面へ出す
 const TX_RETRY_MAX = 3;
 let partsWaiting = 0;
-async function transactRetry(ref, update) {
+async function transactRetry(ref, update, leaf = false) {
   await null; // ルームの知らせ（value）の中で、すぐに transaction を始めない。SDK がやり直しの途中だと、中でエラーになる
   for (let attempt = 0; ; attempt++) {
     try {
-      return await ref.transaction(update, undefined, !partsWaiting);
+      return await ref.transaction(update, undefined, leaf || !partsWaiting);
     } catch (error) {
       if (!['disconnect', 'set'].includes(error?.message) || attempt >= TX_RETRY_MAX) throw error;
     }
@@ -351,9 +352,11 @@ async function ensurePresence(notify = false) {
       if (state.room && state.room.hostUid !== firebase.auth().currentUser?.uid) return;
       // ルーム全体でなく、「いる」の印だけを戻す。参加者は札を進めつづけているので、ルーム全体の transaction は
       // ほかの人の書きこみとぶつかりつづけ、回線が遅いと、戻っているのに2分の期限が来てルームが消える。
-      // 印が false のときだけ true にする（ルームがもう消えていれば null のままで、中身のないルームはできない）
-      await partly(() => transactRetry(ref.child('hostConnected'), (flag) => (flag === false ? true : flag === null ? null : undefined)));
-      await partly(() => transactRetry(ref.child('hostDisconnectedAt'), (at) => (at === null ? undefined : null)));
+      // 印が false のときだけ true にする（ルームがもう消えていれば null のままで、中身のないルームはできない）。
+      // 自分の画面には、返事を待たずに出す（leaf）。待つと、期限ぎりぎりで戻ったとき、返事が来る前にこの画面だけが
+      // 「期限が切れた」と見てルームから抜け、参加者だけが残る
+      await partly(() => transactRetry(ref.child('hostConnected'), (flag) => (flag === false ? true : flag === null ? null : undefined), true));
+      await partly(() => transactRetry(ref.child('hostDisconnectedAt'), (at) => (at === null ? undefined : null), true));
     } else {
       const playerRef = ref.child('players/' + nickname);
       await playerRef.onDisconnect().remove();
