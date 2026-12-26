@@ -1315,12 +1315,16 @@ function renderIppon(room, game, phase) {
   if (kind) {
     const reject = kind === 'reject';
     box.classList.toggle('is-reject', reject);
+    // ホストは、一本を出しているあいだも「却下」を押せる。箱がかぶらないよう、上と下の空いているほうに出す
+    box.classList.toggle('is-host', !reject && isHost());
     $('ipponTitle').textContent = reject ? '却下！' : '一本！';
     $('ipponText').textContent = reject ? 'またの回答を、お待ちしております' : c.a.text;
     $('ipponName').textContent = reject ? '' : c.a.by + 'さん';
     const key = c.a.id + ':' + kind;
     if (state.ipponShown !== key) {
       state.ipponShown = key;
+      const at = $('btnReject').getBoundingClientRect();
+      box.classList.toggle('is-low', at.bottom > 0 && at.top + at.bottom < window.innerHeight);
       box.hidden = false;
       box.classList.remove('is-on');
       void box.offsetWidth;
@@ -1328,7 +1332,7 @@ function renderIppon(room, game, phase) {
     }
   } else {
     box.hidden = true;
-    box.classList.remove('is-on', 'is-reject');
+    box.classList.remove('is-on', 'is-reject', 'is-host', 'is-low');
   }
 }
 
