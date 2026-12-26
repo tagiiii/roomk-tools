@@ -2286,6 +2286,7 @@ async function leaveGame() {
   if (state.role === 'spectator') { spectatorLeave(); return; }
   if (state.expectedRoomRemoval) return;
   const ref = state.roomRef, role = state.role, nickname = state.nickname;
+  const mine = state.lastRoom?.players?.[nickname]?.joinId ?? state.joinId; // 自分の席の番号（読み込み直したあとは、席のほうにだけある）
   state.expectedRoomRemoval = true; showGuestConnection();
   try {
     await stopGuestPresence();
@@ -2301,7 +2302,9 @@ async function leaveGame() {
         throw error;
       }
     } else if (role === 'guest' && nickname) {
-      await ref.child(`players/${nickname}`).remove();
+      // 待つあいだに外されて、同じ名前で別の端末が入っていたら、その席は残す。送ったあとに切れると捨てられるので、もう一度だけ送る
+      const drop = () => ref.child(`players/${nickname}`).transaction(seat => (seat && mine && seat.joinId !== mine ? undefined : null));
+      await drop().catch(drop);
     }
     });
     }
