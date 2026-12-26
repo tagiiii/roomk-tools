@@ -492,7 +492,8 @@ async function leaveRoom() {
       await ref.remove();
     } else {
       // うけもちは残す（来なかった所は、読むときにおまかせで埋まる）
-      await ref.child('players/' + nickname).remove();
+      // 待つあいだに片づいていたら、いまある席は、同じ名前で入った別の端末のもの
+      if (state.roomRef === ref) await ref.child('players/' + nickname).remove();
     }
   } catch (error) {
     console.warn('[tsunagete-story] leave failed', error);
