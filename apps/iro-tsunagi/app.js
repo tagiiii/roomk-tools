@@ -692,6 +692,7 @@
     const role = state.role;
     const nickname = state.nickname;
     const uid = currentUid();
+    const joinedAt = state.joinedAt;
     if (role === 'host' && !window.confirm('ルームを閉じると、参加している人の画面もトップに戻ります。閉じますか？')) return;
     if (role === 'guest' && run && !run.done && !window.confirm('ルームから出ますか？')) return;
     state.busy = true;
@@ -707,7 +708,8 @@
         await ref.transaction((room) => {
           if (!room) return;
           const mine = room.players && room.players[nickname];
-          if (mine && mine.uid !== uid) return; // 手元に席がないだけのときも、サーバーの値で確かめて消す
+          // 手元に席がないだけのときも、サーバーの値で確かめて消す。同じ端末の別のタブで入り直した席は、参加の時刻がちがう
+          if (mine && (mine.uid !== uid || (mine.joinedAt ?? joinedAt) !== joinedAt)) return;
           const inRound = !!mine || !!(room.roundUids && room.roundUids[nickname] === uid);
           const players = Object.assign({}, room.players || {});
           delete players[nickname];
