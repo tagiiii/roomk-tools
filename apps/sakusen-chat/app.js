@@ -888,6 +888,9 @@ async function ensurePresence(force = false) {
   const uid = currentUid();
   try {
     await roomRef.child('typing/' + mid).onDisconnect().remove();
+    // 待つあいだに「退出する」「終わる」を押していたら、予約を張り直さず、席も作り直さない
+    const left = () => state.roomRef !== roomRef || state.leaving;
+    if (left()) return;
     if (role === 'host') {
       await metaRef.onDisconnect().update({
         hostConnected: false,
@@ -903,7 +906,7 @@ async function ensurePresence(force = false) {
       let lost = null;
       await metaRef.transaction((meta) => {
         lost = null;
-        if (!meta || !meta.status || isExpired(meta)) return undefined;
+        if (left() || !meta || !meta.status || isExpired(meta)) return undefined;
         const guests = meta.guests || {};
         if (guests[mid]) return undefined;
         const others = Object.keys(guests);
