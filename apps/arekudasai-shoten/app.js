@@ -824,7 +824,8 @@ async function leaveRoom() {
     } else {
       // 自分の在室だけを消す（対決の途中のお店は残る。番が来たら、ホストが飛ばせる）。
       // ほかの匿名IDの人がその名前で在室しているときは触らない
-      await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid === uid ? null : undefined));
+      // 手元に席がないだけのときも、サーバーの値で確かめて消す
+      await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid !== uid ? undefined : null));
     }
   } catch (error) {
     console.warn('[arekudasai-shoten] leave failed', error);
