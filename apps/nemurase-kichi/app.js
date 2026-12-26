@@ -902,13 +902,12 @@ async function joinRoom() {
     const uid = currentUid();
     const joinedAt = RoomkRTDB.now();
     let reason = '';
-    let rejoinAt = null;
     const result = await transactRetry(ref, (room) => {
       reason = '';
-      rejoinAt = null;
       if (!room) { reason = '見つからない'; return; }
       if (isExpired(room)) { reason = '終了'; return; }
-      // 自分の在室が残っていたら（タブが落ちた直後・送信後の切断のやり直し）入りなおしとして上書きする
+      // 自分の在室が残っていたら（タブが落ちた直後・送信後の切断のやり直し）入りなおしとして上書きする。
+      // 参加の時刻は新しくする（引きつぐと、前のタブの「退出する」の続きが、入り直した席を自分の席と見て消す）
       const stale = room.players?.[nickname];
       const mine = !!stale && !stale.isHost && stale.uid === uid;
       if (nickname === room.host || botsOf(room).some((b) => b.name === nickname) || (stale && !mine) || reservedByOther(room, nickname, uid)) {
@@ -917,8 +916,7 @@ async function joinRoom() {
       }
       const g = gameOf(room);
       const inGame = room.status === STATUS.PLAY && g && g.players.includes(nickname);
-      if (mine) rejoinAt = Number(stale.joinedAt) || joinedAt;
-      else if (!inGame) {
+      if (!mine && !inGame) {
         if (humansOf(room).length >= MAX_HUMANS) { reason = '満員'; return; }
         // 待合室では、遊ぶ人が10人（ロボットを含む）までになるようにする
         if (room.status === STATUS.WAITING && playersOf(room).length >= E.MAX_PLAYERS) { reason = '満員'; return; }
@@ -928,7 +926,7 @@ async function joinRoom() {
         ...room,
         players: {
           ...(room.players || {}),
-          [nickname]: { isHost: false, uid, joinedAt: rejoinAt || joinedAt, color },
+          [nickname]: { isHost: false, uid, joinedAt, color },
         },
       };
     });
@@ -942,7 +940,7 @@ async function joinRoom() {
       setError('joinError', messages[reason] || '参加できませんでした。もう一度ためしてね');
       return;
     }
-    connectToRoom('guest', nickname, code, rejoinAt || joinedAt);
+    connectToRoom('guest', nickname, code, joinedAt);
   } catch (err) {
     console.warn('[nemurase] join failed', err);
     setError('joinError', '接続できませんでした。もう一度ためしてね');
@@ -1023,17 +1021,21 @@ async function leaveRoom() {
       await removeLeftovers(rootRef);
     } else {
       let endedHere = false;
+      let hadSeat = false;
       const result = await ref.transaction((room) => {
         endedHere = false;
         if (!room) return;
         const mine = room.players?.[nickname];
+        hadSeat = !!mine;
         // 手元に席がないだけのときも、サーバーの値で確かめて消す。同じ端末の別のタブで入り直した席は、参加の時刻がちがう
         if (mine && (mine.uid !== uid || (mine.joinedAt ?? joinedAt) !== joinedAt)) return;
         const players = { ...(room.players || {}) };
         delete players[nickname];
         const next = { ...room, players };
         // ゲームの途中で退出したら、抜けた人として勝ち負けの判定と、のこりの仕事の数から外す
-        const g = room.status === STATUS.PLAY ? gameOf(room) : null;
+        // サーバーに席がないときは、印をつけない（つながった瞬間に前の回線の予約が動き、別のタブで入り直した席が一度消えて、
+        // すぐ書き戻されることがある）。本当に抜けた人なら、ホストが1分後に抜けた人にする（watchLeavers）
+        const g = mine && room.status === STATUS.PLAY ? gameOf(room) : null;
         if (g && g.uids[nickname] === uid && markLeft(g, [nickname], RoomkRTDB.now())) {
           if (g.stage === 'end' && !g.ended) { g.ended = true; endedHere = true; }
           next.game = plain(g);
@@ -1041,7 +1043,7 @@ async function leaveRoom() {
         return next;
       });
       if (result.committed && endedHere) window.RoomkStats?.count('finish');
-      if (result.committed) { // 同じ名前で別の端末が入っていたら、その人の位置は消さない
+      if (result.committed && hadSeat) { // 席がなければ、位置も切断のときに消えている。別の端末・別のタブの人の位置は消さない
         await rootRef.child('p/' + nickname).remove();
         await rootRef.child('g/' + nickname).remove();
       }
