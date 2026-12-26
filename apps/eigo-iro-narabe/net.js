@@ -299,6 +299,13 @@ window.IroNet = (() => {
     }).catch(() => hooks.onError && hooks.onError());
   }
 
+  // 自分の席だけを消す（切れているあいだに、別の端末が席に着いていることがある）。
+  // 送ったあとに切れると捨てられるので、もう一度だけ送る（同じルームに入り直していたら、その席を消さないように、送らない）
+  async function leaveSeat(ref) {
+    const drop = () => ref.child('guest').transaction((seat) => (seat && seat.uid !== uid ? undefined : null), undefined, false);
+    await drop().catch(() => (roomRef && roomRef.key === ref.key ? null : drop()));
+  }
+
   // メンターがやめるとルームを消す。こどもがやめるときは自分の席だけ空ける
   async function leave() {
     const ref = roomRef;
@@ -307,9 +314,9 @@ window.IroNet = (() => {
     if (!ref) return;
     try {
       // 消す前に切断の予約を取り消す（残ると、消したあとに切れたとき部分だけのルームができる）
-      await window.RoomkRTDB.cancelRoomOnDisconnect(ref);
-      if (was === 'host') await ref.remove();
-      else await ref.child('guest').remove();
+      const done = window.RoomkRTDB.cancelRoomOnDisconnect(ref);
+      if (was === 'host') { await done; await ref.remove(); }
+      else await leaveSeat(ref); // 待たずに、いま頼む。画面はもう1人の遊びにもどっていて、このあと入り直すと、あとから届いた分がその席を消す
     } catch (_) { /* 消せなくても、期限切れか週1回の掃除で消える */ }
   }
 
