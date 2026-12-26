@@ -922,11 +922,11 @@
         await ref.transaction((room) => {
           if (!room) return;
           const mine = room.players?.[nickname];
-          if (!mine || mine.uid !== uid) return;
-          const players = Object.assign({}, room.players);
+          if (mine && mine.uid !== uid) return; // 手元に席がないだけのときも、サーバーの値で確かめて消す
+          const players = Object.assign({}, room.players || {});
           delete players[nickname];
           const noRead = Object.assign({}, asObj(room.noRead));
-          delete noRead[nickname];
+          if (mine) delete noRead[nickname];
           return Object.assign({}, room, { players, noRead });
         });
       }
