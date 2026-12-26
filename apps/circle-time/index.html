@@ -1151,7 +1151,7 @@ async function detach() {
   if (online) {
     await old.pending?.catch(() => {});
     await RoomkRTDB.cancelRoomOnDisconnect(old.ref);
-    if (old.connectionRef) { await old.connectionRef.onDisconnect().cancel(); await old.connectionRef.remove(); }
+    await old.connectionRef?.remove(); // 印の予約は、上のルームごとの取り消しで消えている
   }
 }
 async function attach(code, s, watch) {
@@ -1526,14 +1526,24 @@ async function joinRoom(codeIn, nameIn, adult) {
     return code;
   } finally { warm.release(); }
 }
+// 自分から出たあとの片づけ。先にトップへもどす（取り消しの返事を待つと、そこで切れたとき画面が止まったままになる）
+function backToTop(c) {
+  if (ctx !== c) return; // 待つあいだに、もう外れている（次に入ったルームから外さない）
+  detach().catch(() => {});
+  saveSession(null);
+  hideAway(); // 退出の途中に出直した「進行役の戻りを待っています」を閉じる
+  goTop();
+}
 async function leaveRoom() {
   const c = ctx; if (!c) return goTop();
+  if (c.leaving) return; // 続けて2回押したとき
   c.leaving = true;
   await c.pending?.catch(() => {});
   await RoomkRTDB.cancelRoomOnDisconnect(c.ref);
   const s = c.session;
   try {
-    await c.ref.transaction((room) => {
+    // 届く前に切れても、送り直す（やめると、席を残したままトップにもどる）
+    await transactRetry(c.ref, (room) => {
       if (!room || !own(room, s)) return room ? undefined : room;
       if (s.role === 'host') return null;
       delete room.players[s.id];
@@ -1542,11 +1552,9 @@ async function leaveRoom() {
       Object.values(room.hands || {}).forEach((a) => { delete a[s.id]; });
       Object.values(room.notes || {}).forEach((a) => { delete a[s.id]; });
       return room;
-    }, undefined, false);
+    });
   } catch (e) { console.warn(e); }
-  await detach();
-  saveSession(null);
-  goTop();
+  backToTop(c);
 }
 function goTop() { stopClock(); showScreen('top'); }
 
@@ -1662,13 +1670,13 @@ const addProxy = async (nameIn) => {
 };
 const removePlayer = (id) => hostUpdate((room) => { if (!room.players?.[id] || id === room.host) return false; delete room.players[id]; if (Array.isArray(room.playerOrder)) room.playerOrder = room.playerOrder.filter((x) => x !== id); Object.values(room.answers || {}).forEach((a) => { delete a[id]; }); Object.values(room.hands || {}).forEach((a) => { delete a[id]; }); Object.values(room.notes || {}).forEach((a) => { delete a[id]; }); });
 async function finishRoom() {
-  const c = ctx; if (!c) return;
+  const c = ctx; if (!c || c.leaving) return;
   if (!confirm('ルームを閉じます。みんなの画面もおしまいになります。よろしいですか？')) return;
   c.leaving = true;
   await c.pending?.catch(() => {});
   await RoomkRTDB.cancelRoomOnDisconnect(c.ref);
   try { await c.ref.update({ status: 'finished' }); await new Promise((r) => setTimeout(r, 1500)); await c.ref.remove(); } catch (e) { console.warn(e); }
-  await detach(); saveSession(null); goTop();
+  backToTop(c);
 }
 
 // ── 参加者の操作 ──
@@ -1707,7 +1715,8 @@ function onRoomChange(c) {
     return;
   }
   if (room.status === 'finished' && !c.watch && c.session?.role !== 'host') { detach(); saveSession(null); overlay('おしまい', 'きょうのサークルタイムは、ここまで。', goTop); showScreen('top'); return; }
-  if (!c.watch && !room.players?.[c.session.id]) { detach(); saveSession(null); overlay('ルームから外れました', '進行役が外したか、参加の情報が消えました。もう一度参加できます。', goTop); showScreen('top'); return; }
+  // c.leaving: 自分で退出した。あとは leaveRoom がトップにもどす（外されたのではない）
+  if (!c.watch && !room.players?.[c.session.id]) { if (c.leaving) return; detach(); saveSession(null); overlay('ルームから外れました', '進行役が外したか、参加の情報が消えました。もう一度参加できます。', goTop); showScreen('top'); return; }
   // 切れているあいだに、別の端末が同じ名前で入りなおした（その人の uid が変わった）。2台が同じ人として答えを上書きしあわないよう、前の端末は外れる
   if (!c.watch && room.players[c.session.id].uid !== c.session.token) { detach(); saveSession(null); overlay('ルームから外れました', '別の端末から同じ名前で入りなおしたので、この画面は終わりにしました。', goTop); showScreen('top'); return; }
   // 進行役はつながっているのに「切断」になっていたら、在室を入れなおす。通信が切れて戻ったとき、古い接続の

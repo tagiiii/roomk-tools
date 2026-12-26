@@ -300,6 +300,8 @@ const { check, sleep } = L;
   await L.waitScreen(B, 'top');
   room = await L.roomOf(code);
   check('L1 退出すると消える', !Object.values(room.players).some((p) => p.name === 'はる'));
+  await L.sleep(500);
+  check('L1 自分で退出したときは、「ルームから外れました」を出さない', await B.page.evaluate(() => document.getElementById('overlay').hidden), await B.page.evaluate(() => document.getElementById('overlay-title').textContent));
   const renId = Object.keys(room.players).find((id) => room.players[id].name === 'れん');
   await H.page.click(`#plist [data-remove="${renId}"]`);
   await L.waitNoText(H, '#plist', 'れん');
