@@ -539,7 +539,7 @@ async function reloaded(who) {
   await sleep(4000);
   check('つながると、自分で在室に戻る', here(await roomOf(code)));
   const shown = await target.page.evaluate(() => document.body.innerText);
-  check('画面は、ルームの中', await inRoom(target) && shown.includes('ほすと') && !(await blocked(target)), shown.slice(0, 200));
+  check('画面は、ルームの中', await inRoom(target) && (EIGO || shown.includes('ほすと')) && !(await blocked(target)), shown.slice(0, 200));
 }
 
 // 入る途中で（切断の予約の返事が届く前に）切れて、入口の画面のまま。「戻る」を押して、別のルームに参加しなおす。
