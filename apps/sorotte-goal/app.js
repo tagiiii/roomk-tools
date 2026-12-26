@@ -516,6 +516,7 @@ async function ensurePresence(force = false) {
         hostConnected: false,
         hostDisconnectedAt: serverTimestamp(),
       });
+      if (state.roomRef !== ref) return; // 待つあいだに、ルームが閉じられて片づいた
       markFresh(ref);
       // 手元の値で確かめてから、2つの欄だけを書く（ルーム全体の transaction は、みんなが動いている間は通りにくい）
       const room = state.room;
@@ -529,6 +530,7 @@ async function ensurePresence(force = false) {
       }
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
+      if (state.roomRef !== ref) return; // ホストと同じ
       markFresh(ref);
       let full = false;
       let taken = false;
