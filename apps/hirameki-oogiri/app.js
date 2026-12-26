@@ -1163,6 +1163,11 @@ function renderPlay(room, game) {
 
   // 答えを書く（回答者だけ）
   const canAnswer = !!me && isAnswerer(mode) && !game.closing;
+  // 欄がまた出るとき（受付の開き直しなど）は、消えていたあいだの「締め切ったよ」を残さない
+  if (canAnswer && $('answerForm').hidden) {
+    $('answerMsg').textContent = '';
+    $('answerMsg').classList.remove('is-error');
+  }
   $('answerForm').hidden = !canAnswer;
   $('playClosed').hidden = !game.closing;
   $('playClosed').textContent = (game.endBy === 'ippon' ? '一本が出たので、答えの受付はおしまい'
@@ -1250,6 +1255,10 @@ function renderProxyBox(room, game) {
     sel.replaceChildren(...px.map((name) => { const o = makeElement('option', '', name + 'さん'); o.value = name; return o; }));
     sel.dataset.ids = ids;
     if (px.includes(keep)) sel.value = keep;
+  }
+  if (!game.closing && $('proxyAnswer').hidden) {
+    $('proxyMsg').textContent = '';
+    $('proxyMsg').classList.remove('is-error');
   }
   $('proxyAnswer').hidden = game.closing;
   const roundKey = game.id + ':' + game.round;
@@ -1732,6 +1741,12 @@ async function rejectAnswer(aid) {
     if (room.status !== STATUS.PLAY || !c || c.a.id !== aid || c.state === 'reject') return;
     c.state = 'reject';
     c.holdUntil = RoomkRTDB.now() + REJECT_MS;
+    // 一本で締め切ったのに、その一本がなくなったら、答えの受付を開き直す（一本のないまま結果へ進まないように）。
+    // 先に出た一本が残っているとき・ホストか時間で締め切ったときは、締め切ったまま
+    if (game.closing && game.endBy === 'ippon' && !game.history[game.history.length - 1]?.ippons.length) {
+      game.closing = false;
+      game.endBy = null;
+    }
     return withGame(room, game);
   }, '却下できませんでした。もう一度ためしてね', false);
   if (ok === false) toast('もう出し終わった答えなので、却下できなかったよ');
@@ -1761,7 +1776,9 @@ async function closeAnswers() {
   if (!window.confirm('答えを締め切る？（順番を待っている答えが出たら、結果へ進むよ）')) return;
   await hostTransaction((room) => {
     const game = gameOf(room);
-    if (room.status !== STATUS.PLAY || !game || game.closing || game.id !== at.id || game.round !== at.round) return;
+    if (room.status !== STATUS.PLAY || !game || game.id !== at.id || game.round !== at.round) return;
+    // 確認の窓を出しているあいだに一本で締め切っていたら、ホストの締め切りに変える（その一本を却下しても、開き直さない）
+    if (game.closing && game.endBy !== 'ippon') return;
     game.closing = true;
     game.endBy = 'host';
     stepGame(room, game, RoomkRTDB.now());
