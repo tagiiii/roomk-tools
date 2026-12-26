@@ -912,11 +912,12 @@ async function leaveRoom() {
       // 自分の在室だけを消す（点と名前はゲームが終わるまで残す。入りなおせるように）
       await ref.transaction((room) => {
         if (!room) return;
-        if (room.players?.[nickname]?.uid !== uid) return;
-        const players = { ...room.players };
+        const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        const players = { ...(room.players || {}) };
         delete players[nickname];
-        // 抜けた人を待たずに答え合わせできるなら、ここで進める
-        const next = judgeIfReady({ ...room, players }, true);
+        // 抜けた人を待たずに答え合わせできるなら、ここで進める（席がもうなかったときは進めない。ほかの人が一瞬切れているだけのことがある）
+        const next = mine ? judgeIfReady({ ...room, players }, true) : null;
         finished = !!next && room.status === STATUS.HINT && next.status === STATUS.REVEAL;
         return next || { ...room, players };
       });
