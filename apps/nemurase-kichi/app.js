@@ -1023,7 +1023,7 @@ async function leaveRoom() {
         endedHere = false;
         if (!room) return;
         const mine = room.players?.[nickname];
-        if (!mine || mine.uid !== uid) return;
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけのときも、サーバーの値で確かめて消す
         const players = { ...(room.players || {}) };
         delete players[nickname];
         const next = { ...room, players };
@@ -1036,8 +1036,10 @@ async function leaveRoom() {
         return next;
       });
       if (result.committed && endedHere) window.RoomkStats?.count('finish');
-      await rootRef.child('p/' + nickname).remove();
-      await rootRef.child('g/' + nickname).remove();
+      if (result.committed) { // 同じ名前で別の端末が入っていたら、その人の位置は消さない
+        await rootRef.child('p/' + nickname).remove();
+        await rootRef.child('g/' + nickname).remove();
+      }
     }
   } catch (error) {
     console.warn('[nemurase] leave failed', error);
