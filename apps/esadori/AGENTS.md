@@ -303,7 +303,7 @@ Firebase はページをリロードしなくても一時切断から自動再�
 
 ### 再接続（リロード復帰）
 
-- sessionStorage キー **`esadori_session`**（roomCode / nickname / isHost / matchId）。`matchId` は match の変化を検知するたびに更新する。
+- sessionStorage キー **`esadori_session`**（roomCode / nickname / isHost / matchId / joinId）。`matchId` は match の変化を検知するたびに更新する。
 - リロード時 `tryReconnect()` で上記「復帰の書き戻し transaction」と同じ検証・書き込みを行う。members に自分が居なければ「メンバーからはずれたよ」でトップへ（sessionStorage 消去）。
 - 復帰後は RTDB の値から画面を完全再構築できる（確定済み pick・手札・履歴すべて `match` から導出可能）。
 - TTL 判定は `RoomkRTDB.now()` / `isRoomExpired()`（サーバー時刻補正）。`ORPHAN_TTL_MS = 2 * 60 * 1000`。

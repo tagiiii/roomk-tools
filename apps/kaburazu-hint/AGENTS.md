@@ -284,7 +284,8 @@ roomRef.on('value', snap => {
 sessionStorage.setItem('kaburazuhint_session', JSON.stringify({
   roomCode: state.roomCode,
   nickname: state.nickname,
-  role: state.role
+  role: state.role,
+  joinId: state.joinId // 読み込み直したときに、席が自分のものかを見る（ちがえば、もどらない）
 }));
 
 // 復元（window.load 時）

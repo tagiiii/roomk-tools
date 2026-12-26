@@ -242,7 +242,7 @@ blackjack と同一（presence「ノードの有無方式」）:
   blackjack の PR #103 と同じ直し方。docs/development/rtdb.md の「やり直す transaction」）。
   いまは閉じたルームには戻らず「ルームが閉じられたよ」でトップへ戻る。
   期限切れ・壊れたルームの削除の transaction は、消すか何もしないかだけなので `room || preRoom` のままでよい。
-- sessionStorage キー **`mojisoroe_session`**（roomCode / nickname / isHost / matchId）。
+- sessionStorage キー **`mojisoroe_session`**（roomCode / nickname / isHost / matchId / joinId）。
   リロード時 `tryReconnect()` で復帰。RTDB の値から画面を完全再構築できる。
 - ホスト切断: ゲストにオーバーレイ + 2分カウントダウン（`ORPHAN_TTL_MS = 2 * 60 * 1000`）。
 
