@@ -7,14 +7,16 @@
 //  D. 待合室・おしまいの画面では、これまでどおり待つ画面を出す
 //  E. 切れて2分たつと、遊んでいる途中でもルームは消える。待たずに「退出する」こともできる
 //  F. 期限ぎりぎりで戻り、「いる」の印がサーバーに届く前に期限が来ても、ホストの画面だけがルームから抜けない
+//  G. ホストの端末が眠っているあいだに 0:00 になっても、起きたら、待つ画面をはさまずに、おしまいの画面へ
 const L = require('./lib.cjs');
 const { check, sleep, text, visible, waitVisible, waitHidden, overflow, rest, roomOf, shot } = L;
 
 const mapOf = (v) => Object.fromEntries(Object.entries(v || {}).filter(([, x]) => x != null));
 
-// 通信を切る・つなぐ・おくらせる（切ると、サーバーもすぐ切断に気づく。切れているあいだは、つなぎ直しも通さない。lag は片道のミリ秒）
+// 通信を切る・つなぐ・おくらせる（切ると、サーバーもすぐ切断に気づく。切れているあいだは、つなぎ直しも通さない。lag は片道のミリ秒。
+// hush は、端末が眠った形: サーバーは切断と見るが、端末は気づかない。wake で、切れていたことに気づいて、つなぎ直す）
 async function wire(c) {
-  const net = { down: false, links: [], lag: 0 };
+  const net = { down: false, hushed: false, links: [], lag: 0 };
   // つなぎ直しのはじめは、WebSocket でない送り方が使われる。こちらも同じだけおくらせる
   await c.context.route(/127\.0\.0\.1:9522\//, async (route) => {
     if (net.down) return route.abort().catch(() => {});
@@ -28,9 +30,11 @@ async function wire(c) {
     if (net.down) { ws.close(); return; }
     const server = ws.connectToServer();
     net.links.push([ws, server]);
+    server.onClose(() => { if (!net.hushed) ws.close().catch(() => {}); });
     const pass = (to) => { // 順番は変えない
       let last = Promise.resolve();
       return (message) => {
+        if (net.hushed) return;
         const due = Date.now() + net.lag;
         last = last.then(() => sleep(Math.max(0, due - Date.now()))).then(() => { try { to.send(message); } catch { /* 切ったあと */ } });
       };
@@ -40,6 +44,8 @@ async function wire(c) {
   });
   net.cut = async () => { net.down = true; for (const pair of net.links.splice(0)) for (const s of pair) await s.close().catch(() => {}); };
   net.back = () => { net.down = false; };
+  net.hush = async () => { net.hushed = true; for (const [, server] of net.links) await server.close().catch(() => {}); };
+  net.wake = async () => { net.hushed = false; for (const pair of net.links.splice(0)) for (const s of pair) await s.close().catch(() => {}); };
   return net;
 }
 // 2つの作業台を、ほんとうのマウスで進める（上に何かかぶっていると、押せずに止まる）。ゲージが動いたら、色の変わった所で止める
@@ -68,6 +74,12 @@ async function work(c, until, timeout = 60000) {
   }
   return false;
 }
+// 待つ画面が出た回数を数える（window.__off。ページを読み直したら、もう一度よぶ）
+const watchOff = (c) => c.page.evaluate(() => {
+  const overlay = document.querySelector('#hostOffOverlay');
+  window.__off = 0;
+  new MutationObserver(() => { if (!overlay.hidden) window.__off += 1; }).observe(overlay, { attributes: true });
+});
 // いちばん上にある物が、作業台のボタンか（待つ画面がかぶっていないか）
 const onTop = (c) => c.page.evaluate(() => {
   const b = document.querySelector('#slot0 .tw-act, #slot1 .tw-act');
@@ -195,7 +207,7 @@ const onTop = (c) => c.page.evaluate(() => {
   }
   await shot(ao, 'hostoff-over-375');
   await shot(mi, 'hostoff-over-1280');
-  for (const c of guests) await c.page.evaluate(() => { window.__off = 0; new MutationObserver(() => { if (!document.querySelector('#hostOffOverlay').hidden) window.__off += 1; }).observe(document.querySelector('#hostOffOverlay'), { attributes: true }); });
+  for (const c of guests) await watchOff(c);
   net.lag = 150;
   net.back();
   for (const c of guests) await waitVisible(c, '#screen-result', 40000);
@@ -254,6 +266,26 @@ const onTop = (c) => c.page.evaluate(() => {
   const back = await roomOf(code2);
   check('F1 期限ぎりぎりで戻っても、ホストの画面はルームに残る', !!marked && await visible(host, '#screen-play') && back?.hostConnected === true && back.hostDisconnectedAt === undefined, { marked: !!marked, top: await visible(host, '#screen-top'), host: back?.hostConnected, at: back?.hostDisconnectedAt });
   net.lag = 0;
+
+  // ── G. ホストの端末が眠っているあいだに 0:00 になったとき ──
+  await ao.page.evaluate(() => firebase.database().goOnline());
+  await ao.page.waitForFunction(() => !document.querySelector('#station').hidden && document.querySelector('#playHostOff').hidden, null, { timeout: 40000 });
+  await rest('PUT', `${at2}/play/endAt`, Date.now() + 4000);
+  await sleep(300);
+  await net.hush();
+  await waitVisible(ao, '#playHostOff', 15000);
+  for (const c of [host, ao]) await c.page.waitForFunction(() => document.querySelector('#hudTime').textContent === '0:00' && !document.querySelector('#playReady').hidden, null, { timeout: 10000 });
+  await sleep(500);
+  check('G0 眠っているホストの端末は、切れたことに気づいていない', !/通信がもどったら/.test(await text(host, '#readySub')) && (await roomOf(code2)).status === 'play', await text(host, '#readySub'));
+  await watchOff(ao);
+  net.lag = 150;
+  await net.wake();
+  await waitVisible(ao, '#screen-result', 40000);
+  await sleep(1500);
+  net.lag = 0;
+  const woke = await roomOf(code2);
+  check('G1 起きると、待つ画面をはさまずに、おしまいの画面へ', (await ao.page.evaluate(() => window.__off)) === 0 && !(await visible(ao, '#hostOffOverlay')) && await visible(host, '#screen-result'), await ao.page.evaluate(() => window.__off));
+  check('G2 ホストは、ルームにいることになっている', woke.status === 'result' && woke.hostConnected === true && woke.hostDisconnectedAt === undefined, { host: woke.hostConnected, at: woke.hostDisconnectedAt });
 
   // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
   for (const c of [host, ao]) c.errors = c.errors.filter((x) => !/ERR_FAILED|WebSocket/.test(x));

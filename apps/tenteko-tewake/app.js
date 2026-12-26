@@ -639,8 +639,11 @@ async function startGame() {
 async function endGame() {
   if (P.ending) return;
   P.ending = true;
-  const result = await hostTx((room) => (room.status === STATUS.PLAY ? { ...room, status: STATUS.RESULT } : undefined),
-    'おしまいにできませんでした。もう一度ためしてね');
+  // ホストの在室も、いっしょに戻す（書けたときは、ホストはつながっている）。ホストの端末が眠っているあいだに 0:00 になると、
+  // 起きたときに「おしまい」が在室より先に届き、参加者のおしまいの画面が、待つ画面で一瞬ふさがる
+  const result = await hostTx((room) => (room.status === STATUS.PLAY
+    ? { ...room, status: STATUS.RESULT, hostConnected: true, hostDisconnectedAt: null } : undefined),
+  'おしまいにできませんでした。もう一度ためしてね');
   if (!result?.committed) P.ending = false;
 }
 async function backToLobby() {
