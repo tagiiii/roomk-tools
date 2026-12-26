@@ -862,7 +862,10 @@ async function leaveRoom() {
       await ref.remove();
     } else {
       await ref.transaction((room) => {
-        if (!room || room.players?.[nickname]?.uid !== uid) return;
+        if (!room) return;
+        const mine = room.players?.[nickname];
+        if (!mine) return room; // 手元に席がないだけかもしれない。サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        if (mine.uid !== uid) return;
         return L.leave(room, nickname) || undefined;
       });
     }
