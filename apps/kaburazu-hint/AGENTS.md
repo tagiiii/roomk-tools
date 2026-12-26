@@ -211,7 +211,7 @@ kaburazuhint_rooms/{roomCode}/
   │    └── {nickname}/
   │         ├── isHost:  boolean
   │         ├── presenceVersion: 1          # 保持型guestのみ
-  │         ├── joinId: string              # 参加ごとの番号（取りやめた参加の片づけに使う。guestのみ）
+  │         ├── joinId: string              # 参加ごとの番号（自分の席かどうかを、取りやめた参加・退出の片づけと、戻ってきたときに見る。sessionStorage にも入れる。guestのみ）
   │         └── connections/{接続ID}: true  # 当該IDだけremove予約
   ├── turnOrder:           string[]        # ゲーム開始時に確定した回答順（シャッフル済み。進行だけのホストは含まない）
   ├── round/

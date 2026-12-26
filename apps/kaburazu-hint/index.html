@@ -793,6 +793,10 @@ function validGuestRoom(room, nick) {
   return room?.players?.[nick]?.isHost === false && room.host !== nick
     && ROOM_PHASES.includes(room.status) && !isRoomExpired(room);
 }
+// 同じ名前の席が、あとから入った別の端末・別のタブのものか。参加ごとの番号（joinId）で見分ける（番号のない席は古い画面の人なので、別の人とみなさない）
+function seatTaken(seat, joinId = state.joinId) {
+  return !!(joinId && seat?.joinId && seat.joinId !== joinId);
+}
 function playerConnected(p) {
   return p.isHost || p.presenceVersion !== 1 || Object.values(p.connections || {}).some(v => v === true);
 }
@@ -890,7 +894,7 @@ function startGuestPresence() {
       const ref = p.roomRef.child(`players/${p.nickname}/connections`).push(); p.refs.push(ref);
       await ref.onDisconnect().remove();
       const { committed } = await p.roomRef.transaction(room => {
-        if (!current() || !validGuestRoom(room, p.nickname)) return;
+        if (!current() || !validGuestRoom(room, p.nickname) || seatTaken(room.players[p.nickname])) return;
         const player = room.players[p.nickname];
         return { ...room, players: { ...room.players, [p.nickname]: { ...player, presenceVersion: 1,
           connections: { ...player.connections, [ref.key]: true } } } };
@@ -1026,7 +1030,7 @@ function buildSkipHistoryEntry(guesser) {
    ════════════════════════════════════════════════ */
 function saveSession() {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-    nickname: state.nickname, roomCode: state.roomCode, role: state.role,
+    nickname: state.nickname, roomCode: state.roomCode, role: state.role, joinId: state.joinId,
   }));
 }
 function loadSession() { try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { return null; } }
@@ -1302,8 +1306,8 @@ function handleRoom(room) {
 
   const players = room.players || {};
   const me = players[state.nickname];
-  if (!me && state.role === 'guest' && room.host !== state.nickname) {
-    // 自分が一覧にいない（通信が切れている間にホストが外した）。責めずに参加し直しを案内する（2026-11-07）
+  if ((!me || seatTaken(me)) && state.role === 'guest' && room.host !== state.nickname) {
+    // 自分が一覧にいない（通信が切れている間にホストが外した。同じ名前で別の人が入っていることもある）。責めずに参加し直しを案内する（2026-11-07）
     const code = state.roomCode, nick = state.nickname, waiting = room.status === 'waiting';
     void cleanupMissingRoom(state.roomRef).then(() => { if (!state.roomRef) showRejoin(code, nick, waiting); });
     return;
@@ -2342,8 +2346,9 @@ async function tryReconnect() {
       clearSession(); showOverlay('reconnect-overlay', false); return false;
     }
 
-    if (role === 'guest' && ROOM_PHASES.includes(room.status) && room.host !== nickname && !room.players?.[nickname]) {
-      // 通信が切れている間にホストが外した。待合室なら、コードと名前を入れた参加画面へ（2026-11-07）
+    if (role === 'guest' && ROOM_PHASES.includes(room.status) && room.host !== nickname
+      && (!room.players?.[nickname] || seatTaken(room.players[nickname], session.joinId))) {
+      // 通信が切れている間にホストが外した（同じ名前で別の人が入っていることもある）。待合室なら、コードと名前を入れた参加画面へ（2026-11-07）
       clearSession(); showOverlay('reconnect-overlay', false);
       showRejoin(roomCode, nickname, room.status === 'waiting');
       return room.status === 'waiting' ? 'rejoin' : false;
