@@ -170,7 +170,7 @@ blackjack_rooms/{roomCode}/
   ├── host / hostConnected / hostDisconnectedAt / status / createdAt   # 共通
   ├── settings/ { hostPlays: boolean }  # ホストも遊ぶか（作成時 true・待合室でだけ変更。キーなし＝true）
   ├── players/                          # presence: 「いま接続している人」のみ（ノードの有無が接続状態）
-  │    └── {nickname}/ { isHost, seat, uid, joinId }   # uid: 匿名認証 / joinId: 参加ごとの番号（取りやめた参加の片づけに使う）
+  │    └── {nickname}/ { isHost, seat, uid, joinId }   # uid: 匿名認証 / joinId: 参加ごとの番号（自分の席かどうかを、取りやめた参加・退出の片づけと、戻ってきたときに見る。同じ端末の別のタブは uid が同じなので番号で見分ける。読み込み直しても同じ番号を使えるよう sessionStorage にも入れる）
   └── match/                            # 開始・「もう一度」で丸ごと上書き
        ├── matchId: number              # ゲーム世代（開始=1、もう一度で+1）
        ├── members/ {nickname}: { seat, joinId } # 対戦者集合（進行だけのホストは入らない。settled 中の途中参加でのみ増える）

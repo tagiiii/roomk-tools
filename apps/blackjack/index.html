@@ -650,6 +650,7 @@ function saveSession(matchId) {
     nickname: state.nickname,
     isHost:   state.role === 'host',
     matchId:  matchId == null ? null : matchId,
+    joinId:   state.joinId,
   }));
 }
 function loadSession() {
@@ -1757,23 +1758,21 @@ async function guestGoToTop(msg) {
   clearSession();
   const roomRef = state.roomRef;
   const nick = state.nickname;
-  const joinId = state.joinId; // 入ったときの番号（読み込み直したあとはない）
+  const joinId = state.joinId; // 待つあいだに別のルームに入ると変わるので、先に控える
   const mine = seatsOf(state.lastRoom, nick).map((seat) => seat.joinId);
   let again = false;
   if (roomRef) {
     state.leaving = true;
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef); // players/{nick} の remove 予約も取り消す
-    // 待つあいだに同じ名前で入った、別の端末・別のタブの席は消さない（同じ端末の別のタブは uid が同じなので、番号も見る）
-    const taken = (cur) => { const seat = cur.players?.[nick]; return seatTaken(cur, nick) || !!(joinId && seat?.joinId && seat.joinId !== joinId); };
-    if (nick) await removeSelfFromRoom(roomRef, nick, taken).catch(() => { again = true; });
+    if (nick) await removeSelfFromRoom(roomRef, nick, (cur) => seatTaken(cur, nick, joinId)).catch(() => { again = true; }); // 待つあいだに同じ名前で入った、別の端末・別のタブの席は消さない
   }
   if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
   // 送ったあとに通信が切れると捨てられて、席が残る。つながったら届くように、もう一度送る（上の片づけが購読を外すので、そのあとで）。
   // 退出は届いていて、返事だけが失われていることもあるので、あとから同じ名前で入った人の席（番号がちがう）があったら、そのままにする。
   // 見るのは待合室の席（なければゲームの席）。古い画面のホストがはじめたゲームの席には、番号が入っていない。
-  // 読み込み直した席にも番号がないので、別の端末の席かどうか（uid）も見る
-  if (again) entryLast = removeSelfFromRoom(roomRef, nick, (cur) => seatTaken(cur, nick) || seatsOf(cur, nick).slice(0, 1).some((seat) => !mine.includes(seat.joinId))).catch(() => {});
+  // 前の版の画面で入った席にも番号がないので、別の端末の席かどうか（uid）も見る
+  if (again) entryLast = removeSelfFromRoom(roomRef, nick, (cur) => seatTaken(cur, nick, joinId) || seatsOf(cur, nick).slice(0, 1).some((seat) => !mine.includes(seat.joinId))).catch(() => {});
 }
 
 function leaveLobby() {
@@ -1878,13 +1877,13 @@ function checkPresence() {
   if (lost && Date.now() - presenceWatch.at >= PRESENCE_RETRY_MS) handleReconnected();
 }
 
-// 席には匿名認証の uid を持たせる。通信が切れているあいだに同じ名前で別の端末が入っていたら、こちらが外れる
-//（uid のない席は古い画面の人なので、別の端末とみなさない）
+// 席には匿名認証の uid と、参加ごとの番号（joinId）を持たせる。通信が切れているあいだに、同じ名前で別の端末や、同じ端末の別のタブが
+// 入っていたら、こちらが外れる（別のタブは uid が同じなので、番号で見分ける。uid や番号のない席は古い画面の人なので、別の人とみなさない）
 const SEAT_TAKEN_MSG = '同じ名前の人が参加したので、ルームから外れました';
 const myUid = () => firebase.auth().currentUser?.uid ?? null;
-function seatTaken(room, nick) {
+function seatTaken(room, nick, joinId = state.joinId) {
   const seat = room?.players?.[nick];
-  return !!seat?.uid && seat.uid !== myUid();
+  return (!!seat?.uid && seat.uid !== myUid()) || !!(joinId && seat?.joinId && seat.joinId !== joinId);
 }
 
 async function handleReconnected() {
@@ -1943,6 +1942,7 @@ async function tryReconnect() {
 
     state.role = isHost ? 'host' : 'guest';
     state.nickname = nickname;
+    state.joinId = session.joinId ?? null;
     state.roomCode = roomCode;
     state.roomRef = roomRef;
 
