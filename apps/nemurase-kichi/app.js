@@ -758,12 +758,14 @@ async function ensurePresence(force = false) {
         return { ...room, hostConnected: true, hostDisconnectedAt: null };
       });
     } else if (role === 'guest') {
+      if (state.roomRef !== ref || state.leaving) return; // 予約の返事を待つあいだに「退出する」が先に終わっていたら、席を書き戻さない
       await ref.child('players/' + nickname).onDisconnect().remove();
       let full = false;
       let taken = false;
       await ref.transaction((room) => {
         full = false;
         taken = false;
+        if (state.roomRef !== ref || state.leaving) return;
         if (!room || isExpired(room)) return;
         const present = room.players?.[nickname];
         if (present) {
