@@ -2916,16 +2916,16 @@ async function leaveGame() {
   clearInterval(state.timerInterval);
   clearTimeout(state.orphanTimer);
   clearSession();
-  if (state.roomRef) {
+  const { roomRef: ref, roomListener, isHost, nickname, joinId } = state;
+  if (ref) {
     // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
-    await RoomkRTDB.cancelRoomOnDisconnect(state.roomRef);
+    await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    if (state.roomRef !== ref) return; // 待つあいだに、ルームが消えて片づいた・続けて押した分が先に済んだ
     // 購読も先に外す（自分で退出したのに「ルームが終了しました」と出さない）
-    if (state.roomListener) state.roomRef.off('value', state.roomListener);
-    if (state.isHost) {
-      await state.roomRef.remove();
-    } else {
-      await state.roomRef.child(`players/${state.nickname}`).remove();
-    }
+    if (roomListener) ref.off('value', roomListener);
+    if (isHost) await ref.remove();
+    else await dropSeat(ref, nickname, joinId); // 待つあいだに同じ名前で入った、別の端末の席は消さない
+    if (state.roomRef !== ref) return;
   }
   resetLocalState();
 }
@@ -2941,9 +2941,10 @@ function entryBack() {
   resetLocalState();
   entryLast = isHost ? ref.remove().catch(() => {}) : dropSeat(ref, nickname, joinId);
 }
-// 参加を取りやめた人の席を消す。その参加（joinId）で作った席だけ
-function dropSeat(roomRef, nickname, joinId) {
-  const drop = () => roomRef.child(`players/${nickname}`).transaction((seat) => (seat && seat.joinId !== joinId ? undefined : null));
+// 自分の席を消す。その参加（joinId）で作った席だけ。読み込み直したあとは joinId がないので、uid で見分ける
+function dropSeat(roomRef, nickname, joinId = null) {
+  const others = (seat) => (joinId ? seat.joinId !== joinId : !!seat.uid && seat.uid !== myUid());
+  const drop = () => roomRef.child(`players/${nickname}`).transaction((seat) => (seat && others(seat) ? undefined : null));
   return drop().catch(drop).catch(() => {}); // 送ったあとに切れると捨てられるので、もう一度だけ送る
 }
 
