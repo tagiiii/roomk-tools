@@ -101,7 +101,9 @@ window.IroNet = (() => {
       try {
         // 切断予約は一度で消える。退室済み・期限切れ・別の人の席は復元しない。
         const result = await ref.transaction((cur) => {
-          if (!current() || !cur || isExpired(cur)) return undefined;
+          if (!current()) return undefined;
+          if (cur === null) return null; // 手元に値がないだけなら、サーバーの値でもう一度呼ばれる（やめると、続いているルームから出てしまう）
+          if (isExpired(cur)) return undefined;
           if (who === 'host') {
             if (cur.hostUid !== uid) return undefined;
             return { ...cur, hostConnected: true, hostDisconnectedAt: null };
@@ -110,7 +112,7 @@ window.IroNet = (() => {
           return { ...cur, guest: { uid } };
         }, undefined, false);
         if (!current()) return;
-        if (!result.committed) { end(true); return; }
+        if (!result.committed || !result.snapshot.exists()) { end(true); return; }
         await reserveDisconnect(ref, who);
       } catch (error) {
         if (current() && error.message !== 'disconnect') hooks.onError?.();
@@ -231,7 +233,7 @@ window.IroNet = (() => {
           };
         });
         if (!committed) continue;
-        await reserveDisconnect(ref, 'host');
+        reserveDisconnect(ref, 'host').catch(() => {}); // 返事は待たない（届く前に切れると、もう来ない。つながったとき watch が張り直す）
         role = 'host';
         code = c;
         roomRef = ref;
@@ -278,7 +280,7 @@ window.IroNet = (() => {
       if (!result.committed || why === 'expired') {
         return { ok: false, reason: why === 'full' ? 'このルームには、もうほかの人が入っている' : 'ルームが見つからない。コードをたしかめてね' };
       }
-      await reserveDisconnect(ref, 'guest');
+      reserveDisconnect(ref, 'guest').catch(() => {}); // ホストと同じ
       role = 'guest';
       code = c;
       roomRef = ref;
