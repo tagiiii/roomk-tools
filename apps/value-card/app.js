@@ -61,6 +61,7 @@ const btnQuitRanking = document.getElementById('btn-quit-ranking');
 function showScreen(id) {
   screens.forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
+  window.scrollTo(0, 0);
 }
 
 // ── ゲーム開始 ──
@@ -317,6 +318,23 @@ function saveImage() {
 }
 
 // ── イベントリスナー ──
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た次の画面のボタンに当たらないようにする。
+// 印（data-step）のある進行のボタンだけ、
+// 前のクリックからすぐ・同じ場所のものを捨てる。キーボードの操作は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  if (lastTap && e.target.closest('[data-step]') && e.timeStamp - lastTap.at < DOUBLE_TAP_MS
+    && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
+    e.preventDefault();
+    e.stopPropagation();
+    return; // 捨てたクリックは数えない
+  }
+  lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+}, true);
+
 btnStart.addEventListener('click', startGame);
 
 btnExchange.addEventListener('click', exchangeCard);

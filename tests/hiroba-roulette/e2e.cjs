@@ -61,7 +61,7 @@ async function client(label, opts = {}) {
   });
   const page = await context.newPage();
   page.on('pageerror', (e) => T.errors.push(label + ' pageerror ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|status of 404|ERR_BLOCKED/.test(m.text())) T.errors.push(label + ' console ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|status of 404|ERR_BLOCKED|unload is not allowed/.test(m.text())) T.errors.push(label + ' console ' + m.text()); });
   page.on('dialog', (d) => d.accept());
   return { context, page };
 }
@@ -98,6 +98,13 @@ async function main() {
     check('参加した人には「プログラムを見ている」が出る', await until(() => A.page.textContent('#guRoom').then((t) => t.includes('プログラムを見ている'))));
     check('人数の表示が2人', await until(() => host.textContent('#roomChipCount').then((t) => t.includes('2人'))));
 
+    // QRコードを出しているあいだは、うしろの画面のキー操作は効かない
+    await host.mouse.move(800, 450);
+    await host.click('#btnShowQr');
+    await until(() => host.isVisible('.roomk-qr.show'));
+    await host.keyboard.press('Enter');
+    check('QRコードは Enter で閉じて、段は進まない', await until(async () => !(await host.$('.roomk-qr.show'))) && (await host.evaluate(() => document.body.dataset.view)) === 'intro');
+
     // 2段目: 過ごし方
     await host.keyboard.press('Enter');
     await until(() => A.page.textContent('#guRoom').then((t) => t.includes('どう過ごしたい')));
@@ -116,6 +123,20 @@ async function main() {
     check('もう一度押すと取り消せる', await until(async () => (await sgCount('みんなと遊ぶ')) === 1));
     await A.page.click('#guRoom .gu-opt:has-text("みんなと遊ぶ")');
     await until(async () => (await sgCount('みんなと遊ぶ')) === 2);
+
+    // 切れているあいだに選ぶ・切れて戻る・読み直す
+    const net = (on) => A.page.evaluate((x) => { const d = firebase.database(); if (x) d.goOnline(); else d.goOffline(); }, on);
+    await net(false);
+    await until(async () => (await sgCount('みんなと遊ぶ')) === 1);
+    await A.page.click('#guRoom .gu-opt:has-text("ラジオ参加")');
+    await net(true);
+    check('切れているあいだに選んだものが、つながったあとに入る', await until(async () => (await sgCount('ラジオ参加')) === 1, 10000));
+    check('ルームから外されない', !(await A.page.isVisible('#guJoin')) && !!(await roomOf(code)).players['そら'].uid);
+    await A.page.click('#guRoom .gu-opt:has-text("みんなと遊ぶ")');
+    await until(async () => (await sgCount('みんなと遊ぶ')) === 2);
+    await A.page.reload();
+    await until(async () => (await sgCount('みんなと遊ぶ')) === 1, 3000);
+    check('参加する人が読み直しても、選んだものがもどる', await until(async () => (await sgCount('みんなと遊ぶ')) === 2, 10000));
 
     // 3段目: ゲーム
     await host.keyboard.press('Enter');
@@ -144,6 +165,7 @@ async function main() {
     await host.reload();
     check('進行役が読み込み直しても同じルームに戻る', await until(() => host.$eval('#roomChipCode', (e) => e.textContent.trim()).then((t) => t === code), 10000));
     check('読み込み直したあとも3段目・数がもどる', await until(async () => (await host.evaluate(() => document.body.dataset.view)) === 'ask' && (await tok(firstId)) === 1 && (await tok(target)) === 1, 10000));
+    check('読み込み直したあとも人数がもどる', (await host.textContent('#pplText')).trim() === '4人', await host.textContent('#pplText'));
 
     // ルーレット
     await host.mouse.move(800, 450);
@@ -159,6 +181,14 @@ async function main() {
     await B.page.click('#btnGuLeave');
     check('退出すると在室が消える', await until(async () => !(await roomOf(code)).players?.['みどり']));
     check('退出した人は参加の画面にもどる', await until(() => B.page.isVisible('#guJoin')));
+    await B.page.fill('#joinCode', code);
+    await B.page.fill('#guestName', 'みどり');
+    await B.page.click('#btnJoinRoom');
+    check('同じ段のまま入りなおしても、いまの段の中身が出る', await until(() => B.page.textContent('#guRoom').then((t) => t.includes(won))), won);
+    await B.page.click('#btnGuLeave');
+    await until(() => B.page.isVisible('#guJoin'));
+    await B.page.reload();
+    check('退出したあとに読み直しても、進行役の画面にならない', await until(() => B.page.isVisible('#guJoin')) && !(await B.page.isVisible('#stage')));
 
     // 進行役の切断 → 参加する人に待つお知らせ
     await H.context.setOffline(true);
@@ -184,8 +214,35 @@ async function main() {
     const segs = await N.page.$$eval('#wheelG path', (a) => a.length);
     check('だれも選ばないときは候補を同じ大きさで入れる', segs >= 2, segs);
     await N.page.keyboard.press(' ');
+    await N.page.waitForTimeout(800);
+    await N.page.mouse.move(800, 450);
+    await N.page.click('#btnBack');
+    await N.page.waitForTimeout(4200);
+    check('回っている途中でもどると、結果は出ない', !(await N.page.$('#result.show')) && (await N.page.$$eval('#flowList li', (a) => a.length)) === 0);
+    await N.page.mouse.move(700, 400);
+    await N.page.click('#btnToWheel');
+    await N.page.waitForTimeout(300);
+    await N.page.keyboard.press(' ');
     check('ルームなしでもルーレットで決まる', !!(await until(() => N.page.$eval('#result.show #resultName', (e) => e.textContent).catch(() => ''), 8000)));
     check('ルームなしの画面は通信していない', await N.page.evaluate(() => firebase.apps.length === 0));
+
+    // 候補が1つのときは、回さずにすぐ決まる。続けて2回押しても・スペースキーを押しっぱなしにしても、決まるのは1つ
+    const toWheelWithOne = async () => {
+      for (const id of ['btnReset', 'toSugoshi', 'toAsk']) { await N.page.evaluate((x) => document.getElementById(x).click(), id); await N.page.waitForTimeout(200); }
+      await N.page.keyboard.press('1');
+      await N.page.waitForTimeout(150);
+      await N.page.evaluate(() => { document.getElementById('btnToWheel').click(); document.activeElement?.blur(); });
+      await N.page.waitForTimeout(700);
+    };
+    const decided = async () => [!!(await N.page.$('#result.show')), await N.page.$$eval('#flowList li', (a) => a.length)].join();
+    await toWheelWithOne();
+    const spin = await N.page.locator('#btnSpin').boundingBox();
+    for (let i = 0; i < 2; i++) { await N.page.mouse.click(spin.x + spin.width / 2, spin.y + spin.height / 2); await N.page.waitForTimeout(150); }
+    check('候補が1つのとき、「まわす」を続けて2回押しても、決まるのは1つ', await decided() === 'true,1', await decided());
+    await toWheelWithOne();
+    for (let i = 0; i < 40; i++) { await N.page.keyboard.down(' '); await N.page.waitForTimeout(33); }
+    await N.page.keyboard.up(' ');
+    check('候補が1つのとき、スペースキーを押しっぱなしにしても、決まるのは1つ', await decided() === 'true,1', await decided());
   } finally {
     await browser.close();
     server.close();

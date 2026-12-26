@@ -48,6 +48,15 @@ function pickSeed() {
   await page.waitForFunction(() => !document.querySelector('#shown').hidden);
   let list = await says();
   check('def: say written', list.length === 1 && list[0].z === 's0' && list[0].f === 'そら' && list[0].g === 1, list);
+  // スマホ幅でも、上のボタンの文字が折れない
+  for (const width of [320, 375, 430]) {
+    await page.setViewportSize({ width, height: 812 });
+    await sleep(200);
+    const head = await page.evaluate(() => ({ h: ['#btnZoomBack', '#btnZoomShow'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().height)), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+    check('def: zoom buttons on one line ' + width, head.h.every((h) => h <= 48) && head.over <= 0, head);
+    if (width === 375) await shot('show-6-zoom-mobile');
+  }
+  await page.setViewportSize({ width: 1280, height: 1000 });
   check('def: own note without picture', (await text('#shownTitle')).includes('表の左のしかけ') && (await text('#shownTitle')).includes('見せているよ') && (await page.locator('#shownBody > *').count()) === 0 && !(await vis('#btnShownClose')));
   await shot('show-1-def');
   await page.click('#btnZoomShow');
@@ -83,6 +92,16 @@ function pickSeed() {
   await page.waitForFunction(() => document.querySelector('#says').textContent.includes('ねじは何本？'));
   list = await says();
   check('read: ask written as number', list.length === 1 && list[0].k === 11 && list[0].f === 'そら', list);
+
+  // 説明書の1行: 記号スイッチの行は、記号の絵も出る。ほかの行は文だけ
+  const glyphLine = E.manual('glyph').lines.findIndex((l) => l.g === 3);
+  await put('l1', { f: 'あお', c: 'glyph', l: glyphLine });
+  await page.waitForFunction(() => document.querySelector('#says').textContent.includes('記号スイッチ'));
+  check('line: glyph picture', (await page.locator('#says .tk-line__pic svg').count()) === 1);
+  await put('l2', { f: 'あお', c: 'cord', l: 2, at: Date.now() + 1 });
+  await page.waitForFunction(() => document.querySelector('#says').textContent.includes('説明書「コード」'));
+  check('line: text only for others', (await page.locator('#says .tk-line__pic svg').count()) === 1);
+  await shot('show-5-lines');
 
   // 見せられないもの: 解除する人ではない人・知らない場所・しかけのない場所・時間がすぎたもの・前の回
   await put('a1', { f: 'あお', z: 's0' });
@@ -120,6 +139,17 @@ function pickSeed() {
   await page.waitForFunction(() => document.querySelector('#shownTitle').textContent.includes('左の側面'));
   check('read: seal picture', (await text('#shownBody')).includes(E.COLOR[bomb.clues.seal] + 'いシール'));
 
+  // 導火線の絵: のこりの棒が、見せた絵でも動く
+  await M.writeDb(page, 'game', { ...game, ...E.toRoom(E.newState('normal', false, Date.now() - 32000)) });
+  await put('b4f', { f: 'みどり', z: 's' + bomb.fuse.slot, at: Date.now() + 3 });
+  await page.waitForSelector('#shownBody [data-fuse-fill]');
+  const fill = () => page.evaluate(() => parseFloat(document.querySelector('#shownBody [data-fuse-fill]').style.width));
+  const w1 = await fill();
+  await sleep(1500);
+  const w2 = await fill();
+  check('read: fuse rope moves', w1 - w2 > 4 && w1 - w2 < 20, { w1, w2 });
+  await M.writeDb(page, 'game', { ...game, ...E.toRoom(G2) });
+
   // スマホ幅
   await put('b5', { f: 'みどり', z: 's0', at: Date.now() + 4 });
   await page.setViewportSize({ width: 375, height: 812 });
@@ -142,6 +172,50 @@ function pickSeed() {
   await M.writeDb(page, 'game', { ...game, ...E.toRoom(G3) });
   await page.waitForFunction(() => document.querySelector('#shown').hidden);
   check('read: gone at the end', true);
+
+  // 結果の画面で退出して、入りなおす（結果の中身がまた出る）
+  const before = await text('#resultBox');
+  await page.click('#btnLeave');
+  await page.waitForFunction(() => document.querySelector('.tk-screen.active').id === 'screen-top');
+  await page.click('#btnGoJoin');
+  await page.fill('#guestName', 'そら');
+  await page.fill('#joinCode', M.CODE);
+  await page.click('#btnJoinRoom');
+  await page.waitForFunction(() => document.querySelector('.tk-screen.active').id === 'screen-game');
+  await sleep(300);
+  check('result kept after leave and rejoin', before.includes('ドカーン') && (await text('#resultBox')) === before, await text('#resultBox'));
+
+  // ── やじるし: まちがえた直後に、はじめから正しく押しなおす（はじめの1回が捨てられない） ──
+  const findArrow = (level, sol) => {
+    for (let s = 1; s < 5000; s++) {
+      const slot = E.makeBomb(s, level, false).slots.findIndex((m) => m && m.type === 'arrow' && m.sol === sol);
+      if (slot >= 0) return { seed: s, slot };
+    }
+    throw new Error('arrow not found');
+  };
+  const openArrow = async (id, level, found, G) => {
+    await M.putGame(page, id, found.seed, level, G);
+    await page.evaluate((s) => document.querySelector(`.tk-slot[data-slot="${s}"]`).click(), found.slot);
+    await page.waitForSelector('#zoomBody .tk-mod--big');
+  };
+  const dirs = async (seq) => { for (const d of seq) { await page.evaluate((x) => document.querySelector(`#zoomBody [data-a="dir:${x}"]`)?.click(), d); await sleep(60); } };
+  const waitX = (n) => page.waitForFunction((x) => window.__tk.state.seen?.x === x, n);
+  const e1 = findArrow('easy', 'URDR');
+  await openArrow(3, 'easy', e1, E.newState('easy', false, startAt()));
+  await dirs('UU');
+  await waitX(1);
+  await dirs('U');   // 指の二度打ちは受けない
+  check('arrow: double tap ignored', !(await M.readDb(page, 'game/m/s' + e1.slot))?.p && (await M.readDb(page, 'game/x')) === 1);
+  await sleep(300);
+  await dirs('URDR');
+  check('arrow: retry right after a strike', (await M.readDb(page, 'game/x')) === 1 && (await M.readDb(page, 'game/ok/s' + e1.slot)) === true, await M.readDb(page, 'game'));
+  // 導火線がまにあわなかったまちがいの直後は、続きの操作がそのまま入る
+  const e2 = findArrow('normal', 'LLUD');
+  await openArrow(4, 'normal', e2, E.newState('normal', false, Date.now() - 48500));
+  await dirs('L');
+  await waitX(1);
+  await dirs('LUD');
+  check('arrow: goes on after a fuse miss', (await M.readDb(page, 'game/x')) === 1 && (await M.readDb(page, 'game/ok/s' + e2.slot)) === true, await M.readDb(page, 'game'));
 
   check('no console errors', errors.length === 0, errors.slice(0, 5));
   check('no production access', bad.length === 0, bad.slice(0, 5));

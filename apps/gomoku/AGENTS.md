@@ -94,12 +94,13 @@ apps/gomoku/
 
 - 分割型。index.html・app.js・engine.js・style.css を変えたら `?v=` をそろえて上げる
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`・`../shared/js/room-qr.js?v=20261022`
+- `../shared/js/rtdb-utils.js?v=20261226`・`../shared/js/room-qr.js?v=20261022`
 - CSS 接頭辞: **`gm-`**（BEM）。画面切替は `.gm-screen` / `.active`
 - 描画はすべて DOM API（textContent）。innerHTML は使わない
 - アイコン: Material Symbols Rounded（ポータルは `grid_on`）
 - RTDB パス: `gomoku_rooms/{roomCode}`、sessionStorage キー: `gomoku_session`（`{role, nickname, roomCode, uid, joinedAt}` だけ）・`gomoku_local`（1台の画面の対局。読み込み直しで続きから）
 - 盤は 225 個のボタン（`role="grid"`）。線はボタンの背景と `::before` で引き、ふちのマスは外へ出さない。マスは作りなおさず使いまわす（キーボードの位置が消えない）。Tab で入るのは1マスだけで、矢印キー・Home/End で動く（roving tabindex）。押せないときは `aria-disabled="true"`（観戦でも盤を読めるよう disabled にしない。押したときは `onCell` で確かめる）
+- 二度押しの守り（2026-12-25）: 前のクリックから500ミリ秒以内・12px以内で、押した物が別のボタン・マスに変わっているクリックは捨てる（`lastTap`）。同じボタンの続けての押し・キーボードの操作は止めない
 - 幅の狭い画面（600px 以下）は盤の大きさを対局の欄の実際の幅（`cqw`）から決める（375px でマスが約 22px）
 
 ### 横断更新
@@ -208,7 +209,7 @@ gomoku_rooms/{roomCode}/
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン、`.card`・`.form-input` |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | room-qr.js（`?v=20261022`） | 「QRコードを出す」（`RoomkQR.show`） |
 | stats.js（`?v=1`） | 起動回数（`open`）と、上の「利用回数」 |
 | howto.js | 「あそびかた」モーダル |

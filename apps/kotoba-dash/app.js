@@ -25,7 +25,7 @@ const HINT_MAX = 3;        // ヒントの段（文字数 → 最初の文字 �
 const SPEEDS = {
   slow: { label: 'ゆっくり', note: '4〜5文字の言葉が、少しゆっくり走りぬける', pools: ['middle'], travel: 1400 },
   normal: { label: 'ふつう', note: '4文字から長めの言葉まで走りぬける', pools: ['middle', 'long'], travel: 900 },
-  fast: { label: 'はやい', note: '6文字より長い言葉が、一瞬で走りぬける', pools: ['long'], travel: 550 },
+  fast: { label: 'はやい', note: '長めの言葉が、一瞬で走りぬける', pools: ['long'], travel: 550 },
 };
 const COUNTS = [5, 10];
 const KIND_INFO = {
@@ -229,6 +229,7 @@ const state = {
 };
 
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.kd-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -263,6 +264,16 @@ function playerNames(room) {
 // いまの問題にこたえる人（遊ぶ人のうち、この問題に入っている人）
 const answerers = (room) => playerNames(room).filter((n) => room.inRound?.[n]);
 const answersOf = (room, idx) => (room.answers && room.answers[idx]) || {};
+// 当てた数（名前 → 数）。こたえがもう出た問題のこたえから数える。
+//   こたえを出すのと入れちがいに届いた正解も入り、「あたり！」や結果の言葉の色と必ずそろう（2026-12-25）
+function hitsOf(room) {
+  const open = room.status === STATUS.RESULT ? (room.qs || []).length : room.q.idx + (room.q.revealed ? 1 : 0);
+  const hits = new Map();
+  for (let i = 0; i < open; i++) {
+    Object.entries(answersOf(room, i)).forEach(([n, a]) => { if (a && a.ok) hits.set(n, (hits.get(n) || 0) + 1); });
+  }
+  return hits;
+}
 const iPlay = (room) => state.role === 'guest' || (state.role === 'host' && hostPlaysOf(room));
 
 function isExpired(room) {
@@ -273,7 +284,7 @@ async function removeExpired(ref, fallback) {
     await ref.transaction((room) => {
       const current = room || fallback;
       return current && isExpired(current) ? null : undefined;
-    });
+    }, undefined, false); // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「閉じられた」と見ないため）
   } catch (error) {
     console.warn('[kotoba-dash] expired room cleanup failed', error);
   }
@@ -722,9 +733,8 @@ async function reveal() {
     const revealAt = now() + REVEAL_LAG;
     const q = { ...room.q, revealed: true, revealAt, hold: false };
     q.nextAt = settingsOf(room).auto === 'on' ? revealAt + flowUnits(room.qs[room.q.idx]) * slowTravel(room) + AUTO_GAP : 0;
-    const hits = { ...(room.hits || {}) };
-    Object.entries(answersOf(room, room.q.idx)).forEach(([n, a]) => { if (a && a.ok) hits[n] = (hits[n] || 0) + 1; });
-    return { ...room, q, hits };
+    // hits は、2026-12-25 より前の画面を開いたままの参加者のために書く（いまの画面は読まない。hitsOf で数える）
+    return { ...room, q, hits: Object.fromEntries(hitsOf({ ...room, q })) };
   });
   revealing = false;
 }
@@ -784,6 +794,7 @@ function startFlow(key, q, showAt, travel, mode, lead) {
     if (s.real) node.prepend(el('span', 'kd-word__star', '★'));
     node.style.visibility = 'hidden';
     stage.appendChild(node);
+    if (s.path === 'up') fitWord(node, stage.clientWidth);
     return { s, node };
   });
   E.end = flowUnits(q) * travel;
@@ -791,6 +802,14 @@ function startFlow(key, q, showAt, travel, mode, lead) {
   // 画面が隠れて描画が止まっても、走りおわる時刻にはこたえられるようにする
   E.doneTimer = setTimeout(finishFlow, Math.max(0, showAt + E.end - now()));
   render();
+}
+// 下から上へ流れる言葉は左右に動かないので、せまい画面で切れないよう、入りきる大きさまで文字を小さくする
+function fitWord(node, W) {
+  const over = node.offsetWidth - W;
+  if (over <= 0 || !W) return;
+  const css = getComputedStyle(node);
+  const text = node.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+  node.style.fontSize = `${Math.floor(parseFloat(css.fontSize) * (text - over - 2) / text)}px`;
 }
 function stopFlow() {
   cancelAnimationFrame(E.raf);
@@ -1011,8 +1030,9 @@ function renderQuestion(room) {
   const inRound = plays && !!room.inRound?.[state.nickname];
   $('qNo').textContent = `${Q.idx + 1} / ${room.qs.length} 問め`;
   $('qMeBox').hidden = !plays;
-  $('qMe').textContent = String((room.hits || {})[state.nickname] || 0);
+  $('qMe').textContent = String(hitsOf(room).get(state.nickname) || 0);
   $('qWait').hidden = !plays || inRound;
+  $('qWait').textContent = Q.idx + 1 < room.qs.length ? 'つぎの問題から参加できるよ' : 'つぎの回から参加できるよ';
 
   // 流す（問題が変わった・もう一回流した・こたえが出た）
   const key = `${room.game}:${Q.idx}:${Q.showAt}`;
@@ -1059,7 +1079,10 @@ function renderQuestion(room) {
 
   // ヒント（入力の問題だけ）。もう一回流しても、見たヒントは消えない
   const hintKey = `${room.game}:${Q.idx}`;
-  if (state.hint.key !== hintKey) state.hint = { key: hintKey, n: 0 };
+  if (state.hint.key !== hintKey) {
+    state.hint = { key: hintKey, n: 0 };
+    $('qInput').value = '';   // 前の問題の書きかけを残さない（もう一回流したときは消さない）
+  }
   const hb = $('qHintBar');
   hb.hidden = !(canAnswer && q.input);
   if (!hb.hidden) {
@@ -1109,8 +1132,8 @@ function renderResult(room) {
   E.key = null;
   if (state.currentScreen !== 'result') showScreen('result');
   const me = state.nickname;
-  const hits = room.hits || {};
-  const myHits = hits[me] || 0;
+  const hits = hitsOf(room);
+  const myHits = hits.get(me) || 0;
   // 0 のときは出さない
   $('resMe').textContent = iPlay(room) && myHits ? `あなたは ${myHits} こ 当てたよ` : '';
   const ul = $('resWords');
@@ -1121,7 +1144,7 @@ function renderResult(room) {
     ul.appendChild(el('li', answersOf(room, i)[me]?.ok ? 'is-hit' : null, shown));
   });
   // 個人戦（2026-11-09 オーナー）。当てた数の多い順に並べる（順位の数字はつけない）。1こも当たらなかった人は並べない
-  const people = Object.entries(hits).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const people = [...hits].sort((a, b) => b[1] - a[1]);
   $('resPeopleBox').hidden = !people.length;
   $('resNone').hidden = !!people.length;
   const pl = $('resPeople');
@@ -1138,6 +1161,24 @@ function renderResult(room) {
 // ══════════════════════════════════════════════
 // はじめる
 // ══════════════════════════════════════════════
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「とめる」の2回目で、つぎの問題へ進まないように）。
+// 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 $('btnGoCreate').addEventListener('click', () => { showScreen('create'); $('hostName').focus(); });
 $('btnGoJoin').addEventListener('click', () => { $('joinLinkHint').hidden = true; showScreen('join'); $('guestName').focus(); });
 $('btnCreateBack').addEventListener('click', () => showScreen('top'));

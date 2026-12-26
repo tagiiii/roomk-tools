@@ -150,9 +150,11 @@ const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, 
   await P.page.mouse.move(firstReal.home.x + 6, firstReal.home.y + 5, { steps: 6 });
   // 動かしている途中も映る
   await sleep(250);
-  const mid = await viewerPieces(H);
+  const near = (list) => list.filter((p) => Math.abs(p.x) < 12 && Math.abs(p.y) < 12 && !p.l).length;
+  let mid = await viewerPieces(H);
+  for (let k = 0; k < 20 && near(mid) !== 3; k++) { await sleep(100); mid = await viewerPieces(H); } // 押したままなので、届くまで待ってよい
   // わくの近くにあって、まだはまっていない部品が3つ（にせもの2つ＋動かしている途中の1つ）
-  check('drag: viewer sees the piece moving before the drop', mid.filter((p) => Math.abs(p.x) < 12 && Math.abs(p.y) < 12 && !p.l).length === 3, mid);
+  check('drag: viewer sees the piece moving before the drop', near(mid) === 3, mid);
   await P.page.mouse.up();
   await waitText(P, '.yk-puzzle-status', 'あと2つ');
   await waitText(H, '.yk-watch-body .yk-puzzle-status', 'あと2つ');
@@ -164,6 +166,12 @@ const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, 
   await H.page.waitForFunction(() => document.querySelector('.yk-ghost').classList.contains('is-on'));
   await H.page.waitForFunction(() => !document.querySelector('.yk-ghost').classList.contains('is-on'), null, { timeout: 6000 });
   check('peek: shown then hidden on the viewer', true);
+  // 続けて押しても、あとから押したところから2.5秒見える
+  await P.page.click('.yk-puzzle-tools .btn >> nth=0');
+  await sleep(1800);
+  await P.page.click('.yk-puzzle-tools .btn >> nth=0');
+  await sleep(1200);
+  check('peek: the second press restarts the time', await P.page.evaluate(() => document.querySelector('.yk-ghost').classList.contains('is-on')));
 
   // 完成
   await solve(P);
@@ -173,6 +181,31 @@ const { check, sleep, rest, roomOf, seatOf, liveOf, emptySeats, roomWhen, open, 
   check('done: viewer has no buttons in the result', (await H.page.$$eval('.yk-watch-body .yk-puzzle-result button', (e) => e.length)) === 0);
   check('done: viewer draws the final strokes', (await H.page.$$eval('.yk-watch-body .yk-final path', (e) => e.length)) === 16);
   check('done: db', liveOf(await roomOf(code)).puzzle.done === true);
+  check('done: no stray "null" text', !(await text(P, '#app')).includes('null') && !(await watchText(H)).includes('null'));
+
+  // 同じ組・同じ並びのにせものが出ても、「もう一度」「ばらし直す」で見る側も新しい盤面になる
+  const seedRandom = () => P.page.evaluate(() => {
+    let n = 7;
+    Math.random = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+  });
+  await seedRandom();
+  await P.page.click('.yk-puzzle-result .yk-actions .btn >> nth=0');
+  await waitText(H, '.yk-watch-body .yk-puzzle-status', 'あと');
+  check('again: fresh board on the viewer', await waitSame(P, H));
+  await solve(P);
+  await waitText(H, '.yk-watch-body .yk-puzzle-status', 'できました');
+  await seedRandom();
+  await P.page.click('.yk-puzzle-result .yk-actions .btn >> nth=0');
+  await sleep(600);
+  check('again: same decoys, still a fresh board', !(await visible(H, '.yk-watch-body .yk-puzzle-result')) && await waitSame(P, H));
+  await dragLoose(P, 0);
+  await waitText(H, '.yk-watch-body .yk-puzzle-status', 'あと2つ');
+  await seedRandom();
+  await P.page.click('.yk-puzzle-tools .btn >> nth=1');
+  await sleep(600);
+  check('reshuffle: same decoys, still a fresh board', (await text(H, '.yk-watch-body .yk-puzzle-status')) === 'あと3つ' && await waitSame(P, H));
+  await solve(P);
+  await waitText(P, '.yk-puzzle-status', 'できました');
 
   // つぎの語へ・ばらし直す
   await P.page.click('.yk-puzzle-result .yk-actions .btn-primary');

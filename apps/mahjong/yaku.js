@@ -82,7 +82,7 @@
   //   riichi・double・ippatsu・rinshan・chankan・haitei・houtei・tenhou・chiihou: 真偽
   //   dora: ドラの種類の並び（表示牌から求めたもの。同じ種類が2回あれば2倍）、ura: 裏ドラ（リーチのときだけ数える）
   //   all: 手・鳴き・カンのすべての牌の数（ドラを数える）
-  // 返り値: { yaku: [{ name, han }], yakuman: 役満の数, han: 合計（ドラ込み）, dora } か、役がなければ null
+  // 返り値: { yaku: [{ name, han }], yakuman: 役満の数, han: 合計（ドラ込み）, dora, d: 役を数えた分け方（七対子・国士無双はなし） } か、役がなければ null
   function evaluate(ctx) {
     const menzen = ctx.melds.every((m) => !m.open);
     const cands = [];
@@ -111,7 +111,7 @@
     for (const cand of cands) {
       const r = scoreCandidate(ctx, cand, menzen);
       if (!r) continue;
-      if (!best || r.yakuman > best.yakuman || (r.yakuman === best.yakuman && r.han > best.han)) best = r;
+      if (!best || r.yakuman > best.yakuman || (r.yakuman === best.yakuman && r.han > best.han)) best = { ...r, d: cand.d };
     }
     return best;
   }

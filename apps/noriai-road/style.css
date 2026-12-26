@@ -88,6 +88,7 @@ html.nr-playing .howto-fab, html.nr-playing .howto-feedback-fab { display: none;
 .nr-over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(63, 54, 45, 0.35); }
 .nr-over[hidden] { display: none; }
 .nr-over__card { background: var(--color-surface); border-radius: var(--radius-box); padding: 24px 28px; text-align: center; box-shadow: var(--shadow-lg); max-width: 90%; }
+.nr-over__card:focus { outline: none; }
 .nr-over__big { font-size: var(--font-size-xl); font-weight: 700; margin: 0 0 6px; color: var(--color-primary); font-family: 'Zen Maru Gothic', var(--font-base); }
 .nr-over__sub { margin: 0 0 16px; color: var(--color-muted); }
 .nr-over__time { margin: -6px 0 16px; display: grid; gap: 2px; }
@@ -140,7 +141,21 @@ html.nr-playing .howto-fab, html.nr-playing .howto-feedback-fab { display: none;
   .nr-roombar .btn { padding: 4px 8px; font-size: 13px; min-height: 36px; }
   .nr-main { padding: 14px 12px 56px; }
   .nr-game { padding: 8px 8px 24px; }
-  .nr-stagebox { width: 100%; min-width: 0; }
+  /* おしまいの札は、ステージの枠より高くなるので、下のボタンの上にはみ出して出す（枠で切らない） */
+  .nr-stagebox { width: 100%; min-width: 0; overflow: visible; }
+  .nr-canvas { border-radius: inherit; }
+  .nr-over { bottom: auto; min-height: 100%; z-index: 2; padding: 10px; border-radius: inherit; box-sizing: border-box; }
+  .nr-over__card { max-width: 100%; padding: 14px 12px; }
+  .nr-over__sub { margin-bottom: 10px; }
+  .nr-over__time { margin: -4px 0 10px; }
+  .nr-over__time .nr-over__total { margin-top: 2px; }
+  .nr-over__btns { gap: 8px; }
   .nr-pad { min-width: 64px; }
   .nr-pad--jump { min-width: 92px; }
+}
+
+/* 札のボタンが2段になると、「もう一回」が下の動かすボタンに重なる（たたき続けていると押してしまう）。小さくして横に並べる */
+@media (max-width: 359px) {
+  .nr-over__btns { flex-wrap: nowrap; }
+  .nr-over__btns .btn { padding: 8px 12px; font-size: 15px; white-space: nowrap; }
 }

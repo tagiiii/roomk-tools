@@ -74,6 +74,8 @@ const rankText = (c) => c.page.$$eval('.sb-rank li', (lis) => lis.map((li) => li
   check('B15 送ったじゃまの数が出る', await waitFor(async () => (await text(A, '#playLines')) === '4'));
   check('B16 ひとことが出る（4段消しの一言が先頭）', (await text(A, '#playNote')).startsWith('4段すとん！') && (await text(A, '#playNote')).includes('4段おくったよ'));
   // 一言は小さく左上に（2026-11-09 フィードバック）。広い画面は盤の外の左で、盤の上のはしにそろえて1行
+  // 「すとん」で盤が少し沈む動き（0.16秒）が終わってから測る
+  await A.page.waitForFunction(() => document.getElementById('board').getAnimations().length === 0, null, { timeout: 5000 }).catch(() => {});
   const nr = await A.page.evaluate(() => {
     const r = (id) => document.getElementById(id).getBoundingClientRect();
     const n = r('playNote'); const b = r('board');

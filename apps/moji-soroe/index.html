@@ -11,7 +11,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261226"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
   <style>
     /* ── 画面管理（共通パターン） ── */
@@ -109,6 +109,7 @@
     .ms-my__prompt { font-weight: 700; color: var(--color-primary); background: var(--color-accent-soft); border-radius: var(--radius-card); padding: 12px; margin-bottom: 14px; line-height: 1.6; }
     .ms-my__prompt--turn { background: #FFF4E5; color: #92400E; }
     .ms-my__wait { color: var(--color-muted); font-weight: 600; margin-top: 12px; line-height: 1.6; }
+    .ms-gone-note { margin: 12px 0 0; font-size: 14px; line-height: 1.6; text-align: left; }
     .ms-my__tip { font-size: 12px; color: var(--color-muted); margin-top: 10px; line-height: 1.6; }
     .ms-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
     .ms-confirm { margin-top: 14px; padding: 12px; border-radius: var(--radius-card); background: #FFF4E5; border: 2px solid #F0B36B; }
@@ -252,7 +253,7 @@
     <button class="btn btn-primary btn-full" onclick="hostCreateRoom()">
       <span class="material-symbols-rounded">add_home</span>ルームを作る
     </button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button class="btn btn-ghost btn-full" onclick="entryBack()">← 戻る</button>
   </div>
 </div>
 
@@ -275,7 +276,7 @@
     <button class="btn btn-primary btn-full" onclick="guestJoin()">
       <span class="material-symbols-rounded">login</span>参加する
     </button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button class="btn btn-ghost btn-full" onclick="entryBack()">← 戻る</button>
   </div>
 </div>
 
@@ -318,7 +319,7 @@
     </div>
 
     <div id="lobby-host-actions" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" id="btn-start" onclick="hostStartGame()" disabled>
+      <button class="btn btn-primary btn-full" id="btn-start" data-step onclick="hostStartGame()" disabled>
         <span class="material-symbols-rounded">play_arrow</span>始める
       </button>
       <p class="ms-hint" id="lobby-hint"></p>
@@ -329,7 +330,7 @@
       <p style="margin-top:12px;font-weight:700;color:var(--color-primary)">ホストが始めるのを待っているよ</p>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveLobby()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveLobby()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -355,7 +356,7 @@
         <span class="ms-hostmenu__note">いまのラウンドはなしになるよ</span>
       </div>
     </details>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" onclick="guestGoToTop()" style="display:none">
+    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" data-step onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -367,14 +368,14 @@
     <div id="result-main"></div>
 
     <div id="result-host-actions" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" id="btn-rematch" onclick="hostRematch()">
+      <button class="btn btn-primary btn-full" id="btn-rematch" data-step onclick="hostRematch()">
         <span class="material-symbols-rounded">replay</span>もう一度
       </button>
-      <button class="btn btn-ghost btn-full" onclick="hostGoToTop()">
+      <button class="btn btn-ghost btn-full" data-step onclick="hostGoToTop()">
         <span class="material-symbols-rounded">home</span>トップへ戻る
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" onclick="guestGoToTop()" style="display:none">
+    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" data-step onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">home</span>退出する
     </button>
   </div>
@@ -393,7 +394,7 @@
   <p class="ms-overlay__sub">戻ってくるのを待っているよ</p>
   <div class="ms-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="ms-overlay__sub">秒後に自動で終わるよ</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestGoToTop()">退出する</button>
+  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" data-step onclick="guestGoToTop()">退出する</button>
 </div>
 
 <script>
@@ -421,6 +422,22 @@ const KANA_DAKU  = 'がぎぐげござじずぜぞだぢづでどばびぶべぼ
 const KANA_SMALL = 'ゃゅょっー';
 const TILE_CHARS = [...KANA_BASE, ...KANA_BASE, ...KANA_DAKU, ...KANA_SMALL];
 
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （できていない言葉で「あがる」にしたり、番を飛ばしたりしないように）。文字をえらぶ操作と、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const prev = lastTap;
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (!prev || !event.target.closest?.('[data-step]')) return;
+  if (event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
+
 // ══════════════════════════════════════════════════
 // 状態管理
 // ══════════════════════════════════════════════════
@@ -433,9 +450,14 @@ const state = {
   timerInterval: null,   // ホスト切断カウントダウン
   hostDisconnectDeadline: null,
   entryBusy:     false,  // ルーム作成・参加の連打防止
+  entryGen:      0,      // 入口の処理の番号（enterRoom）
+  joinId:        null,   // この参加の番号（newJoinId）
   actionBusy:    false,  // 引く・捨てる・あがる の連打防止
   lastRoom:      null,
   lastTurnKey:   null,   // 手番が変わったら選択状態を捨てる
+  lastScene:     null,   // 場面（ラウンド・段階）が変わったら、見える所まで送る
+  settledAt:     0,      // ラウンドの結果を出した時刻（直後の二重押しを受け付けない。tooSoonAfterSettled）
+  goneMenuKey:   null,   // 通信が切れた人を待っているとき「そのほかの操作」を開いたラウンド（1ラウンド1回）
   selectedDiscardId: null,
   selectedIndex: null,   // 手札で選んでいるタイルの位置（ローカルのみ）
   confirmDiscard: false, // 「◯を捨てる」を押した後の確認中（ローカルのみ）
@@ -518,13 +540,9 @@ function validateNickname(value) {
   return null;
 }
 
-let _authBusy = false;
 async function waitAuthOrExplain() {
-  if (_authBusy) return false;
-  _authBusy = true;
   try { await authReady; return true; }
   catch { showMsg('うまくつながらなかったよ。ページを読み込みなおしてね'); return false; }
-  finally { _authBusy = false; }
 }
 
 function membersInSeatOrder(m) {
@@ -579,6 +597,14 @@ function nextMember(match, nick) {
   return nicks[(i + 1) % nicks.length];
 }
 
+// いまの番の人の通信が切れていれば、その名前を返す（いなければ null）。
+// ラウンドは番の人を待つので、この人が戻るか、ホストが「途中で終わる」を押すまで進まない（check はホストが進められる）
+function goneWaiting(room) {
+  const m = room && room.match;
+  if (!m || room.status !== 'playing' || m.phase !== PHASE.TURN || !m.turn) return null;
+  return (room.players || {})[m.turn] ? null : m.turn;
+}
+
 function starterForRound(match, round) {
   const nicks = membersInSeatOrder(match);
   if (!nicks.length) return null;
@@ -594,6 +620,7 @@ function saveSession(matchId) {
     nickname: state.nickname,
     isHost:   state.role === 'host',
     matchId:  matchId == null ? null : matchId,
+    joinId:   state.joinId,
   }));
 }
 function loadSession() {
@@ -610,7 +637,10 @@ function updateSessionMatchId(mid) {
 // ══════════════════════════════════════════════════
 // 画面管理
 // ══════════════════════════════════════════════════
+const ENTRY_SCREENS = ['top', 'host-setup', 'guest-join'];
 function showScreen(id) {
+  if (ENTRY_SCREENS.includes(id)) { state.entryGen += 1; state.entryBusy = false; } // 途中の作る・参加するは、取りやめる（enterRoom）
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -724,17 +754,28 @@ function handleGame(room) {
   const m = room.match;
   // 手番・フェーズが変わったらタイルの選択を捨てる
   const key = m ? (m.matchId + '|' + m.round + '|' + m.phase + '|' + m.turn + '|' + m.step + '|' + m.turnSerial) : 'none';
-  if (key !== state.lastTurnKey) { state.lastTurnKey = key; state.selectedDiscardId = null; state.selectedIndex = null; state.confirmDiscard = false; }
+  if (key !== state.lastTurnKey) {
+    state.lastTurnKey = key; state.selectedDiscardId = null; state.selectedIndex = null; state.confirmDiscard = false;
+    if (m && m.phase === PHASE.SETTLED) state.settledAt = Date.now();
+  }
 
   renderBoard(room);
   renderMyArea(room);
   renderGameMembers(room);
+
+  showScene(m);
 
   // 「途中で終わる」は「そのほかの操作」にたたむ（ホストだけ・精算のあとは出さない）
   const showAbort = state.role === 'host' && m && m.phase !== PHASE.SETTLED;
   const hostMenu = document.getElementById('host-menu');
   hostMenu.style.display = showAbort ? 'block' : 'none';
   if (!showAbort) hostMenu.open = false;
+  // 番の人の通信が切れているときは、そのラウンドで1回だけ開いておく（ホストが閉じたらそのまま）
+  const goneKey = m ? state.roomCode + '|' + m.matchId + '|' + m.round : null;
+  if (showAbort && goneWaiting(room) && state.goneMenuKey !== goneKey) {
+    state.goneMenuKey = goneKey;
+    hostMenu.open = true;
+  }
   document.getElementById('btn-guest-leave-game').style.display = state.role === 'guest' ? 'block' : 'none';
 }
 
@@ -773,6 +814,19 @@ function renderBoard(room) {
     }).join('') + '</div>';
   }
   el.innerHTML = html;
+}
+
+// 同じ画面の中で場面が変わる。「あがり」の確かめとラウンドの結果は、言葉と、その下のボタンが見える所まで送る（見えていれば動かない）。次のラウンドは先頭から。
+// 札を引っぱっている途中は、手もとをまだ描き直していないので、離したあとに送る（endDrag）
+function showScene(m) {
+  if (drag.moved) return;
+  const scene = m ? m.matchId + '|' + m.round + '|' + m.phase : 'none';
+  if (scene === state.lastScene) return;
+  const next = m && m.phase === PHASE.TURN && state.lastScene !== m.matchId + '|' + m.round + '|' + PHASE.CHECK;
+  state.lastScene = scene;
+  const panel = document.querySelector('#game-my .ms-claim, #game-my .ms-outcome');
+  if (next) window.scrollTo(0, 0);
+  else if (panel) { panel.nextElementSibling?.scrollIntoView({ block: 'nearest' }); panel.scrollIntoView({ block: 'nearest' }); }
 }
 
 function renderMyArea(room) {
@@ -828,7 +882,7 @@ function renderMyArea(room) {
   if (m.phase === PHASE.TURN) {
     if (isMyTurn && m.step === STEP.DRAW) {
       html += '<div class="ms-actions">'
-        + '<button class="btn btn-primary btn-full" onclick="submitDraw()"><span class="material-symbols-rounded">download</span>山から1枚引く</button>'
+        + '<button class="btn btn-primary btn-full" data-step onclick="submitDraw()"><span class="material-symbols-rounded">download</span>山から1枚引く</button>'
         + '</div>';
       if (m.ruleVersion === 2) {
         const choices = availableDiscards(m);
@@ -837,7 +891,7 @@ function renderMyArea(room) {
         html += choices.map((id, i) => '<button class="ms-pick__tile' + (selected === id ? ' is-selected' : '') + '" aria-pressed="' + (selected === id) + '" aria-label="' + (i + 1) + '番 ' + esc(tileChar(id)) + '" onclick="selectDiscard(' + id + ')"><span class="ms-pick__num">' + ['①','②','③'][i] + '</span><span>' + esc(tileChar(id)) + '</span></button>').join('');
         html += '</div>';
         if (!choices.length) html += '<p class="ms-my__tip">捨てられた文字はまだないよ。山から引こう</p>';
-        if (selected !== null) html += '<button class="btn btn-secondary btn-full" onclick="submitDraw(' + selected + ')">「' + esc(tileChar(selected)) + '」を取る</button>';
+        if (selected !== null) html += '<button class="btn btn-secondary btn-full" data-step onclick="submitDraw(' + selected + ')">「' + esc(tileChar(selected)) + '」を取る</button>';
       }
       html += '<p class="ms-my__tip">タイルは引っぱって好きな場所に動かせるよ（タップで選んで、動かしたい場所をタップしてもOK）</p>';
     } else if (isMyTurn && m.step === STEP.DISCARD) {
@@ -848,7 +902,7 @@ function renderMyArea(room) {
         // 確認ステップ: ここで初めて手番が終わる
         html += '<div class="ms-confirm"><p class="ms-confirm__text">「' + esc(tileChar(hand[sel])) + '」を捨てて、次の人に回す？</p></div>';
         html += '<div class="ms-actions">'
-          + '<button class="btn btn-primary btn-full" onclick="submitDiscard()"><span class="material-symbols-rounded">delete_sweep</span>捨てて、次の人へ</button>'
+          + '<button class="btn btn-primary btn-full" data-step onclick="submitDiscard()"><span class="material-symbols-rounded">delete_sweep</span>捨てて、次の人へ</button>'
           + '<button class="ms-quiet-btn" onclick="cancelDiscard()">やめる（まだ考える）</button>'
           + '</div>';
       } else {
@@ -857,7 +911,7 @@ function renderMyArea(room) {
           + '<span class="material-symbols-rounded">delete_sweep</span>'
           + (selOk ? '「' + esc(tileChar(hand[sel])) + '」を捨てる' : '捨てる文字を選んでね')
           + '</button>'
-          + '<button class="btn btn-secondary btn-full" onclick="submitClaim()"' + (complete ? '' : ' disabled') + '>'
+          + '<button class="btn btn-secondary btn-full" data-step onclick="submitClaim()"' + (complete ? '' : ' disabled') + '>'
           + '<span class="material-symbols-rounded">celebration</span>あがる</button>'
           + '</div>';
         html += '<p class="ms-my__tip">捨てると次の人の番になるよ。タップで選んで「捨てる」。タイルは引っぱって並べかえられるよ</p>';
@@ -872,8 +926,8 @@ function renderMyArea(room) {
       + '<p class="ms-claim__sub">3つとも言葉になっているかな？ 意味や由来も聞いてみよう</p></div>';
     if (state.role === 'host') {
       html += '<div class="ms-actions">'
-        + '<button class="btn btn-primary btn-full" onclick="hostApproveClaim()"><span class="material-symbols-rounded">check_circle</span>OK！あがり</button>'
-        + '<button class="btn btn-secondary btn-full" onclick="hostRejectClaim()"><span class="material-symbols-rounded">undo</span>ちがうみたい（つづける）</button>'
+        + '<button class="btn btn-primary btn-full" data-step onclick="hostApproveClaim()"><span class="material-symbols-rounded">check_circle</span>OK！あがり</button>'
+        + '<button class="btn btn-secondary btn-full" data-step onclick="hostRejectClaim()"><span class="material-symbols-rounded">undo</span>ちがうみたい（つづける）</button>'
         + '</div>';
     } else {
       html += '<p class="ms-my__wait">ホストが「OK！あがり」を押すのを待ってるよ</p>';
@@ -890,14 +944,28 @@ function renderMyArea(room) {
     }
     if (state.role === 'host') {
       html += '<div class="ms-actions">'
-        + '<button class="btn btn-primary btn-full" onclick="hostNextRound()"><span class="material-symbols-rounded">arrow_forward</span>次のラウンド</button>'
-        + '<button class="btn btn-secondary btn-full" onclick="hostFinish(false)"><span class="material-symbols-rounded">flag</span>ここで終わる</button>'
+        + '<button class="btn btn-primary btn-full" data-step onclick="hostNextRound()"><span class="material-symbols-rounded">arrow_forward</span>次のラウンド</button>'
+        + '<button class="btn btn-secondary btn-full" data-step onclick="hostFinish(false)"><span class="material-symbols-rounded">flag</span>ここで終わる</button>'
         + '</div>';
     } else {
       html += '<p class="ms-my__wait">ホストが「次のラウンド」を押すのを待ってるよ</p>';
     }
   }
+  // 番の人の通信が切れているときは、ホストに「途中で終わる」の場所を伝える
+  const gone = state.role === 'host' ? goneWaiting(room) : null;
+  if (gone) {
+    html += '<p class="alert alert-warning ms-gone-note">' + esc(gone) + 'さんを待ってるよ（通信が切れています）。'
+      + '戻ってこないときは、下の「そのほかの操作」の「途中で終わる」で終われるよ</p>';
+  }
+  // 描き直しでキーボードの位置（フォーカス）が外れないよう、同じボタンがあれば戻す。
+  // 別のボタンに変わったときは移さない（続けて押して、次の操作まで進めてしまわないように）
+  const active = document.activeElement;
+  const focusKey = active && el.contains(active) ? active.getAttribute('onclick') : null;
   el.innerHTML = html;
+  if (focusKey) {
+    const same = [...el.querySelectorAll('button')].find((b) => b.getAttribute('onclick') === focusKey);
+    if (same && !same.disabled) same.focus({ preventScroll: true });
+  }
 }
 
 function renderGameMembers(room) {
@@ -999,19 +1067,37 @@ function handleResult(room) {
 // ══════════════════════════════════════════════════
 // ルーム作成 / 参加
 // ══════════════════════════════════════════════════
-async function hostCreateRoom() {
+// 入口の処理（作る・参加するなど）。入口の画面を出すたびに番号を進めて、また押せるようにする（showScreen）。
+// 途中で「戻る」を押したときは番号がちがうので、あとから通っても、できたルームや席を消して、中へは進まない。
+// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）。
+// 「戻る」のあとすぐに押したときは、前の回の片づけ（entryLast）を3秒まで待つ（まだ残っている自分の席とぶつかって、断られないように）
+let entryLast = null;
+function enterRoom(inner, onError) {
   if (state.entryBusy) return;
   state.entryBusy = true;
-  // 作成が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-  try { await hostCreateRoomInner(); }
-  catch (error) { console.error('[moji-soroe] create failed', error); showMsg('ルームを作れなかったよ。もう一度ためしてね'); }
-  finally { state.entryBusy = false; }
+  Object.assign(state, { roomRef: null, leaving: false }); // 前のルームに戻れなかったときの残り
+  const gen = state.entryGen;
+  const isCurrent = () => gen === state.entryGen;
+  const before = Promise.race([entryLast, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  entryLast = (async () => {
+    let entered = false;
+    try { await before; entered = isCurrent() && await inner(isCurrent); }
+    catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+    finally { if (isCurrent() && !entered) state.entryBusy = false; }
+  })();
+  return entryLast;
 }
-async function hostCreateRoomInner() {
+// 参加ごとの番号。席に持たせて、やめるとき（dropSeat）に、その参加で作った席だけを消す（切れているあいだに、同じ名前で、別の端末や
+// 同じブラウザーの別のタブが入り直していることがある。uid では、別のタブを見分けられない）
+const newJoinId = () => db.ref().push().key;
+function hostCreateRoom() {
+  return enterRoom(hostCreateRoomInner, (error) => { console.error('[moji-soroe] create failed', error); showMsg('ルームを作れなかったよ。もう一度ためしてね'); });
+}
+async function hostCreateRoomInner(isCurrent) {
   const nickname = document.getElementById('top-host-nickname').value.trim();
   const err = validateNickname(nickname);
   if (err) { showMsg(err); return; }
-  if (!await waitAuthOrExplain()) return;
+  if (!await waitAuthOrExplain() || !isCurrent()) return;
 
   let roomCode = null; let roomRef = null;
   for (let i = 0; i < 5; i += 1) {
@@ -1027,6 +1113,7 @@ async function hostCreateRoomInner() {
       settings: { hostPlays: true }, // 待合室でホストだけが変える（開始後は変えない）
     };
     const { committed } = await ref.transaction((room) => (room ? undefined : initialRoom));
+    if (!isCurrent()) { if (committed) await ref.remove().catch(() => {}); return; }
     if (committed) { roomCode = code; roomRef = ref; break; }
   }
   if (!roomRef) { showMsg('ルームを作れなかったよ'); return; }
@@ -1037,17 +1124,13 @@ async function hostCreateRoomInner() {
   state.roomCode = roomCode;
   state.roomRef = roomRef;
   saveSession(null);
-  await armOnDisconnect();
+  armOnDisconnect(); // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
   startRoomListener();
+  return true;
 }
 
-async function guestJoin() {
-  if (state.entryBusy) return;
-  state.entryBusy = true;
-  // 参加が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-  try { await guestJoinInner(); }
-  catch (error) { console.error('[moji-soroe] join failed', error); RoomkRTDB.showFormError('join-form-error', '入れなかったよ。もう一度ためしてね'); }
-  finally { state.entryBusy = false; }
+function guestJoin() {
+  return enterRoom(guestJoinInner, (error) => { console.error('[moji-soroe] join failed', error); RoomkRTDB.showFormError('join-form-error', '入れなかったよ。もう一度ためしてね'); });
 }
 
 // ルームコード: 日本語入力のまま打った全角の英数字は半角に、小文字は大文字にそろえて読む。
@@ -1073,7 +1156,7 @@ function warmRoomCache(ref) {
   });
 }
 
-async function guestJoinInner() {
+async function guestJoinInner(isCurrent) {
   const reportJoinError = message => RoomkRTDB.showFormError('join-form-error', message);
   reportJoinError('');
   const nickname = document.getElementById('top-guest-nickname').value.trim();
@@ -1083,10 +1166,11 @@ async function guestJoinInner() {
   const imeErr = roomCodeImeError(roomCode);
   if (imeErr) { reportJoinError(imeErr); return; }
   if (!/^[A-Z0-9]{6}$/.test(roomCode)) { reportJoinError('ルームコードは6文字だよ'); return; }
-  if (!await waitAuthOrExplain()) return;
+  if (!await waitAuthOrExplain() || !isCurrent()) return;
 
   const roomRef = db.ref(ROOMS_PATH + '/' + roomCode);
   const warm = await warmRoomCache(roomRef);
+  if (!isCurrent()) { warm.release(); return; }
   const preSnap = warm.snap;
   if (!preSnap.exists()) { warm.release(); reportJoinError('ルームが見つからないよ'); return; }
   const preRoom = preSnap.val();
@@ -1094,7 +1178,9 @@ async function guestJoinInner() {
   if (isRoomExpired(preRoom)) { warm.release(); await removeRoomIfExpired(roomRef); reportJoinError('このルームは終わっているよ'); return; }
 
   let reason = null;
+  const joinId = newJoinId();
   const { committed } = await roomRef.transaction((room) => {
+    if (!isCurrent()) return;
     const cur = room; // null は「ルームがない」（先に購読しているので、空のキャッシュではない）
     if (!cur) { reason = 'not_found'; return; }
     if (!cur.status || !cur.host) { reason = 'broken'; return; }
@@ -1103,7 +1189,7 @@ async function guestJoinInner() {
     const players = cur.players || {};
     if (players[nickname]) { reason = 'nick_taken'; return; }
     if (playingEntries(cur, players).length >= MAX_PLAYERS) { reason = 'full'; return; } // 進行だけのホストは数えない
-    const newPlayer = { isHost: false, seat: maxSeat(players) + 1, uid: myUid() };
+    const newPlayer = { isHost: false, seat: maxSeat(players) + 1, uid: myUid(), joinId };
 
     if (cur.status === 'waiting') {
       reason = null;
@@ -1112,15 +1198,24 @@ async function guestJoinInner() {
     // ゲーム中はラウンドの合間（settled）だけ途中参加できる
     if (cur.status === 'playing') {
       const m = cur.match;
-      if (!m || m.phase !== PHASE.SETTLED) { reason = 'in_round'; return; }
-      if (m.members && m.members[nickname]) { reason = 'nick_taken'; return; }
+      if (!m || m.phase !== PHASE.SETTLED) {
+        // 通信が切れた人の番のラウンドは、待っても終わらない（ホストが終えるまで）
+        reason = goneWaiting(cur) ? 'in_round_gone' : 'in_round';
+        return;
+      }
+      // 遊んでいて画面を閉じた人（席はあるが、在室がない）は、同じ名前で自分の席に戻る（あがった回数はそのまま）
+      if (m.members && m.members[nickname]) {
+        if (nickname === cur.host) { reason = 'nick_taken'; return; }
+        reason = null;
+        return { ...cur, players: { ...players, [nickname]: { ...newPlayer, seat: m.members[nickname].seat } } };
+      }
       reason = null;
       return {
         ...cur,
         players: { ...players, [nickname]: newPlayer },
         match: {
           ...m,
-          members: { ...(m.members || {}), [nickname]: { seat: maxSeat(m.members) + 1 } },
+          members: { ...(m.members || {}), [nickname]: { seat: maxSeat(m.members) + 1, joinId } },
           wins: { ...(m.wins || {}), [nickname]: 0 },
         },
       };
@@ -1133,6 +1228,7 @@ async function guestJoinInner() {
     reason = 'not_waiting';
     return;
   }).finally(warm.release);
+  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nickname, joinId); return; }
 
   if (!committed) {
     const map = {
@@ -1140,6 +1236,7 @@ async function guestJoinInner() {
       broken: 'そのルームはもうないみたい',
       host_gone: 'ホストがいないみたいだよ',
       in_round: 'いまのラウンドが終わったら入れるよ。少し待ってもう一度押してね',
+      in_round_gone: 'いまは入れないよ。ホストに伝えてね',
       not_waiting: 'いまは入れないよ',
       nick_taken: 'その名前は使われているよ',
       full: 'このルームはいっぱいだよ（5人まで）',
@@ -1153,9 +1250,11 @@ async function guestJoinInner() {
   state.nickname = nickname;
   state.roomCode = roomCode;
   state.roomRef = roomRef;
+  state.joinId = joinId;
   saveSession(null);
-  await armOnDisconnect();
+  armOnDisconnect(); // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
   startRoomListener();
+  return true;
 }
 
 // ══════════════════════════════════════════════════
@@ -1195,6 +1294,7 @@ async function handleRoomGone() {
   const roomRef = state.roomRef;
   clearSession();
   if (roomRef) await RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
+  if (state.roomRef !== roomRef) return; // 待つあいだに、別のルームに入った
   resetLocalStateAndShowTop('ルームが閉じられたよ');
 }
 
@@ -1325,7 +1425,7 @@ function endDrag() {
   handTiles().forEach((t) => t.classList.remove('is-drop'));
   const wasMoved = drag.moved;
   Object.assign(drag, { from: null, el: null, ghost: null, moved: false, pointerId: null, dropIndex: null });
-  if (wasMoved && drag.renderPending && state.lastRoom) { drag.renderPending = false; renderMyArea(state.lastRoom); }
+  if (wasMoved && drag.renderPending && state.lastRoom) { drag.renderPending = false; renderMyArea(state.lastRoom); showScene(state.lastRoom.match); }
 }
 
 document.addEventListener('pointerdown', (e) => {
@@ -1530,7 +1630,7 @@ async function submitClaimInner() {
 function buildMatchMembers(room, playersObj) {
   const entries = playingEntries(room, playersObj);
   const members = {}; const wins = {};
-  entries.forEach(([nick], i) => { members[nick] = { seat: i }; wins[nick] = 0; });
+  entries.forEach(([nick, p], i) => { members[nick] = { seat: i, joinId: p?.joinId ?? null }; wins[nick] = 0; });
   return { members, wins };
 }
 
@@ -1604,8 +1704,13 @@ async function hostRejectClaim() {
   if (!committed) showMsg('戻せなかったよ');
 }
 
+// 「OK！あがり」を二重に押すと、同じ場所に出た「次のラウンド」「ここで終わる」まで押してしまうので、結果が出た直後は受け付けない
+function tooSoonAfterSettled() {
+  return Date.now() - state.settledAt < 600;
+}
+
 async function hostNextRound() {
-  if (state.role !== 'host' || !state.roomRef) return;
+  if (state.role !== 'host' || !state.roomRef || tooSoonAfterSettled()) return;
   const deck = buildDeck(); // 乱数は transaction の外で生成
   const cap = captureMatchState();
   let reason = null;
@@ -1632,6 +1737,7 @@ async function hostNextRound() {
 
 async function hostFinish(needConfirm) {
   if (state.role !== 'host' || !state.roomRef) return;
+  if (!needConfirm && tooSoonAfterSettled()) return;
   if (needConfirm && !confirm('ここでゲームを終わるよ。いまのラウンドはなしになるけどいい？')) return;
   const { committed } = await state.roomRef.transaction((room) => {
     if (!room || room.status !== 'playing' || room.host !== state.nickname) return;
@@ -1652,7 +1758,7 @@ async function hostRematch() {
     // players ノードのある（＝接続中の）人だけで仕切り直す
     const active = Object.entries(room.players || {}).sort((a, b) => ((a[1] && a[1].seat) || 0) - ((b[1] && b[1].seat) || 0));
     const newPlayers = {};
-    active.forEach(([nick, p], i) => { newPlayers[nick] = { isHost: nick === room.host, seat: i, uid: p?.uid ?? null }; });
+    active.forEach(([nick, p], i) => { newPlayers[nick] = { isHost: nick === room.host, seat: i, uid: p?.uid ?? null, joinId: p?.joinId ?? null }; });
     if (!newPlayers[room.host]) { reason = 'no_host'; return; }
     if (playingEntries(room, newPlayers).length < MIN_PLAYERS) { reason = 'count'; return; } // 遊ぶ人だけで数える
     reason = null;
@@ -1759,13 +1865,37 @@ function resetLocalStateAndShowTop(msg) {
   state.leaving = false;
   Object.assign(state, {
     role: null, nickname: null, roomCode: null, roomRef: null,
-    lastRoom: null, lastTurnKey: null, selectedDiscardId: null, selectedIndex: null, confirmDiscard: false,
+    lastRoom: null, lastTurnKey: null, lastScene: null, goneMenuKey: null, selectedDiscardId: null, selectedIndex: null, confirmDiscard: false,
   });
   ['top-host-nickname', 'top-guest-nickname', 'top-guest-code'].forEach((id) => {
     const e = document.getElementById(id); if (e) e.value = '';
   });
   showScreen('top');
   if (msg) showMsg(msg, false);
+}
+
+// 入れたあと、最初の画面が出る前に「戻る」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
+// 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく。
+// 残しておくと、別のルームに入ったあとで、前のルームの画面に変わったり、トップへ出されたりする
+function entryBack() {
+  const { roomRef, role, nickname, joinId } = state;
+  if (!state.entryBusy || !roomRef || state.lastRoom) { showScreen('top'); return; }
+  clearSession();
+  RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
+  resetLocalStateAndShowTop();
+  if (role === 'host') entryLast = roomRef.remove().catch(() => {});
+  else if (role === 'guest') entryLast = dropSeat(roomRef, nickname, joinId);
+}
+// 参加を取りやめた人の席を消す。その参加（joinId）で作った席だけ。
+// 参加してから消すまでにゲームがはじまった・ラウンドの合間に入ったときは、match にも席があるので、そこからも抜く
+//（残すと、いない人を待ってみんなが止まる）。前からある自分の席に戻っただけなら、そこの番号は前の参加のものなので、残る（点が消えない）
+async function dropSeat(roomRef, nick, joinId) {
+  const drop = () => roomRef.child('players/' + nick).transaction((seat) => (seat && seat.joinId !== joinId ? undefined : null));
+  try {
+    const { committed } = await drop().catch(drop); // 送ったあとに切れると捨てられるので、もう一度だけ送る
+    // 同じ名前で入り直していたら・その参加で作ったゲームの席でなければ、そのまま
+    if (committed) await removeSelfFromRoom(roomRef, nick, (cur) => cur.players?.[nick] || cur.match?.members?.[nick]?.joinId !== joinId);
+  } catch (error) { console.warn('[moji-soroe] drop seat failed', error); }
 }
 
 async function hostGoToTop() {
@@ -1776,18 +1906,19 @@ async function hostGoToTop() {
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef);
     await roomRef.remove().catch(() => {});
+    if (state.roomRef !== roomRef) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている
   }
   resetLocalStateAndShowTop();
 }
 
 // ゲストの退出は players と match の両方から自分を抜く。
 // 自分の手番だったときは次の人に手番を渡す（進行を止めない）
-async function removeSelfFromRoom(roomRef, nick) {
+async function removeSelfFromRoom(roomRef, nick, keep = () => false) {
   // 先に購読して、サーバーの値で計算する（ルームが閉じられていたら null。前に読んだ値で作り直さない）
   const warm = await warmRoomCache(roomRef).catch(() => null);
   await roomRef.transaction((room) => {
     const cur = room;
-    if (!cur) return;
+    if (!cur || keep(cur)) return;
     const players = { ...(cur.players || {}) };
     delete players[nick];
     let match = cur.match || null;
@@ -1824,17 +1955,27 @@ async function removeSelfFromRoom(roomRef, nick) {
   }).finally(() => { if (warm) warm.release(); });
 }
 
+// 待合室とゲームの、その人の席
+const seatsOf = (room, nick) => [room?.players?.[nick], room?.match?.members?.[nick]].filter(Boolean);
 async function guestGoToTop(msg) {
   clearSession();
   const roomRef = state.roomRef;
   const nick = state.nickname;
+  const joinId = state.joinId; // 待つあいだに別のルームに入ると変わるので、先に控える
+  const mine = seatsOf(state.lastRoom, nick).map((seat) => seat.joinId);
+  let again = false;
   if (roomRef) {
     state.leaving = true;
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef); // players/{nick} の remove 予約も取り消す
-    if (nick) await removeSelfFromRoom(roomRef, nick).catch(() => {});
+    if (nick) await removeSelfFromRoom(roomRef, nick, (cur) => seatTaken(cur, nick, joinId)).catch(() => { again = true; }); // 待つあいだに同じ名前で入った、別の端末・別のタブの席は消さない
   }
-  resetLocalStateAndShowTop(msg);
+  if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
+  // 送ったあとに通信が切れると捨てられて、席が残る。つながったら届くように、もう一度送る（上の片づけが購読を外すので、そのあとで）。
+  // 退出は届いていて、返事だけが失われていることもあるので、あとから同じ名前で入った人の席（番号がちがう）があったら、そのままにする。
+  // 見るのは待合室の席（なければゲームの席）。古い画面のホストがはじめたゲームの席には、番号が入っていない。
+  // 前の版の画面で入った席にも番号がないので、別の端末の席かどうか（uid）も見る
+  if (again) entryLast = removeSelfFromRoom(roomRef, nick, (cur) => seatTaken(cur, nick, joinId) || seatsOf(cur, nick).slice(0, 1).some((seat) => !mine.includes(seat.joinId))).catch(() => {});
 }
 
 function leaveLobby() {
@@ -1849,7 +1990,7 @@ async function bailToTop(msg) {
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
   }
-  resetLocalStateAndShowTop(msg);
+  if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
 }
 
 // ══════════════════════════════════════════════════
@@ -1880,7 +2021,7 @@ async function writeBackPresence() {
       if (!players[nick] && !isHost && playingEntries(cur, players).length >= MAX_PLAYERS) { reason = 'full'; return; }
       const seat = players[nick] ? players[nick].seat : (isHost ? 0 : maxSeat(players) + 1);
       reason = null;
-      const patch = { ...cur, players: { ...players, [nick]: { isHost, seat, uid: myUid() } } };
+      const patch = { ...cur, players: { ...players, [nick]: { isHost, seat, uid: myUid(), joinId: state.joinId } } };
       if (isHost) { patch.hostConnected = true; patch.hostDisconnectedAt = null; }
       return patch;
     }
@@ -1901,10 +2042,10 @@ async function writeBackPresence() {
       if (!players[nick] && playingEntries(cur, players).length >= MAX_PLAYERS) { reason = 'full'; return; }
       const seat = players[nick] ? players[nick].seat : (maxSeat(players) + 1);
       reason = null;
-      return { ...cur, players: { ...players, [nick]: { isHost: false, seat, uid: myUid() } } };
+      return { ...cur, players: { ...players, [nick]: { isHost: false, seat, uid: myUid(), joinId: state.joinId } } };
     }
     reason = null;
-    const patch = { ...cur, players: { ...(cur.players || {}), [nick]: { isHost, seat: members[nick].seat, uid: myUid() } } };
+    const patch = { ...cur, players: { ...(cur.players || {}), [nick]: { isHost, seat: members[nick].seat, uid: myUid(), joinId: state.joinId } } };
     if (isHost) { patch.hostConnected = true; patch.hostDisconnectedAt = null; }
     return patch;
   }).finally(() => { if (warm) warm.release(); });
@@ -1934,13 +2075,13 @@ function checkPresence() {
   if (lost && Date.now() - presenceWatch.at >= PRESENCE_RETRY_MS) handleReconnected();
 }
 
-// 席には匿名認証の uid を持たせる。通信が切れているあいだに同じ名前で別の端末が入っていたら、こちらが外れる
-//（uid のない席は古い画面の人なので、別の端末とみなさない）
+// 席には匿名認証の uid と、参加ごとの番号（joinId）を持たせる。通信が切れているあいだに、同じ名前で別の端末や、同じ端末の別のタブが
+// 入っていたら、こちらが外れる（別のタブは uid が同じなので、番号で見分ける。uid や番号のない席は古い画面の人なので、別の人とみなさない）
 const SEAT_TAKEN_MSG = '同じ名前の人が参加したので、ルームから外れました';
 const myUid = () => firebase.auth().currentUser?.uid ?? null;
-function seatTaken(room, nick) {
+function seatTaken(room, nick, joinId = state.joinId) {
   const seat = room?.players?.[nick];
-  return !!seat?.uid && seat.uid !== myUid();
+  return (!!seat?.uid && seat.uid !== myUid()) || !!(joinId && seat?.joinId && seat.joinId !== joinId);
 }
 
 async function handleReconnected() {
@@ -1998,22 +2139,28 @@ async function tryReconnect() {
 
     state.role = isHost ? 'host' : 'guest';
     state.nickname = nickname;
+    state.joinId = session.joinId ?? null;
     state.roomCode = roomCode;
     state.roomRef = roomRef;
 
-    const { committed, reason } = await writeBackPresence();
+    // 送ったあとに通信が切れると、書き戻せたかどうかの返事が来ずに、例外で終わる。つながったら、もう一度書き戻す（同じ席に書くだけ）。
+    // 途中でやめると席だけが残るので、続けて切れても、5回まではやり直す
+    const writeBack = (left) => writeBackPresence().catch((error) => { if (!left) throw error; return writeBack(left - 1); });
+    const { committed, reason } = await writeBack(5);
     if (!committed) {
-      Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null });
+      Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null, leaving: false });
       clearSession();
       if (reason === 'not_member') showMsg('メンバーからはずれたよ', false);
       else if (reason === 'taken') showMsg(SEAT_TAKEN_MSG, false);
       return false;
     }
     saveSession(room.match ? room.match.matchId : null);
-    await armOnDisconnect();
+    armOnDisconnect(); // 返事は待たない（ルームを作る・参加するときと同じ）
     startRoomListener();
     return true;
   } catch {
+    // 残すと、つながったときに、席だけが書き戻る。退出中の印（bailToTop が待っているあいだに、先にここへ来たとき）が残ると、次のルームで席が戻らない
+    Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null, leaving: false });
     clearSession();
     return false;
   } finally {
@@ -2116,7 +2263,7 @@ if (roomParam !== null) {
       { heading: 'すすめかた', items: [
         '最初はみんな7枚。自分の番は「山から1枚引く」を押すか、捨てられた文字（新しい順に3枚まで）から1枚選び、出てきたボタン（「あ」を取る、のようなボタン）を押して、1枚もらう',
         '8枚の中からいらない文字をタップして選び、「◯を捨てる」→「捨てて、次の人へ」を押す。ここで次の人の番になるよ',
-        'タイルは引っぱって好きな場所に動かせる（タップで選んで、動かしたい場所をタップしてもOK）。上の枠に「2文字・3文字・3文字」の並びが出るよ',
+        'タイルは引っぱって好きな場所に動かせる（タップで選んで、動かしたい場所をタップしてもOK）。タイルの下の枠に「2文字・3文字・3文字」の並びが出るよ',
         '8枚が3つの言葉になったら「あがる」を押す。みんなで言葉を確かめて、ホストが「OK！あがり」を押したらそのラウンドはあがり',
         '山がなくなるか、決めた回数が終わったら引き分け。最後の番も「あがる」を押せるよ',
       ] },

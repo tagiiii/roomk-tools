@@ -22,14 +22,17 @@ async function check(browser, width) {
     await p.goto('http://localhost/tsuyomi-card/index.html');
     await p.click('#btn-start');
     const progress = () => p.innerText('#card-progress');
+    // 画面が変わる押し方を続けるときは、間をあける（500ミリ秒以内に同じ場所へ来たクリックは、二度押しとして捨てられる）
+    const press = async sel => { await p.waitForTimeout(550); await p.click(sel); };
     await p.dblclick('[data-answer="aru"]');
     assert.equal(await progress(), '2 / 20');
     await p.click('#btn-back');
     assert.equal(await p.getAttribute('[data-answer="aru"]', 'aria-pressed'), 'true');
     await p.click('[data-answer="nai"]');
     assert.equal(await progress(), '2 / 20');
-    await p.click('#btn-finish');
-    await p.click('#btn-resume');
+    await press('#btn-finish');
+    await press('#btn-resume');
+    await p.waitForTimeout(550);
     for (let i = 2; i <= 20; i++) {
       assert.equal(await progress(), i + ' / 20');
       if (i > 2) await p.waitForTimeout(320);
@@ -38,10 +41,27 @@ async function check(browser, width) {
     await p.waitForSelector('#screen-summary');
     assert.equal(await p.isVisible('#btn-resume'), false);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await p.click('#btn-restart');
-    await p.click('#btn-start');
+    await press('#btn-restart');
+    await press('#btn-start');
     assert.equal(await progress(), '1 / 20');
     assert.equal(await p.locator('.ty-choice-btn[aria-pressed="true"]').count(), 0);
+    // 「はじめる」「今日はここまで」の二度押しで、同じ場所に出た別のボタンに当たらない
+    await press('#btn-finish');
+    await press('#btn-restart');
+    const twice = async sel => {
+      await p.waitForTimeout(550);
+      const b = await p.locator(sel).boundingBox();
+      for (let i = 0; i < 2; i++) await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    };
+    await twice('#btn-start');
+    assert.equal(await progress(), '1 / 20');
+    for (let i = 0; i < 3; i++) {
+      await p.click('[data-answer="aru"]');
+      await p.waitForTimeout(320);
+    }
+    await twice('#btn-finish');
+    assert.equal(await p.isVisible('#screen-summary'), true);
+    assert.equal(await p.locator('.ty-summary-card').count(), 3);
     assert.deepEqual(errors, []);
     console.log('OK', width);
   } finally {

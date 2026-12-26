@@ -97,6 +97,12 @@ const tryRef = async (page, op, p, value) => page.evaluate(async ({ op, p, value
   const p2 = await open('A2', '?app=../../etc');
   check('知らない app は other', await p2.$eval('#fb-app', (el) => el.value) === 'other');
   await p2.context().close();
+  // ツール一覧にカードがなく、早見表から開くページも、「？」から来たときに選ばれている
+  for (const id of ['circle-time', 'sakusen-kaigi', 'yasumi-board', 'hiroba-roulette']) {
+    const p3 = await open('A3', '?app=' + id);
+    check(`?app=${id} で選ばれる`, await p3.$eval('#fb-app', (el) => el.value) === id);
+    await p3.context().close();
+  }
 
   // 2. 空のまま送るとトースト、保存されない
   await page.click('#fb-send');
@@ -109,7 +115,7 @@ const tryRef = async (page, op, p, value) => page.evaluate(async ({ op, p, value
   await page.click('input[name="kind"][value="bug"]');
   check('種類で例文が変わる', (await page.getAttribute('#fb-text', 'placeholder')).includes('待っている画面'));
   await page.fill('#fb-text', '待合室で「はじめる」を押しても進まなかった（スマホ・Safari）');
-  check('文字数が出る', (await page.textContent('#fb-count')) === [...(await page.inputValue('#fb-text'))].length + ' / 300');
+  check('文字数が出る', (await page.textContent('#fb-count')) === (await page.inputValue('#fb-text')).length + ' / 300');
   await page.click('#fb-send');
   await page.waitForSelector('#done-card:not([hidden])');
   check('完了の表示', (await page.textContent('#done-card')).includes('送信しました'));
@@ -159,7 +165,32 @@ const tryRef = async (page, op, p, value) => page.evaluate(async ({ op, p, value
     const rmb = await tryRef(other, 'remove', 'feedback/' + ids[0]);
     check('別の人も読めない', !rb.ok, rb);
     check('別の人も消せない', !rmb.ok, rmb);
+    // 文字数はルールと同じ数え方（絵文字は2）。画面で300以内なら送れる
+    await other.click('input[name="kind"][value="bug"]');
+    await other.click('#fb-chips .fb-chip');
+    const picked = parseInt(await other.textContent('#fb-count'), 10);
+    await other.fill('#fb-text', 'あ'.repeat(300 - picked - 1 - 10) + '😊'.repeat(5));
+    check('絵文字は2と数える', (await other.textContent('#fb-count')) === '300 / 300', await other.textContent('#fb-count'));
+    await other.click('#fb-send');
+    await other.waitForSelector('#done-card:not([hidden])', { timeout: 10000 });
+    check('ちょうど300なら送れる', Object.keys(await rest('GET', 'feedback')).length === 3);
     await other.context().close();
+    // 通信が切れている間に送ると、まだ送れていないことが出て、つながると送られる
+    const off = await open('Off', '?app=quiz');
+    await sleep(1500);
+    await off.context().setOffline(true);
+    await off.fill('#fb-text', '電波が切れているときに書いた文');
+    await off.click('#fb-send');
+    await sleep(1000);
+    check('送っている間は「送信中…」', (await off.textContent('#fb-send')).includes('送信中…') && await off.isDisabled('#fb-send'));
+    check('はじめのうちは知らせを出さない', (await off.textContent('#fb-wait')) === '');
+    await off.waitForFunction(() => document.getElementById('fb-wait').textContent.includes('まだ送れていません'), null, { timeout: 12000 });
+    check('まだ送れていないことを知らせる', true);
+    await off.context().setOffline(false);
+    await off.waitForSelector('#done-card:not([hidden])', { timeout: 40000 });
+    check('つながると送られる', Object.keys(await rest('GET', 'feedback')).length === 4);
+    check('知らせは消える', (await off.textContent('#fb-wait')) === '');
+    await off.context().close();
   } else {
     // 今のルールのままだと、ワイルドカードに当たって誰でも読める・消せる（提案の根拠）
     // $app_rooms/$roomId に当たるので、feedback/ 全体は読めないが、id を知っていれば1件ずつ読める・書き換えられる・消せる
@@ -179,7 +210,7 @@ const tryRef = async (page, op, p, value) => page.evaluate(async ({ op, p, value
   await page.context().close();
   await browser.close();
   server.close();
-  const realErrors = errors.filter((e) => !/PERMISSION_DENIED|permission_denied/i.test(e));
+  const realErrors = errors.filter((e) => !/PERMISSION_DENIED|permission_denied/i.test(e) && !/^Off: .*(ERR_INTERNET_DISCONNECTED|unload is not allowed)/.test(e)); // 後ろの2つは、通信を切っている間に SDK がつなぎ直そうとして出る
   check('コンソールにエラーなし（権限拒否の意図した分を除く）', realErrors.length === 0, realErrors);
   check('本番あての通信なし', T.violations.length === 0, T.violations);
   console.log(`合格 ${T.pass} / 不合格 ${T.failures.length}`);

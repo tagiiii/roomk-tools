@@ -24,6 +24,7 @@ const CPU_THINK_MS = 700;      // 番が来てから CPU が選ぶまで
 const AUTO_AFTER = 2;          // 時間切れがこの回数続いたら CPU にまかせる
 const LOG_MAX = 8;
 const FLY_MS = 560;
+const DRAW_ROOM_PX = 64; // 「このカードを引く」が出る分の高さ
 const TURN_GLOW_MS = 1600;     // 番の人の枠の光の1回分（style.css の bb-turn と同じ）
 
 const TIME_OPTS = [[0, 'なし'], [15, '15秒'], [30, '30秒'], [60, '60秒']];
@@ -480,7 +481,10 @@ async function takeBack() {
     G.auto[id] = false;
     G.timeouts[id] = 0;
     pushLog(G, G.seats[i].name + 'が自分で引くのにもどった');
-    if (dueSeats(G.s).includes(i)) resetClock(G, settings);
+    if (dueSeats(G.s).includes(i)) {
+      resetClock(G, settings);
+      room.aim = null; // CPUが選んでいたカードは引きつがない
+    }
     return true;
   }, 'もどせませんでした。もう一度ためしてね', round);
 }
@@ -500,6 +504,8 @@ function hostTick() {
   const room = state.room;
   const R = state.view;
   if (state.role !== 'host' || !room || !R || R.phase !== 'play' || state.hostBusy || state.leaving || !state.isConnected) return;
+  // もどった直後は、考える時間を入れなおす（ensurePresence）まで進めない。古い締め切りで時間切れにしないように
+  if (room.hostConnected === false) return;
   const g = R.game;
   const G = R.G;
   if (g.over) return;
@@ -773,7 +779,14 @@ async function ensurePresence(force = false) {
       await ref.transaction((room) => {
         if (!room || room.hostUid !== uid || isExpired(room)) return;
         if (room.hostConnected === true && room.hostDisconnectedAt == null) return;
-        return { ...room, hostConnected: true, hostDisconnectedAt: null };
+        const next = { ...room, hostConnected: true, hostDisconnectedAt: null };
+        // 切れていた間はだれも引けなかったので、いまの番の考える時間をはじめからにする（時間切れに数えない）
+        const G = room.hostConnected === false && room.status === STATUS.PLAYING ? parseGame(room.game, true) : null;
+        if (G && G.deadline && !G.s.over) {
+          resetClock(G, settingsOf(room));
+          next.game = JSON.stringify(G);
+        }
+        return next;
       });
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
@@ -1029,8 +1042,9 @@ async function leaveRoom() {
       // 自分の在室だけを消す（席と手札はゲームが終わるまで残す。入りなおせるように）
       await ref.transaction((room) => {
         if (!room) return;
-        if (room.players?.[nickname]?.uid !== uid) return;
-        const next = { ...room.players };
+        const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        const next = { ...(room.players || {}) };
         delete next[nickname];
         return { ...room, players: next };
       });
@@ -1142,7 +1156,11 @@ function addCpu() {
   }, 'CPUを足せませんでした。もう一度ためしてね');
 }
 
+// 「外す」を続けて2回押すと、行がつまって、2回目が次のCPUに当たる。押してから0.5秒は受けつけない
+let removedAt = -Infinity;
 function removeCpu(key) {
+  if (performance.now() - removedAt < 500) return;
+  removedAt = performance.now();
   return hostTransaction((room) => {
     if (room.status !== STATUS.WAITING || !room.cpus?.[key]) return;
     const cpus = { ...room.cpus };
@@ -1415,10 +1433,12 @@ function renderGame(R) {
 
   // 真ん中: 引かれる人の手札（裏向き）。引く人の画面では押せる
   const mine = drawer === myIdx && myIdx >= 0 && !cpuSeat(R, myIdx);
+  // 読み込み直したあとも、選んでいたカードの続きから（「このカードを引く」を出す）
+  if (mine && !state.pick && R.aim) state.pick = { round: R.round, seq: g.seq, pos: R.aim.pos, mix: g.mix[target] || 0 };
   const aimPos = mine && state.pick ? state.pick.pos : R.aim ? R.aim.pos : -1;
   if (target >= 0) {
     $('centerHead').textContent = (target === myIdx ? 'あなた' : seatName(R, target)) + 'の手札'
-      + (mine ? '（1枚選んでね）' : aimPos >= 0 ? '（' + (drawer === myIdx ? 'あなた' : seatName(R, drawer)) + 'が選んでいるカード）' : '');
+      + (mine ? '（1枚選んでね）' : aimPos >= 0 ? '（' + (drawer === myIdx ? 'CPU' : seatName(R, drawer)) + 'が選んでいるカード）' : '');
     $('spread').replaceChildren(...g.hands[target].map((c, k) => {
       const b = backEl(mine ? 'button' : 'span');
       if (k === aimPos) b.classList.add('is-aim');
@@ -1452,11 +1472,12 @@ function renderGame(R) {
   let status = '';
   if (g.over) status = 'おしまい！';
   else if (myIdx >= 0 && g.done[myIdx]) status = 'あがり！（' + (g.places.indexOf(myIdx) + 1) + '番）。みんなが終わるまで見ていてね';
-  else if (drawer === myIdx) status = 'あなたが引く番。' + seatName(R, target) + 'の手札から1枚選んでね';
+  else if (drawer === myIdx && !mine) status = 'あなたの番は、CPUが代わりに引くよ';
+  else if (mine) status = 'あなたが引く番。' + seatName(R, target) + 'の手札から1枚選んでね';
   else if (target === myIdx) status = seatName(R, drawer) + 'が、あなたのカードを選んでいるよ' + (cpuSeat(R, drawer) ? '（CPU）' : '');
   else status = seatName(R, drawer) + 'が ' + seatName(R, target) + 'から引く番' + (cpuSeat(R, drawer) ? '（CPUが引くよ）' : '');
   $('gameStatus').textContent = status;
-  const myTurnNow = myIdx >= 0 && drawer === myIdx && !g.over;
+  const myTurnNow = mine; // CPUが代わりに引いている間は、自分の番の合図を出さない
   $('gameStatus').classList.toggle('is-mine', myTurnNow || target === myIdx);
   $('turnBox').hidden = g.over;
   const seatedNow = myIdx >= 0 && !g.over;
@@ -1501,9 +1522,20 @@ function renderGame(R) {
     state.fxSeq = g.seq;
     runFx(R, g, before, myIdx);
   }
+  if (myTurnStart) requestAnimationFrame(showSpread);
   if (myTurnStart && motionOK()) {
     $('mine').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.025)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
   }
+}
+
+// 自分の番になったとき、引くカードが下に固定した手札の欄にかくれていたら（または上に流れていたら）、見える所まで送る
+function showSpread() {
+  if (state.currentScreen !== 'game' || !$('spread').classList.contains('is-pickable')) return;
+  const top = $('centerHead').getBoundingClientRect().top - 8;
+  // 選ぶと「このカードを引く」が出て手札の欄が高くなる分もあけておく
+  const under = $('spread').getBoundingClientRect().bottom + DRAW_ROOM_PX - $('dock').getBoundingClientRect().top;
+  const by = top < 0 ? top : Math.min(under, top);
+  if (top < 0 || by > 0) window.scrollBy({ top: by, behavior: motionOK() ? 'smooth' : 'auto' });
 }
 
 function renderMine(R, g, myIdx, target) {
@@ -1518,12 +1550,13 @@ function renderMine(R, g, myIdx, target) {
   $('gotNote').textContent = note;
   $('gotNote').classList.toggle('is-joker', !!(L && L.kind === 'draw' && L.joker && (L.by === myIdx || L.from === myIdx)));
   const aimed = target === myIdx && R.aim ? R.aim.pos : -1;
-  const gotIdx = L && L.kind === 'draw' && L.by === myIdx && !L.pair ? Number(L.at) : -1;
+  // 引いて手札に入ったカード（まぜて位置が変わっても光らせる）
+  const got = L && L.kind === 'draw' && L.by === myIdx && !L.pair ? L.card : null;
   $('hand').hidden = done;
   $('hand').replaceChildren(...g.hands[myIdx].map((c, k) => {
     const node = cardEl(c);
     if (k === aimed) node.classList.add('is-aimed');
-    if (k === gotIdx && c === L.card) node.classList.add('is-got');
+    if (c === got) node.classList.add('is-got');
     return node;
   }));
   const myTurn = !g.over && g.turn === myIdx && !cpuSeat(R, myIdx);

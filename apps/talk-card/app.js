@@ -317,11 +317,23 @@ function showTopic(topic) {
   // お題表示（M-5: popIn）
   const area = document.querySelector('#topicArea');
   document.querySelector('#topicText').textContent = topic;
+  renewCopyButton();
   area.classList.add('visible');
   popIn(area);
 
   // 引き直しボタン非表示
   document.querySelector('#redrawArea').style.visibility = 'hidden';
+}
+
+// 前のお題の「コピーしました！」と連打防止が残らないよう、お題を出すたびに新しいボタンにする
+function renewCopyButton() {
+  const btn = document.createElement('button');
+  btn.className = 'btn btn-primary';
+  btn.id = 'btnCopy';
+  btn.textContent = 'コピーする';
+  // M-2: ボタンフィードバック付きコピー
+  btn.addEventListener('click', () => copyToClipboard(document.querySelector('#topicText').textContent, btn));
+  document.querySelector('#btnCopy').replaceWith(btn);
 }
 
 // ── お題の一覧から選ぶ ──
@@ -523,10 +535,22 @@ function updateModeUi() {
 }
 
 // ── イベント ──
-document.querySelector('#btnCopy').addEventListener('click', function () {
-  // M-2: ボタンフィードバック付きコピー
-  copyToClipboard(document.querySelector('#topicText').textContent, this);
-});
+// 二度押しの守り: お題の欄が出たり消えたりしてカードの位置がずれ、2回目が別の物に当たる（開いたお題が閉じる・
+// 新しいカードが開く）のを防ぐ。カード・「別のカードを引く」・「お題の一覧から選ぶ」だけ、
+// 前のクリックからすぐ・同じ場所のものを捨てる。キーボードの操作は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  if (lastTap && e.target.closest('.flip-card, #btnNext, #btnList') && e.timeStamp - lastTap.at < DOUBLE_TAP_MS
+    && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
+    e.preventDefault();
+    e.stopPropagation();
+    return; // 捨てたクリックは数えない
+  }
+  lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+}, true);
 
 document.querySelector('#btnNext').addEventListener('click', startNew);
 document.querySelector('#btnRedraw').addEventListener('click', drawNew);

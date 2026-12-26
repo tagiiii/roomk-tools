@@ -164,6 +164,39 @@ const at = (s) => E.COLS.indexOf(s[0]) + (Number(s.slice(1)) - 1) * E.SIZE;
     await P.page.click('#btnGoLocal');
     check('M2 375 準備の画面もはみ出さない', (await L.overflow(P)) <= 0);
     await L.shot(P, 'local-setup-375');
+
+    // 二度押し（2026-12-25）: 2回目が、ずれた盤のとなりのマス・切り替わった画面の別のボタンに当たっても効かない
+    const twice = async (sel) => {
+      await P.page.locator(sel).scrollIntoViewIfNeeded();
+      const b = await P.page.locator(sel).boundingBox();
+      for (let n = 0; n < 2; n += 1) { await P.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(120); }
+      await sleep(600);
+    };
+    const count = async () => [...(await L.readBoard(P))].filter((x) => x !== '.').length;
+    await P.page.click('#btnLocalBack');
+    await go();
+    for (const s of ['F8', 'A1', 'G8', 'A2', 'H8', 'A3']) await put(s);
+    await sleep(600);
+    await twice(cell(at('I8')));
+    check('N1 マスの二度押しで、相手の石まで置かない', (await count()) === 7 && (await L.turnOf(P)) === 'w', await count());
+    await put('A4');
+    await P.page.click('#btnAid');
+    await P.page.check('#dialogAid input[data-key=confirm]');
+    await P.page.click('#btnAidClose');
+    await sleep(600);
+    await put('J8');
+    await sleep(600);
+    await twice('#btnPlace');
+    check('N2 勝つ手の「ここに置く」の二度押しで、結果が消えない', (await L.visible(P, '#resultBox')) && (await L.status(P)).includes('の勝ち'), await L.status(P));
+    await twice('#btnAgain');
+    check('N3 「もう一回」の二度押しで、別のボタンに当たらない', (await L.visible(P, '#screen-game')) && !(await L.visible(P, '#aidDialog')) && (await count()) === 0);
+    // 選んでいる途中で「置く前にたしかめる」をオフにする
+    await put('H8');
+    check('N4 選んでいる場所', (await P.page.locator('#board .is-pick').count()) === 1);
+    await P.page.click('#btnAid');
+    await P.page.uncheck('#dialogAid input[data-key=confirm]');
+    await P.page.click('#btnAidClose');
+    check('N5 オフにすると、薄い石が残らない', (await P.page.locator('#board .is-pick').count()) === 0 && (await count()) === 0);
   } catch (e) {
     check('exception', false, String(e && e.stack || e));
   }

@@ -9,7 +9,7 @@
 - 正本: [docs/requirements.md](../../docs/requirements.md) 第9.1章（コトバペア詳細仕様）。本書は実装の正本
 - 対象: 小学校中学年〜中学生。「コトバであそぼ！」（国語ワークショップ）で使う（`data-scenes="kotoba"`）
 - 人数: **遊ぶ人が2〜9人**。ホストは待合室で「自分もプレイヤーとして参加する」を選べる（**既定は参加＝手番に入る**）。
-  外すとホストは進行役になり、手番に入らず（カードはめくれない）、ホストのほかに遊ぶ人が2〜9人必要。快適帯は3〜6人
+  外すとホストは進行役になり、手番に入らず（カードはめくれない）、ホストのほかに遊ぶ人が2〜9人必要。遊ぶ人がすでに9人いるときは、付け直せない（「遊ぶ人は9人までだよ」）。快適帯は3〜6人
 - 時間: 1ボード5〜10分。45分枠では2〜3ボード＋パック替え
 - **見せかたは2モード**（ホストがルーム作成時に選ぶ）。既定は裏向き。詳細は「特有のルール > モード」
 - 面白さの核: ①「これとこれ、つながるんじゃない？」の発見と相談 ②誤った組み合わせが生む偶然の面白さ ③全部そろえたときの全員の達成感
@@ -30,12 +30,13 @@ apps/kotoba-pair/
 - `slides.html` は画面共有用の説明スライド（全11枚。slides-generator で作成。エンジンは正本テンプレート kotoba-tantei と同じで、中身だけ差し替えた）。ボタン名・進め方・例に出しているペアを変えたら、スライドと発表者ノートの文も合わせる
 
 - Realtime Database + Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- 共有ヘルパー `../shared/js/rtdb-utils.js?v=20261005`（`initFirebase` / `now` / `isRoomExpired` / `getHostDisconnectedAt` / `generateRoomCode` / `esc` / `cancelRoomOnDisconnect` / `showToast`）
+- 共有ヘルパー `../shared/js/rtdb-utils.js?v=20261226`（`initFirebase` / `now` / `isRoomExpired` / `getHostDisconnectedAt` / `generateRoomCode` / `esc` / `cancelRoomOnDisconnect` / `showToast`）
 - `shuffle` は `../shared/js/utils.js` から `type="module"` で読み込み `window.shuffle` に載せる（REF-3 の重複定義回避。kaburazu-hint と同じ形）
 - `../shared/css/design-system.css` のトークン・`btn` / `card` / `badge` / `form-*` を再利用
 - CSS 接頭辞: **`kp-`**（BEM）。画面切替は共通パターンの `.screen` / `.active`
 - viewport は `maximum-scale=1`、`const state = {...}`、`showScreen()`、`esc()`（RTDB アプリ共通ルール）
 - stats.js（`?v=1` defer・howto.js の直前。数える項目は下の「利用回数」）／howto.js（title「あそびかた」）
+- **二度押しの守り（2026-12-25）**: 前のクリックから500ミリ秒以内・12px以内で、押した物が別の物に変わっているクリックを、どちらかが `data-step` の印（か、その中）のボタンなら捨てる（`lastTap`。直す前は「ホストの操作」の二度押しで、開いた欄の「ここまでにする」に当たり、そこでゲームが終わった。「ここまでにする」の二度押しでは、パックのボタンに当たって次のゲームがはじまった）。同じボタンの続けての押しと、キーボードの操作は止めない。進行・退出のボタンを足すときは印を付ける。「QRコードを出す」にも付ける（「参加する」の2回目で、QRコードの窓が開いていた）
 
 ### 表記トーン（2026-08-10 変更）
 
@@ -281,10 +282,10 @@ transaction 内の検証（この順に全部）:
 - TTL 判定は `RoomkRTDB.now()` / `isRoomExpired()`（`.info/serverTimeOffset` 補正）で行う
 - **ゴースト room 対策**: `status` を持たない room は TTL を待たず期限切れ扱いにして掃除する
 - 期限切れ削除は transaction で行う（判定と削除の間にホストが復帰した場合、生きているルームを消さない）
-- ホスト復帰時は `hostConnected: true` / `hostDisconnectedAt: null` に戻し、`onDisconnect` 予約を張り直す
+- ホスト復帰時は `hostConnected: true` / `hostDisconnectedAt: null` に戻し、`onDisconnect` 予約を張り直す。画面を開いたまま通信が切れて戻ったときは `startHostWatch()` が transaction で戻す（2026-12-25。直す前は `update()` で、2分をこえて消えたルームに書き込んで中身のないルームを作り直していた）。期限切れのルームは戻さずに消し、ホストも「ルームが閉じられたよ」と出してトップへ戻る
 - リロード復帰は sessionStorage **`kotobapair_session`**（`roomCode` / `nickname` / `role`）。`tryReconnect()` が **transaction で** `players/{自分}` を書き戻す（削除済みルームを `update()` で再生成しないため）。`playing` 中の復帰では `turnOrder` に自分が居なければ末尾に足す
 - **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。`playing` 中で `turnOrder` にいなければ末尾に足す。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない
-- 通信の一時断のつなぎ直しは RTDB SDK に任せる（ゲストの席だけは上の `startGuestWatch()` が戻す）。描画は毎スナップショットから冪等に作り直すため自己修復する
+- 通信の一時断のつなぎ直しは RTDB SDK に任せる（ホストの在室は `startHostWatch()`、ゲストの席は `startGuestWatch()` が戻す）。描画は毎スナップショットから冪等に作り直すため自己修復する
 
 ## 参加用のリンク `?room=CODE`（2026-10-05）
 

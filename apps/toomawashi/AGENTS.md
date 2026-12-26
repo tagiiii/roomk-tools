@@ -38,7 +38,7 @@ apps/toomawashi/
 - `slides.html` は画面共有用の説明スライド（全14枚。slides-generator で作成。エンジンは正本テンプレート kotoba-tantei と同じで、中身だけ差し替えた）。ボタン名・進め方・5つの観点のボタンを変えたら、スライドと発表者ノートの文も合わせる
 
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- 共有ヘルパー `../shared/js/rtdb-utils.js?v=20261005`
+- 共有ヘルパー `../shared/js/rtdb-utils.js?v=20261226`
   （`initFirebase` / `now` / `getHostDisconnectedAt` / `isRoomExpired` / `generateRoomCode` /
   `esc` / `cancelRoomOnDisconnect` / `showToast`）
 - `../shared/css/design-system.css` のトークンと `.btn` を再利用
@@ -101,6 +101,11 @@ screen-pending … 想定外の status のときの安全な待機画面（defau
   伝わらなかった場合の文言は「つたわらなくても大丈夫。また今度つたわるかも。」
 - **screen-final**: 個人別の集計は出さない。数えるのはチームの「つたわった数 / お題数」だけ
 
+### 場面が変わったときのスクロール
+
+`showScreen()` で画面が変わったときと、説明中のまま自分のお題が変わったとき（スキップ・パスで自分の番になった、お題を変えた）は、いちばん上（お題）から見せる。
+同じお題の描き直しでは動かさない（2026-12-24）。
+
 ### 「相談OK」
 
 `screen-round` と `screen-reveal` の下部に常時小さく表示し、声・チャットでの相談を公式ルールにする。
@@ -125,7 +130,7 @@ screen-pending … 想定外の status のときの安全な待機画面（defau
 |---|---|---|
 | 観点チップ | 説明役 | 固定5種「ばしょ」「かたち」「つかいかた」「いつ・どこで」「なかま」。押すと `round/aspect` に入り全員の画面に出る。もう一度押すと解除。`item.aspects` があればチップの**並び順**だけそれに合わせる（機能はどれも同じ） |
 | お題を変える | 説明役 | **1ラウンド1回まで**（`round/changed`）。知らないもの・説明しにくいものを引いたときの救済。失敗扱いにしない文言にする |
-| 説明役をパスする | 説明役 | 役ごと次の人へ。**お題も引き直す**（パスした本人は答えを見てしまっているため） |
+| 説明役をパスする | 説明役 | 役ごと次の人へ。**お題も引き直す**（パスした本人は答えを見てしまっているため）。その周の最後の番は次の人がいないのでパスできず、参加者には「ホストに「お題をスキップ」を頼んでね」、ホストには自分で押せるボタンを案内する |
 
 ### ホストの操作
 
@@ -240,7 +245,7 @@ toomawashi_rooms/{roomCode}/
   │    ├── choiceOrder:   number[]         # ★ 答えの候補の表示順（下記「追加フィールド」）
   │    ├── changed:       boolean          # ★ このラウンドで「お題を変える」を使ったか
   │    ├── answers/
-  │    │    └── {nickname}/ { text: string, at: number }
+  │    │    └── {nickname}/ { text: string, at: number, key: string }   # key は送ったときのお題のしるし（number:itemIndex）
   │    └── result:        null | 'clear' | 'nope' | 'skip'
   └── history/
        └── {round.number}/ { itemIndex, explainer, answers, result }
@@ -288,6 +293,8 @@ toomawashi_rooms/{roomCode}/
 
 ルーム作成・参加・開始・ラウンド送り・判定・スキップ・説明役交代・お題変更・復帰の書き戻しは、
 すべて**ルームルートへの `transaction()`**。回答送信だけは自分のパス `round/answers/{自分}` への `set()`（競合なし）。
+答えには送ったときのお題のしるし `key` を付け、`answerEntries()` が今のお題と違うものを除く
+（スキップ・パス・お題を変えるのと入れちがいに届くと、前のお題への答えが次のお題の答えとして出ていた。2026-12-24）。
 
 - **乱数は transaction コールバックの外で作る**（コールバックは複数回呼ばれうるため純粋に保つ）。
   お題抽選用の `Math.random()` と候補順の `shuffledIndices()` は呼び出し前に1回だけ生成し、
@@ -301,8 +308,15 @@ toomawashi_rooms/{roomCode}/
   期限切れのルームを消す処理は、消すか何もしないかだけなので購読の外のままでよい
 - **世代ガード**: ホストの「正解発表」「判定」「説明役交代」は、押した時点の `round.number` /
   `turnIndex` を捕捉して transaction 内で再検証する。連打・遅延クリックで2ラウンド飛ぶのを防ぐ
+  「正解発表」はお題のしるし（`itemKey`。番号と `itemIndex`）で比べる（2026-12-25）。番号だけだと、説明役が「お題を変える」「説明役をパスする」のと入れちがいに押したとき、だれも説明していない新しいお題が発表に出る
+- **作成・参加の二度押し**（2026-12-24）: `hostCreate()`・`guestJoin()` は、押してから終わるまでと、ルームに入ったあとは受けつけない（`entryBusy`・`state.roomRef`）。
+  直す前は、続けて押すとルームが2つでき、ホストの画面が両方の知らせで動いて、切断から戻ると待合室に戻ったままになった
 - 二重押し防御: 判定は `status === 'reveal' && round.result == null`、発表は `status === 'explain'`、
   もう1周は `status === 'reveal' && round.result != null` を条件にしている
+- **二度押しの守り**（2026-12-24）: 手元の画面は押したその場で切り替わるので、上の条件だけでは、2回目が同じ場所に出た次の画面のボタンに当たるのを防げない
+  （「正解発表」の2回目が「次へ」に当たって発表が飛ぶ・最後の「次へ」の2回目で「もう1周」が始まる）。
+  進行・退出のボタン（`data-step` 属性）だけ、前のクリックから500ミリ秒以内・12px以内のクリックを捨てる。答え・観点のボタンとキーボードの操作（`detail === 0`）は対象にしない。
+  進行・退出のボタンを足すときは `data-step` を付ける。「QRコードを出す」にも付けてある（「参加する」の2回目で、QRコードの窓が開いていた）。「ルームを作る」「参加する」にも付けてある（「ルームを作る」の2回目で、「自分も説明役の順番に入る」のチェックが外れていた）
 
 ## 切断・再接続
 
@@ -311,7 +325,9 @@ toomawashi_rooms/{roomCode}/
 | ホスト切断 | `roomRef.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TIMESTAMP })`。ゲストにはオーバーレイ「ホストの戻りを待っています」 |
 | ゲスト切断 | `players/{nick}` への `onDisconnect().remove()` |
 
-- `ORPHAN_TTL_MS = 2 * 60 * 1000`（共通規約どおり2分）。TTL 超過でゲストが `remove()` を試みる
+- `ORPHAN_TTL_MS = 2 * 60 * 1000`（共通規約どおり2分）。TTL 超過でゲストの端末がルームを消す。`removeIfExpired()` がサーバーの値で期限を
+  確かめなおしてから消し、切れた時刻が変わったら `orphanTimer` を仕掛けなおす（2026-12-25。直す前は、切れているあいだに時間になった端末が
+  戻ると、ホストが戻って続けているルームまで消えた）
 - 時刻判定は `RoomkRTDB.now()` / `isRoomExpired()`（サーバー時刻補正）。`status` を持たないルームは
   ゴースト（削除後に onDisconnect が発火して部分再生成されたもの）として TTL を待たず期限切れ扱いにする
 - ホスト再接続時は `hostConnected: true` / `hostDisconnectedAt: null` に戻し、onDisconnect を張り直す

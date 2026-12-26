@@ -36,7 +36,7 @@ const PAD_ROWS = [
   'がぎぐげご', 'ばびぶべぼ',
   'ざじずぜぞ', 'ぱぴぷぺぽ',
   'だぢづでど', 'ぁぃぅぇぉ',
-  'ゃゅょっー', '     ',
+  'ゃゅょっー', 'ゔ    ',
 ];
 
 /* ── 画面 ── */
@@ -346,7 +346,8 @@ function renderPad(v) {
 
 function renderHint(v) {
   const area = $('hintArea');
-  if (!v.hintStage || v.cleared) {
+  // 仮のことばの判定を待つ間は出さない（やりなおしになったら、また出る）
+  if (!v.hintStage || v.cleared || v.pending) {
     area.hidden = true;
     return;
   }
@@ -570,6 +571,11 @@ function cleanupRoom() {
     timerInterval: null, orphanTimer: null, orphanAt: null, lastKey: '', lastPending: null,
   });
   clearSession();
+  // 次に作るルームの待合室に、入れかけの文字と注意の文を残さない
+  $('startNote').textContent = '';
+  setError('proxyError', '');
+  setError('roomCustomError', '');
+  ['proxyName', 'roomCustomStart', 'roomCustomGoal'].forEach((id) => { $(id).value = ''; });
   ui.mode = null;
   ui.selPos = null;
   $('hostOffOverlay').hidden = true;
@@ -856,7 +862,10 @@ async function leaveRoom() {
       await ref.remove();
     } else {
       await ref.transaction((room) => {
-        if (!room || room.players?.[nickname]?.uid !== uid) return;
+        if (!room) return;
+        const mine = room.players?.[nickname];
+        if (!mine) return room; // 手元に席がないだけかもしれない。サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        if (mine.uid !== uid) return;
         return L.leave(room, nickname) || undefined;
       });
     }
@@ -987,10 +996,18 @@ async function hostToWaiting() {
 
 async function setRoomSetting(key, value) {
   if (net.role !== 'host') return;
+  let full = false;
   await roomAct((room) => {
+    full = false;
     if (room.status !== S.WAITING) return null;
-    return { ...room, settings: { ...L.settingsOf(room), [key]: value } };
+    const next = { ...room, settings: { ...L.settingsOf(room), [key]: value } };
+    // ホストが加わって定員をこえると、読み込み直した人が入れなくなる
+    if (key === 'hostPlays' && value && L.participants(next).length > L.MAX_PLAYERS) { full = true; return null; }
+    return next;
   });
+  if (full) toast('遊べるのは' + L.MAX_PLAYERS + '人までだよ');
+  // 送れなかったとき・続けて押したときも、チェックの見た目を設定に合わせる
+  if (net.room) $('hostPlays').checked = L.settingsOf(net.room).hostPlays;
 }
 
 async function addProxy() {
@@ -1037,7 +1054,7 @@ function handleRoom(room) {
     const g = L.gameOf(room);
     const p = g.pending;
     const prev = net.lastPending;
-    if (prev && prev.actor === net.nickname && prev.id === g.id && !p && g.ladder.length === prev.n && net.role !== 'host') {
+    if (prev && prev.actor === net.nickname && prev.id === g.id && !p && g.ladder.length === prev.n && net.role !== 'host' && L.canMove(room, net.nickname)) {
       toast('もう一度、変える文字を選んでね', false);
     }
     net.lastPending = p ? { actor: p.actor, n: p.n, id: g.id } : null;
@@ -1104,6 +1121,7 @@ function renderWaiting(room) {
       b.type = 'button';
       b.className = 'btn btn-ghost btn-sm hmc-person__remove';
       b.textContent = '外す';
+      b.dataset.step = '';
       b.setAttribute('aria-label', name + 'を外す');
       b.addEventListener('click', onRemove);
       li.appendChild(b);
@@ -1127,6 +1145,7 @@ function renderWaiting(room) {
   if (!isHost) return;
 
   $('hostPlays').checked = s.hostPlays;
+  if (list.length) $('startNote').textContent = '';   // 「遊ぶ人がいないよ」は、遊ぶ人が入ったら消す
   const seg = $('roomOrder');
   seg.textContent = '';
   ORDER_ITEMS.forEach((o) => {
@@ -1196,6 +1215,24 @@ function openJoin(code, fromLink) {
   showScreen('screen-join');
   $('guestName').focus();
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「OK」の2回目で、変えたことばを戻さないように）。
+// 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 $('btnGoCreate').addEventListener('click', () => { setError('createError', ''); showScreen('screen-create'); $('hostName').focus(); });
 $('btnGoJoin').addEventListener('click', () => openJoin('', false));

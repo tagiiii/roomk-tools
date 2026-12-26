@@ -28,7 +28,7 @@ import {
   subscribeToRoom,
   subscribeToRoomForSpectator,
   updatePlayerRole,
-} from "./service.js?v=20261224";
+} from "./service.js?v=20261225";
 import { wordSets } from "./words.js";
 
 const appEl = document.querySelector("#app");
@@ -72,6 +72,17 @@ function showRoute(route) {
   } else {
     navigate(route);
   }
+}
+
+// ルームの段階（gamePhase）に合う画面。トラップなどの通知を出している間は、結果が出てもゲーム画面のまま
+function roomRoute(room) {
+  if (room.gamePhase === "in_progress") return "game";
+  if (room.gamePhase === "finished") return state.notification?.visible ? "game" : "finish";
+  return "lobby";
+}
+
+function isRoomRoute(route) {
+  return ["lobby", "game", "finish"].includes(route);
 }
 
 // 参加用のリンク（?room=コード）のコードをアドレスから外す。ハッシュ（画面）とほかのパラメータは残す
@@ -154,7 +165,12 @@ async function handleLeaveRoom() {
 }
 
 function render() {
-  const route = getRoute();
+  let route = getRoute();
+  // ブラウザーの「戻る」などで段階とちがう画面が開いたら、いまの段階の画面に置きかえる（履歴は増やさない）
+  if (state.room && isRoomRoute(route) && route !== roomRoute(state.room)) {
+    route = roomRoute(state.room);
+    history.replaceState(null, "", `#${route}`);
+  }
   if (route === "create") return renderCreate();
   if (route === "join") return renderJoin();
   if (route === "watch") return renderWatchJoin();
@@ -370,6 +386,16 @@ function buildSpectatorUrl(code) {
   return url.toString();
 }
 
+// 自分が参加者一覧にいないとき（ホストが削除したあとなど）
+function renderPlayerMissing() {
+  appEl.innerHTML = `
+    <section class="card cn-panel">
+      <h1 class="cn-title">参加者が見つかりません</h1>
+      <button class="btn btn-ghost btn-full mt-lg" id="leave-room" type="button">ホームへ戻る</button>
+    </section>
+  `;
+}
+
 function renderLobby() {
   state.hostMenuOpen = false;
   if (!state.roomId || !state.playerId) {
@@ -398,6 +424,10 @@ function renderLobby() {
   }
 
   const currentPlayer = state.room.players?.find((p) => p.id === state.playerId);
+  if (!currentPlayer) {
+    renderPlayerMissing();
+    return;
+  }
   const players = state.room.players || [];
   // 開始条件・人数は遊ぶ人だけで数える（進行だけのホストはどのチームにも入らない）
   const playing = playingPlayers(state.room);
@@ -478,6 +508,30 @@ function renderSpectatorShareControls(currentPlayer) {
   `;
 }
 
+// 描き直す前に、打っている途中のヒント（言葉・枚数・カーソル）を控える。欄がなければ null
+function readHintDraft() {
+  const form = appEl.querySelector("#hint-form");
+  if (!form) return null;
+  const { hintWord, hintCount } = form.elements;
+  const active = document.activeElement;
+  return {
+    word: hintWord.value,
+    count: hintCount.value,
+    focus: active === hintWord || active === hintCount ? active.name : "",
+    selection: [hintWord.selectionStart, hintWord.selectionEnd],
+  };
+}
+
+function restoreHintDraft(draft) {
+  const form = appEl.querySelector("#hint-form");
+  if (!draft || !form) return;
+  const { hintWord, hintCount } = form.elements;
+  hintWord.value = draft.word;
+  hintCount.value = draft.count;
+  if (draft.focus) form.elements[draft.focus].focus({ preventScroll: true });
+  if (draft.focus === "hintWord") hintWord.setSelectionRange(...draft.selection);
+}
+
 function renderGame() {
   if (!state.roomId || !state.playerId) {
     if (!restoreSession()) {
@@ -501,16 +555,12 @@ function renderGame() {
 
   const roomPlayer = state.room.players?.find((p) => p.id === state.playerId);
   if (!roomPlayer) {
-    appEl.innerHTML = `
-      <section class="card cn-panel">
-        <h1 class="cn-title">参加者が見つかりません</h1>
-        <button class="btn btn-ghost btn-full mt-lg" id="leave-room" type="button">ホームへ戻る</button>
-      </section>
-    `;
+    renderPlayerMissing();
     return;
   }
   // 進行だけのホストは team / role を持たない視点で描く（未公開カードの正解の色を出さない）
   const currentPlayer = viewerOf(state.room, roomPlayer);
+  const hintDraft = readHintDraft();
 
   appEl.innerHTML = `
     <section class="card cn-panel cn-game-panel">
@@ -534,6 +584,7 @@ function renderGame() {
     ${renderNotification()}
     ${renderCardConfirmModal(currentPlayer)}
   `;
+  restoreHintDraft(hintDraft);
   const hostMenu = appEl.querySelector("#host-menu");
   if (hostMenu) hostMenu.addEventListener("toggle", () => { state.hostMenuOpen = hostMenu.open; });
 }
@@ -626,25 +677,8 @@ function ensureRoomSubscription() {
     //（再読み込みで古いコードの参加画面に戻らず、保存した記録から同じルームへ戻れるように）
     dropRoomParam();
     state.joinLinkCode = "";
-    if (room.gamePhase === "in_progress" && getRoute() === "lobby") {
-      navigate("game");
-      return;
-    }
-    if (room.gamePhase === "finished" && ["game", "lobby"].includes(getRoute())) {
-      if (state.notification?.visible) {
-        renderGame();
-        return;
-      }
-      navigate("finish");
-      return;
-    }
-    if (room.gamePhase === "lobby" && ["game", "finish"].includes(getRoute())) {
-      navigate("lobby");
-      return;
-    }
-    if (getRoute() === "lobby") renderLobby();
-    if (getRoute() === "game") renderGame();
-    if (getRoute() === "finish") renderFinish();
+    // 通信が切れていた間に「もう一度」と「ゲーム開始」の両方が進んでいることもあるので、どの画面からでも段階に合う画面へ移す
+    if (isRoomRoute(getRoute())) showRoute(roomRoute(room));
   }, (error) => {
     // Firebase の生メッセージ（英語）を子ども画面に出さない
     console.error("[kotoba-tantei] room subscription error", error);
@@ -1093,6 +1127,12 @@ function renderCardConfirmModal(currentPlayer) {
   `;
 }
 
+// フォームを描き直したあとに、入れてあった値を戻す
+function fillForm(selector, values) {
+  const form = appEl.querySelector(selector);
+  Object.entries(values).forEach(([name, value]) => { form.elements[name].value = value; });
+}
+
 async function handleCreate(form) {
   const formData = new FormData(form);
   const nickname = validateNickname(formData.get("nickname"));
@@ -1103,7 +1143,9 @@ async function handleCreate(form) {
 
   state.loading = true;
   state.error = "";
+  const entered = { nickname, wordSetId: wordSet.id, firstTeam };
   renderCreate();
+  fillForm("#create-form", entered);
 
   try {
     const roomId = await createRoom({
@@ -1122,6 +1164,7 @@ async function handleCreate(form) {
     state.error = error.message || "ルーム作成に失敗しました";
     state.loading = false;
     renderCreate();
+    fillForm("#create-form", entered);
   }
 }
 
@@ -1150,6 +1193,7 @@ async function handleJoin(form) {
   state.loading = true;
   state.error = "";
   renderJoin();
+  fillForm("#join-form", { nickname, roomId });
 
   try {
     await joinRoom(roomId, {
@@ -1167,6 +1211,7 @@ async function handleJoin(form) {
     state.error = error.message || "ルーム参加に失敗しました";
     state.loading = false;
     renderJoin();
+    fillForm("#join-form", { nickname, roomId });
   }
 }
 
@@ -1178,6 +1223,9 @@ async function handlePlayerUpdate(targetPlayerId, updates) {
 
   try {
     await updatePlayerRole(state.roomId, targetPlayerId, updates, state.playerId);
+    // 選ばれているボタンを押したときなど、値が変わらないとスナップショットが来ないので、ここで戻す
+    state.loading = false;
+    render();
   } catch (error) {
     state.error = error.message || "変更に失敗しました";
     state.loading = false;
@@ -1358,6 +1406,7 @@ async function handleEndTurn() {
 
 async function handleForceEndTurn() {
   if (!state.room || state.submitting) return;
+  const expectedTurnTeam = state.room.turnTeam;
   if (!window.confirm("ホスト操作で現在のターンを終了して、次のチームに進めますか？")) return;
 
   state.submitting = true;
@@ -1365,7 +1414,7 @@ async function handleForceEndTurn() {
   renderGame();
 
   try {
-    await forceEndTurn(state.roomId, state.playerId);
+    await forceEndTurn(state.roomId, state.playerId, expectedTurnTeam);
   } catch (error) {
     state.error = error.message || "ターンを進められませんでした";
     state.submitting = false;
@@ -1428,7 +1477,7 @@ async function handleRestartGame() {
 
 function showNotification(message, type = "info") {
   state.notification = { message, type, visible: true };
-  renderGame();
+  render();
   setTimeout(() => {
     closeNotification();
   }, 2500);
@@ -1437,11 +1486,7 @@ function showNotification(message, type = "info") {
 function closeNotification() {
   if (!state.notification?.visible) return;
   state.notification = null;
-  if (state.room?.gamePhase === "finished") {
-    navigate("finish");
-  } else {
-    render();
-  }
+  render();
 }
 
 async function handlePlayerClick(event) {

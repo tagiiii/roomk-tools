@@ -52,7 +52,9 @@ const waitPlay = (c) => c.page.waitForFunction(() => !document.getElementById('c
     await ao.page.waitForFunction(() => window.CS_UI && !document.getElementById('cs-play').hidden && window.CS_UI.state.S, null, { timeout: 20000 });
     const after = await L.ui(ao);
     L.assert(after.sess.dev === before.sess.dev && after.myPid === before.myPid, 'guest came back to the same seat');
-    L.assert(after.room.presence && after.room.presence[after.sess.dev] === true, 'guest presence re-registered');
+    // 在室の印は、画面が出たあとに書かれる（切断の予約を先に入れるため）
+    const back = await ao.page.waitForFunction((dev) => window.CS_UI.state.room?.presence?.[dev] === true, after.sess.dev, { timeout: 10000 }).then(() => true, () => false);
+    L.assert(back, 'guest presence re-registered');
     // ホストの再読み込み
     await host.page.reload();
     await host.page.waitForFunction(() => window.CS_UI && !document.getElementById('cs-play').hidden && window.CS_UI.state.room && window.CS_UI.state.room.meta.hostConnected === true, null, { timeout: 20000 });

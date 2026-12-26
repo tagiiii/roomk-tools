@@ -308,7 +308,7 @@ body { background: var(--color-bg); }
 .sg-clear { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 8; pointer-events: none; }
 .sg-clear[hidden] { display: none; }
 .sg-clear__card { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); padding: var(--space-md) var(--space-lg); background: rgba(255, 252, 244, 0.95); border-radius: var(--radius-card); box-shadow: var(--shadow-lg); animation: sg-pop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) 0.7s backwards; }
-.sg-clear__sub { margin: 0; display: flex; gap: 12px; align-items: center; font-weight: 700; color: var(--color-primary); }
+.sg-clear__sub { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; align-items: center; font-weight: 700; color: var(--color-primary); }
 .sg-clear__btns { display: flex; gap: var(--space-sm); flex-wrap: wrap; justify-content: center; }
 .sg-clear__big { margin: 0; font-size: var(--font-size-2xl); font-weight: 700; color: var(--color-success); }
 

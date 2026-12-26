@@ -676,9 +676,9 @@
       <p class="ph-waiting-note" id="waitingNote"></p>
 
       <div class="ph-waiting-actions">
-        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnStartRound" hidden>ゲームスタート</button>
+        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnStartRound" data-step hidden>ゲームスタート</button>
         <p class="ph-waiting-guestmsg" id="waitingGuestMsg" hidden>ホストが始めるのを待ってね。</p>
-        <button type="button" class="btn btn-ghost btn-full" id="btnLeaveWaiting">退出する</button>
+        <button type="button" class="btn btn-ghost btn-full" id="btnLeaveWaiting" data-step>退出する</button>
       </div>
     </section>
 
@@ -696,7 +696,7 @@
 
       <div class="ph-waiting-actions">
         <p class="ph-waiting-note" id="resultsHostNote" hidden>遊ぶ人が足りないので、ここで終わりにできるよ</p>
-        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnNextRound" hidden></button>
+        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnNextRound" data-step hidden></button>
         <p class="ph-waiting-guestmsg" id="resultsGuestMsg" hidden>ホストが進めるのを待ってね。</p>
       </div>
       <!-- ホストだけ: 残りのラウンドをやめる（最後のラウンド・人数が足りないときは主ボタンが同じことをするので出さない） -->
@@ -717,8 +717,8 @@
       <div id="finishedRounds"></div>
 
       <div class="ph-waiting-actions">
-        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnPlayAgain" hidden>もう一度遊ぶ</button>
-        <button type="button" class="btn btn-ghost btn-full" id="btnCloseRoom" hidden>ルームを閉じる</button>
+        <button type="button" class="btn btn-primary btn-full btn-lg" id="btnPlayAgain" data-step hidden>もう一度遊ぶ</button>
+        <button type="button" class="btn btn-ghost btn-full" id="btnCloseRoom" data-step hidden>ルームを閉じる</button>
         <p class="ph-waiting-guestmsg" id="finishedGuestMsg" hidden>ホストが選ぶのを待ってね。</p>
       </div>
     </section>
@@ -732,8 +732,8 @@
       <p class="ph-modal__time" id="doneTime"></p>
       <p class="ph-modal__sub">型をぴったり埋められたね。</p>
       <div class="ph-modal__actions">
-        <button type="button" class="btn btn-primary btn-full" id="btnNext">次の問題</button>
-        <button type="button" class="btn btn-ghost btn-full" id="btnDoneTop">トップへ戻る</button>
+        <button type="button" class="btn btn-primary btn-full" id="btnNext" data-step>次の問題</button>
+        <button type="button" class="btn btn-ghost btn-full" id="btnDoneTop" data-step>トップへ戻る</button>
       </div>
     </div>
   </div>
@@ -758,7 +758,7 @@
       <p class="ph-modal__title" id="hostOffTitle" style="font-size:var(--font-size-xl);color:var(--color-primary)">ホストとはなれちゃった</p>
       <p class="ph-modal__sub">ホストの通信が切れています。<br />戻ってくるのを待ってね。</p>
       <div class="ph-modal__actions">
-        <button type="button" class="btn btn-ghost btn-full" id="btnHostOffLeave">退出する</button>
+        <button type="button" class="btn btn-ghost btn-full" id="btnHostOffLeave" data-step>退出する</button>
       </div>
     </div>
   </div>
@@ -769,8 +769,8 @@
       <p class="ph-modal__title" id="roundBrokenTitle" style="font-size:var(--font-size-xl);color:var(--color-primary)">ラウンドが止まっていたよ</p>
       <p class="ph-modal__sub">通信が切れているあいだ、ラウンドが止まっていました。どうする？</p>
       <div class="ph-modal__actions">
-        <button type="button" class="btn btn-primary btn-full" id="btnRestartRound">このラウンドをやり直す</button>
-        <button type="button" class="btn btn-secondary btn-full" id="btnBrokenEndRound">ラウンドを終わる</button>
+        <button type="button" class="btn btn-primary btn-full" id="btnRestartRound" data-step>このラウンドをやり直す</button>
+        <button type="button" class="btn btn-secondary btn-full" id="btnBrokenEndRound" data-step>ラウンドを終わる</button>
       </div>
     </div>
   </div>
@@ -787,7 +787,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261226"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
 
   <script>
@@ -990,6 +990,22 @@
 
   // DOM
   const el = (id) => document.getElementById(id);
+
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+  // （ふりかえりを飛ばさないように）。ピースを動かす操作と、キーボードの操作（detail が 0）は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  document.addEventListener('click', (event) => {
+    if (event.detail === 0) return;
+    const prev = lastTap;
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+    if (!prev || !event.target.closest?.('[data-step]')) return;
+    if (event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
   const stageEl = el('stage');
   const boardEl = el('board');
   const piecesEl = el('pieces');
@@ -997,6 +1013,7 @@
 
   /* ---- 画面遷移 ---- */
   function showScreen(id) {
+    if (state.screen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
     document.querySelectorAll('.ph-screen').forEach((s) => s.classList.remove('is-active'));
     el('screen-' + id).classList.add('is-active');
     state.screen = id;
@@ -1848,7 +1865,9 @@
       // ローカル進行
       loadedKey: null,      // 現在盤面に載っているラウンドの一意キー
       myFinished: false,
+      completedAt: null,    // 自分が完成した時刻（現ラウンド。届かなかったときに送りなおす）
       submitting: false,
+      starting: false,
       // タイマー/リスナー/オーバーレイ
       topListeners: [],
       roundRef: null,
@@ -1859,6 +1878,7 @@
       endTimer: null,       // ホスト: endsAt+2秒での自動終了
       autoDeleteTimer: null,
       orphanTimer: null,
+      orphanAt: null,       // orphanTimer を仕掛けたときの hostDisconnectedAt
       roundBrokenShown: false,
     };
 
@@ -1891,12 +1911,14 @@
       return [net.roomCode, net.gameId, net.roundNo, net.attemptId, net.puzzle && net.puzzle.id].join('|');
     }
     function saveBoard() {
-      if (state.mode !== 'room' || !net.puzzle) return;
+      // 盤面と現ラウンドの対応が取れているときだけ（前の盤面を、次のラウンドややり直しのキーで保存しない）
+      if (state.mode !== 'room' || !net.puzzle || net.loadedKey !== boardKey()) return;
       try {
         sessionStorage.setItem(BOARD_KEY, JSON.stringify({
           key: boardKey(),
           pieces: state.pieces.map((p) => ({ idx: p.idx, orientIndex: p.orientIndex, location: p.location, x: p.x, y: p.y })),
           completed: state.completed,
+          completedAt: net.completedAt,
         }));
       } catch (_) {}
     }
@@ -1914,7 +1936,12 @@
         pc.orientIndex = saved.orientIndex; pc.location = saved.location; pc.x = saved.x; pc.y = saved.y;
       }
       layout();
-      if (data.completed) { state.completed = true; net.myFinished = true; }
+      if (data.completed) {
+        state.completed = true; net.myFinished = true;
+        // 完成が届く前に読み込み直したときのために、送りなおす（届いていれば何も変わらない）
+        net.completedAt = Number(data.completedAt) || null;
+        submitFinish();
+      }
       updateControls();
       return true;
     }
@@ -2031,7 +2058,8 @@
         }
         if (!code) { el('createError').textContent = 'ルームを作れなかったよ。もう一度。'; return false; }
         window.RoomkStats?.count('room-create');
-        await ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TS() });
+        // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
+        ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TS() }).catch(() => {});
         if (!isCurrent()) {
           // 作っている間に入口の画面へ戻った: できたルームを消して、ルームへは進まない
           await RoomkRTDB.cancelRoomOnDisconnect(ref);
@@ -2105,10 +2133,10 @@
           el('joinError').textContent = 'このルームは終わっているよ';
           return false;
         }
-        await ref.child(`players/${nick}`).onDisconnect().remove();
+        ref.child(`players/${nick}`).onDisconnect().remove().catch(() => {}); // 返事は待たない（ルームを作るときと同じ）
         if (!isCurrent()) {
           // 参加している間に入口の画面へ戻った: 自分の分を消して、ルームへは進まない
-          await ref.child(`players/${nick}`).onDisconnect().cancel().catch(() => {});
+          ref.child(`players/${nick}`).onDisconnect().cancel().catch(() => {}); // 返事は待たない（待つあいだに切れると、席が残る）
           await ref.child(`players/${nick}`).remove().catch(() => {});
           return false;
         }
@@ -2194,6 +2222,7 @@
         watch.connected = snap.val() === true;
         if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
         watch.connection += 1;
+        watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
         watch.needs = true;
         restore();
       };
@@ -2264,6 +2293,7 @@
         watch.connected = snap.val() === true;
         if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
         watch.connection += 1;
+        watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
         watch.needs = true;
         restore();
       };
@@ -2363,7 +2393,7 @@
       //  リセットしないと前ゲームの finishes 等が残留しフィードを汚染する）
       net.attemptId = null; net.puzzle = null; net.startAt = null; net.endsAt = null;
       net.closedAt = null; net.participants = {}; net.finishes = {}; net.resultOrder = null;
-      net.loadedKey = null; net.myFinished = false;
+      net.loadedKey = null; net.myFinished = false; net.completedAt = null;
     }
 
     // ═════════ 画面同期 ═════════
@@ -2462,8 +2492,9 @@
       const key = boardKey();
       const fresh = net.loadedKey !== key;
       if (fresh) {
+        cancelDrag();   // 前の盤面のドラッグは、キーを新しくする前に片付ける（新しいキーで保存されて、下の復元で戻ってしまうため）
         net.loadedKey = key;
-        net.myFinished = false;
+        net.myFinished = false; net.completedAt = null;
         state.mode = 'room';
         applyPuzzleChrome();
         showScreen('puzzle');
@@ -2513,8 +2544,10 @@
     function startTimebar() {
       if (net.timebarTimer) { clearInterval(net.timebarTimer); net.timebarTimer = null; }
       const fill = el('roomTimebarFill');
-      const total = net.endsAt - net.startAt;
       const tick = () => {
+        // 参加者には、はじまりの時刻が先に届き、終わりの時刻があとから届く。届くまでは満タンのまま待つ
+        if (net.endsAt == null) { fill.style.width = '100%'; fill.classList.remove('is-low'); return; }
+        const total = net.endsAt - net.startAt;
         const remain = Math.max(0, net.endsAt - now());
         const ratio = total > 0 ? Math.max(0, Math.min(1, remain / total)) : 0;
         fill.style.width = (ratio * 100) + '%';
@@ -2568,22 +2601,32 @@
     }
 
     // ── 完成登録（ローカル完成 → ルーム全体 transaction）──
+    const FINISH_RETRY_MS = 3000;
     async function onLocalComplete(completedAt) {
       // 購読切替中の遅延完了（旧盤面での完成）や results 遷移後の完成（ドラッグ中に
       // ラウンドが終わった等）を無視する。ラウンド進行中で、現ラウンドと盤面の対応が
       // 取れているときだけ受け付ける
       if (net.status !== 'round' || net.attemptId == null || net.loadedKey !== boardKey()) return;
       net.myFinished = true;
+      net.completedAt = completedAt;
       saveBoard();
       renderFeed();
-      if (net.submitting) return;
+      submitFinish();
+    }
+    // 切れているあいだの分は、つながったときに届く。送る途中で切れて失敗したら、くり返す（ラウンドが切りかわると
+    // completedAt が空になって止まる）
+    async function submitFinish() {
+      if (net.submitting || !net.roomRef || net.completedAt == null || net.status !== 'round') return;
       net.submitting = true;
+      const completedAt = net.completedAt;
       const roundNo = net.currentRound;
       const attemptId = net.attemptId;
       const nick = net.nickname;
       try {
-        await roomTxn((room) => {
-          if (!room || room.status !== 'round') return;
+        // roomTxn は使わない: 切れているあいだに呼ぶと、つながった直後に手元が空のまま動いて、何も送らずに終わる
+        await net.roomRef.transaction((room) => {
+          if (room === null) return null;             // 手元が空のときは、サーバーの値で計算し直させる（ルームがなければ何も起きない）
+          if (room.status !== 'round') return;
           if (Number(room.currentRound) !== roundNo) return;
           const round = room.rounds && room.rounds[roundNo];
           if (!round || round.attemptId !== attemptId) return;
@@ -2593,8 +2636,11 @@
           finishes[nick] = { completedAt, receivedAt: TS() };
           round.finishes = finishes;
           return room;
-        });
-      } catch (e) { console.error(e); } finally { net.submitting = false; }
+        }, undefined, false);
+      } catch (e) {
+        console.warn('[pita-hame] finish not sent', e);
+        setTimeout(submitFinish, FINISH_RETRY_MS);
+      } finally { net.submitting = false; }
     }
 
     // ── ラウンド終了（ルーム全体 transaction）──
@@ -2645,6 +2691,11 @@
 
     // ── ラウンド開始（ルーム全体 transaction）──
     async function startRound() {
+      if (net.starting) return;   // 二度押しの2回目は無視する（始まっているのに「いまは始められないよ」と出るため）
+      net.starting = true;
+      try { await startRoundInner(); } finally { net.starting = false; }
+    }
+    async function startRoundInner() {
       if (net.role !== 'host' || !net.roomRef) return;
       // 設定を反映（waiting のときのみ設定変更可）
       const snap = await net.roomRef.get();
@@ -2822,12 +2873,13 @@
       net.autoDeleteTimer = setTimeout(async () => {
         net.autoDeleteTimer = null;
         try {
-          const s = await net.roomRef.get();
-          const r = s.val();
-          if (r && r.status === 'finished' && r.gameId === guardGame) {
-            await RoomkRTDB.cancelRoomOnDisconnect(net.roomRef);
-            await net.roomRef.remove().catch(() => {});
-          }
+          const ref = net.roomRef;
+          const over = (r) => !!r && r.status === 'finished' && r.gameId === guardGame;
+          if (!over((await ref.get()).val())) return;
+          await RoomkRTDB.cancelRoomOnDisconnect(ref);
+          // 待つあいだに「もう一度遊ぶ」ではじまっていたら、消さずに、取り消した予約を張り直す
+          const { snapshot } = await ref.transaction((r) => (r === null || over(r) ? null : undefined), undefined, false);
+          if (snapshot.exists() && net.roomRef === ref) ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TS() }).catch(() => {});
         } catch (_) {}
       }, AUTODELETE_MS);
     }
@@ -2864,10 +2916,17 @@
       stopListeners();
       await RoomkRTDB.cancelRoomOnDisconnect(ref);
       try { await ref.remove(); } catch (e) { console.error(e); }
+      if (net.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている
       teardownToTop();
     }
 
     // ── ホスト接続状態（ゲスト向けオーバーレイ + TTL）＋ ホスト復帰時のラウンド中断 ──
+    // 期限切れのルームを消す。切れているあいだに頼んだ分は、つながったときに届く。そのあいだにホストが戻っていたら
+    // 消さないように、サーバーの値で期限を確かめなおす（戻って続けているルームを消さない）
+    function removeIfExpired(ref) {
+      if (!ref) return;
+      ref.transaction((room) => (room === null || isRoomExpired(room) ? null : undefined), undefined, false).catch(() => {});
+    }
     function onHostConn() {
       if (net.role === 'guest') {
         const gone = net.hostConnected === false;
@@ -2875,14 +2934,17 @@
         if (gone) {
           const disAt = net.hostDisconnectedAt;
           const expired = disAt != null && (now() - disAt) >= ORPHAN_TTL_MS;
+          // 切れた時刻が新しくなったら、期限のタイマーを仕掛けなおす（古い時刻のまま動くと、期限前で消せずに待つ画面が残る）
+          if (net.orphanTimer && net.orphanAt !== disAt) { clearTimeout(net.orphanTimer); net.orphanTimer = null; }
           if (expired) {
             if (net.orphanTimer) { clearTimeout(net.orphanTimer); net.orphanTimer = null; }
-            if (net.roomRef) net.roomRef.remove().catch(() => {});
+            removeIfExpired(net.roomRef);
           } else if (!net.orphanTimer) {
+            net.orphanAt = disAt;
             const delay = disAt == null ? ORPHAN_TTL_MS : Math.max(0, disAt + ORPHAN_TTL_MS - now());
             net.orphanTimer = setTimeout(() => {
               net.orphanTimer = null;
-              if (net.roomRef) net.roomRef.remove().catch(() => {});
+              removeIfExpired(net.roomRef);
             }, delay);
           }
         } else if (net.orphanTimer) {
@@ -2959,7 +3021,23 @@
 
     function onRoomGone() {
       // ルームが消えた（ホストが閉じた／自動削除／期限切れ）。全員トップへ戻す。
-      if (net.roomRef) teardownToTop();
+      if (!net.roomRef) return;
+      teardownToTop();
+      RoomkRTDB.showToast('ルームは終わったよ');
+    }
+
+    // 作れた・入れたあと、待合室が出る前に入口の画面から戻ったとき（通信が切れて、ルームの中身がまだ届いていない）。
+    // 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく。
+    // 残しておくと、つながったときに、ひとりで練習している画面が待合室に変わる
+    function abandonEntry() {
+      const { roomRef: ref, role, nickname: nick } = net;
+      if (!ref || net.status) return false;
+      RoomkRTDB.cancelRoomOnDisconnect(ref);
+      if (hostWatch) stopHostWatch(hostWatch);
+      stopGuestWatch();
+      teardownToTop();
+      (role === 'host' ? ref : ref.child(`players/${nick}`)).remove().catch(() => {});
+      return true;
     }
 
     async function leaveRoom() {
@@ -2972,9 +3050,15 @@
       if (ref) { await RoomkRTDB.cancelRoomOnDisconnect(ref); }
       try {
         if (role === 'host' && ref) await ref.remove();
-        else if (role === 'guest' && ref && nick) await ref.child(`players/${nick}`).remove().catch(() => {});
+        else if (role === 'guest' && ref && nick) await dropSeat(ref, nick);
       } catch (e) { console.error(e); }
+      if (ref && net.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている（次に入ったルームから外さない）
       teardownToTop();
+    }
+    // 自分の席だけを消す。待つあいだに同じ名前で入った、別の端末の席は残す。送ったあとに切れると捨てられるので、もう一度だけ送る
+    function dropSeat(ref, nick) {
+      const drop = () => ref.child(`players/${nick}`).transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null));
+      return drop().catch(drop).catch(() => {});
     }
 
     // ═════════ 再接続 ═════════
@@ -3020,7 +3104,7 @@
 
         if (session.role === 'host') {
           await ref.update({ hostConnected: true, hostDisconnectedAt: null });
-          await ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TS() });
+          ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TS() }).catch(() => {}); // 返事は待たない（ルームを作るときと同じ）
         } else {
           // ラウンド中の復帰: players から消えていたら participants 所属を条件に復帰
           // warmTxn: 実値 null（ルーム消滅）は中断され、復帰しない。
@@ -3034,7 +3118,7 @@
               return r;
             });
           }
-          await ref.child(`players/${session.nickname}`).onDisconnect().remove();
+          ref.child(`players/${session.nickname}`).onDisconnect().remove().catch(() => {}); // 返事は待たない（ルームを作るときと同じ）
         }
         startListeners();
         // ホストがラウンド中に復帰した場合、中断選択肢を出す
@@ -3087,7 +3171,7 @@
 
     return {
       createRoom, joinRoom, startRound, endRound, hostNext, finishEarly, playAgain, closeRoom,
-      restartRound, leaveRoom, tryReconnect, takeReconnectMiss, onLocalComplete, copyCode, updateSetting,
+      restartRound, leaveRoom, abandonEntry, tryReconnect, takeReconnectMiss, onLocalComplete, copyCode, updateSetting,
       getSeg, showRoundBrokenIfHost, saveBoard,
       copyLink, showQr, normalizeRoomCode, ROOM_CODE_PATTERN, loadSession, clearSession,
       _net: net,
@@ -3098,8 +3182,7 @@
   el('btnCreate').addEventListener('click', () => { el('createError').textContent = ''; el('createNick').value = ''; showScreen('create'); });
   // トップの「ルームに参加する」では、参加用のリンクの案内を隠す
   el('btnJoin').addEventListener('click', () => { el('joinError').textContent = ''; el('joinCode').value = ''; el('joinNick').value = ''; el('joinLinkHint').hidden = true; showScreen('join'); });
-  el('btnCreateBack').addEventListener('click', () => showScreen('top'));
-  el('btnJoinBack').addEventListener('click', () => showScreen('top'));
+  ['btnCreateBack', 'btnJoinBack'].forEach((id) => el(id).addEventListener('click', () => { if (!Net.abandonEntry()) showScreen('top'); }));
   el('btnCreateGo').addEventListener('click', Net.createRoom);
   el('btnJoinGo').addEventListener('click', Net.joinRoom);
   el('btnCopyCode').addEventListener('click', Net.copyCode);

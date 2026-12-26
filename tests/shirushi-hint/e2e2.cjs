@@ -233,6 +233,7 @@ const { check, sleep } = L;
   check('V8 もう一回あそぶで again', (await L.stats(H2, 'again')) >= 1);
   // 壊れた候補のときに「選ばない」を押しても、当たりにならない（Codex 2回目の指摘）
   await L.joinRoom(E, 'えま', code2).catch(() => {});
+  await L.sleep(560); // このあと「選ばない」まで0.5秒かからないことがあり、「参加する」との二度押しとして捨てられる
   await L.waitText(H2, '#waitingCount', '遊ぶ人 3人');
   await H2.page.click('#btnStartGame');
   await L.waitScreen(H2, 'pick');

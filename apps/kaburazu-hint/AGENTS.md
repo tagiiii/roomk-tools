@@ -50,6 +50,7 @@ TOP（screen-top）
 - 参加用のリンク `?room=CODE` と「リンクをコピー」（2026-10-05）。共通仕様は docs/development/rtdb.md「参加用のリンク」。このアプリの入口は末尾の `init()`（`?watch=` → `?room=` → sessionStorage の順）、参加画面は `screen-guest-join`（`openJoinFromLink` がコード欄 `#guest-code` に入れ、`#joinLinkHint` を出す）。`?room=` はつないだとき `startRoomListener()` の先頭で外す（観戦では触らない）
 - 「リンクをコピー」（`#btnCopyLink`）は待機画面のルームコードの下、「コードをコピー」の下に並べる（このアプリにはルームバーがない）
 - 「QRコードを出す」（`#btnShowQr`・`showLinkQr()`。2026-10-22）は「リンクをコピー」の下。スマホ・タブレットなど別の端末で入る人向けに、同じ参加用のリンクを QR コードにして画面の上に大きく出す。共通の `RoomkQR.show(code)`（`apps/shared/js/room-qr.js`）
+- **二度押しの守り（2026-12-25）**: 前のクリックから500ミリ秒以内・12px以内で、押した物が別の物に変わっているクリックを、どちらかが `data-step` の印（か、その中）のボタンなら捨てる（`lastTap`。直す前は「参加する」の2回目で「QRコードを出す」が開いた）。同じボタンの続けての押しと、キーボードの操作は止めない。進行・参加・退出のボタンを足すときは印を付ける
 - 固有: 観戦の記録（`role: 'spectator'`）が同じコードで残っていても再接続を優先しない（記録を消して参加画面へ）。参加画面の欄名に合わせ、ヒント・あそびかたは「名前」でなく「ニックネーム」
 
 ## 観戦専用ビュー（みんなにみせる画面）
@@ -105,12 +106,13 @@ document.title・トースト・aria-label にお題を入れない。ニック�
   期限切れでも remove() しない。復帰後も onDisconnect 予約はしない
 - 「トップへ戻る」（`spectatorLeave()`）: リスナー off() → セッション削除 → `history.replaceState` で
   watch パラメータ除去 → ローカルタイマー解除 → TOP。ルームには一切触らない
-- 入室処理（`enterSpectator`）は `specJoinBusy` フラグで多重実行を防ぐ（連打による多重リスナー登録防止）
+- 入室処理（`enterSpectator`）は `specJoin`（いま入っている途中の回）で多重実行を防ぐ（連打による多重リスナー登録防止。「もどる」で取りやめた回は数えない）
 
 ### 切断・終了の扱い（観戦者版）
 - `room.hostConnected === false`: 観戦専用オーバーレイ `#spec-host-off-overlay`（退出ボタンは「トップへ戻る」動作）。
   TTL（`ORPHAN_TTL_MS`）経過後は remove() **せず**「このルームは終了しました」表示に切り替え。
-  RTDB 更新が来なくてもローカルタイマー（`state.specTimer`）で TTL 到達を再判定する（leave 時に必ず clearTimeout）
+  RTDB 更新が来なくてもローカルタイマー（`state.specTimer`）で TTL 到達を再判定する（leave 時に必ず clearTimeout）。
+  切断時刻が新しくなったら仕掛け直す（`state.specOrphanAt`）
 - finished 表示中はホスト切断オーバーレイ・TTL 切り替えの対象外（最終結果の共有画面を維持する）
 - ルーム snapshot が null（削除済み）: finished サブビューを表示済みならその画面を**そのまま維持**
   （画面共有が突然空にならないように）。それ以外は「このルームは終了しました」表示
@@ -209,6 +211,7 @@ kaburazuhint_rooms/{roomCode}/
   │    └── {nickname}/
   │         ├── isHost:  boolean
   │         ├── presenceVersion: 1          # 保持型guestのみ
+  │         ├── joinId: string              # 参加ごとの番号（自分の席かどうかを、取りやめた参加・退出の片づけと、戻ってきたときに見る。sessionStorage にも入れる。guestのみ）
   │         └── connections/{接続ID}: true  # 当該IDだけremove予約
   ├── turnOrder:           string[]        # ゲーム開始時に確定した回答順（シャッフル済み。進行だけのホストは含まない）
   ├── round/
@@ -281,7 +284,8 @@ roomRef.on('value', snap => {
 sessionStorage.setItem('kaburazuhint_session', JSON.stringify({
   roomCode: state.roomCode,
   nickname: state.nickname,
-  role: state.role
+  role: state.role,
+  joinId: state.joinId // 読み込み直したときに、席が自分のものかを見る（ちがえば、もどらない）
 }));
 
 // 復元（window.load 時）
@@ -437,7 +441,8 @@ sessionStorage.removeItem('kaburazuhint_session');
 - waiting開始とfinished再戦は遊ぶ人3人以上かつ在籍guest全員の接続を待つ（待合室では、通信が切れたままの人をホストが「外す」で外せる。2026-11-07）。明示guest退出は予約取消後に自playerのみ削除し、ホスト退出はroomを削除する。通信回復待ちでは取消・退出完了も待機し得る。内部room／player欠損cleanupは明示退出と分離する。
 - finished削除は従来の「ホストのfinished表示から30秒」を維持し、ホストreload時も再び30秒。ref・gameId・round・finishedを捕捉し、予約取消後に非楽観transactionで一致を確認して削除する。再戦失敗では元timerを取り消さず、成功後だけ取り消す。保存deleteAt方式・新しい復旧保証は導入しない。TTLは全フェーズ2分、期限処理も捕捉refと最新状態を検査する。
 - ホストの終了削除・再戦・切断予約登録／取消・明示退出を同じローカル待ち行列で処理する。終了取消待ちに再戦だけが先に確定して新試合の予約を失うこと、遅い予約受付が退出後に残ることを防ぐ。終了削除abort／取消後の削除例外では、最新取得値のhost所有・存在・TTLと退出意図を確認してこの接続の予約を再登録する。明示host退出の削除失敗も退出意図を戻して同じ回復を行う。回復自体の通信失敗まで自動復旧できる保証は追加しない。
-- ホスト作成は空roomを先に`hostConnected:false`と切断時刻付きで確保し、予約受付後の最新room transactionで接続済みを確定する。作成失敗時はTOPへ戻し、残存roomは期限掃除対象となる。保存復帰・画面上のhost復旧も予約受付を接続済み確定より先に行い、予約拒否時にfalseをtrueへ変えない。確定abort／例外では登録した予約を取消し、存在しないroomへの遅い予約を残さない。
+- ホスト作成は空roomを先に`hostConnected:false`と切断時刻付きで確保し、予約受付後の最新room transactionで接続済みを確定する。作成失敗時はTOPへ戻し、残存roomは期限掃除対象となる。保存復帰・画面上のhost復旧も予約受付を接続済み確定より先に行い、予約拒否時にfalseをtrueへ変えない。確定abort／例外では登録した予約を取消し、存在しないroomへの遅い予約を残さない。画面上のhost復旧の確定は場面・ラウンドの一致を求めない（復帰と同時に最後の回答・ヒントで場面が進むため。書くのは接続の2項目だけ）。
+- **入る途中で切れたときの「もどる」（2026-12-25）**: 作る・参加するは、切断の予約の返事を待たずに進む（届く前に通信が切れると、返事はもう来ない）。つながるまで入口の画面のままなので、「もどる」を押したら `entryBack()` が、ルームの購読・保存した記録を片づけ、自分の席（ホストはルーム）を消すよう頼む。残しておくと、つながったときに、勝手に待合室へ変わる。入口の画面から出るボタンは、`showScreen('top')` でなく `entryBack()` を呼ぶ。ホストの読み込み直し（`tryReconnect`）も、予約を待つのは3秒まで（`afterWork`。直す前は「再接続しています...」のまま進めなかった）。書き戻しの返事だけが失われたとき（`disconnect` の例外）も、そのまま画面へ進み、`watchHostConnection` に任せる（直す前は、ホストだけトップに出て、2分後にルームが消えた）。書き込みがまだ通っていないうちに「もどる」を押したときも、あとから通った分は、できたルーム・席を消して、中へは進まない（`enterRoom()` の `isCurrent()`。入口の画面を出すたびに番号を進める。直す前は、つながったときに勝手に待合室へ変わり、別のルームに入り直していると、両方に席ができた）。入れたあとは入口へ戻るまで押せないままにする（待合室が出ないのでもう一度押すと、ルームが2つできていた）。「もどる」のあとすぐに押したときは、前の回の片づけ（`entryLast`）を3秒まで待ってから始める（待たないと、まだ残っている自分の席とぶつかって断られる）。席の片づけ（`dropSeat()`）は、席に書いた「参加ごとの番号」（`joinId`）が同じ、その参加で作った席だけを消す（切れているあいだにホストが外し、同じ名前で、別の端末や、同じブラウザーの別のタブが入り直していることがある。この席に `uid` はなく、つながり（`connections`）は、相手も同時に切れていると1つも残らない）。席・ルームの書き込みの返事だけが失われて切れたとき（`transaction` が `disconnect` で失敗する）の手当ては、入れていない（できていた席が残ることがある。2026-10-12 に見送りと決めた。`docs/kaizen-backlog.md` の P-19）。みるだけの入口も、番号で取りやめる。コードの確認が済んでから中身が届くまでの「もどる」は、`spectatorLeave()` と同じに片づける（残すと、あとからみるだけの画面が勝手に開き、アドレスにも `?watch=` が残る）
 - 共通`cancelRoomOnDisconnect`は取消失敗をログ化してresolveするため、B-31の削除前にはアプリ内で直接`onDisconnect().cancel()`をawaitして失敗を伝播し、取消失敗時は削除を止める。共有ファイルは変更しない。guestの取消失敗も退出へ成功扱いで渡さず、未回収対象を保持して次の接続登録前に再確認する。取消待ちは通信回復まで続く場合がある。
 - spectatorはこれらのpresence・操作・TTL削除・終了削除・host復帰に入らない。URLwatch優先・finished後nullでDOM保持と購読停止・回答者セーフ表示を維持する。観戦の変更は提出カウンターの在籍者計算だけで、gameIdを要求しない。
 - 旧版接続のplayer全体remove予約は新版の別接続から取消できない。公開後は全員が新版を読み込んだ新規roomで利用する。

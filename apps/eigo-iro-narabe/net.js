@@ -9,8 +9,8 @@
 //   game: G                                       … 遊びの状態。2人とも transaction(G => reduce(G, action)) で変える
 //   createdAt
 //
-// ルームを消すのは、メンターの「つなぐのをやめる」・メンターが切れて2分たったとき（こどもの画面か、
-// 次に参加しようとした人が消す）・週1回の掃除（scripts/rooms-sweep.mjs）。
+// ルームを消すのは、メンターの「つなぐのをやめる」・メンターが切れて2分たったとき（こどもの画面・
+// 戻ってきたメンターの画面・次に参加しようとした人が消す）・週1回の掃除（scripts/rooms-sweep.mjs）。
 'use strict';
 
 window.IroNet = (() => {
@@ -101,7 +101,11 @@ window.IroNet = (() => {
       try {
         // 切断予約は一度で消える。退室済み・期限切れ・別の人の席は復元しない。
         const result = await ref.transaction((cur) => {
-          if (!current() || !cur || isExpired(cur)) return undefined;
+          if (!current()) return undefined;
+          if (cur === null) return null; // 手元に値がないだけなら、サーバーの値でもう一度呼ばれる（やめると、続いているルームから出てしまう）
+          // 手元の値は、切れる前の古いままのことがある（メンターの切れた時刻も、サーバーは遅れて気づくので、手元のほうが早い）。
+          // 期限切れに見えたら、消す形で送って、サーバーの値で確かめる（ちがっていれば呼び直される。本当に期限切れなら、ルームが消えて終わる）
+          if (isExpired(cur)) return null;
           if (who === 'host') {
             if (cur.hostUid !== uid) return undefined;
             return { ...cur, hostConnected: true, hostDisconnectedAt: null };
@@ -110,7 +114,7 @@ window.IroNet = (() => {
           return { ...cur, guest: { uid } };
         }, undefined, false);
         if (!current()) return;
-        if (!result.committed) { end(true); return; }
+        if (!result.committed || !result.snapshot.exists()) { end(true); return; }
         await reserveDisconnect(ref, who);
       } catch (error) {
         if (current() && error.message !== 'disconnect') hooks.onError?.();
@@ -146,8 +150,7 @@ window.IroNet = (() => {
     const r = snap.val();
     if (!r || !r.status) {
       // ルームが消えた（メンターがやめた・期限切れで消された）
-      if (role === 'guest') end(true);
-      else if (role === 'host') end(false);
+      end(true);
       return;
     }
     if (role === 'guest' && r.guest && r.guest.uid !== uid) {
@@ -175,8 +178,9 @@ window.IroNet = (() => {
       const ref = roomRef;
       if (!ref) return;
       try {
-        // 期限をたしかめなおしてから消す（そのあいだにメンターが戻っていれば消さない）
-        await ref.transaction((cur) => (cur && isExpired(cur) ? null : undefined));
+        // 期限をたしかめなおしてから消す（そのあいだにメンターが戻っていれば消さない）。
+        // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「終わった」と見ないため）
+        await ref.transaction((cur) => (cur && isExpired(cur) ? null : undefined), undefined, false);
       } catch (_) { /* 消せなくても、週1回の掃除で消える */ }
     }, wait);
   }
@@ -186,9 +190,9 @@ window.IroNet = (() => {
     orphanAt = 0;
   }
 
-  // つなぐのをやめる（自分の側だけ片づける）。notify: こどもの画面に「メンターがやめた」と出すか
+  // つなぐのをやめる（自分の側だけ片づける）。notify: 「つながりが終わった」と知らせるか
   function end(notify) {
-    const wasGuest = role === 'guest';
+    const was = role;
     if (stopConnectionWatch) stopConnectionWatch();
     stopConnectionWatch = null;
     if (roomRef) {
@@ -201,12 +205,13 @@ window.IroNet = (() => {
     role = 'solo';
     code = '';
     hooks.onStatus(status());
-    if (wasGuest && notify) hooks.onEnd();
+    if (was !== 'solo' && notify) hooks.onEnd(was);
   }
 
   // ── メンター: ルームを作る ──
-  // G: いまの遊びの状態。reuse: 再読み込みのあと、同じコードのルームに戻るとき
-  async function host(G, reuse) {
+  // current: いまの遊びの状態を返す関数。reuse: 再読み込みのあと、同じコードのルームに戻るとき
+  async function host(current, reuse) {
+    let sent = null; // ルームを作るときに書いた遊びの状態
     try {
       const db = await ready();
       const tries = reuse ? [reuse] : Array.from({ length: 5 }, () => window.RoomkRTDB.generateRoomCode(6));
@@ -217,24 +222,28 @@ window.IroNet = (() => {
           if (cur && cur.hostUid === uid && !isExpired(cur)) {
             // 自分のルーム（作成の送信後に切れた・再読み込みで戻った）
             resumed = true;
+            if (reuse) sent = null; // 戻ったときは、ルームにある状態が正しい
             return Object.assign({}, cur, { hostConnected: true, hostDisconnectedAt: null });
           }
           if (cur && !isExpired(cur)) return undefined; // ほかの人のルーム
+          sent = current();
           return {
             status: 'playing',
             hostUid: uid,
             hostConnected: true,
             createdAt: window.firebase.database.ServerValue.TIMESTAMP,
-            game: plain(G),
+            game: plain(sent),
           };
         });
         if (!committed) continue;
-        await reserveDisconnect(ref, 'host');
+        reserveDisconnect(ref, 'host').catch(() => {}); // 返事は待たない（届く前に切れると、もう来ない。つながったとき watch が張り直す）
         role = 'host';
         code = c;
         roomRef = ref;
         const r = snapshot.val();
         room = { hostConnected: true, guest: (r && r.guest) || null };
+        // つながるまでのあいだに段階や遊び方を選んでいたら、それをルームの状態にする
+        if (sent && current() !== sent) ref.child('game').set(plain(current())).catch(() => hooks.onError());
         watch();
         return { ok: true, code: c, resumed };
       }
@@ -274,7 +283,7 @@ window.IroNet = (() => {
       if (!result.committed || why === 'expired') {
         return { ok: false, reason: why === 'full' ? 'このルームには、もうほかの人が入っている' : 'ルームが見つからない。コードをたしかめてね' };
       }
-      await reserveDisconnect(ref, 'guest');
+      reserveDisconnect(ref, 'guest').catch(() => {}); // ホストと同じ
       role = 'guest';
       code = c;
       roomRef = ref;
@@ -295,6 +304,13 @@ window.IroNet = (() => {
     }).catch(() => hooks.onError && hooks.onError());
   }
 
+  // 自分の席だけを消す（切れているあいだに、別の端末が席に着いていることがある）。
+  // 送ったあとに切れると捨てられるので、もう一度だけ送る（同じルームに入り直していたら、その席を消さないように、送らない）
+  async function leaveSeat(ref) {
+    const drop = () => ref.child('guest').transaction((seat) => (seat && seat.uid !== uid ? undefined : null), undefined, false);
+    await drop().catch(() => (roomRef && roomRef.key === ref.key ? null : drop()));
+  }
+
   // メンターがやめるとルームを消す。こどもがやめるときは自分の席だけ空ける
   async function leave() {
     const ref = roomRef;
@@ -303,9 +319,9 @@ window.IroNet = (() => {
     if (!ref) return;
     try {
       // 消す前に切断の予約を取り消す（残ると、消したあとに切れたとき部分だけのルームができる）
-      await window.RoomkRTDB.cancelRoomOnDisconnect(ref);
-      if (was === 'host') await ref.remove();
-      else await ref.child('guest').remove();
+      const done = window.RoomkRTDB.cancelRoomOnDisconnect(ref);
+      if (was === 'host') { await done; await ref.remove(); }
+      else await leaveSeat(ref); // 待たずに、いま頼む。画面はもう1人の遊びにもどっていて、このあと入り直すと、あとから届いた分がその席を消す
     } catch (_) { /* 消せなくても、期限切れか週1回の掃除で消える */ }
   }
 

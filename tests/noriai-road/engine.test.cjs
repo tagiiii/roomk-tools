@@ -1393,4 +1393,80 @@ test('通信が戻った人: ほかの人がみんな先の区間なら、いち
   d.entered = true; d.x = cp[0];
   assert.strictEqual(E.catchUp(w, d, [cp[3] + 1]), false);
 });
+test('カギ・ボール・ばね・ランプを持った人がいなくなると、その場に落ちて、ほかの人がひろえる（2026-12-24）', () => {
+  for (const [stage, kind] of [['のりあいの練習', 'key'], ['玉入れ', 'ball'], ['しかけブロック', 'spring'], ['あかりの道', 'lamp']]) {
+    const w = E.createWorld(STAGE[stage], 3);
+    const it = w.items.find((x) => x.kind === kind);
+    run(w, 30);
+    it.hidden = false; it.holder = 3;
+    run(w, 5);
+    const x = it.x;
+    // app.js の updateRemotes と同じ形（いない人は entered = true）
+    Object.assign(w.players[2], { absent: true, entered: true });
+    for (let k = 0; k < 90; k++) E.stepObjects(w, DT, w.players.map((p) => (p.seat === 3 ? p : { ...p, x: x - 2.5 })));
+    assert.strictEqual(it.holder, 0, kind);
+    assert(near(it.x, x, 0.1) && near(it.y + E.ITEM, 10, 0.1), `${kind} はその場の地面に ${it.x},${it.y}`);
+    const me = w.players[0];
+    place(me, it.x, GROUND);
+    if (kind === 'spring') E.pickItem(w, 1, me.x, me.y); else E.stepObjects(w, DT, w.players);
+    assert.strictEqual(it.holder, 1, kind + ' をひろえる');
+  }
+});
+test('カギを持った人がいなくなったとき、残った人がみんな先の区間なら、その区間のはじめに置く（2026-12-24）', () => {
+  const w = E.createWorld(STAGE['のりあいの練習'], 3);
+  const key = w.items.find((x) => x.kind === 'key');
+  run(w, 30);
+  key.holder = 3;
+  run(w, 2);
+  const cp = w.checkpoints;
+  place(w.players[0], cp[3] + 2, GROUND); place(w.players[1], cp[2] + 2, GROUND);
+  Object.assign(w.players[2], { absent: true, entered: true });
+  E.stepObjects(w, DT, w.players);
+  assert.strictEqual(key.holder, 0);
+  assert.strictEqual(key.x, cp[2]);
+});
+test('ランプ: 位置がまだ届いていない人（ホストの読み込み直しのすぐあと）が持っていても、とびらの前へ飛ばない（2026-12-24）', () => {
+  const w = E.createWorld(STAGE['あかりの道'], 3);
+  const it = w.items.find((x) => x.kind === 'lamp');
+  run(w, 30);
+  it.holder = 3;
+  Object.assign(w.players[2], { away: true, entered: true });
+  E.stepObjects(w, DT, w.players);
+  assert.strictEqual(it.holder, 3);
+  assert(it.x < w.door.x - 10);
+});
+test('一度クリアしたら、切れていた人が戻っても、とびらの人が下を押しても、クリアのまま（2026-12-24）', () => {
+  const w = E.createWorld(STAGE['高い台'], 3);
+  run(w, 30);
+  Object.assign(w.players[2], { absent: true, entered: true });
+  w.players[0].entered = true;
+  E.stepObjects(w, DT, w.players);
+  assert(!w.clear, 'いる人がまだ1人、外にいる');
+  // クリアの前は、下でとびらから出られる
+  run(w, 2, (f) => [{ act: f === 0 }]);
+  assert(!w.players[0].entered);
+  w.players[0].entered = true; w.players[1].entered = true;
+  E.stepObjects(w, DT, w.players);
+  assert(w.clear);
+  Object.assign(w.players[2], { absent: false, entered: false });
+  E.stepObjects(w, DT, w.players);
+  assert(w.clear, '戻っても');
+  run(w, 2, (f) => [{ act: f === 0 }]);
+  assert(w.players[0].entered && w.clear, '下を押しても');
+});
+test('運べるブロックを持ったままカギにふれても、ひろわない。ジャンプもできないまま（2026-12-24）', () => {
+  const w = E.createWorld(STAGE['おまかせの道'], 2, { seed: 367, len: 1 });
+  const b = w.boxes.find((x) => x.carry);
+  const key = w.items.find((x) => x.kind === 'key');
+  run(w, 30);
+  b.holder = 1;
+  place(w.players[0], key.x, GROUND);
+  for (let k = 0; k < 20; k++) E.stepObjects(w, DT, w.players);
+  assert.strictEqual(key.holder, 0);
+  assert.strictEqual(E.holdingOf(w, 1), 'block');
+  // 置いたら、ひろえる
+  b.holder = 0; b.x = key.x - 3; b.y = 9;
+  E.stepObjects(w, DT, w.players); E.stepObjects(w, DT, w.players);
+  assert.strictEqual(key.holder, 1);
+});
 console.log(`\n${passed} ok`);

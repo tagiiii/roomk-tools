@@ -57,7 +57,7 @@ apps/shirushi-hint/
 
 - 構成はスタンプあてゲームと同じ分割型。index.html・app.js・data.js・style.css を変えたら `?v=` をそろえて上げる（app.js の `import ... from './data.js?v=…'` も）
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`
+- `../shared/js/rtdb-utils.js?v=20261226`
 - CSS 接頭辞: **`sh-`**（BEM）。画面切替は `.sh-screen` / `.active`
 - 描画はすべて DOM API（textContent）。innerHTML は使わない
 - アイコン: Material Symbols Rounded（ポータルは `interests`）。色は丸で出す
@@ -175,7 +175,9 @@ shirushi_rooms/{roomCode}/
 - `.info/connected` が true になるたびに切断予約を張り直し、在室を書き戻す（3秒に1回まで）
 - 点・名前の予約はゲームにあるので、在室が消えても残る。戻ると続きから（伝える人なら、お題と道具が戻る）
 - 当てる人が切れたら、4秒待ってから、その人を待たずに答え合わせ（ホストの端末が進める）。戻れば次のしるしから選べる
-- 伝える人が切れたら、全員に案内し、ホストには「戻るのを待つか、下の「この問を終えて次の人へ」で交代できます」を出す。順番が来たときにいない人はとばす
+- 切れている間に、ホストが同じ名前の端末なしの参加者を足していたら、戻った人は知らせを出してトップへ戻る（その名前はホストが押すため。2026-12-25）
+- **二度押しの守り（2026-12-25）**: 前のクリックから500ミリ秒以内・12px以内で、押した物が別の物に変わっているクリックを、どちらかが `data-step` の印のボタンなら捨てる（`lastTap`。直す前は、スマホでお題を選んだ2回目が「退出する」に当たると、ルームから抜けた）。同じボタンの続けての押しと、キーボードの操作は止めない。進行・参加・退出のボタンを足すときは印を付ける。待合室の「外す」にも付けてある（外すと行がつまって、2回目が次の人の「外す」に当たり、2人外れていた）。ホストが端末のない人の代わりに押す答えの候補と「選ばない」にも付けてある（押すとその人の行がなくなり、2回目が次の人の答えになっていた）
+- 伝える人が切れたら（お題を選ぶ間も。2026-12-25）、全員に案内し、ホストには「戻るのを待つか、下の「この問を終えて次の人へ」で交代できます」を出す。順番が来たときにいない人はとばす
 - ホスト切断中、ゲストと見る画面には共通のオーバーレイ（2分）。`ORPHAN_TTL_MS = 2 * 60 * 1000`
 - 遊んでいる途中に新しい名前では参加できない（「もうゲームが始まっているよ」）
 - 「はじめる」の瞬間に通信が切れていてゲームに入れなかった人は、戻ると見るだけの参加者になり（順番と点に入らない）、次の「もう一回あそぶ」から遊べる（スタンプあてゲームと同じ）
@@ -261,7 +263,7 @@ shirushi_rooms/{roomCode}/
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | stats.js（`?v=1`） | 起動回数（`open`）と、上の「利用回数」 |
 | howto.js | 「あそびかた」モーダル |
 

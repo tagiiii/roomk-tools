@@ -905,7 +905,8 @@
     p.dx = 0; p.dy = 0;
     p.blink = Math.max(0, p.blink - dt);
     if (p.entered) {
-      if (inp.actPressed) exitDoor(world, p, ctx.door);
+      // クリアのあとは出ない（おしまいの札が出ている）
+      if (inp.actPressed && !world.clear) exitDoor(world, p, ctx.door);
       return out;
     }
     const x0 = p.x;
@@ -1305,14 +1306,28 @@
     // カギ・ボール・ばね
     const holding = {};
     world.items.forEach((it, i) => { if (!it.gone && it.holder) holding[it.holder] = i; });
+    // 運べるブロックを持っている人も、カギなどはひろわない（両方は持てない）
+    world.boxes.forEach((b) => { if (b.holder && holding[b.holder] == null) holding[b.holder] = -1; });
     world.items.forEach((it) => {
       if (it.gone || it.hooped || it.hidden) return;
       for (const k of Object.keys(it.cool)) { it.cool[k] -= dt; if (it.cool[k] <= 0) delete it.cool[k]; }
       if (it.holder) {
         const q = findPlayer(players, it.holder);
         if (!q) { it.holder = 0; return; }
+        // 持っている人がいなくなった（通信が切れた・退出した）: その場に落とす。残った人がみんな先の区間にいるときは、
+        // うしろへ戻れないので、いちばん後ろの人がいる区間のはじめに置く
+        if (q.absent) {
+          delete holding[it.holder];
+          it.holder = 0;
+          it.vx = 0; it.vy = 0; it.armed = false;
+          const xs = live.filter((o) => !o.absent).map((o) => o.x);
+          const back = xs.length ? respawnX(world, Math.min(...xs)) : it.x;
+          if (it.x < back) { it.x = back; it.y = surfaceY(world, back) - ITEM - 0.5; }
+          return;
+        }
         // ランプを持ったままとびらに入ったら、とびらの左に置いていく（ほかの人が暗いままにならないように）
-        if (it.kind === 'lamp' && q.entered && world.door) {
+        // （away: ホストが読み込み直した直後など、位置がまだ届いていないだけの人は、とびらに入ったのではない）
+        if (it.kind === 'lamp' && q.entered && !q.away && world.door) {
           delete holding[it.holder];
           it.holder = 0;
           it.x = world.door.x - 1.2; it.y = surfaceY(world, it.x) - ITEM; it.vx = 0; it.vy = 0;
@@ -1397,8 +1412,9 @@
       g.anim = Math.max(0, Math.min(1, g.anim));
     }
 
-    // クリア: いる人がみんなとびらに入った（ルームからいなくなった人 absent は数えない）
-    world.clear = players.length === world.n && players.some((q) => !q.absent) && players.every((q) => q.absent || (q.entered && !q.away));
+    // クリア: いる人がみんなとびらに入った（ルームからいなくなった人 absent は数えない）。
+    // 一度クリアしたら、このステージの間はクリアのまま（切れていた人が戻っても、おしまいの札を消さない）
+    world.clear = world.clear || players.length === world.n && players.some((q) => !q.absent) && players.every((q) => q.absent || (q.entered && !q.away));
     // 玉入れは、時間になったら終わり（とびらはない）
     if (tm) world.clear = tm.state === 2;
   }

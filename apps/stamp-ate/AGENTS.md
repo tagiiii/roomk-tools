@@ -56,7 +56,7 @@ apps/stamp-ate/
 
 - 構成は気持ち当てゲーム（`apps/kimochi-ate/`）と同じ分割型。index.html・app.js・style.css を変えたら `?v=` をそろえて上げる
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`（`initFirebase` / `now` / `isRoomExpired` / `getHostDisconnectedAt` / `generateRoomCode` / `cancelRoomOnDisconnect` / `copyRoomCode` / `showToast`）
+- `../shared/js/rtdb-utils.js?v=20261226`（`initFirebase` / `now` / `isRoomExpired` / `getHostDisconnectedAt` / `generateRoomCode` / `cancelRoomOnDisconnect` / `copyRoomCode` / `showToast`）
 - CSS 接頭辞: **`sa-`**（BEM）。画面切替は `.sa-screen` / `.active`
 - 描画はすべて DOM API（textContent・createElementNS）。innerHTML は使わない
 - 絵は SVG。紙は論理サイズ 600×800（縦長）。スタンプの形（紙の上の大きさ）: 丸 直径124、四角 120×120、長方形 230×56、三角 底辺152・高さ132。押した位置が形の中心
@@ -184,6 +184,7 @@ stampate_rooms/{roomCode}/
 | もう一回あそぶ | ホスト | `end`・id 一致 → `waiting`・`game: null` |
 | ゲームをやめる | ホスト | `waiting` 以外・id 一致 → `waiting`・`game: null` |
 
+- 進行・退出のボタン（index.html の `data-step`）は、前のクリックから500ミリ秒以内・12px以内のクリックを捨てる（二度押しの2回目が、同じ場所に出た次の画面のボタンに当たって、答え合わせやおしまいの画面を飛ばさないように。2026-12-25）。キーボードの操作は止めない。当てる番のお題のボタンも同じ（2回目で、置いたお題が次の絵に移ったり外れたりしないように）
 - スタンプの操作は `state.busy` で止めない（連続で押せるように）。transaction は SDK が順番に送り、どれも最新の値で押せる回数を確かめる
 - 参加・再接続は `warmRoomCache`（先に値を購読）してから transaction する（空のキャッシュで中止されないため）
 
@@ -269,6 +270,6 @@ stampate_rooms/{roomCode}/
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | stats.js（`?v=1`） | 起動回数（`open`）と、共通の項目名（docs/development/shared-modules.md「ルーム型で共通に使う項目名」）。「1回」は待合室からおしまいまでの1ゲーム（5回）。すべてホストの端末で、transaction の確定のあとに数える: `room-create`（ルームができた）・`start` と `players-{N}`（「はじめる」。N は遊ぶ人の人数）・`finish`（5回目のあとの「結果を見る」）・`again`（「もう一回あそぶ」）。「ゲームをやめる」は数えない（2026-10-12） |
 | howto.js | 「あそびかた」モーダル |

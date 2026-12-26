@@ -24,6 +24,7 @@ const TX_RETRY_MAX = 3;
 const CREATE_TRIES = 5;
 const TICK_MS = 5000;
 const PRESENCE_RETRY_MS = 5000;
+const CANCEL_WAIT_MS = 3000;
 const PIECE_MAX = 12;               // 見る側が受け取る部品の数の上限
 const PID_RE = /^[a-z0-9]{4,20}$/;  // パスに使うので、形を確かめる
 
@@ -143,6 +144,11 @@ export async function createRoom() {
   throw new Error('no free room code');
 }
 
+// 切断時の予約（と、その取り消し）を頼んだ返事は、届く前に通信が切れると、もう来ない。待ちつづけると先へ進めないので、3秒までにする
+// （予約は、つながり直すたびに張り直す）
+const reply = (asked) => Promise.race([asked, new Promise((done) => setTimeout(done, CANCEL_WAIT_MS))]);
+const cancelReservation = (ref) => reply(ref.onDisconnect().cancel());
+
 // ── 席を取る（見せる側） ──
 // 見せる人は1人。だれかが見せていても、あとから入った側に切りかえる（同じ人がリンクをひらき直しても詰まらない）
 async function claimSeat(code, pid) {
@@ -160,15 +166,15 @@ async function claimSeat(code, pid) {
     }
     // 席と中身は自分の pid の下なので、先に切断時の予約を張っても、ほかの人の分は消えない。
     // 先に張っておけば、席を取った直後に閉じても席が残らない
-    await seatRef.onDisconnect().remove();
-    await liveRef.onDisconnect().remove();
+    await reply(seatRef.onDisconnect().remove());
+    await reply(liveRef.onDisconnect().remove());
     const result = await transactRetry(metaRef, (meta) => {
       if (!meta || meta.status !== STATUS_OPEN || isExpired(meta)) return undefined;
       if (meta.player === pid && meta.seats?.[pid]) return meta; // 入り直し・やり直し
       return { ...meta, player: pid, seats: { [pid]: { uid, joinedAt: serverTimestamp() } } };
     });
     if (!result.committed) {
-      await Promise.all([seatRef.onDisconnect().cancel(), liveRef.onDisconnect().cancel()]).catch(warn('cancel failed'));
+      await Promise.all([cancelReservation(seatRef), cancelReservation(liveRef)]).catch(warn('cancel failed'));
       return false;
     }
     return true;
@@ -295,7 +301,7 @@ function makeLink(code, role, pid) {
   // （退出や終了と重なったときに、古い実行が席を作り直さないよう、待つたびに closed を見る）
   async function recoverPresence() {
     if (role === 'viewer') {
-      await metaRef.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: serverTimestamp() });
+      await reply(metaRef.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: serverTimestamp() }));
       if (closed) return;
       await metaRef.transaction((m) => {
         if (closed || !m || !m.status || m.hostUid !== uid || isExpired(m)) return undefined;
@@ -304,8 +310,8 @@ function makeLink(code, role, pid) {
       });
       return;
     }
-    await seatRef.onDisconnect().remove();
-    await myLiveRef.onDisconnect().remove();
+    await reply(seatRef.onDisconnect().remove());
+    await reply(myLiveRef.onDisconnect().remove());
     if (closed) return;
     let lost = false;
     let rejoined = false;
@@ -405,7 +411,11 @@ function makeLink(code, role, pid) {
       // 時間切れのしるしは、done と一緒に（1回の書きこみで）届く。盤面を作り直さずに done として読む
       s.puzzle ? { ...s.puzzle, pieces: s.puzzle.pieces.length, peek: null, done: null, timeout: null } : null,
     ]);
-    if (core(prev) !== core(next)) {
+    // 「もう一度」「ばらし直す」で同じ組のにせものが出ると、形は前と同じになる。
+    // 完成やはまった部品が元にもどるのは、新しい盤面のときだけなので、作り直させる
+    const restarted = Boolean(prev.puzzle && next.puzzle) && (Boolean(prev.puzzle.done && !next.puzzle.done)
+      || prev.puzzle.pieces.some((p, i) => p && p.l && !(next.puzzle.pieces[i] && next.puzzle.pieces[i].l)));
+    if (restarted || core(prev) !== core(next)) {
       emit('');
       return;
     }
@@ -509,7 +519,7 @@ function makeLink(code, role, pid) {
         if (presenceRun) await presenceRun; // 走っている在室の確認が張った予約まで、まとめて取り消す
         // 削除の前に切断時の予約を取り消す（残っていると、消したあとの切断でルームのかけらが作り直される）。
         // 取り消しに失敗したら消さずにやめるので、失敗を握りつぶす共通の cancelRoomOnDisconnect は使わない
-        await roomRef.onDisconnect().cancel();
+        await cancelReservation(roomRef);
         await roomRef.remove();
       } catch (error) {
         warn('finish failed')(error);

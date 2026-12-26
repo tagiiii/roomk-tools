@@ -151,6 +151,7 @@ const { check, sleep } = L;
   // 3回目・4回目: 警備員だけ → 3回守って見やぶりへ
   const sizes = [2, 3];
   for (const size of sizes) {
+    await L.waitPhaseAll(all, 'propose'); // 画面が切り替わる前の主任を読まないように待つ
     await propose(guards.slice(0, size));
     await L.waitPhaseAll(all, 'vote');
     await voteAll(() => true);

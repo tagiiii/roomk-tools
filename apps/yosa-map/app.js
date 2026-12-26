@@ -39,6 +39,8 @@ const modeOf = (room) => (settingsOf(room).mode === 'one' ? 'one' : 'own');
 // マップ: { yosa: [よさのid], items: { よさのid: [札] }, done, share }。札: { t: 場面, self: 本人が選んだ・もらった, from: [見えたと付けた人の名前] }
 const emptyMap = () => ({ yosa: [], items: {}, done: false, share: true });
 const itemsOf = (mp, yid) => (mp && mp.items && mp.items[yid]) || [];
+// 場面の文字。用意した場面はそのまま使い（16文字をこえるものがある）、「自分で書く」だけ文字数で切る
+const itemText = (g, s) => { const t = clean(s, 60); return g.items.includes(t) ? t : clean(t, FREE_MAX); };
 const findItem = (mp, yid, t) => itemsOf(mp, yid).find((x) => x.t === t);
 const isOffer = (it) => !it.self && it.from.length > 0;   // ほかの人から見えた札（本人はまだもらっていない）
 const hasFrom = (mp) => !!mp && mp.yosa.some((yid) => itemsOf(mp, yid).some((x) => x.from.length));
@@ -54,9 +56,10 @@ function cleanMap(m) {
     const seen = new Set();
     let free = 0;
     out.items[id] = arr(m.items && m.items[id]).map((x) => ({
-      t: clean(x && x.t, FREE_MAX),
+      t: itemText(g, x && x.t),
       self: !!(x && x.self),
-      from: arr(x && x.from).map((n) => clean(n, 8)).filter((n, i, a) => n && a.indexOf(n) === i),
+      // 名前は空白もそのまま読む（全角の空白を半角に変えると、自分の名前と合わなくなる）
+      from: arr(x && x.from).map((n) => String(n == null ? '' : n).slice(0, 8)).filter((n, i, a) => n && a.indexOf(n) === i),
     })).filter((x) => {
       if (!x.t || seen.has(x.t) || (!x.self && !x.from.length)) return false;
       if (!g.items.includes(x.t)) { free += 1; if (free > FREE_PER_YOSA) return false; }
@@ -165,7 +168,7 @@ async function removeExpired(ref, fallback) {
     await ref.transaction((room) => {
       const current = room || fallback;
       return current && isExpired(current) ? null : undefined;
-    });
+    }, undefined, false); // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「閉じられた」と見ないため）
   } catch (error) {
     console.warn('[yosa-map] expired room cleanup failed', error);
   }
@@ -323,7 +326,10 @@ async function ensurePresence(notify = false) {
         if (room.players?.[nickname]) return;
         const uid = firebase.auth().currentUser?.uid;
         // 通信が切れて在室が消えたあとに戻ったとき。同じ名前のまま戻る（マップは名前で持っている）
-        return { ...room, players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt: now() } } };
+        // そのあいだにホストが同じ名前を端末なしで足していたら、本人と入れかえる（同じ名前が2人にならないように）
+        const proxies = { ...(room.proxies || {}) };
+        delete proxies[nickname];
+        return { ...room, proxies, players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt: now() } } };
       });
     }
   } catch (error) {
@@ -362,8 +368,24 @@ function handleRoom(room) {
     clearTimeout(state.orphanTimer);
     state.orphanTimer = null;
   }
+  if (pressing) { renderWaiting = true; return; }
   render();
 }
+
+// 押しているあいだにほかの人の操作が届いて描きなおすと、押しているボタンが作り直されて「押した」が届かない。離すまで待つ
+let pressing = false;
+let renderWaiting = false;
+let pressTimer = null;
+function endPress() {
+  if (!pressing) return;
+  pressing = false;
+  clearTimeout(pressTimer);
+  if (renderWaiting) render();
+}
+document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
+// click は離したあとに届くので、描きなおしはその次にする
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
+window.addEventListener('blur', endPress);
 
 // ══════════════════════════════════════════════
 // 作成・参加・退出
@@ -520,6 +542,7 @@ async function leaveRoom() {
   const nickname = state.nickname;
   try {
     await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    if (state.roomRef !== ref) { state.busy = false; return; } // 待つあいだにルームから外れた。同じ名前で入った、別の端末の席は消さない
     if (role === 'host') {
       await ref.remove();
     } else {
@@ -585,7 +608,11 @@ async function addProxy() {
     setError('proxyError', '');
   } else if (reason) setError('proxyError', reason);
 }
+// 「外す」を続けて2回押すと、行がつまって、2回目が次の人に当たる。押してから0.5秒は受けつけない
+let removedAt = -Infinity;
 function removeProxy(name) {
+  if (performance.now() - removedAt < 500) return;
+  removedAt = performance.now();
   hostTx((room) => {
     if (room.status !== STATUS.WAITING || !room.proxies?.[name]) return undefined;
     const proxies = { ...room.proxies };
@@ -809,11 +836,22 @@ function drawMap(box, name, mp, keyId, edit) {
   const slots = nG + (canAdd ? 1 : 0); // 「＋」も枝の1つとして並べる
   const per = slots ? (Math.PI * 2) / slots : 0;
   const a0 = slots === 2 ? Math.PI : -Math.PI / 2; // 2つのときは左右に広げる
+  // よさが多いと、よさの札どうしが重なる。重ならない所まで、横に広げる（たてに広げると、画面に入れるために文字が小さくなる）
+  let wide = 1;
+  if (!tree && nG > 6) {
+    const widths = scenes.map((sid) => textW(yosaOf(sid).label, 18) + 62);
+    if (canAdd) widths.push(textW(addLabel, 17) + 58);
+    const hits = () => {
+      const at = widths.map((w, i) => { const a = a0 + per * i; const r = reach(a, w, 48); return { x: Math.cos(a) * r * wide, y: Math.sin(a) * r, w }; });
+      return at.some((p, i) => at.slice(i + 1).some((q) => Math.abs(p.x - q.x) < (p.w + q.w) / 2 + 6 && Math.abs(p.y - q.y) < 48 + 6));
+    };
+    while (wide < 1.8 && hits()) wide += 0.05;
+  }
   if (!tree) scenes.forEach((sid, gi) => {
     const g = yosaOf(sid);
     const a = a0 + per * gi;
     const gr = reach(a, textW(g.label, 18) + 62, 48);
-    const gn = { x: Math.cos(a) * gr, y: Math.sin(a) * gr, kind: 'genre', label: g.label, icon: g.icon, key: `g:${sid}`, g, gid: sid };
+    const gn = { x: Math.cos(a) * gr * wide, y: Math.sin(a) * gr, kind: 'genre', label: g.label, icon: g.icon, key: `g:${sid}`, g, gid: sid };
     nodes.push(gn);
     lines.push({ from: me, to: gn, kind: 'genre', key: `lg:${sid}`, g });
     const items = itemsOf(mp, sid).slice();
@@ -837,7 +875,7 @@ function drawMap(box, name, mp, keyId, edit) {
   if (!tree && canAdd) {
     const a = a0 + per * nG;
     const ar = reach(a, textW(addLabel, 17) + 58, 48);
-    const an = { x: Math.cos(a) * ar, y: Math.sin(a) * ar, kind: 'add', label: addLabel, key: 'add' };
+    const an = { x: Math.cos(a) * ar * wide, y: Math.sin(a) * ar, kind: 'add', label: addLabel, key: 'add' };
     nodes.push(an);
     lines.push({ from: me, to: an, kind: 'ghost', key: 'ladd', g: { color: 'currentColor' } });
   }
@@ -1032,10 +1070,10 @@ function removeYosa(name, yid, by) {
 }
 // 札を押す。本人: 無ければ足す・見えた札ならもらう・自分の札なら外す。ほかの人: 「見えた」の印を付ける・外す
 function toggleItem(name, yid, text, by) {
-  const t = clean(text, FREE_MAX);
+  const g = yosaOf(yid);
+  const t = itemText(g, text);
   return editMap(name, (mp, who) => {
     if (!t || !mp.yosa.includes(yid)) return false;
-    const g = yosaOf(yid);
     const list = mp.items[yid] || (mp.items[yid] = []);
     const it = list.find((x) => x.t === t);
     const self = asSelfOf(who, by);
@@ -1095,7 +1133,7 @@ function openPop(pop) {
   state.freeOpen = false;
   state.confirmDel = false;
   render();
-  $('p-pop').scrollTop = 0;
+  document.querySelector('.ym-pop__body').scrollTop = 0; // スクロールするのは、ポップアップの中身のほう
 }
 function closePop() {
   state.pop = null;
@@ -1260,6 +1298,7 @@ function renderPick(room) {
   $('p-by').hidden = !ctx.pickBy;
   if (ctx.pickBy) segButtons($('p-by-seg'), [['self', `${room.focus}さんが選んだ`], ['other', 'わたしから見えた']], ctx.by, (v) => { state.by = v; render(); });
   ibox.style.cssText = yosaStyle(g);
+  const focused = [...ibox.children].indexOf(document.activeElement); // 作り直しても、キーボードで選んでいる場所を残す
   ibox.textContent = '';
   const picked = itemsOf(mp, pop.yid);
   const free = picked.filter((x) => !g.items.includes(x.t)).map((x) => x.t);
@@ -1294,6 +1333,7 @@ function renderPick(room) {
     });
     ibox.appendChild(add);
   }
+  if (focused >= 0) ibox.children[Math.min(focused, ibox.children.length - 1)].focus({ preventScroll: true });
   $('p-free').hidden = !state.freeOpen || freeFull || !canFree;
   $('p-del').lastChild.textContent = `「${g.label}」をマップから消す`;
   $('p-del-q').textContent = picked.length ? `「${g.label}」と、選んだ${picked.length}こを消す？` : `「${g.label}」を消す？`;
@@ -1398,6 +1438,7 @@ function ruleText(room) {
 }
 
 function render() {
+  renderWaiting = false;
   const room = state.room;
   if (!room || !state.roomRef) return;
   // 画面が変わった・作るマップが変わったら、ポップアップを閉じて上にもどす

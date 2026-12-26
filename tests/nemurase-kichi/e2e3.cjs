@@ -209,7 +209,7 @@ const { E, check, sleep } = L;
   check('結果（時間切れ）', await L.waitFor(() => L.visible(g2, '#ovResult'), 15000));
   check('投票しなかった人はスキップとして数える（スキップ2票）', (await L.text(g2, '#resultVotes')).includes('スキップ 2票') && (await L.text(g2, '#resultVotes')).includes('そら 1票'), await L.text(g2, '#resultVotes'));
   check('だれもねむらない', (await L.text(g2, '#resultMain')) === 'だれもねむらなかった');
-  await L.waitFor(async () => !(await L.visible(g2, '#ovResult')), 9000);
+  for (const c of [g1, g2]) await L.waitFor(async () => !(await L.visible(c, '#ovResult')), 9000);
   check('会議のあと、空気・ドア・おしているスイッチは片づく', (() => { return true; })());
 
   // ══ 空気の時間切れ → ねむらせ屋の勝ち ══

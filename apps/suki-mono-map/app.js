@@ -81,6 +81,7 @@ const state = {
   // 作っている途中のマップ（この画面だけ。キーは「回:選ぶ時間の番号:名前」。ホストは端末なしの参加者の分も持つ）
   picks: {},
   sendTimers: {},   // 名前ごとの、送るまでのタイマー
+  sending: {},      // 名前ごとの、送っているさいちゅうの印
   // 参加する人のマップは、本人とホストの2台で編集できる。送るときは「前にルームから読んだ形（bases）」との差だけを
   // いまのルームの分に重ねる（同時に押しても、相手の分を消さない）。edits は編集した回数、synced は送り終えた回数
   bases: {},
@@ -144,7 +145,7 @@ async function removeExpired(ref, fallback) {
     await ref.transaction((room) => {
       const current = room || fallback;
       return current && isExpired(current) ? null : undefined;
-    });
+    }, undefined, false); // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「閉じられた」と見ないため）
   } catch (error) {
     console.warn('[suki-mono-map] expired room cleanup failed', error);
   }
@@ -190,6 +191,7 @@ function loadSession() {
 function resetDrafts() {
   Object.values(state.sendTimers).forEach((t) => clearTimeout(t));
   state.sendTimers = {};
+  state.sending = {};
   state.picks = {};
   state.bases = {};
   state.edits = {};
@@ -342,8 +344,27 @@ function handleRoom(room) {
     clearTimeout(state.orphanTimer);
     state.orphanTimer = null;
   }
+  renderFromRoom();
+}
+// 押している間（指やマウスを下ろしてから離すまで）は、ほかの人の操作が届いても描きなおさない
+// （押した所のボタンが作り直されると、離しても「押した」にならない）。離したあとに描きなおす
+let pressing = false;
+let renderWaiting = false;
+let pressTimer = null;
+function renderFromRoom() {
+  if (pressing) { renderWaiting = true; return; }
   render();
 }
+function endPress() {
+  if (!pressing) return;
+  pressing = false;
+  clearTimeout(pressTimer);
+  if (renderWaiting) { renderWaiting = false; render(); }
+}
+document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
+// 離したあとの「押した」（click）が届いてから、描きなおす
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
+window.addEventListener('blur', endPress);
 
 // ══════════════════════════════════════════════
 // 作成・参加・退出
@@ -500,6 +521,7 @@ async function leaveRoom() {
   const nickname = state.nickname;
   try {
     await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    if (state.roomRef !== ref) { state.busy = false; return; } // 待つあいだにルームから外れた。同じ名前で入った、別の端末の席は消さない
     if (role === 'host') {
       await ref.remove();
     } else {
@@ -565,7 +587,11 @@ async function addProxy() {
     setError('proxyError', '');
   } else if (reason) setError('proxyError', reason);
 }
+// 「外す」を続けて2回押すと、行がつまって、2回目が次の人に当たる。押してから0.5秒は受けつけない
+let removedAt = -Infinity;
 function removeProxy(name) {
+  if (performance.now() - removedAt < 500) return;
+  removedAt = performance.now();
   hostTx((room) => {
     if (room.status !== STATUS.WAITING || !room.proxies?.[name]) return undefined;
     const proxies = { ...room.proxies };
@@ -602,6 +628,9 @@ function askFor(room, name) {
 }
 async function startShow() {
   let first = false;
+  // この端末でまだ送っていない分（自分・代わりに作っている人）を送ってから、順番を決める
+  Object.keys(state.sendTimers).forEach((name) => pushMap(name));
+  await Promise.all(Object.values(state.sending).map((job) => job.finished));
   const result = await hostTx((room) => {
     if (room.status !== STATUS.PICK) return undefined;
     first = !room.shown;
@@ -659,8 +688,8 @@ const svg = (tag, attrs, text) => {
   if (text != null) e.textContent = text;
   return e;
 };
-// 文字の幅のおおよそ（全角1文字＝1、半角＝0.6）
-const textW = (t, size) => Array.from(t).reduce((w, c) => w + (/[\x20-\x7e]/.test(c) ? 0.6 : 1), 0) * size;
+// 文字の幅のおおよそ（全角1文字＝1、半角＝0.6。半角でも広い M・W は1、ほかの大文字は0.75）
+const textW = (t, size) => Array.from(t).reduce((w, c) => w + (/[MWmw]/.test(c) ? 1 : /[A-Z]/.test(c) ? 0.75 : /[\x20-\x7e]/.test(c) ? 0.6 : 1), 0) * size;
 
 // name: まん中の名前。mp: マップ。box: 描く場所。keyId: 新しく出た点を見分けるための名前
 // edit: 押して編集するとき { canAdd, selected, onAdd, onGenre(gid), onLeaf(gid, text) }。ジャンルごとの「＋」も onGenre を呼ぶ
@@ -698,12 +727,12 @@ function drawMap(box, name, mp, keyId, edit) {
       let rowY = y + 24 + 12 + 19;
       const rows = [];
       items.forEach((t) => {
-        const w = t === null ? 40 : leafW(t);
+        const w = t === null ? 40 : Math.min(leafW(t), RIGHT - LX); // 長い言葉も、× が図の外に出ない幅に止める
         if (cx > LX && cx + w > RIGHT) { cx = LX; rowY += 46; }
         if (!rows.includes(rowY)) rows.push(rowY);
         nodes.push(t === null
           ? { x: cx + w / 2, y: rowY, kind: 'plus', label: `${g.label}に足す`, key: `plus:${gid}`, g, gid }
-          : { x: cx + w / 2, y: rowY, kind: 'leaf', label: t, key: `i:${gid}:${t}`, free: !g.items.includes(t), g, gid });
+          : { x: cx + w / 2, y: rowY, kind: 'leaf', label: t, key: `i:${gid}:${t}`, free: !g.items.includes(t), w, g, gid });
         cx += w + 8;
       });
       if (rows.length) {
@@ -780,7 +809,7 @@ function drawMap(box, name, mp, keyId, edit) {
     else if (n.kind === 'ghost') { n.w = 84; n.h = 44; }
     else if (n.kind === 'add') { n.w = textW(n.label, 17) + 58; n.h = 48; }
     else if (n.kind === 'plus') { n.w = 44; n.h = 44; }
-    else { n.w = leafW(n.label); n.h = 38; }
+    else { n.w = n.w || leafW(n.label); n.h = 38; }
   });
   // 重なった葉を少しずつ押しのける（まん中とジャンルは動かさない）
   const GAP = 10;
@@ -858,7 +887,9 @@ function drawMap(box, name, mp, keyId, edit) {
       g.appendChild(svg('text', { class: 'mp-add__text', x: 14, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, n.label));
     } else {
       g.appendChild(svg('rect', { x: -n.w / 2, y: -19, width: n.w, height: 38, rx: 18, class: `mp-leaf${n.free ? ' mp-leaf--free' : ''}` }));
-      g.appendChild(svg('text', { class: 'mp-leaf__text', x: edit ? -11 : 0, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, n.label));
+      const room = n.w - 28 - (edit ? 24 : 0);
+      const fit = textW(n.label, LF) > room + 0.5 ? { textLength: room.toFixed(1), lengthAdjust: 'spacingAndGlyphs' } : {}; // 入りきらない分だけ、文字を横に縮める
+      g.appendChild(svg('text', { class: 'mp-leaf__text', x: edit ? -11 : 0, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...fit }, n.label));
       if (edit) g.appendChild(svg('text', { class: 'mp-leaf__x', x: n.w / 2 - 17, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, 'close'));
     }
     // 押して編集する
@@ -905,7 +936,17 @@ function draftOf(room, name) {
 // ほかの端末（本人・ホスト）が編集した分を、作っている途中のマップに取りこむ（まだ送っていない編集があるときは待つ）
 function syncDrafts(room) {
   const max = settingsOf(room).maxGenres;
-  pickTargets(room).forEach((name) => {
+  const targets = pickTargets(room);
+  // ホストが直した分を送る前に、本人が抜けたとき（読み直し・切断）。送れないので捨てて、もどってきたらルームの分から作り直す
+  const prefix = draftKey(room, '');
+  Object.keys(state.picks).forEach((key) => {
+    const name = key.slice(prefix.length);
+    if (!key.startsWith(prefix) || targets.includes(name)) return;
+    clearTimeout(state.sendTimers[name]);
+    delete state.sendTimers[name];
+    [state.picks, state.bases, state.edits, state.synced].forEach((box) => { delete box[key]; });
+  });
+  targets.forEach((name) => {
     const key = draftKey(room, name);
     if (!state.picks[key] || isDirty(key)) return;
     const remote = cleanMap(mapOf(room, name), max);
@@ -936,45 +977,58 @@ function mergeMap(base, local, cur, max) {
     share: local.share !== base.share ? local.share : cur.share,
   };
 }
-// 自分（か、ホストが代わりに作る人）のマップをルームに書く
-async function pushMap(name) {
+// 自分（か、ホストが代わりに作る人）のマップをルームに書く。1人の分は1つずつ送り、送っているあいだに頼まれた分は、終わってから送る
+function pushMap(name) {
   clearTimeout(state.sendTimers[name]);
   delete state.sendTimers[name];
+  const running = state.sending[name];
+  if (running) { running.again = true; return running.finished; }
+  const job = { again: false };
+  state.sending[name] = job;
+  job.finished = (async () => {
+    do { job.again = false; await sendMap(name); } while (job.again);
+    if (state.sending[name] === job) delete state.sending[name];
+  })();
+  return job.finished;
+}
+async function sendMap(name) {
   const ref = state.roomRef;
   const room = state.room;
-  if (!ref || !room || room.status !== STATUS.PICK) return;
+  if (!ref || !room) return;
   const round = room.round;
   const seq = room.seq || 0;
   const key = `${round}:${seq}:${name}`;
+  // 見せあいがはじまる直前に選んで、まだ送っていなかった分は、はじまったあとでも送る
+  if (room.status !== STATUS.PICK && !(room.status === STATUS.SHOW && isDirty(key))) return;
   const d = state.picks[key];
   if (!d) return;
   const base = state.bases[key] || emptyMap();
+  const sent = copyMap(d); // 送る形の写し（送っているあいだの編集は、つぎの送信に入れる）
   const ver = state.edits[key] || 0;
   const max = settingsOf(room).maxGenres;
   const uid = firebase.auth().currentUser?.uid;
   const mine = name === state.nickname;
   try {
     const res = await ref.transaction((cur) => {
-      if (!cur || cur.status !== STATUS.PICK || cur.round !== round || (cur.seq || 0) !== seq) return undefined;
+      if (!cur || (cur.status !== STATUS.PICK && cur.status !== STATUS.SHOW) || cur.round !== round || (cur.seq || 0) !== seq) return undefined;
       const p = cur.players?.[name];
       const ok = mine ? p?.uid === uid : (cur.hostUid === uid && (!!cur.proxies?.[name] || (!!p && !p.isHost)));
       if (!ok) return undefined;
       const old = cur.maps?.[name];
-      const m = cleanMap(mergeMap(base, d, cleanMap(old && old.r === round ? old : null, max), max), max);
+      const m = cleanMap(mergeMap(base, sent, cleanMap(old && old.r === round ? old : null, max), max), max);
       const items = {};
       m.genres.forEach((gid) => { if (m.items[gid].length) items[gid] = m.items[gid]; });
       const payload = { r: round, genres: m.genres, items, done: m.done, share: m.share };
       return { ...cur, maps: { ...(cur.maps || {}), [name]: payload } };
     });
     if (res.committed && state.picks[key] === d) {
-      // 送れた形が、つぎの「前に読んだ形」。送っているあいだに編集していなければ、相手の編集も重なった形に合わせる
+      // 送れた形（相手の編集も重なっている）が、つぎの「前に読んだ形」。作りかけは、その形に、送っているあいだに編集した分だけを重ねる
+      // （古い作りかけのまま残すと、つぎに送るときに、相手が変えた所を元にもどしてしまう）
       const m = cleanMap(res.snapshot.val()?.maps?.[name], max);
       state.bases[key] = m;
-      if ((state.edits[key] || 0) === ver) {
-        state.picks[key] = copyMap(m);
-        state.synced[key] = ver;
-        render();
-      }
+      state.picks[key] = cleanMap(mergeMap(sent, d, m, max), max);
+      if ((state.edits[key] || 0) === ver) state.synced[key] = ver;
+      renderFromRoom();
     }
   } catch (error) {
     console.warn('[suki-mono-map] map send failed', error);

@@ -284,6 +284,8 @@ const $ = (id) => document.getElementById(id);
 function showScreen(id) {
   document.querySelectorAll('.sb-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
+  // 前の画面で下まで動かしていたら、いちばん上から見せる（同じ画面の描き直しでは動かさない）
+  if (state.currentScreen !== id) window.scrollTo(0, 0);
   state.currentScreen = id;
   $('roomBar').hidden = !state.roomRef;
   $('wrapper').classList.toggle('is-wide', WIDE_SCREENS.includes(id));
@@ -1944,7 +1946,9 @@ function renderPlaying(room) {
     renderKeyed($('btnDraw'), 'draw:' + label, (button) => {
       button.append(icon(finished ? 'flag' : 'casino'), label);
     });
-    $('btnDraw').disabled = state.rolling;
+    // disabled にすると、キーボードで押したときにフォーカスが外れる（演出中のクリックは、押したときの処理で無視する）
+    if (state.rolling) $('btnDraw').setAttribute('aria-disabled', 'true');
+    else $('btnDraw').removeAttribute('aria-disabled');
     // ひき終わったら主ボタンが「結果を見る」になるので、「そのほかの操作」ごと出さない
     $('playingMenu').hidden = finished;
   }
@@ -2194,6 +2198,24 @@ function submitOnEnter(input, handler) {
   });
 }
 
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「このカードで決める」の2回目で、作りなおす間もなくビンゴが始まらないように）。
+// 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 $('btnGoCreate').addEventListener('click', () => {
   setError('createError', '');
   showScreen('create');
@@ -2292,6 +2314,8 @@ $('btnRedoCard').addEventListener('click', redoMyCard);
 $('btnAddProxy').addEventListener('click', openProxy);
 $('btnCancelProxy').addEventListener('click', closeProxy);
 $('btnStartPlaying').addEventListener('click', startPlaying);
+// Enter を押しっぱなしにしたときの自動のくり返しで、次々にひいて結果まで進まないようにする
+$('btnDraw').addEventListener('keydown', (event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); });
 $('btnDraw').addEventListener('click', () => {
   if (!state.room || state.rolling) return;
   if (drawnOf(state.room).length >= drawTotalOf(state.room)) showResult(false);

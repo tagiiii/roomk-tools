@@ -14,6 +14,7 @@
   const MIN_CHARS = 2;
   const MAX_CHARS = 5;
   const KANA_RE = /^[ぁ-ゖー]+$/;
+  const PAD_KANA_RE = /^[ぁ-ろわをんゔー]+$/; // 文字の表（app.js の PAD_ROWS）にある文字だけ
   const KANA_ONE_RE = /^[ぁ-ゖー]$/;
   const NAME_MAX = 8;
   const NAME_BAD_RE = /[.#$\[\]\/\u0000-\u001f\u007f]/;
@@ -73,6 +74,7 @@
     let error = '';
     if (!start || !goal) error = 'はじめのことばとゴールのことばを書いてね';
     else if (!KANA_RE.test(start) || !KANA_RE.test(goal)) error = 'ひらがなで書いてね';
+    else if (!PAD_KANA_RE.test(start) || !PAD_KANA_RE.test(goal)) error = '「ゐ」「ゑ」や小さい「ゎ」などは、文字の表にないので使えないよ';
     else if (chars(start).length !== chars(goal).length) error = '2つのことばの文字の数をそろえてね';
     else if (chars(start).length < MIN_CHARS || chars(start).length > MAX_CHARS) error = MIN_CHARS + '〜' + MAX_CHARS + '文字のことばにしてね';
     else if (start === goal) error = 'ちがうことばにしてね';
@@ -208,7 +210,7 @@
     return commit(room, g, g.pending.w, g.pending.by);
   }
 
-  // 仮に置いたことばを「やりなおし」にする（ホストと、押した本人）。番はそのまま、同じ人がもう一度選ぶ
+  // 仮に置いたことばを「やりなおし」にする（ホストと、押した本人）。同じ人がもう一度選ぶ
   function canReject(room, actor) {
     const g = gameOf(room);
     if (!g || !g.pending || g.cleared || room.status !== STATUS.PLAYING || !actor) return false;
@@ -218,7 +220,10 @@
   function reject(room, actor) {
     const g = gameOf(room);
     if (!canReject(room, actor)) return null;
-    return { ...room, game: { ...g, pending: null } };
+    const ng = { ...g, pending: null };
+    // 待つ間に変えた人が一度いなくなって、番がつぎの人へ移っていても、変えた人の番にもどす（いなければ、いまの番のまま）
+    const back = settingsOf(room).order === 'turn' && isParticipant(room, g.pending.by);
+    return { ...room, game: back ? withTurn(room, ng, g.pending.by) : ng };
   }
 
   // 1つ戻す: ホスト、または最後に変えた人（つぎの手がまだのとき）

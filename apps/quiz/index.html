@@ -12,7 +12,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261226"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
 </head>
 <body data-genre="puzzle">
@@ -30,15 +30,15 @@
           <p class="qz-room-entry__sub">ホストの画面を見ながら、自分の端末で答えるモード。正解すると点が入り、制限時間があるときは早く答えるほど点が高くなるよ。</p>
         </div>
         <div class="qz-room-entry__actions app-entry__actions">
-          <button class="btn btn-secondary" id="btnGoJoin">
+          <button class="btn btn-secondary" id="btnGoJoin" data-step>
             <span class="material-symbols-rounded">login</span>
             ルームに参加する
           </button>
-          <button class="btn btn-secondary" id="btnGoCreate">
+          <button class="btn btn-secondary" id="btnGoCreate" data-step>
             <span class="material-symbols-rounded">add_circle</span>
             ルームを作る
           </button>
-          <button class="btn btn-ghost btn-sm qz-room-entry__watch" id="btnGoWatch">
+          <button class="btn btn-ghost btn-sm qz-room-entry__watch" id="btnGoWatch" data-step>
             <span class="material-symbols-rounded" aria-hidden="true">cast</span>
             みんなにみせる画面をひらく
           </button>
@@ -76,7 +76,7 @@
 
         <div class="qz-top-panel__actions">
           <p class="qz-start-hint" id="startHint">パックをえらぶと、スタートを押せます</p>
-          <button class="btn btn-primary btn-lg" id="btnStart" disabled>
+          <button class="btn btn-primary btn-lg" id="btnStart" data-step disabled>
             <span class="material-symbols-rounded">play_arrow</span>
             スタート
           </button>
@@ -127,7 +127,7 @@
           </section>
 
           <div class="qz-quiz-actions">
-            <button class="btn btn-secondary btn-lg" id="btnNext" hidden>
+            <button class="btn btn-secondary btn-lg" id="btnNext" data-step hidden>
               <span class="material-symbols-rounded">arrow_forward</span>
               次の問題へ
             </button>
@@ -137,7 +137,7 @@
           <details class="qz-hostmenu" id="quizMoreMenu" hidden>
             <summary>そのほかの操作</summary>
             <div class="qz-hostmenu__row">
-              <button class="btn btn-secondary btn-sm" id="btnFinishEarly" type="button">ここで結果を見る</button>
+              <button class="btn btn-secondary btn-sm" id="btnFinishEarly" data-step type="button">ここで結果を見る</button>
               <span class="qz-hostmenu__note">のこりの問題は出さずに終わる</span>
             </div>
           </details>
@@ -154,11 +154,11 @@
         <p class="qz-end__sub" id="endMessage"></p>
 
         <div class="qz-end__actions">
-          <button class="btn btn-primary btn-lg" id="btnReplay">
+          <button class="btn btn-primary btn-lg" id="btnReplay" data-step>
             <span class="material-symbols-rounded">replay</span>
             もう一度あそぶ
           </button>
-          <button class="btn btn-ghost btn-lg" id="btnBackTop">
+          <button class="btn btn-ghost btn-lg" id="btnBackTop" data-step>
             <span class="material-symbols-rounded">home</span>
             トップへ戻る
           </button>
@@ -172,13 +172,13 @@
       <button class="btn btn-ghost btn-sm" id="btnCopyCode">コードをコピー</button>
       <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
       <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
-      <button class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+      <button class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
     </div>
 
     <section class="qz-screen qz-screen--room" id="screen-create" hidden>
       <div class="qz-form card">
         <div class="qz-form__head">
-          <button class="btn btn-ghost btn-sm" id="btnCreateBack">トップへ戻る</button>
+          <button class="btn btn-ghost btn-sm" id="btnCreateBack" data-step>トップへ戻る</button>
           <h2 class="qz-form__title">ルームを作る</h2>
         </div>
         <p class="qz-form__lead">ホストは問題を出す係です。待合室で、自分も答える側で参加するかをえらべます。</p>
@@ -192,7 +192,7 @@
     <section class="qz-screen qz-screen--room" id="screen-join" hidden>
       <div class="qz-form card">
         <div class="qz-form__head">
-          <button class="btn btn-ghost btn-sm" id="btnJoinBack">トップへ戻る</button>
+          <button class="btn btn-ghost btn-sm" id="btnJoinBack" data-step>トップへ戻る</button>
           <h2 class="qz-form__title">ルームに参加する</h2>
         </div>
         <p class="qz-form__lead" id="joinLinkHint" hidden>リンクから開いたので、ルームコードは入っているよ。名前を入れて「参加する」を押してね。</p>
@@ -212,7 +212,7 @@
           <p class="qz-lobby-head__code" id="lobbyCode"></p>
           <p class="qz-lobby-head__lead" id="lobbyLead"></p>
           <div class="qz-lobby-head__watch" id="hostWatchTools" hidden>
-            <button class="btn btn-ghost btn-sm" id="btnOpenWatch">
+            <button class="btn btn-ghost btn-sm" id="btnOpenWatch" data-step>
               <span class="material-symbols-rounded" aria-hidden="true">cast</span>
               みんなにみせる画面をひらく
             </button>
@@ -233,7 +233,7 @@
           <section class="qz-top-panel card" id="roomPackSlot"></section>
           <div class="qz-room-actions">
             <p class="qz-start-hint" id="roomStartHint" hidden></p>
-            <button class="btn btn-primary btn-lg" id="btnRoomStart" disabled>
+            <button class="btn btn-primary btn-lg" id="btnRoomStart" data-step disabled>
               <span class="material-symbols-rounded">play_arrow</span>
               スタート
             </button>
@@ -271,7 +271,7 @@
           <p class="qz-play-status" id="playStatus" aria-live="polite"></p>
           <p class="qz-play-status" id="playCount" hidden></p>
           <div class="qz-quiz-actions" id="hostPlayTools" hidden>
-            <button class="btn btn-secondary" id="btnCloseAnswers">
+            <button class="btn btn-secondary" id="btnCloseAnswers" data-step>
               <span class="material-symbols-rounded">lock_clock</span>
               締め切って正解を見る
             </button>
@@ -308,7 +308,7 @@
           <ol class="qz-rank-list" id="revealRanking"></ol>
         </section>
         <div class="qz-room-actions" id="hostRevealTools" hidden>
-          <button class="btn btn-primary btn-lg" id="btnNextQuestion"></button>
+          <button class="btn btn-primary btn-lg" id="btnNextQuestion" data-step></button>
           <button class="btn btn-ghost btn-sm" id="btnOpenWatchReveal">
             <span class="material-symbols-rounded" aria-hidden="true">cast</span>
             みんなにみせる画面をひらく
@@ -318,7 +318,7 @@
         <details class="qz-hostmenu" id="hostRevealMenu" hidden>
           <summary>そのほかの操作</summary>
           <div class="qz-hostmenu__row">
-            <button class="btn btn-secondary btn-sm" id="btnFinishGame" type="button">ここで結果発表へ</button>
+            <button class="btn btn-secondary btn-sm" id="btnFinishGame" data-step type="button">ここで結果発表へ</button>
             <span class="qz-hostmenu__note">のこりの問題は出さずに終わる</span>
           </div>
         </details>
@@ -340,11 +340,11 @@
         </div>
         <p class="qz-end__sub">おつかれさま！気になった問題があれば、話のたねにしてみよう。</p>
         <div class="qz-end__actions" id="hostFinalTools" hidden>
-          <button class="btn btn-primary btn-lg" id="btnRoomReplay">
+          <button class="btn btn-primary btn-lg" id="btnRoomReplay" data-step>
             <span class="material-symbols-rounded">replay</span>
             もう一度あそぶ
           </button>
-          <button class="btn btn-secondary btn-lg" id="btnRoomRepick">
+          <button class="btn btn-secondary btn-lg" id="btnRoomRepick" data-step>
             <span class="material-symbols-rounded">view_list</span>
             パックをえらび直す
           </button>
@@ -357,7 +357,7 @@
     <section class="qz-screen qz-screen--room" id="screen-watchjoin" hidden>
       <div class="qz-form card">
         <div class="qz-form__head">
-          <button class="btn btn-ghost btn-sm" id="btnWatchJoinBack">トップへ戻る</button>
+          <button class="btn btn-ghost btn-sm" id="btnWatchJoinBack" data-step>トップへ戻る</button>
           <h2 class="qz-form__title">みんなにみせる画面</h2>
         </div>
         <p class="qz-form__lead">ルームコードを入れると、みんなで見る画面がひらきます。問題・残り時間・正解発表・ランキングが出ます。</p>
@@ -459,7 +459,7 @@
 
         <p class="qz-host-off" id="watchHostOff" role="status" hidden>ホストの戻りを待っています。</p>
         <div class="qz-quiz-actions">
-          <button class="btn btn-ghost btn-sm" id="btnWatchLeave">トップへ戻る</button>
+          <button class="btn btn-ghost btn-sm" id="btnWatchLeave" data-step>トップへ戻る</button>
         </div>
       </div>
     </section>
@@ -469,11 +469,11 @@
     <div class="qz-overlay__panel card" role="alertdialog" aria-labelledby="hostOffTitle" aria-describedby="hostOffText">
       <h2 class="qz-overlay__title" id="hostOffTitle">ホストの戻りを待っています</h2>
       <p class="qz-overlay__text" id="hostOffText">しばらく待っても戻らないときは退出してね。</p>
-      <button class="btn btn-secondary" id="btnOverlayLeave">退出する</button>
+      <button class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button>
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261115a"></script>
+  <script type="module" src="app.js?v=20261226"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
   <script src="../shared/js/howto.js"></script>

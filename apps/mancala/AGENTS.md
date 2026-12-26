@@ -96,7 +96,7 @@ apps/mancala/
 
 - 分割型。index.html・app.js・engine.js・style.css を変えたら `?v=` をそろえて上げる
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`・`../shared/js/room-qr.js?v=20261022`
+- `../shared/js/rtdb-utils.js?v=20261226`・`../shared/js/room-qr.js?v=20261022`
 - CSS 接頭辞: **`mc-`**（BEM）。画面切替は `.mc-screen` / `.active`
 - 描画はすべて DOM API（textContent）。innerHTML は使わない
 - アイコン: Material Symbols Rounded（ポータルは `grain`）。ツール一覧のカードとはじめの画面のイラストは `assets/illustrations/mancala.webp`（2026-11-14 オーナー依頼。fal の手描き風。4回めで、人・文字が出ず石の入ったカップが並ぶ絵になった）
@@ -137,6 +137,7 @@ mancala_rooms/{roomCode}/
 ```
 
 - 読み込むときは壊れた値を読み飛ばす（`gameOf`。盤は14この0以上の整数で合計48のときだけ読む）
+- 二度押しの守り（2026-12-25）: 前のクリックから500ミリ秒以内・12px以内で、別のボタンに当たったクリックは捨てる（「はじめる」などの2回目が、切りかわった画面の「補助の設定」「この対局をやめる」に当たらないように）。盤の穴どうし・同じボタン・キーボードの操作は止めない
 - transaction の設計・接続と切断・終了とデータ削除・みんなにみせる画面（書き込みゼロ）は、リバーシの仕様書の同じ節と同じ
 
 ## 利用回数（stats.js）
@@ -174,7 +175,7 @@ mancala_rooms/{roomCode}/
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン、`.card`・`.form-input` |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | room-qr.js（`?v=20261022`） | 「QRコードを出す」（`RoomkQR.show`） |
 | stats.js（`?v=1`） | 起動回数（`open`）と、上の「利用回数」 |
 | howto.js | 「あそびかた」モーダル（`slides: 'slides.html'` で「説明スライドを見る」） |

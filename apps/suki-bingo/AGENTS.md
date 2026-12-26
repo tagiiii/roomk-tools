@@ -74,6 +74,8 @@
 5. **結果（result）**: 「選んだ人が多かったもの」（2人以上が選んだものを多い順に3つ。3つ目と同じ人数のものは切らずに全部出す）、「ひとりだけが選んだもの」、「みんなのカード」を出す。ホストの「ちがうテーマでもう一度」で2へ戻る
 6. 終わるときは、ホストが「ルームを閉じる」（確認あり）。ルームを消して全員トップへ戻る
 
+- **二度押しの守り（2026-12-25）**: `data-step` の印（か、その中）のボタンは、前のクリックから500ミリ秒以内・12px以内で、押した物が別のボタンに変わっているクリックを捨てる（`lastTap`。直す前は、最後に決めるホストが「このカードで決める」を二度押しすると「ビンゴをはじめる」に当たり、だれもカードを作りなおせないまま始まった）。同じボタンの続けての押しと、キーボードの操作は止めない。進行・退出のボタンを足すときは印を付ける
+
 ## ルーム状態
 
 ```
@@ -181,6 +183,6 @@ waiting ─このテーマでカードを作る→ picking ─ビンゴをはじ
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン、`.pop-in` |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | stats.js（`?v=1`） | 起動回数（`open`）と、ホストが選んだテーマ（`theme-{id}`）。加えて共通の項目名（docs/development/shared-modules.md「ルーム型で共通に使う項目名」。2026-10-12）。「1回」は「ビンゴをはじめる」から結果までの1ゲーム。すべてホストの端末で、transaction の確定のあとに数える: `room-create`（ルームができた）・`start` と `players-{N}`（「ビンゴをはじめる」。N はカードの枚数＝遊ぶ人の人数で、ホストが代わりに作ったカードも入る）・`finish`（結果へ進んだ。「ここで終わりにする」でも数える）・`again`（「ちがうテーマでもう一度」）。「このテーマでカードを作る」は従来どおり `theme-{id}` だけで、「テーマを選びなおす」は数えない |
 | howto.js | 「あそびかた」モーダル |

@@ -151,6 +151,11 @@
       min-width: 560px;
     }
 
+    /* 読み上げ用に1行ぶんを包むだけ。並べ方には影響しない */
+    .nw-grid__row {
+      display: contents;
+    }
+
     .nw-grid__corner,
     .nw-grid__day,
     .nw-grid__hour,
@@ -238,9 +243,15 @@
       .nw-cat-btn__icon {
         font-size: 16px;
       }
+      .nw-grid-wrap {
+        padding: 8px;
+      }
       .nw-grid {
-        grid-template-columns: 44px repeat(7, minmax(48px, 1fr));
-        min-width: 380px;
+        grid-template-columns: 36px repeat(7, minmax(0, 1fr));
+        min-width: 0;
+      }
+      .nw-grid__corner {
+        color: transparent; /* せまくて字が入らない */
       }
       .nw-grid__corner,
       .nw-grid__day {
@@ -413,13 +424,21 @@
     function renderGrid() {
       const grid = document.getElementById('nwGrid');
       grid.innerHTML = '';
+      const addRow = () => {
+        const row = document.createElement('div');
+        row.className = 'nw-grid__row';
+        row.setAttribute('role', 'row');
+        grid.appendChild(row);
+        return row;
+      };
 
       // ヘッダー行（角の空セル + 曜日）
+      const headRow = addRow();
       const corner = document.createElement('div');
       corner.className = 'nw-grid__corner';
       corner.textContent = '時／曜日';
       corner.setAttribute('aria-hidden', 'true');
-      grid.appendChild(corner);
+      headRow.appendChild(corner);
 
       DAYS.forEach((d, i) => {
         const cell = document.createElement('div');
@@ -428,16 +447,17 @@
         if (i === 6) cell.classList.add('nw-grid__day--sun');
         cell.textContent = d;
         cell.setAttribute('role', 'columnheader');
-        grid.appendChild(cell);
+        headRow.appendChild(cell);
       });
 
       // 各時間行
       for (let h = 0; h < HOURS; h++) {
+        const row = addRow();
         const hourLabel = document.createElement('div');
         hourLabel.className = 'nw-grid__hour';
         hourLabel.textContent = `${h}時`;
         hourLabel.setAttribute('role', 'rowheader');
-        grid.appendChild(hourLabel);
+        row.appendChild(hourLabel);
 
         for (let d = 0; d < DAYS.length; d++) {
           const idx = cellIndex(d, h);
@@ -445,19 +465,20 @@
           cell.className = 'nw-cell' + (LATE_NIGHT_HOURS.has(h) ? ' nw-cell--latenight' : '');
           cell.dataset.idx = String(idx);
           cell.setAttribute('role', 'gridcell');
-          cell.setAttribute('aria-label', `${DAYS[d]}曜 ${h}時`);
           applyCellStyle(cell, state.cells[idx]);
-          grid.appendChild(cell);
+          row.appendChild(cell);
         }
       }
     }
 
     function applyCellStyle(el, catId) {
-      const isLate = LATE_NIGHT_HOURS.has(Number(el.dataset.idx) % HOURS);
+      const idx = Number(el.dataset.idx);
+      const isLate = LATE_NIGHT_HOURS.has(idx % HOURS);
+      const cat = CATEGORIES.find(c => c.id === catId);
+      el.setAttribute('aria-label', `${DAYS[Math.floor(idx / HOURS)]}曜 ${idx % HOURS}時${cat ? ` ${cat.label}` : ''}`);
       if (!catId) {
         el.style.backgroundColor = isLate ? 'var(--color-primary-soft)' : '';
       } else {
-        const cat = CATEGORIES.find(c => c.id === catId);
         el.style.backgroundColor = cat ? cat.color : '';
       }
     }
@@ -476,12 +497,14 @@
 
     function bindGridEvents() {
       const grid = document.getElementById('nwGrid');
+      const lastPoints = new Map(); // 指（ポインター）ごとの、ひとつ前の位置
 
       grid.addEventListener('pointerdown', (e) => {
         const cell = e.target.closest('.nw-cell');
         if (!cell) return;
         e.preventDefault();
         state.isDrawing = true;
+        lastPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
         try { grid.setPointerCapture(e.pointerId); } catch {}
         paintCell(cell);
       });
@@ -495,11 +518,17 @@
       // pointer events では capture 中 pointermove で coord から要素を拾う方が確実
       grid.addEventListener('pointermove', (e) => {
         if (!state.isDrawing) return;
-        const el = document.elementFromPoint(e.clientX, e.clientY);
-        if (el && el.classList.contains('nw-cell')) paintCell(el);
+        // はやく動かすと届く点がまばらになるので、ひとつ前の点からの間もたどって塗る
+        const x = e.clientX, y = e.clientY;
+        const from = lastPoints.get(e.pointerId) || { x, y };
+        lastPoints.set(e.pointerId, { x, y });
+        const steps = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / 8));
+        for (let i = 1; i <= steps; i++) {
+          paintCell(document.elementFromPoint(from.x + (x - from.x) * i / steps, from.y + (y - from.y) * i / steps));
+        }
       });
 
-      const endDraw = () => { state.isDrawing = false; };
+      const endDraw = () => { state.isDrawing = false; lastPoints.clear(); };
       document.addEventListener('pointerup', endDraw);
       document.addEventListener('pointercancel', endDraw);
       window.addEventListener('blur', endDraw);

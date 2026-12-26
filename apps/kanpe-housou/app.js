@@ -35,6 +35,8 @@
     if (onClick) b.addEventListener('click', onClick);
     return b;
   };
+  // 続けて2回押したとき、2回目を捨てるボタンの印（bindButtons の「二度押しの守り」）
+  const guarded = (b) => { b.dataset.step = '1'; return b; };
   const toast = (message, error = true) => RoomkRTDB.showToast(message, error);
   const currentUid = () => firebase.auth().currentUser?.uid || null;
   const asArr = (v) => (Array.isArray(v) ? v.filter((x) => x != null) : (v && typeof v === 'object' ? Object.values(v) : []));
@@ -87,8 +89,11 @@
     lastKey: null,
     drafts: {},     // 書いている途中の言葉（描きなおしても消えないように）
     showWords: false,
+    wordsAt: null,  // 「届いた言葉」をひらいた番組（gid:round）
     composing: false,
+    pressing: false, // ボタンなどを押している間（離すまで描きなおさない）
     pending: false,
+    shown: null,    // 画面に出ているゲーム（描きなおしを待っている間は、届いたもの（raw）より古い）
     lastLine: null, // 動かした「今の行」（同じ行を何度も動かさないため）
     stageKey: null, // 書く画面を作りなおさないための印（作りなおすと iPhone のキーボードが閉じる）
     toolsKey: null,
@@ -532,6 +537,7 @@
   const guestCount = (room) => peopleOf(room).filter((p) => !p.isHost).length;
 
   function showScreen(id) {
+    if (S.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
     document.querySelectorAll('.kh-screen').forEach((n) => n.classList.remove('active'));
     $('screen-' + id).classList.add('active');
     S.currentScreen = id;
@@ -543,7 +549,7 @@
   }
 
   function resetView() {
-    Object.assign(S, { room: null, raw: null, view: null, mine: null, lastKey: null, drafts: {}, showWords: false, composing: false, pending: false, lastLine: null, stageKey: null, toolsKey: null, hostMenuOpen: false });
+    Object.assign(S, { room: null, raw: null, view: null, mine: null, lastKey: null, drafts: {}, showWords: false, composing: false, pending: false, shown: null, lastLine: null, stageKey: null, toolsKey: null, hostMenuOpen: false });
     $('lobby-opts')._key = null;
     $('stage').replaceChildren();
     $('players').replaceChildren();
@@ -916,11 +922,11 @@
         await ref.transaction((room) => {
           if (!room) return;
           const mine = room.players?.[nickname];
-          if (!mine || mine.uid !== uid) return;
-          const players = Object.assign({}, room.players);
+          if (mine && mine.uid !== uid) return; // 手元に席がないだけのときも、サーバーの値で確かめて消す
+          const players = Object.assign({}, room.players || {});
           delete players[nickname];
           const noRead = Object.assign({}, asObj(room.noRead));
-          delete noRead[nickname];
+          if (mine) delete noRead[nickname];
           return Object.assign({}, room, { players, noRead });
         });
       }
@@ -1028,10 +1034,13 @@
   // 遊んでいる人の操作。押した時点の段階（step）を添えて、ルーム全体の transaction で確かめて進める
   async function act(type, body = {}) {
     const lockKey = type + ':' + (body.as || '') + ':' + (body.idx == null ? '' : body.idx);
-    if (!S.roomRef || S.mode === 'watch' || S.acting[lockKey]) return;
-    const msg = Object.assign({ type, step: S.raw ? S.raw.step : 0, gid: S.raw ? S.raw.gid : 0, from: S.me }, body);
+    // 「読まない」は、続けて切りかえても最後に選んだほうが残るように、二度押しよけを使わない（hostAct の NO_LOCK と同じ）
+    if (!S.roomRef || S.mode === 'watch' || (type !== 'noread' && S.acting[lockKey])) return;
+    // 段階は、押した画面のものを送る（押している間に次の段階が届いていたら、transaction の照合で止まる）
+    const msg = Object.assign({ type, step: S.shown ? S.shown.step : 0, gid: S.shown ? S.shown.gid : 0, from: S.me }, body);
     const uid = currentUid();
     let absent = false;
+    let committed = false;
     S.acting[lockKey] = true;
     try {
       const res = await S.roomRef.transaction((room) => {
@@ -1042,12 +1051,14 @@
         if (!applyMsg(R, msg, uid)) return;
         return R;
       });
-      if (!res.committed && absent) toast('つなぎなおしているところだよ。少し待ってから、もう一度押してね');
+      committed = res.committed;
+      if (!committed && absent) toast('つなぎなおしているところだよ。少し待ってから、もう一度押してね');
     } catch (error) {
       console.warn('[kanpe-housou] action failed', error);
       toast('うまく送れなかったよ。もう一度押してね');
     } finally {
       delete S.acting[lockKey];
+      if (type === 'noread' && !committed) render(); // 送れなかったら、チェックの見た目を実際の設定にもどす
     }
   }
 
@@ -1110,7 +1121,9 @@
     const V = S.view;
     if (!V) return;
     // 日本語の変換中に作りなおすと、入れている文字がこわれるので、確定まで待つ
-    if (S.composing) { S.pending = true; return; }
+    // 押している間に作りなおすと、押していたボタンがなくなって「押した」が届かないので、離すまで待つ
+    if (S.composing || S.pressing) { S.pending = true; return; }
+    S.shown = S.raw;
     const isHost = S.mode === 'host';
     const active = document.activeElement;
     const focus = active && active.dataset ? active.dataset.key : null;
@@ -1127,6 +1140,9 @@
     $('ph-game').hidden = V.phase === 'lobby';
     if (V.phase === 'lobby') renderLobby(V);
     else renderGame(V);
+    // 本編は1つの画面の中で場面が変わる。前の場面で下まで送っていても、新しい場面は案内が見える所から見せる（見えていれば動かない。同じ場面の描き直しでは動かさない）
+    const scene = V.game ? V.phase + ':' + V.game.gid + ':' + V.game.round : V.phase;
+    if (S.drawnScene !== scene) { S.drawnScene = scene; if (V.phase === 'lobby') window.scrollTo(0, 0); else $('banner').scrollIntoView({ block: 'nearest' }); }
 
     if (focus && document.activeElement !== active) {
       const f = [...document.querySelectorAll('[data-key]')].find((n) => n.dataset.key === focus);
@@ -1178,7 +1194,7 @@
         lab.append(input, el('span', '', '読まない（書くだけ）'));
         li.append(lab);
       } else if (plays && p.noRead) li.append(tagEl('書くだけ', 'muted', 'edit'));
-      if (isHost && p.nodev) li.append(btn('kh-quiet kh-person__del', '外す', 'close', () => hostAct('removeProxy', p.id)));
+      if (isHost && p.nodev) li.append(guarded(btn('kh-quiet kh-person__del', '外す', 'close', () => hostAct('removeProxy', p.id))));
       return li;
     }));
     $('lobby-noread-note').hidden = watch;
@@ -1329,7 +1345,7 @@
       if (isHost) {
         const last = g.round + 1 >= g.order.length;
         const row = el('div', 'kh-actions');
-        row.append(btn('btn btn-primary btn-full btn-lg', last ? 'おしまいの画面へ' : 'つぎの番組へ（次に読むのは ' + nameOf(V, g.order[g.round + 1]) + '）', last ? 'flag' : 'skip_next', () => hostAct('next', g.gid, g.step)));
+        row.append(guarded(btn('btn btn-primary btn-full btn-lg', last ? 'おしまいの画面へ' : 'つぎの番組へ（次に読むのは ' + nameOf(V, g.order[g.round + 1]) + '）', last ? 'flag' : 'skip_next', () => hostAct('next', g.gid, g.step))));
         stage.append(row);
       } else sub = 'だれが書いたか、原稿の中で見てみよう。ホストが次へ進めるのを待っているよ';
     } else if (V.phase === 'end') {
@@ -1339,10 +1355,10 @@
       stage.append(endCard(V));
       if (isHost) {
         const row = el('div', 'kh-actions');
-        row.append(btn('btn btn-primary btn-full', 'もう一回（いまいる人で）', 'replay', async () => {
+        row.append(guarded(btn('btn btn-primary btn-full', 'もう一回（いまいる人で）', 'replay', async () => {
           const out = await hostAct('start', g.gid);
           if (typeof out === 'string') toast(out);
-        }), btn('btn btn-secondary btn-full', '待合室にもどる', 'meeting_room', () => hostAct('relobby', g.gid)));
+        })), guarded(btn('btn btn-secondary btn-full', '待合室にもどる', 'meeting_room', () => hostAct('relobby', g.gid))));
         stage.append(row);
       }
     }
@@ -1425,7 +1441,7 @@
       act('next', { pos: g.pos });
     });
     b.dataset.key = proxy ? 'next-proxy' : 'next';
-    return b;
+    return guarded(b);
   }
 
   // 言葉を書く。who は自分か、端末のない人
@@ -1443,7 +1459,8 @@
       });
       card.append(el('p', 'kh-write__done', '出した言葉'), ul);
       if (locked) card.append(el('p', 'kh-note', 'ホストが、おまかせの言葉に替えたよ'));
-      else card.append(btn('kh-quiet', '書きなおす', 'edit', () => act('unsubmit', Object.assign({ rev }, proxy ? { as: who } : {}))));
+      // 「出す」の2回目が当たって、出した言葉が引っこまないように
+      else card.append(guarded(btn('kh-quiet', '書きなおす', 'edit', () => act('unsubmit', Object.assign({ rev }, proxy ? { as: who } : {})))));
       return card;
     }
     const inputs = [];
@@ -1463,10 +1480,11 @@
       input.dataset.key = key;
       input.value = S.drafts[key] != null ? S.drafts[key] : (words[i] || '');
       inputs.push([i, input]);
-      const om = btn('btn btn-secondary btn-sm kh-hint__omakase', 'おまかせ', 'casino', () => {
+      // 「書きなおす」の2回目が当たって、書いた言葉が消えないように
+      const om = guarded(btn('btn btn-secondary btn-sm kh-hint__omakase', 'おまかせ', 'casino', () => {
         input.value = E.omakase(D.HINTS, g.blanks[i].hint);
         S.drafts[key] = input.value;
-      });
+      }));
       const line = el('div', 'kh-hint__row');
       line.append(input, om);
       row.append(lab, line);
@@ -1501,7 +1519,7 @@
     // 人ごとに分ける（1人目の分を出したあと、2人目の同じボタンにフォーカスが移らないように）
     okBtn.dataset.key = 'judge-ok-' + (proxy ? 'p-' + who : 'me');
     laughBtn.dataset.key = 'judge-laugh-' + (proxy ? 'p-' + who : 'me');
-    row.append(okBtn, laughBtn);
+    row.append(guarded(okBtn), guarded(laughBtn));
     card.append(row);
     return card;
   }
@@ -1559,6 +1577,8 @@
     if (S.mode !== 'host' || !S.raw || V.phase === 'end') { tools.replaceChildren(); tools.hidden = true; S.toolsKey = null; return; }
     const g = V.game;
     const rg = S.raw;
+    // 前の番組でひらいたままでも、ホストが読む番になったらとじる（読む前に言葉が見えないように。自分でひらくことはできる）
+    if (S.showWords && g.reader === S.me && S.wordsAt !== g.gid + ':' + g.round) S.showWords = false;
     const early = V.phase === 'write' || (V.phase === 'read' && g.pos < 0);
     const nodevWriters = V.phase === 'write' ? g.writers.filter((id) => nodevOf(V, id)) : [];
     const readerOff = nodevOf(V, g.reader) || awayOf(V, g.reader);
@@ -1624,7 +1644,7 @@
     }
     // 読みはじめる前なら、届いた言葉をたしかめて替えられる
     if (early) {
-      box.append(btn('kh-quiet', S.showWords ? '届いた言葉をかくす' : '届いた言葉をたしかめる', S.showWords ? 'visibility_off' : 'visibility', () => { S.showWords = !S.showWords; S.toolsKey = null; render(); }));
+      box.append(btn('kh-quiet', S.showWords ? '届いた言葉をかくす' : '届いた言葉をたしかめる', S.showWords ? 'visibility_off' : 'visibility', () => { S.showWords = !S.showWords; S.wordsAt = g.gid + ':' + g.round; S.toolsKey = null; render(); }));
       if (S.showWords) {
         const ul = el('ul', 'kh-checkwords');
         rg.blanks.forEach((b, i) => {
@@ -1705,7 +1725,26 @@
     setError('nodev-msg', { '名前': 'その名前は使われているよ', '満員': 'このルームはいっぱいだよ' }[out] || '足せませんでした。もう一度ためしてね');
   }
 
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタン（次の人の判定・次の行の「つぎへ」・「もう一回」など）に
+  // 当たったときは捨てる。どちらかが印のボタンのときだけ。同じボタンの続けての押し（「おまかせ」）と、キーボードの操作は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  function guardDoubleTap(e) {
+    if (e.detail === 0) return;
+    const button = e.target.closest('button');
+    const step = !!button?.closest('[data-step]');
+    if (lastTap && (step || lastTap.step) && button !== lastTap.button && e.timeStamp - lastTap.at < DOUBLE_TAP_MS
+      && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
+      e.preventDefault();
+      e.stopPropagation();
+      return; // 捨てたクリックは数えない（続けて押していても、500ミリ秒ごとには進める）
+    }
+    lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY, button, step };
+  }
+
   function bindButtons() {
+    document.addEventListener('click', guardDoubleTap, true);
     $('btnGoCreate').addEventListener('click', () => { setError('createError', ''); showScreen('create'); $('hostName').focus(); });
     $('btnGoJoin').addEventListener('click', () => { setError('joinError', ''); $('joinLinkHint').hidden = true; showScreen('join'); $('guestName').focus(); });
     $('btnGoWatch').addEventListener('click', () => { setError('watchError', ''); showScreen('watch-join'); $('watchCode').focus(); });
@@ -1759,8 +1798,23 @@
       S.composing = false;
       const k = e.target.dataset && e.target.dataset.key;
       if (k) S.drafts[k] = e.target.value;
-      if (S.pending) { S.pending = false; render(); }
+      flushRender();
     });
+    // 押している間は描きなおさない。離したあとの「押した」（click）が届いてから、まとめて描きなおす
+    let pressTimer = null;
+    const endPress = () => {
+      if (!S.pressing) return;
+      S.pressing = false;
+      clearTimeout(pressTimer);
+      flushRender();
+    };
+    document.addEventListener('pointerdown', () => { S.pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
+    ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
+    window.addEventListener('blur', endPress);
+  }
+  // 待っていた描きなおしをする（変換中・押している間なら、render がもう一度待たせる）
+  function flushRender() {
+    if (S.pending) { S.pending = false; render(); }
   }
 
   // 参加用のリンクでひらいたとき: コードを入れた状態で参加画面を開き、名前だけ入れてもらう（コード欄は直せるように残す）

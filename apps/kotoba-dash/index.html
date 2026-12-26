@@ -8,11 +8,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
-  <link rel="stylesheet" href="style.css?v=20261126a">
+  <link rel="stylesheet" href="style.css?v=20261225">
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261226"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
 </head>
 <body data-genre="kotoba">
@@ -40,7 +40,7 @@
       </section>
 
       <section class="kd-screen" id="screen-create">
-        <div class="kd-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack">トップへ戻る</button><h2 class="kd-subhead__title">ルームをつくる</h2></div>
+        <div class="kd-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnCreateBack" data-step>トップへ戻る</button><h2 class="kd-subhead__title">ルームをつくる</h2></div>
         <div class="kd-form">
           <label class="kd-form__label" for="hostName">ホストの名前（8文字まで）</label>
           <input class="kd-form__input" id="hostName" maxlength="8" autocomplete="nickname">
@@ -50,7 +50,7 @@
       </section>
 
       <section class="kd-screen" id="screen-join">
-        <div class="kd-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack">トップへ戻る</button><h2 class="kd-subhead__title">ルームに参加する</h2></div>
+        <div class="kd-subhead"><button type="button" class="btn btn-ghost btn-sm" id="btnJoinBack" data-step>トップへ戻る</button><h2 class="kd-subhead__title">ルームに参加する</h2></div>
         <div class="kd-form">
           <p class="kd-form__hint" id="joinLinkHint" hidden>リンクから開いたので、ルームコードは入っているよ。名前を入れて「参加する」を押してね。</p>
           <label class="kd-form__label" for="guestName">名前（8文字まで）</label>
@@ -67,7 +67,7 @@
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyCode">コードをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLink">リンクをコピー</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnShowQr">QRコードを出す</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave">退出する</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnLeave" data-step>退出する</button>
       </div>
 
       <!-- 待合室 -->
@@ -112,7 +112,7 @@
               <p id="autoNote" class="kd-note"></p>
             </fieldset>
           </details>
-          <button type="button" class="btn btn-primary btn-full kd-btn-main" id="btnStart">はじめる</button>
+          <button type="button" class="btn btn-primary btn-full kd-btn-main" id="btnStart" data-step>はじめる</button>
           <p class="kd-note kd-center" id="startNote"></p>
         </div>
         <div class="card" id="lobbyInfo">
@@ -153,7 +153,7 @@
             <p id="qCellsNote" class="kd-note"></p>
             <button id="qHintBtn" type="button" class="btn btn-secondary kd-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">lightbulb</span><span>ヒントを見る</span></button>
           </div>
-          <button id="qPass" type="button" class="kd-btn-text">パス</button>
+          <button id="qPass" data-step type="button" class="kd-btn-text">パス</button>
         </form>
         <p id="qSent" class="kd-wait" hidden></p>
         <p id="qMine" class="kd-mine" hidden></p>
@@ -162,10 +162,10 @@
         <div id="qHost" class="kd-hostbox" hidden>
           <p id="qProgress" class="kd-note"></p>
           <div class="kd-hostbox__btns">
-            <button id="btnReplay" type="button" class="btn btn-secondary kd-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">replay</span>もう一回流す</button>
-            <button id="btnReveal" type="button" class="btn btn-secondary kd-btn-mid">待たずにこたえを出す</button>
-            <button id="btnHold" type="button" class="btn btn-secondary kd-btn-sub" hidden><span class="material-symbols-rounded" aria-hidden="true">pause</span>とめる</button>
-            <button id="btnNext" type="button" class="btn btn-primary kd-btn-main" hidden>つぎの問題へ</button>
+            <button id="btnReplay" data-step type="button" class="btn btn-secondary kd-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">replay</span>もう一回流す</button>
+            <button id="btnReveal" data-step type="button" class="btn btn-secondary kd-btn-mid">待たずにこたえを出す</button>
+            <button id="btnHold" data-step type="button" class="btn btn-secondary kd-btn-sub" hidden><span class="material-symbols-rounded" aria-hidden="true">pause</span>とめる</button>
+            <button id="btnNext" data-step type="button" class="btn btn-primary kd-btn-main" hidden>つぎの問題へ</button>
           </div>
         </div>
       </section>
@@ -182,14 +182,14 @@
           <ul id="resPeople" class="kd-people"></ul>
         </div>
         <p id="resNone" class="kd-wait" hidden>こんどは、もう少しゆっくりにしてみよう</p>
-        <button type="button" class="btn btn-primary btn-full kd-btn-main" id="btnAgain" hidden>もう一回（待合室へ）</button>
+        <button type="button" class="btn btn-primary btn-full kd-btn-main" id="btnAgain" data-step hidden>もう一回（待合室へ）</button>
         <p id="resWait" class="kd-wait" hidden>ホストが次の回をはじめるのを待っているよ</p>
       </section>
     </main>
   </div>
-  <div class="kd-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="kd-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
+  <div class="kd-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="kd-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button></div></div>
   <script src="data.js?v=20261124"></script>
-  <script type="module" src="app.js?v=20261222"></script>
+  <script type="module" src="app.js?v=20261226"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/focus-keep.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>

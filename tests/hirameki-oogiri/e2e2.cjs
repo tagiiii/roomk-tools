@@ -197,6 +197,35 @@ async function startTopic(h, g) {
   const lastHist = await g.page.$$eval('#endHistory .og-history__item', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
   check('S3 一本の途中でおしまいにしても、その一本が残る', lastHist[lastHist.length - 1].includes('さいごのいっぽん'), lastHist);
 
+  // ── U. 代わりに出したあとの「出す」・知らせの消し忘れ・書きかけ ──
+  await h.page.click('#btnRestart');
+  await waitScreen(g, 'waiting');
+  if (!(await h.page.$eval('#proxyAdmin', (e) => e.open))) await h.page.click('#proxyAdmin > summary');
+  await addProxy('そら');
+  await waitUntil(async () => (await text(g, '#lobbyPlayers')).includes('そら'));
+  await h.page.click('#btnStart');
+  await startTopic(h, g);
+  await h.page.fill('#proxyInput', 'そらのこたえ');
+  await h.page.click('#btnProxyAnswer');
+  await waitUntil(async () => (await text(h, '#proxyMsg')).includes('そらさん'));
+  check('U1 代わりに出したあとも、ホスト自身の「出す」を押せる', await visible(h, '#btnAnswer') && await waitUntil(async () => !(await h.page.isDisabled('#btnAnswer')), 1500));
+  await endWindow(code);
+  await waitUntil(async () => (await stage(g)) === '');
+  await answer(g, 'ゆーいち');
+  await waitUntil(async () => (await stage(g)) === 'ゆーいち' && (await text(g, '#answerMsg')).includes('審査が終わったら'));
+  await endWindow(code);
+  check('U2 審査が終わったら「また出せるよ」の文が消える', await waitUntil(async () => !(await g.page.isDisabled('#btnAnswer')) && (await text(g, '#answerMsg')) === ''), await text(g, '#answerMsg'));
+  await g.page.fill('#answerInput', 'かきかけ');
+  await h.page.fill('#proxyInput', 'だいりのかきかけ');
+  await h.page.evaluate(() => { document.getElementById('playMenu').open = true; }); await h.page.click('#btnEnd');
+  await waitScreen(g, 'end');
+  await h.page.click('#btnRestart');
+  await waitScreen(g, 'waiting');
+  await h.page.click('#btnStart');
+  await startTopic(h, g);
+  check('U4 書きかけの答えは、次のお題に残らない', (await g.page.inputValue('#answerInput')) === '' && (await h.page.inputValue('#proxyInput')) === '');
+  check('U3 もう一回あそんだ1問目に、前のゲームの知らせが残らない', (await text(g, '#answerMsg')) === '' && (await text(h, '#proxyMsg')) === '');
+
   await h.page.click('#btnLeave');
   check('Z1 ルームを閉じる', await waitUntil(async () => (await L.screen(g)) === 'top' && (await roomOf(code)) === null));
   await L.finishAll(server);

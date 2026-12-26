@@ -9,13 +9,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
   <!-- index.html と app.js・engine.js・style.css はセットで変わるので、変えたら ?v= をそろえて上げる -->
-  <link rel="stylesheet" href="style.css?v=20261115a">
+  <link rel="stylesheet" href="style.css?v=20261225">
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261226"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
-  <script src="engine.js?v=20261113"></script>
+  <script src="engine.js?v=20261225"></script>
 </head>
 <body data-genre="puzzle">
 
@@ -24,7 +24,7 @@
     <div class="cb-panel app-entry">
       <div class="app-hero"><img class="app-illust" src="../assets/illustrations/charin-baton.webp" alt="" width="156" height="156" decoding="async" onerror="this.parentNode.remove()" /></div>
       <h1 class="cb-panel__title app-title">ちゃりんバトン</h1>
-      <p class="cb-panel__lead app-entry__lead">ならんだ小銭がぜんぶでいくらかを答えて、次の人にバトンを渡す対決（2〜6人）。自分の番の間だけ、自分の時計が減っていく。時計が0になった人から「ここまで」で、最後まで残った人の勝ち。ひとりでも遊べる（時計が0になるまで小銭が続けて出て、正解した数が点数）。1回は3〜5分くらい。</p>
+      <p class="cb-panel__lead app-entry__lead">ならんだ小銭がぜんぶでいくらかを答えて、次の人にバトンを渡す対決（2〜6人）。自分の番の間だけ、自分の時計が減っていく。時計が0になった人から「ここまで」で、最後まで残った人の勝ち。ひとりでも遊べる（時計が0になるまで小銭が続けて出て、正解した数が点数）。1回は3〜10分くらい。</p>
       <ul class="cb-panel__notes app-entry__notes">
         <li>小銭は2枚からはじまって、正解するごとにだんだん増える</li>
         <li>まちがえても、何回でも答えなおせる</li>
@@ -183,7 +183,7 @@
       </div>
       <div id="countAnswer" class="cb-countans" aria-live="polite"></div>
       <div class="cb-stack">
-        <button id="btnCountGo" type="button" class="btn btn-primary btn-full">答えを見る</button>
+        <button id="btnCountGo" data-once type="button" class="btn btn-primary btn-full">答えを見る</button>
       </div>
     </div>
   </section>
@@ -216,7 +216,7 @@
   <!-- SVG の名前空間はここから読む（HTML の中の svg は自動で SVG の名前空間になる） -->
   <svg id="svgNs" hidden aria-hidden="true"></svg>
 
-  <script type="module" src="app.js?v=20261113"></script>
+  <script type="module" src="app.js?v=20261225"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/focus-keep.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>

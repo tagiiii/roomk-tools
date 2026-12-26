@@ -128,7 +128,7 @@
   if (db) {
     db.ref('.info/connected').on('value', (snap) => {
       online = snap.val() === true;
-      if (ctx && !ctx.watch) { ctx.ready = false; if (online) ensurePresence(ctx).catch(() => {}); }
+      if (ctx && !ctx.watch) { ctx.ready = false; ctx.giveUp?.(); if (online) ensurePresence(ctx).catch(() => {}); }
       updateConn();
     });
   }
@@ -190,17 +190,18 @@
     const old = ctx; ctx = null;
     if (!old) return;
     old.leaving = true;
+    clearTimeout(old.orphanTimer);
     old.ref.off('value', old.listener);
     if (online) {
       if (old.pending) await old.pending.catch(() => {});
       await RoomkRTDB.cancelRoomOnDisconnect(old.ref);
-      if (old.connectionRef) { await old.connectionRef.onDisconnect().cancel(); await old.connectionRef.remove(); }
+      if (old.connectionRef) await old.connectionRef.remove(); // 印の予約は、上のルームごとの取り消しで消えている
     }
   }
   async function attach(code, s, watch) {
     await detach();
     const ref = db.ref(`${PREFIX}/${code}`);
-    const c = { code, ref, session: s, watch, data: null, ready: false, pending: null, connectionRef: null, listener: null, leaving: false, attached: false };
+    const c = { code, ref, session: s, watch, data: null, ready: false, pending: null, connectionRef: null, listener: null, leaving: false, attached: false, orphanTimer: null, orphanAt: null };
     ctx = c;
     await new Promise((resolve, reject) => {
       c.listener = (snap) => { c.data = snap.val(); resolve(); if (ctx === c && c.attached) onRoomChange(c); };
@@ -218,30 +219,38 @@
   async function ensurePresence(c) {
     if (c !== ctx || !online || c.leaving || c.watch) return;
     if (c.pending) return c.pending;
-    c.pending = (async () => {
+    const turn = c.turn = (c.turn || 0) + 1;
+    const work = (async () => {
       const s = c.session;
       const connectionRef = c.ref.child(`players/${s.id}/connections`).push();
       await connectionRef.onDisconnect().remove();
-      if (c !== ctx || c.leaving || !online) { await connectionRef.onDisconnect().cancel(); return; }
+      if (c !== ctx || c.leaving || !online || c.turn !== turn) { await connectionRef.onDisconnect().cancel(); return; }
       if (s.role === 'host') await c.ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: stamp() });
       const previous = c.connectionRef;
       const result = await transactRetry(c.ref, (room) => {
-        if (c !== ctx || c.leaving || !room || expired(room) || !own(room, s)) return;
+        if (c !== ctx || c.leaving || c.turn !== turn || !room || expired(room) || !own(room, s)) return;
         const p = room.players[s.id];
         p.connections = Object.assign({}, p.connections || {}, { [connectionRef.key]: true });
         if (s.role === 'host') { room.hostConnected = true; room.hostDisconnectedAt = null; }
         return room;
       });
       if (!result.committed) { await connectionRef.onDisconnect().cancel(); return; }
+      if (c.turn !== turn) { await connectionRef.remove(); return; } // 待つあいだに通信が切れた。つながり直した回が書きなおす
       c.connectionRef = connectionRef;
       if (previous && previous.key !== connectionRef.key) { await previous.onDisconnect().cancel(); await previous.remove(); }
       c.ready = true;
     })();
-    try { await c.pending; } finally { c.pending = null; }
+    // 切断の予約の返事は、届く前に通信が切れると、もう来ない。切れたら待つのをやめる（待ちつづけると、つながり直しても
+    // 「切断」のまま戻らず、進行役なら2分後にルームが終わる）
+    const pending = c.pending = Promise.race([work, new Promise((done) => {
+      c.giveUp = () => { if (c.pending !== pending) return; c.turn += 1; c.pending = null; done(); };
+    })]);
+    try { await pending; } finally { if (c.pending === pending) c.pending = null; }
   }
 
   // ── 画面の切りかえ・おしらせ ──
   function showScreen(id) {
+    if (!$('screen-' + id).classList.contains('active')) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
     document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('active', el.id === 'screen-' + id));
     document.body.classList.toggle('watching', id === 'watch');
     document.body.dataset.role = ['host', 'guest', 'watch'].includes(id) ? id : '';
@@ -339,34 +348,42 @@
     room.order = room.order.filter((x) => x !== pid);
     if (room.sel === pid) room.sel = room.order[0] || null;
   }
+  // 自分から出たあとの片づけ。先にトップへもどす（取り消しの返事を待つと、そこで切れたとき画面が止まったままになる）
+  function backToTop(c) {
+    if (ctx !== c) return; // 待つあいだに、もう外れている（次に入ったルームから外さない）
+    detach().catch(() => {});
+    if (!c.watch) saveSession(null);
+    hideAway(); // 退出の途中に出直した「進行役の戻りを待っています」を閉じる
+    goTop();
+  }
   async function leaveRoom() {
     const c = ctx; if (!c) return goTop();
-    if (c.watch) { await detach(); return goTop(); }
+    if (c.watch) return backToTop(c);
+    if (c.leaving) return; // 続けて2回押したとき
     c.leaving = true;
     if (c.pending) await c.pending.catch(() => {});
     await RoomkRTDB.cancelRoomOnDisconnect(c.ref);
     const s = c.session;
     try {
-      await c.ref.transaction((room) => {
+      // 届く前に切れても、送り直す（やめると、席を残したままトップにもどる）
+      await transactRetry(c.ref, (room) => {
         if (!room || !own(room, s)) return room ? undefined : room;
         if (s.role === 'host') return null;
         norm(room); dropPerson(room, s.id);
         return clean(room);
-      }, undefined, false);
+      });
     } catch (e) { console.warn(e); }
-    await detach();
-    saveSession(null);
-    goTop();
+    backToTop(c);
   }
   async function finishRoom() {
-    const c = ctx; if (!c) return;
+    const c = ctx; if (!c || c.leaving) return;
     if (!confirm('ルームを閉じます。みんなの画面もおしまいになり、入れた内容は消えます。よろしいですか？')) return;
     c.leaving = true;
     if (c.pending) await c.pending.catch(() => {});
     // 消す前に、自分の切断時の予約を取り消す（残すと、消したあとにタブを閉じたときルームの残りができる）
     await RoomkRTDB.cancelRoomOnDisconnect(c.ref);
     try { await c.ref.update({ status: 'finished' }); await new Promise((r) => setTimeout(r, 1500)); await c.ref.remove(); } catch (e) { console.warn(e); }
-    await detach(); saveSession(null); goTop();
+    backToTop(c);
   }
 
   // ── ルームを直す（進行役も子どもも、根っこへの transaction で）──
@@ -376,6 +393,9 @@
       let skipped = false;
       const result = await transactRetry(c.ref, (room) => {
         if (!room) return;
+        // 圏外で押した分は、つながったときに届く。そのあいだに別の端末が同じ名前で入り直していたら、その人の答えを書きかえない
+        const seat = c.session.role !== 'host' && room.players?.[c.session.id];
+        if (seat && seat.uid !== c.session.token) { skipped = true; return; }
         norm(room);
         if (fn(room) === false) { skipped = true; return; }
         return clean(room);
@@ -385,6 +405,15 @@
   }
   // 答える・予定を入れるなど。子どもは自分の分だけ、進行役はだれの分でも
   function act(kind, body) { return tx((room) => apply(room, kind, body, S.me, S.role === 'host')); }
+
+  // 進行役が切れたまま期限（2分）が来たら、子どもとみんなにみせる画面のほうからルームを消す。
+  // 切れたあとはだれも書きこまず onRoomChange が動かないので、時計で確かめる。切れた時刻が変わったら仕掛けなおす
+  function watchOrphan(c, room) {
+    const at = room.hostConnected === false && (c.watch || c.session.role !== 'host') ? RoomkRTDB.getHostDisconnectedAt(room) : null;
+    if (at === c.orphanAt) return;
+    clearTimeout(c.orphanTimer); c.orphanAt = at;
+    if (at) c.orphanTimer = setTimeout(() => { c.orphanAt = null; if (ctx === c) onRoomChange(c); }, Math.max(0, at + ORPHAN_TTL_MS - now()) + 300);
+  }
 
   // ── 変化への反応 ──
   function onRoomChange(c) {
@@ -397,11 +426,15 @@
       return;
     }
     if (room.status === 'finished' && !c.watch && c.session.role !== 'host') { detach(); saveSession(null); overlay('おしまい', 'きょうの作戦会議は、ここまで。', goTop); goTop(); return; }
-    if (!c.watch && !(room.players && room.players[c.session.id])) { detach(); saveSession(null); overlay('ルームから外れました', '進行役が外したか、参加の情報が消えました。もう一度参加できます。', goTop); goTop(); return; }
+    // c.leaving: 自分で退出した。あとは leaveRoom がトップにもどす（外されたのではない）
+    if (!c.watch && !(room.players && room.players[c.session.id])) { if (c.leaving) return; detach(); saveSession(null); overlay('ルームから外れました', '進行役が外したか、参加の情報が消えました。もう一度参加できます。', goTop); goTop(); return; }
+    // 切れているあいだに、別の端末が同じ名前で入りなおした（その子の uid が変わった）。2台が同じ子として書きこみあわないよう、前の端末は外れる
+    if (!c.watch && room.players[c.session.id].uid !== c.session.token) { if (c.leaving) return; detach(); saveSession(null); overlay('ルームから外れました', '別の端末から同じ名前で入りなおしたので、この画面は終わりにしました。', goTop); goTop(); return; }
     // 進行役はつながっているのに「切断」になっていたら、在室を入れなおす。通信が切れて戻ったとき、
     // 古い接続の切断の予約が、入れなおしたあとに遅れて動くことがある（そのままだと、2分で期限切れになる）
     if (!c.watch && c.session.role === 'host' && online && room.hostConnected === false && !c.pending && !c.leaving) { c.ready = false; ensurePresence(c).catch(() => {}); }
     if (expired(room)) { cleanup(c.ref).catch(() => {}); return; }
+    watchOrphan(c, room);
     S.room = norm(room);
     S.code = c.code;
     S.role = c.watch ? 'watch' : c.session.role;
@@ -571,6 +604,8 @@
 
   // 進行役だけの操作
   const active = (room) => STEPS.filter((s) => !room.skip[s.id] || s.id === room.cur);
+  // コーナーの番号と総数。飛ばすコーナーは数えない（もくじの番号とそろえる）
+  function secNo(room, st) { const list = active(room).filter((s) => s.sec); return { no: list.indexOf(st) + 1, of: list.length }; }
   function go(dir) {
     return tx((r) => {
       const st = stepOf(r.cur);
@@ -633,8 +668,9 @@
   // ══════════════════════════════════════════════
   const nm = (r, pids) => pids.map((pid) => `<span class="nm">${esc(r.persons[pid].name)}</span>`).join('');
   const hills = () => '';
-  function kicker(st) {
-    return `<p class="pp kick zm"><span class="kick__art">${motif(st.motif)}</span>${esc(st.name)}${st.sec ? `<small>${esc(st.sec)}／4</small>` : ''}</p>`;
+  function kicker(r, st) {
+    const { no, of } = secNo(r, st);
+    return `<p class="pp kick zm"><span class="kick__art">${motif(st.motif)}</span>${esc(st.name)}${st.sec ? `<small>${no}／${of}</small>` : ''}</p>`;
   }
 
   function slOpening(r) {
@@ -645,13 +681,14 @@
       <p class="code">ルームコード<b>${esc(r.code)}</b></p></div>`;
   }
   // コーナーの表紙: 表紙と同じく真ん中にそろえる（番号の札・しるし・見出し・ひとこと）
-  function slCover(st) {
-    return `<div class="seccv zm"><p class="of">${esc(st.sec)}<small>／4</small></p><div class="cvart">${motif(st.motif)}</div>
+  function slCover(r, st) {
+    const { no, of } = secNo(r, st);
+    return `<div class="seccv zm"><p class="of">${no}<small>／${of}</small></p><div class="cvart">${motif(st.motif)}</div>
       <h1>${esc(st.name)}</h1><p class="d">${esc(st.desc)}</p></div>`;
   }
   function slCheckin(r) {
     const q = topicOf(r);
-    return `${hills()}${kicker(stepOf('checkin'))}
+    return `${hills()}${kicker(r, stepOf('checkin'))}
       <div class="pp odai zm${[...q].length > 16 ? ' long' : ''}"><p>${esc(q)}</p></div>
       <div class="pp odai-art">${motif('talk')}</div>
       <p class="foot">声・チャット、どちらでもOK。パスもOK</p>`;
@@ -665,7 +702,7 @@
   function slHeart(r) {
     const rows = D.heart.map((h) => `<li class="pp"><span class="no zm" style="background:${esc(h.tone)}">${esc(h.n)}</span>${ic(h.face)}<span class="t zm">${esc(h.label)}</span><span class="nms">${nm(r, r.order.filter((pid) => r.heart[pid] === h.n))}</span></li>`).join('');
     const pass = r.order.filter((pid) => r.heart[pid] === 'pass');
-    return `${kicker(stepOf('heart'))}<h1 class="q zm">いまの気持ちは？</h1><ol class="lv">${rows}</ol>
+    return `${kicker(r, stepOf('heart'))}<h1 class="q zm">いまの気持ちは？</h1><ol class="lv">${rows}</ol>
       <p class="foot">${pass.length ? `<span class="passed">パス${nm(r, pass)}</span>` : ''}${FOOT}</p>`;
   }
   const wishers = (r, href) => r.order.filter((pid) => r.twant[pid] && r.twant[pid].href === href);
@@ -673,7 +710,7 @@
     if (r.decided || r.tool) {
       const m = D.menu.find((x) => x.key === r.decided);
       const all = decidedTools(r); const start = toolStart(r);
-      const head = `${kicker(stepOf('menu'))}<h1 class="dq zm"><span class="pre">きょうは</span>${esc(m ? m.label : 'これ！')}</h1>`;
+      const head = `${kicker(r, stepOf('menu'))}<h1 class="dq zm"><span class="pre">きょうは</span>${esc(m ? m.label : 'これ！')}</h1>`;
       // ツールは進行役が開く。ルームに入るリンクを送ったら、子どもは自分の画面から入る
       if (r.tool) return `${head}<div class="tpick">${toolArt(r.tool)}<div class="zm"><p class="lead">これを使おう</p><p class="nm1">${esc(r.tool.name)}</p>
         <p class="how">${r.tool.join ? `自分の画面の「${esc(r.tool.name)}に入る」を押してね` : '進行役がひらくよ。画面を見ててね'}</p></div></div>`;
@@ -683,11 +720,11 @@
       return `${head}<ul class="trow n${Math.min(all.length, PER)}">${cards}</ul>${more}`;
     }
     const cards = D.menu.map((m, i) => `<li class="pp c${i % 3}"><span class="no zm">${i + 1}</span><span class="art">${motif(m.motif)}</span><span class="t zm">${esc(m.label)}</span><span class="nms">${nm(r, r.order.filter((pid) => r.wants[pid] === m.key))}</span></li>`).join('');
-    return `${kicker(stepOf('menu'))}<h1 class="q zm">やりたいのは、どれ？</h1><ul class="mn">${cards}</ul><p class="foot">${FOOT}</p>`;
+    return `${kicker(r, stepOf('menu'))}<h1 class="q zm">やりたいのは、どれ？</h1><ul class="mn">${cards}</ul><p class="foot">${FOOT}</p>`;
   }
   function slPlan(r, edit) {
     const pid = r.sel && r.persons[r.sel] ? r.sel : null;
-    if (!pid) return `${kicker(stepOf('plan'))}<h1 class="q zm">これからの予定</h1><p class="none">参加する人の名前を足すと、表が出るよ</p>`;
+    if (!pid) return `${kicker(r, stepOf('plan'))}<h1 class="q zm">これからの予定</h1><p class="none">参加する人の名前を足すと、表が出るよ</p>`;
     const tabs = r.order.length > 1 ? `<p class="tabs zm">${r.order.map((p) => `<span class="${p === pid ? 'on' : ''}">${esc(r.persons[p].name)}</span>`).join('')}</p>` : '';
     const head = days(r).map((d) => { const p = parts(d); return `<p class="dh zm${p.rest ? ' rest' : ''}${d === r.date ? ' today' : ''}${d === r.next.date ? ' next' : ''}"><small>${p.m}/</small>${p.d}<span class="wd">${p.w}</span></p>`; }).join('');
     const body = ROWS.map((row) => `<p class="rh zm">${esc(row.name)}</p>` + days(r).map((d, di) => {
@@ -698,7 +735,7 @@
         ? `<button type="button" class="cell" data-act="cell" data-pid="${esc(pid)}" data-cell="${esc(cell)}" aria-label="${esc(fmtDay(d) + ' ' + row.name)}">${inner || ic('add')}</button>`
         : `<div class="cell">${inner}</div>`;
     }).join('')).join('');
-    return `${kicker(stepOf('plan'))}<h1 class="q small zm"><span class="lead">${esc(r.persons[pid].name)}さんの</span><span class="big">これからの予定</span></h1>${tabs}
+    return `${kicker(r, stepOf('plan'))}<h1 class="q small zm"><span class="lead">${esc(r.persons[pid].name)}さんの</span><span class="big">これからの予定</span></h1>${tabs}
       <div class="tb"><p></p>${head}${body}</div>`;
   }
   // きょうから先の、その日だけのプログラム（日付の早い順）
@@ -708,7 +745,7 @@
     const items = list.map((it, i) => { const p = parts(it.date); return `<li class="pp"><p class="dy zm c${i % 3}"><small>${p.m}/</small>${p.d}<span class="wd">${p.w}</span></p>
       <div class="bd"><p class="t zm${[...it.name].length > 18 ? ' long' : ''}">${esc(it.name)}</p><p class="mt">${ic('schedule')}${esc(it.start)}〜${esc(it.end)}${it.place ? ic('location_on') + esc(it.place) : ''}${it.cat ? `<span class="cat">${esc(it.cat)}</span>` : ''}</p></div></li>`; }).join('');
     const next = r.next.date ? `<div class="pp nextcard zm"><p class="pre">次回は</p><p class="dt">${dateTag(r.next.date)}</p>${r.next.time ? `<p class="tm">${esc(timeText(r.next.time))}</p>` : ''}</div>` : '';
-    return `${hills()}${kicker(stepOf('news'))}<h1 class="q small zm"><span class="lead">room-K ポータルから</span><span class="big">この日だけのプログラム</span></h1>
+    return `${hills()}${kicker(r, stepOf('news'))}<h1 class="q small zm"><span class="lead">room-K ポータルから</span><span class="big">この日だけのプログラム</span></h1>
       ${list.length ? `<ul class="pg">${items}</ul>` : '<p class="none">いまのところ、この日だけのプログラムはないよ</p>'}${next}`;
   }
   // ── みんなの画面に出す QR（進行役が出す・しまう。画面を進めるとしまう）──
@@ -745,7 +782,7 @@
   function slide(r, edit) {
     const st = stepOf(r.cur);
     const qr = r.qr ? slQr(r) : '';
-    if (onCover(r)) return `<div class="sl sl--seccover">${slCover(st)}${qr}</div>`;
+    if (onCover(r)) return `<div class="sl sl--seccover">${slCover(r, st)}${qr}</div>`;
     const html = ({ cover: slOpening, checkin: slCheckin, agenda: slAgenda, heart: slHeart, menu: slMenu, plan: slPlan, news: slNews })[st.id](r, edit);
     return `<div class="sl sl--${st.id}">${html}${qr}</div>`;
   }
@@ -855,6 +892,7 @@
   let toolWin = null;
   let toolPoll = null;
   let openedHref = null;
+  let knownCodes = new Set(); // 自動では送らないコード（開いた時点で入っていたものと、「取り消す」で取り消したもの）
   const browse = { open: false, tab: 's' }; // 進行役の「ツールの一覧から選ぶ」の開き具合と種類（この画面の中だけ）
   // その sessionStorage に入っているルームのコードをぜんぶ拾う
   function roomCodes(ss) {
@@ -879,17 +917,18 @@
     // 開いた時点でもう入っているコードは、前に作ったルームのもの（このタブや、前に開いたツールのタブに残っている）。
     // それを送ると、進行役がルームを作る前に子どもが入れてしまう（2026-11-12 オーナーの指摘）。
     // 開いたあとに新しく増えたコードだけを、いま作ったルームとして送る
-    let before = new Set();
-    try { before = roomCodes(toolWin.sessionStorage); } catch (e) { try { before = roomCodes(sessionStorage); } catch (e2) { before = new Set(); } }
+    try { knownCodes = roomCodes(toolWin.sessionStorage); } catch (e) { try { knownCodes = roomCodes(sessionStorage); } catch (e2) { knownCodes = new Set(); } }
     clearInterval(toolPoll);
     const t0 = Date.now();
     toolPoll = setInterval(() => {
       const r = S.room;
-      if (!toolWin || toolWin.closed || !r || !r.tool || r.tool.href !== href || Date.now() - t0 > 30 * 60 * 1000) { clearInterval(toolPoll); toolPoll = null; return; }
+      if (!toolWin || toolWin.closed || !r || Date.now() - t0 > 30 * 60 * 1000) { clearInterval(toolPoll); toolPoll = null; return; }
+      // 「候補にもどす」のあいだは、やめずに待つ（同じツールを選びなおしたとき、開いてあるタブで作ったルームのリンクを送れるように）
+      if (!r.tool || r.tool.href !== href) return;
       let code = null;
       try {
         if (!toolWin.location.pathname.endsWith(new URL(href, location.href).pathname)) return;
-        code = [...roomCodes(toolWin.sessionStorage)].find((c) => !before.has(c)) || null;
+        code = [...roomCodes(toolWin.sessionStorage)].find((c) => !knownCodes.has(c)) || null;
       } catch (e) { return; }
       if (!code || r.tool.code === code) return;
       const join = new URL(href + '?room=' + code, location.href).href;
@@ -934,7 +973,7 @@
     document.querySelector('.h-grid').dataset.ops = r.cur === 'plan' && !onCover(r) && r.sel && r.persons[r.sel] ? 'side' : '';
     fillSearch();
     setHTML($('h-steps'), STEPS.map((s) => `<li class="${s.id === r.cur ? 'cur' : ''}${r.skip[s.id] ? ' skip' : ''}">
-      <button type="button" class="go" data-act="jump" data-id="${esc(s.id)}"><span class="no">${s.sec || ''}</span>${esc(s.name)}</button>
+      <button type="button" class="go" data-act="jump" data-id="${esc(s.id)}"><span class="no">${(s.sec && secNo(r, s).no) || ''}</span>${esc(s.name)}</button>
       ${s.id === 'cover' ? '' : `<button type="button" class="eye" data-act="skip" data-id="${esc(s.id)}" aria-pressed="${!!r.skip[s.id]}" aria-label="${esc(s.name)}を飛ばす">${ic(r.skip[s.id] ? 'visibility_off' : 'visibility')}</button>`}</li>`).join(''));
     const answering = onBody(r, 'heart') ? r.heart : null;
     $('h-count').textContent = answering && r.order.length ? `答えた ${r.order.filter((p) => answering[p] !== undefined).length}／${r.order.length}人` : '';
@@ -955,7 +994,8 @@
   function gBody(r, me) {
     const st = stepOf(r.cur);
     if (onCover(r)) {
-      return `<section class="g-cover"><p class="g-cover__no zm">${esc(st.sec)}／4　つぎは</p><div class="g-art">${motif(st.motif)}</div><h1 class="zm">${esc(st.name)}</h1><p>${esc(st.desc)}</p></section>`;
+      const { no, of } = secNo(r, st);
+      return `<section class="g-cover"><p class="g-cover__no zm">${no}／${of}　つぎは</p><div class="g-art">${motif(st.motif)}</div><h1 class="zm">${esc(st.name)}</h1><p>${esc(st.desc)}</p></section>`;
     }
     if (st.id === 'cover') {
       return `<section class="g-cover"><p class="g-cover__no zm">${esc(fmtDay(r.date))}</p><div class="g-art">${motif('flag')}</div><h1 class="zm">作戦会議</h1><p>もうすぐはじまるよ</p></section>`;
@@ -984,12 +1024,14 @@
             ${r.tool.join ? `<a class="btn btn-primary btn-lg" href="${esc(r.tool.join)}" target="_blank" rel="noopener">${esc(r.tool.name)}に入る</a>` : '<p>進行役がひらくよ。画面を見ててね</p>'}</section>`;
         }
         // 「ほかも見る」は自分の画面の中だけで広がる（みんなの画面は変わらない）
-        const all = decidedTools(r, G.wide);
-        if (!all.length && !G.wide) {
+        // 候補のないもの（したいことがある）は、進行役が「ほかのツールも見せる」を押したら、子どもの端末にも一覧を出す
+        const wideOn = G.wide || (!!r.wide && !decidedTools(r, false).length);
+        const all = decidedTools(r, wideOn);
+        if (!all.length && !wideOn) {
           return `<section class="g-cover"><p class="g-cover__no zm">きょうは</p><div class="g-art">${motif(m.motif)}</div><h1 class="zm">${esc(m.label)}</h1><p>したいことを聞かせてね</p></section>`;
         }
         const mine = r.twant[me] ? r.twant[me].href : '';
-        const wide = G.wide ? '' : `<button type="button" class="more" data-act="g-wide"><span class="ti">${ic('apps')}</span><span class="tn">${r.decided === 'game' ? 'ほかのゲームも見る' : 'ほかのツールも見る'}</span></button>`;
+        const wide = wideOn ? '' : `<button type="button" class="more" data-act="g-wide"><span class="ti">${ic('apps')}</span><span class="tn">${r.decided === 'game' ? 'ほかのゲームも見る' : 'ほかのツールも見る'}</span></button>`;
         return `<section class="g-card"><p class="g-kick zm">きょうは</p><h1 class="g-q zm">${esc(m.label)}</h1>
           <div class="tscroll">${all.map((t, i) => `<button type="button" data-act="g-tool" data-i="${i}" aria-pressed="${mine === t.href}">${toolArt(t)}<span class="tn">${esc(t.name)}</span></button>`).join('')}${wide}</div>
           <p class="g-foot">${mine ? 'えらんだよ。進行役に伝わったよ' : '横に動かして見てね。やりたいものを押すと、進行役に伝わるよ'}</p></section>`;
@@ -1010,10 +1052,13 @@
       ${list.length ? `<ul class="g-pg">${list.map((it) => `<li><b class="zm">${esc(fmtDay(it.date))}</b><span>${esc(it.name)}<small>${esc(it.start)}〜${esc(it.end)}${it.place ? '　' + esc(it.place) : ''}</small></span></li>`).join('')}</ul>` : '<p class="g-foot">いまのところ、この日だけのプログラムはないよ</p>'}</section>
       ${r.next.date ? `<section class="g-next zm"><p>次回は</p><b>${esc(fmtDay(r.next.date))} ${esc(timeText(r.next.time))}</b></section>` : ''}`;
   }
+  // 進行役が「次へ」で場面を進めたら、参加者の画面は先頭から見せる（同じ場面の描き直しでは動かさない。進行役は、続けて「次へ」を押すので動かさない）
+  let guestScene = '';
   function renderGuest() {
     const r = S.room; const list = active(r); const i = list.findIndex((s) => s.id === r.cur);
     const prog = list.map((s, k) => `<i class="${k < i ? 'done' : k === i ? 'cur' : ''}"></i>`).join('');
     keepScroll($('guest'), [r.cur, r.view, r.decided, G.wide, !!r.tool].join('|'), () => setHTML($('guest'), `<header class="g-top"><p class="g-top__t zm">作戦会議</p><p class="g-top__me">${esc(r.persons[S.me].name)}</p><div class="g-prog" aria-hidden="true">${prog}</div></header><main class="g-main" data-step="${esc(onCover(r) ? 'seccover' : r.cur)}">${gBody(r, S.me)}</main>`));
+    if (guestScene !== r.cur + '|' + r.view) { guestScene = r.cur + '|' + r.view; window.scrollTo(0, 0); }
   }
 
   // 押している間は描きなおさない。押してから離すまでの間に画面を描きなおすと、押していたボタンが作り直されて
@@ -1169,7 +1214,8 @@
     if (a === 'wide') tx((room) => { room.wide = true; room.page = 0; });
     if (a === 'find') { const t = D.all.find((x) => x.slug === d.slug); if (t) { if ($('h-q')) $('h-q').value = ''; browse.open = false; setTool(appTool(t)); } }
     if (a === 'sendhref') tx((room) => { if (!room.tool) return false; room.tool.join = room.tool.href; });
-    if (a === 'unjoin') tx((room) => { if (!room.tool) return false; delete room.tool.join; delete room.tool.code; });
+    // 取り消したコードは覚えておく（覚えないと、1秒ごとの確認がすぐに同じリンクを送りなおす）
+    if (a === 'unjoin') { if (r.tool && r.tool.code) knownCodes.add(r.tool.code); tx((room) => { if (!room.tool) return false; delete room.tool.join; delete room.tool.code; }); }
     if (a === 'open') openTool();
     if (a === 'page') tx((room) => { const pages = Math.ceil(decidedTools(room).length / PER) || 1; room.page = (((room.page || 0) + Number(d.dir || 1)) % pages + pages) % pages; });
     if (a === 'redraw') tx((room) => { drawOmakase(room); room.tool = null; });
@@ -1267,7 +1313,9 @@
     $('picker-x').addEventListener('click', closePicker);
     $('picker').addEventListener('close', () => { picker = null; });
     document.addEventListener('keydown', (e) => {
-      if (S.role !== 'host' || !S.room || $('picker').open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (S.role !== 'host' || !S.room || $('picker').open) return;
+      // 文字や日付を入れている欄では使わない（チェックを押したあとは使える）
+      if (e.target.matches('input:not([type="checkbox"]), textarea, select')) return;
       if (e.key === 'ArrowRight') go(1);
       if (e.key === 'ArrowLeft') go(-1);
     });

@@ -153,6 +153,8 @@ const state = {
   // 端末の中だけで持つ選び途中の状態。status・ラウンド・場面・主役が変わったら消す
   uiKey: null,
   castPick: null,
+  // castPick はホストが押して選んだ人か（false なら順番回しの既定）
+  castChosen: false,
   starStep: 'group',
   starGroup: null,
   starWord: null,
@@ -164,6 +166,7 @@ const $ = (id) => document.getElementById(id);
 
 /* ── 共通 ── */
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.ka-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -457,6 +460,7 @@ function cleanupRoom() {
     leaving: false,
     uiKey: null,
     castPick: null,
+    castChosen: false,
     watchTimer: null,
     proxyFor: null,
   });
@@ -889,10 +893,14 @@ function renderProxyTools(room) {
   const slotId = state.role === 'host' ? PROXY_SLOTS[room.status || STATUS.WAITING] : null;
   if (!slotId) {
     panel.hidden = true;
+    setError('proxyError', '');
     return;
   }
   const slot = $(slotId);
-  if (panel.parentNode !== slot) slot.append(panel);
+  if (panel.parentNode !== slot) {
+    slot.append(panel);
+    setError('proxyError', '');
+  }
   panel.hidden = false;
   const names = proxyNames(room);
   const list = $('proxyList');
@@ -904,6 +912,7 @@ function renderProxyTools(room) {
       const row = makeElement('li', 'ka-people__item');
       const button = makeElement('button', 'btn btn-ghost btn-sm', '外す');
       button.type = 'button';
+      button.dataset.step = '';
       button.setAttribute('aria-label', name + 'を外す');
       button.addEventListener('click', () => removeProxy(name));
       row.append(makeElement('span', 'ka-people__name', name), button);
@@ -949,6 +958,7 @@ function syncUiKey(room) {
   if (key === state.uiKey) return;
   state.uiKey = key;
   state.castPick = null;
+  state.castChosen = false;
   state.proxyFor = null;
   resetChoice();
 }
@@ -1011,6 +1021,7 @@ function renderCastChoices(candidates) {
       if (isProxy(state.room, name)) button.append(makeElement('span', 'ka-tag', '端末なし'));
       button.addEventListener('click', () => {
         state.castPick = name;
+        state.castChosen = true;
         if (state.room) renderCasting(state.room);
       });
       box.append(button);
@@ -1037,13 +1048,17 @@ function renderCasting(room) {
   $('hostCastingTools').hidden = !host;
   if (!host) return;
   const candidates = playingNames(room);
-  if (!candidates.includes(state.castPick)) state.castPick = defaultStar(room);
+  // ホストが選んだ人がいない間（通信が一瞬切れたときなど）は、だまって別の人に変えず、戻るか選びなおすのを待つ
+  const pickAway = !candidates.includes(state.castPick) && state.castChosen;
+  if (!candidates.includes(state.castPick) && !pickAway) state.castPick = defaultStar(room);
   renderCastChoices(candidates);
   const enough = candidates.length >= 2;
-  $('btnConfirmStar').disabled = !enough || !state.castPick;
-  $('castNote').textContent = enough
-    ? (isProxy(room, state.castPick) && room.hostPlays ? '端末なしの子が主役のときは、ホストが代わりに選ぶので、ホストは予想しません。' : '')
-    : '遊ぶ人が2人以上になったら始められるよ。';
+  $('btnConfirmStar').disabled = !enough || !state.castPick || pickAway;
+  let note = '';
+  if (!enough) note = '遊ぶ人が2人以上になったら始められるよ。';
+  else if (pickAway) note = state.castPick + 'さんは今いないみたい。戻るのを待つか、ほかの人を選んでね。';
+  else if (isProxy(room, state.castPick) && room.hostPlays) note = '端末なしの子が主役のときは、ホストが代わりに選ぶので、ホストは予想しません。';
+  $('castNote').textContent = note;
 }
 
 // 系の番号・系名・代表語。代表語は語の途中で折り返さない（語ごとにまとめ、区切りの「・」で折り返す）
@@ -1134,11 +1149,15 @@ function updateStarAway(room, starPick, host) {
       : (starLeft ? 'ホストが主役をえらびなおすまで待ってね。' : '戻るのを待つか、ホストが主役をえらびなおすまで待ってね。'));
 }
 
-// ホストが代わりに選んでいる端末なしの子（いなくなった・もう選んだときはやめる）
+function starPassed(room) {
+  return !!pickOf(room, room.star)?.pass;
+}
+
+// ホストが代わりに選んでいる端末なしの子（いなくなった・もう選んだ・主役がパスしたときはやめる）
 function currentProxy(room) {
   const name = state.proxyFor;
   if (!name) return null;
-  if (state.role !== 'host' || !isProxy(room, name) || !room.members?.[name] || pickOf(room, name)) {
+  if (state.role !== 'host' || !isProxy(room, name) || !room.members?.[name] || pickOf(room, name) || starPassed(room)) {
     state.proxyFor = null;
     resetChoice();
     return null;
@@ -1164,9 +1183,9 @@ function renderAnswering(room) {
   $('proxyBanner').hidden = !proxy;
   if (proxy) $('proxyBannerText').textContent = proxy + 'さんの代わりに選んでいます' + (isStar ? '（主役）' : '');
   $('answeringTitle').textContent = isStar ? (proxy ? proxy + 'さんが主役' : 'あなたが主役だよ') : (star || '') + 'さんが主役';
-  $('answeringLead').textContent = isStar
-    ? '選んだことは、公開するまでほかの人には見えないよ。'
-    : (guessing ? '主役の気持ちがどの系か、予想してね。' : '主役とみんなが選んでいます。');
+  if (passed) $('answeringLead').textContent = '';
+  else if (isStar) $('answeringLead').textContent = '選んだことは、公開するまでほかの人には見えないよ。';
+  else $('answeringLead').textContent = guessing ? '主役の気持ちがどの系か、予想してね。' : '主役とみんなが選んでいます。';
   const host = state.role === 'host';
   updateStarAway(room, starPick, host);
   const doneWait = host ? 'えらんだよ。公開するときは「公開する」を押してね。' : 'えらんだよ。公開を待ってね。';
@@ -1226,6 +1245,7 @@ function renderAnswering(room) {
 
 // ホストの画面: 端末なしの子ごとに「代わりに選ぶ」「えらびなおす」（中身は出さない）
 function renderProxyAnswers(room, names, active) {
+  const passed = starPassed(room);
   $('proxyAnswerPanel').hidden = !names.length;
   const list = $('proxyAnswerList');
   const focusedName = list.contains(document.activeElement) ? document.activeElement.dataset.name : null;
@@ -1236,13 +1256,14 @@ function renderProxyAnswers(room, names, active) {
     if (name === room.star) who.append(makeElement('span', 'ka-tag', '主役'));
     const side = makeElement('span', 'ka-proxyrow');
     const pick = pickOf(room, name);
-    const starPassed = !!pickOf(room, room.star)?.pass;
     side.append(makeElement('span', 'ka-people__status', name === active ? '選んでいます' : progressLabel(room, name)));
     let button = null;
-    if (pick) {
+    // 主役がパスした場面では、主役のほかは選びなおせない
+    const canPick = name === room.star || !passed;
+    if (pick && canPick) {
       button = makeElement('button', 'btn btn-ghost btn-sm', pick.pass ? 'パスをやめる' : 'えらびなおす');
       button.addEventListener('click', () => withdrawPick(name));
-    } else if (name !== active && (name === room.star || !starPassed)) {
+    } else if (!pick && name !== active && canPick) {
       button = makeElement('button', 'btn btn-secondary btn-sm', '代わりに選ぶ');
       button.addEventListener('click', () => startProxy(name));
     }
@@ -1698,6 +1719,8 @@ async function addProxy() {
 }
 
 async function removeProxy(name) {
+  // 自分で外すときは、戻るのを待たずに既定の主役へ戻す
+  if (state.castPick === name) state.castChosen = false;
   const ok = await hostTransaction((room) => {
     if (!PROXY_SLOTS[room.status || STATUS.WAITING] || !isProxy(room, name)) return;
     const players = { ...room.players };
@@ -1914,6 +1937,23 @@ $('btnOpenWatch').addEventListener('click', () => {
   // ポップアップブロックを避けるため、クリックの中で同期的に開く。noopener で元のタブと切り離す
   window.open(location.pathname + '?watch=' + state.roomCode, '_blank', 'noopener');
 });
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （場面をパスしたり、決めたばかりの答えを引っこめたりしないように）。系やことばをえらぶ操作と、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const prev = lastTap;
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (!prev || !event.target.closest?.('[data-step]')) return;
+  if (event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
+
 $('btnLeave').addEventListener('click', leaveRoom);
 $('btnOverlayLeave').addEventListener('click', leaveRoom);
 
@@ -1946,6 +1986,7 @@ $('btnWithdraw').addEventListener('click', () => withdrawPick());
 $('btnProxyCancel').addEventListener('click', stopProxy);
 $('btnAddProxy').addEventListener('click', addProxy);
 submitOnEnter($('proxyName'), addProxy);
+$('proxyName').addEventListener('input', () => setError('proxyError', ''));
 
 showScreen('top');
 const startParams = new URLSearchParams(location.search);

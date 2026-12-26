@@ -3,6 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadRules } = require('../load-rules.cjs');
 const E = require('../../apps/kanpe-housou/engine.js');
 
 // 検証用の写しと画面の写真は、リポジトリの外（KH_WORK）に置く
@@ -66,7 +67,7 @@ function isProd(hostname) {
 
 let browser;
 const clients = [];
-async function launch() { browser = await chromium.launch({ channel: 'chrome' }); return browser; }
+async function launch() { await loadRules(DB, NS); browser = await chromium.launch({ channel: 'chrome' }); return browser; }
 async function newContext(label, opts = {}) {
   const context = await browser.newContext({ viewport: opts.viewport || { width: 1100, height: 900 } });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
@@ -168,7 +169,12 @@ async function writeAll(c, word, scope = '#stage') {
   for (let i = 0; i < n; i += 1) await c.page.locator(scope + ' .kh-hint__input').nth(i).fill(word + (i ? i : ''));
   await c.page.locator(scope + ' button', { hasText: '出す' }).first().click();
 }
-const clickText = (c, scope, label) => c.page.locator(scope + ' button', { hasText: label }).first().click();
+// 二度押しの守りがあるボタン（data-step）は、同じ場所をすぐ押すと捨てられるので、間をあけてから押す
+async function clickText(c, scope, label) {
+  const b = c.page.locator(scope + ' button', { hasText: label }).first();
+  if ((await b.getAttribute('data-step')) !== null) await sleep(500);
+  await b.click();
+}
 const words = (c) => c.page.$$eval('#stage .kh-word', (els) => els.map((e) => e.textContent));
 const lineCount = (c) => c.page.$$eval('#stage .kh-line', (els) => els.length);
 const lineWith = (c, w) => c.page.locator('#stage .kh-line', { hasText: w }).first();

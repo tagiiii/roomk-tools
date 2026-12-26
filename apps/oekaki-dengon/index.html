@@ -11,7 +11,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261226"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
   <style>
     /* ── 画面管理（共通パターン） ── */
@@ -168,7 +168,7 @@
       fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round;
     }
     .oek-tools__sep { align-self: stretch; width: 2px; margin: 6px 2px; border-radius: 1px; background: var(--color-border); }
-    .oek-tools__spacer { flex: 1; }
+    .oek-tools__end { display: flex; gap: 8px; margin-left: auto; }
 
     /* ── 入力（文） ── */
     .oek-text-input { font-size: 20px; font-weight: 700; }
@@ -251,7 +251,12 @@
       .oek-tools__colors { grid-template-columns: repeat(7, minmax(0, 44px)); }
       .oek-swatch { min-height: 32px; }
       .oek-tool__text { display: none; }
-      .oek-tool.is-armed .oek-tool__text { display: inline; }
+      /* 押したあとに幅が変わると、折り返して「1つ戻す」が同じ場所に来る。場所を変えずに、文だけ上に出す（押しは、下の道具に通す） */
+      .oek-tool.is-armed { position: relative; }
+      .oek-tool.is-armed .oek-tool__text {
+        display: block; position: absolute; right: -2px; bottom: calc(100% + 6px); z-index: 5; pointer-events: none;
+        padding: 6px 10px; border: 2px solid var(--color-error); border-radius: 10px; background: #FEF2F2; white-space: nowrap;
+      }
     }
     @media (max-width: 360px) {
       .oek-hero__title { font-size: 24px; }
@@ -270,10 +275,10 @@
       <h1 class="oek-hero__title app-title">お絵描き伝言ゲーム</h1>
       <p class="oek-hero__sub app-catch">書いた文を次の人が絵にして、その絵を次の人が文にして……。<br>順番に回していくと、最初のお題はどう変わるかな？</p>
       <div class="oek-hero__buttons app-entry__actions">
-        <button type="button" class="btn btn-primary btn-lg btn-full" onclick="openHostSetup()">
+        <button type="button" class="btn btn-primary btn-lg btn-full" data-step onclick="openHostSetup()">
           <span class="material-symbols-rounded" aria-hidden="true">add_home</span>ルームを作る
         </button>
-        <button type="button" class="btn btn-secondary btn-lg btn-full" onclick="openGuestJoin()">
+        <button type="button" class="btn btn-secondary btn-lg btn-full" data-step onclick="openGuestJoin()">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>ルームに参加する
         </button>
       </div>
@@ -294,7 +299,7 @@
     <button type="button" class="btn btn-primary btn-full" id="btn-create" onclick="hostCreateRoom()">
       <span class="material-symbols-rounded" aria-hidden="true">add_home</span><span class="oek-btn-label">ルームを作る</span>
     </button>
-    <button type="button" class="oek-quiet-btn" onclick="showScreen('top')">トップへ戻る</button>
+    <button type="button" class="oek-quiet-btn" data-step onclick="showScreen('top')">トップへ戻る</button>
   </div>
 </div>
 
@@ -317,7 +322,7 @@
     <button type="button" class="btn btn-primary btn-full" id="btn-join" onclick="guestJoin()">
       <span class="material-symbols-rounded" aria-hidden="true">login</span><span class="oek-btn-label">参加する</span>
     </button>
-    <button type="button" class="oek-quiet-btn" onclick="showScreen('top')">トップへ戻る</button>
+    <button type="button" class="oek-quiet-btn" data-step onclick="showScreen('top')">トップへ戻る</button>
   </div>
 </div>
 
@@ -368,7 +373,7 @@
     </div>
 
     <div id="lobby-host-actions" class="mt-md" hidden>
-      <button type="button" class="btn btn-primary btn-full" id="btn-start" onclick="hostStartGame()" disabled>
+      <button type="button" class="btn btn-primary btn-full" data-step id="btn-start" onclick="hostStartGame()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>始める
       </button>
       <p class="oek-hint" id="lobby-hint"></p>
@@ -380,7 +385,7 @@
       <p class="oek-setting-line" id="lobby-limit-text"></p>
     </div>
 
-    <button type="button" class="oek-quiet-btn" id="btn-lobby-leave" onclick="leaveFromLobby()">退出する</button>
+    <button type="button" class="oek-quiet-btn" data-step id="btn-lobby-leave" onclick="leaveFromLobby()">退出する</button>
   </div>
 </div>
 
@@ -459,24 +464,25 @@
           </div>
           <div class="oek-tools__row">
             <div class="oek-tools__widths" role="group" aria-label="太さ" id="tool-widths"></div>
-            <span class="oek-tools__spacer"></span>
-            <button type="button" class="oek-tool" id="tool-undo" onclick="undoStroke()" aria-label="1つ戻す">
-              <span class="material-symbols-rounded" aria-hidden="true">undo</span><span class="oek-tool__text">1つ戻す</span>
-            </button>
-            <button type="button" class="oek-tool" id="tool-clear" onclick="clearDrawing()" aria-label="全部消す">
-              <span class="material-symbols-rounded" aria-hidden="true">delete</span><span class="oek-tool__text" id="tool-clear-text">全部消す</span>
-            </button>
+            <div class="oek-tools__end">
+              <button type="button" class="oek-tool" id="tool-undo" onclick="undoStroke()" aria-label="1つ戻す">
+                <span class="material-symbols-rounded" aria-hidden="true">undo</span><span class="oek-tool__text">1つ戻す</span>
+              </button>
+              <button type="button" class="oek-tool" id="tool-clear" onclick="clearDrawing()" aria-label="全部消す">
+                <span class="material-symbols-rounded" aria-hidden="true">delete</span><span class="oek-tool__text" id="tool-clear-text">全部消す</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="oek-actions">
-        <button type="button" class="btn btn-primary btn-full" id="btn-done" onclick="submitDone()">
+        <button type="button" class="btn btn-primary btn-full" data-step id="btn-done" onclick="submitDone()">
           <span class="material-symbols-rounded" aria-hidden="true">check</span>完了
         </button>
         <div class="oek-done" id="play-done-box" hidden>
           <p class="oek-done__text"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span>完了！ ほかの人を待っているよ</p>
-          <button type="button" class="btn btn-secondary btn-full" id="btn-undone" onclick="submitUndone()">
+          <button type="button" class="btn btn-secondary btn-full" data-step id="btn-undone" onclick="submitUndone()">
             <span class="material-symbols-rounded" aria-hidden="true">edit</span>なおす
           </button>
         </div>
@@ -488,7 +494,7 @@
     <div class="card mt-md" id="play-host" hidden>
       <p class="oek-section-label">みんなの様子</p>
       <ul class="oek-list" id="play-host-list"></ul>
-      <button type="button" class="btn btn-secondary btn-full mt-md" id="btn-close-step" onclick="hostCloseStep()">
+      <button type="button" class="btn btn-secondary btn-full mt-md" data-step id="btn-close-step" onclick="hostCloseStep()">
         <span class="material-symbols-rounded" aria-hidden="true">skip_next</span><span id="btn-close-step-label">しめきって次へ</span>
       </button>
     </div>
@@ -497,12 +503,12 @@
     <details class="card oek-hostmenu" id="play-host-menu" hidden>
       <summary>そのほかの操作</summary>
       <div class="oek-hostmenu__row">
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-finish-early" onclick="hostFinishEarly()">途中で終わる</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-step id="btn-finish-early" onclick="hostFinishEarly()">途中で終わる</button>
         <span class="oek-hostmenu__note">ここまでの分で見せあいに進む</span>
       </div>
     </details>
 
-    <button type="button" class="oek-quiet-btn" id="btn-play-leave" onclick="guestLeave()" hidden>退出する</button>
+    <button type="button" class="oek-quiet-btn" data-step id="btn-play-leave" onclick="guestLeave()" hidden>退出する</button>
   </div>
 </div>
 
@@ -516,21 +522,21 @@
     <h2 class="oek-play-title" id="show-title"></h2>
     <ol class="oek-album" id="show-album"></ol>
     <div class="oek-show-actions" id="show-host" hidden>
-      <button type="button" class="btn btn-primary btn-full" id="btn-show-next" onclick="hostShowNext()">
+      <button type="button" class="btn btn-primary btn-full" data-step id="btn-show-next" onclick="hostShowNext()">
         <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span><span id="btn-show-next-label">つぎへ</span>
       </button>
-      <button type="button" class="oek-quiet-btn" id="btn-show-all" onclick="hostShowAll()">この列をまとめて見せる</button>
+      <button type="button" class="oek-quiet-btn" data-step id="btn-show-all" onclick="hostShowAll()">この列をまとめて見せる</button>
     </div>
     <!-- ホストがたまに使う操作は、ここにまとめる（開くと出る） -->
     <details class="card oek-hostmenu" id="show-host-menu" hidden>
       <summary>そのほかの操作</summary>
       <div class="oek-hostmenu__row">
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-show-end" onclick="hostShowEnd()">見せあいを終える</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-step id="btn-show-end" onclick="hostShowEnd()">見せあいを終える</button>
         <span class="oek-hostmenu__note">のこりは見せずに、おしまいの画面に進む</span>
       </div>
     </details>
     <p class="oek-hint" id="show-guest-hint" hidden>ホストが1つずつめくっていくよ</p>
-    <button type="button" class="oek-quiet-btn" id="btn-show-leave" onclick="guestLeave()" hidden>退出する</button>
+    <button type="button" class="oek-quiet-btn" data-step id="btn-show-leave" onclick="guestLeave()" hidden>退出する</button>
   </div>
 </div>
 
@@ -542,13 +548,13 @@
     <div class="oek-chips" id="end-chips" role="group" aria-label="見る列"></div>
     <ol class="oek-album" id="end-album"></ol>
     <div class="oek-show-actions" id="end-host" hidden>
-      <button type="button" class="btn btn-primary btn-full" id="btn-again" onclick="hostPlayAgain()">
+      <button type="button" class="btn btn-primary btn-full" data-step id="btn-again" onclick="hostPlayAgain()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>もう一回あそぶ
       </button>
-      <button type="button" class="oek-quiet-btn" onclick="hostCloseRoom()">ルームを閉じる</button>
+      <button type="button" class="oek-quiet-btn" data-step onclick="hostCloseRoom()">ルームを閉じる</button>
     </div>
     <p class="oek-hint" id="end-guest-hint" hidden>ホストが次を決めるまで、自由に見返してね</p>
-    <button type="button" class="oek-quiet-btn" id="btn-end-leave" onclick="guestLeave()" hidden>退出する</button>
+    <button type="button" class="oek-quiet-btn" data-step id="btn-end-leave" onclick="guestLeave()" hidden>退出する</button>
   </div>
 </div>
 
@@ -556,7 +562,7 @@
 <div class="oek-overlay" id="reconnect-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="reconnect-overlay-title">
   <div class="spinner"></div>
   <p class="oek-overlay__title" id="reconnect-overlay-title">つなぎ直しているよ...</p>
-  <button type="button" class="oek-quiet-btn" id="btn-reconnect-cancel" onclick="cancelReconnect()" hidden>トップへ戻る</button>
+  <button type="button" class="oek-quiet-btn" data-step id="btn-reconnect-cancel" onclick="cancelReconnect()" hidden>トップへ戻る</button>
 </div>
 
 <!-- ホスト切断の帯（ゲスト用・遊んでいる途中は画面を覆わない） -->
@@ -572,7 +578,7 @@
   <p class="oek-overlay__sub">戻ってくるのを待っているよ</p>
   <div class="oek-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="oek-overlay__sub">秒後に自動で終わるよ</p>
-  <button type="button" class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestLeave('', true)">退出する</button>
+  <button type="button" class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" data-step onclick="guestLeave('', true)">退出する</button>
 </div>
 
 <script>
@@ -778,7 +784,7 @@ const state = {
   actionBusy: false,
   lastCtl: null,
   epoch: 0,
-  leavingEpoch: null, // トップへ戻る処理を始めた世代（bailToTop / guestLeave）
+  leavingEpoch: null, // トップへ戻る処理を始めた世代（bailToTop / guestLeave / hostCloseRoom）
   play: newPlayState(),
   tool: { color: 0, width: 1, tone: 0, mode: 'pen' }, // mode: 'pen' | 'eraser' | 'fill' | 'circle' | 'triangle' | 'rect'
   input: { path: null, data: undefined },          // 回ってきた材料（undefined = 読み込み中）
@@ -807,6 +813,23 @@ const esc = RoomkRTDB.esc;
 const showMsg = RoomkRTDB.showToast;
 const getNow = RoomkRTDB.now;
 const $ = (id) => document.getElementById(id);
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （次の回の絵を白紙のまま「完了」にしたり、見せあいを1枚飛ばしたりしないように）。絵を描く操作と、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const step = !!event.target.closest?.('[data-step]');
+  if (lastTap && (step || lastTap.step) && event.timeStamp - lastTap.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
+    event.preventDefault();
+    event.stopPropagation();
+    return; // 捨てたクリックは数えない（続けて押していても、500ミリ秒ごとには進める）
+  }
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, step };
+}, true);
 
 // status の無い ctl は、削除後に onDisconnect が発火して再生成されたゴースト。期限切れ扱いにする
 function isRoomExpired(ctl) {
@@ -1450,7 +1473,8 @@ function renderPlay(ctl) {
   const isMember = order.indexOf(state.nickname) >= 0;
   const isHost = state.role === 'host';
 
-  if (isMember && state.play.key !== currentPlayKey(m)) setupPlayStep(m, step, type);
+  const isNewStep = isMember && state.play.key !== currentPlayKey(m);
+  if (isNewStep) setupPlayStep(m, step, type);
 
   $('play-count').textContent = (step + 1) + '回目 / 全' + roundsOf(m) + '回';
   if (isMember) {
@@ -1472,6 +1496,8 @@ function renderPlay(ctl) {
   if (isHost) renderHostPanel(ctl);
   $('btn-play-leave').hidden = isHost;
   updateTimerUI();
+  // 回が変わったら、回ってきたお題・絵から見せる（前の回の「完了」を押した位置のままにしない）
+  if (isNewStep) window.scrollTo(0, 0);
 }
 
 function setupPlayStep(m, step, type) {
@@ -1821,6 +1847,7 @@ function syncToneLock() {
 // ほかの色を選ぶと濃さはふつうに戻る。同じ色を押し直したとき（消しゴムから戻るときなど）は濃さを保つ。
 // 色・濃さを押すと消しゴムからペンに戻る（塗りつぶし・形は、色を選びなおしてもそのまま）
 function selectColor(i) {
+  disarmClear();
   if (i !== state.tool.color) state.tool.tone = 0;
   state.tool.color = i;
   if (state.tool.mode === 'eraser') state.tool.mode = 'pen';
@@ -1828,13 +1855,15 @@ function selectColor(i) {
 }
 function selectTone(d) {
   if (!colorHasTones(state.tool.color)) return;
+  disarmClear();
   state.tool.tone = d;
   if (state.tool.mode === 'eraser') state.tool.mode = 'pen';
   renderToolState();
 }
-function selectWidth(i) { state.tool.width = i; renderToolState(); }
+function selectWidth(i) { disarmClear(); state.tool.width = i; renderToolState(); }
 // 道具（ペン・消しゴム・塗りつぶし・形）。選んでいる消しゴム・塗りつぶし・形をもう一度押すと、ペンに戻る
 function selectMode(mode) {
+  disarmClear();
   state.tool.mode = (mode !== 'pen' && state.tool.mode === mode) ? 'pen' : mode;
   renderToolState();
 }
@@ -2039,6 +2068,7 @@ function commitStroke(d, playState) {
   const p = playState || state.play;
   if (!d || d.key !== p.key || !state.roomRef || !d.pts.length) return;
   if (p.strokes.length >= MAX_STROKES) { warnDrawLimit(p); return; }
+  disarmClear();
   const path = artPath(p.mid, p.chain, p.step) + '/s';
   const k = state.roomRef.child(path).push().key;
   const stroke = { key: k, c: d.c, w: d.w, tone: d.tone || 0, fill: !!d.fill, pts: d.pts.slice(), n: p.strokeSeq };
@@ -2085,6 +2115,7 @@ function fillAt(pt) {
 
 function undoStroke() {
   if (!canEditNow() || state.play.type !== 'draw') return;
+  disarmClear();
   const p = state.play;
   if (!p.strokes.length) return;
   // いちばん後に描いたものを消す（ふつうは末尾。キーが前後して並べなおしたときは末尾とは限らない）
@@ -2101,6 +2132,8 @@ function undoStroke() {
 // 「全部消す」は2回押しで確かめる。confirm() は画面を止めるので、その間に回が進むと、
 // 次の人に渡った絵を消してしまう（別エージェント監査の指摘）
 let clearArmTimer = null;
+let clearArmedAt = 0;
+const CLEAR_CONFIRM_MS = 500; // すばやく2回押した（二度押し）だけでは消さない
 function disarmClear() {
   if (clearArmTimer) { clearTimeout(clearArmTimer); clearArmTimer = null; }
   const btn = $('tool-clear');
@@ -2121,8 +2154,10 @@ function clearDrawing() {
     btn.setAttribute('aria-label', 'もう一度押すと全部消える');
     $('tool-clear-text').textContent = 'もう一度押すと消える';
     clearArmTimer = setTimeout(disarmClear, 3000);
+    clearArmedAt = performance.now();
     return;
   }
+  if (performance.now() - clearArmedAt < CLEAR_CONFIRM_MS) return;
   disarmClear();
   p.strokes = [];
   p.pointsUsed = 0;
@@ -2471,10 +2506,14 @@ function renderEnd(ctl) {
   const view = state.endView;
   const selected = clampInt(view.selected, 0, Math.max(0, order.length - 1));
 
-  $('end-chips').innerHTML = order.map((nick, i) =>
-    '<button type="button" class="oek-chip" aria-pressed="' + (i === selected) + '" onclick="selectEndChain(' + i + ')">'
+  // 並びが同じあいだは作り直さず、選んだ印だけを変える（作り直すと、キーボードで選んでいた位置が外れる）
+  const chips = $('end-chips');
+  const chipsHtml = order.map((nick, i) =>
+    '<button type="button" class="oek-chip" onclick="selectEndChain(' + i + ')">'
     + '<span class="oek-chip__num">' + NUMBERS[i] + '</span>' + esc(nick) + '</button>'
   ).join('');
+  if (chips._html !== chipsHtml) { chips.innerHTML = chipsHtml; chips._html = chipsHtml; }
+  [...chips.children].forEach((chip, i) => chip.setAttribute('aria-pressed', String(i === selected)));
 
   const renderKey = m.matchId + '|' + selected + '|' + (view.art === undefined ? 'L' : 'D');
   if (view.renderKey !== renderKey) {
@@ -2982,8 +3021,9 @@ function resetLocalStateAndShowTop(msg) {
 }
 
 async function hostCloseRoom() {
-  if (state.role !== 'host') return;
+  if (state.role !== 'host' || state.leavingEpoch === state.epoch) return; // 続けて2回押したとき
   if (!confirm('ルームを閉じると、みんなの画面もトップに戻るよ。いい？')) return;
+  state.leavingEpoch = state.epoch;
   clearSession();
   const roomRef = state.roomRef;
   if (state.ctlRef) state.ctlRef.off();
@@ -2998,7 +3038,7 @@ async function hostCloseRoom() {
 
 // ゲストの退出（自分だけ抜ける）。skipConfirm は画面側の確認が不要な経路
 async function guestLeave(msg, skipConfirm) {
-  if (state.role !== 'guest') return;
+  if (state.role !== 'guest' || state.leavingEpoch === state.epoch) return; // 続けて2回押したとき
   const inGame = state.lastCtl && state.lastCtl.status === 'playing'
     && state.lastCtl.match && state.lastCtl.match.phase === 'play';
   if (!skipConfirm && inGame && !confirm('ゲームの途中だよ。退出する？（同じニックネームで入りなおせるよ）')) return;
@@ -3007,10 +3047,17 @@ async function guestLeave(msg, skipConfirm) {
   const roomRef = state.roomRef;
   const ctlRef = state.ctlRef;
   const nick = state.nickname;
+  const sid = state.sid;
   if (ctlRef) ctlRef.off();
   if (roomRef) {
     await settleWithin(RoomkRTDB.cancelRoomOnDisconnect(roomRef), ARM_TIMEOUT_MS);
-    if (ctlRef && nick) ctlRef.child('players/' + nick).remove().catch(() => {});
+    if (ctlRef && nick) { // 切れているあいだに同じ名前で入った、別の画面の席は消さない
+      const seat = ctlRef.child('players/' + nick);
+      seat.get().then((snap) => {
+        const now = snap.val();
+        return now && (!now.sid || now.sid === sid) ? seat.remove() : null;
+      }).catch(() => {});
+    }
   }
   resetLocalStateAndShowTop(msg || '');
 }
@@ -3138,8 +3185,8 @@ async function handleReconnected() {
   const nick = state.nickname;
   let result;
   try { result = await writeBackPresence(); } catch { return; }
-  if (state.epoch !== epoch) {
-    // 書き戻し中に退出した → 復活させてしまった presence を消して終わり
+  if (state.epoch !== epoch || state.leavingEpoch === epoch) {
+    // 書き戻し中に退出した・閉じた → 復活させてしまった presence を消して終わり（予約は張らない。消えたルームの切れはしができる）
     if (result.committed && nick) ctlRef.child('players/' + nick).remove().catch(() => {});
     return;
   }

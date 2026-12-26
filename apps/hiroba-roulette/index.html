@@ -13,7 +13,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-<script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+<script src="../shared/js/rtdb-utils.js?v=20261226"></script>
 <script src="../shared/js/room-qr.js?v=20261022"></script>
 <style>
   body{
@@ -49,9 +49,9 @@
 
   /* ───── いまどの段か ───── */
   .steps{ position:absolute; left:70px; top:12px; display:flex; align-items:center; gap:10px; font:700 17px var(--zm); color:var(--muted); z-index:4; }
-  .steps .st{ display:flex; align-items:center; gap:6px; opacity:.55; }
+  .steps .st{ display:flex; align-items:center; gap:6px; }
   .steps .st b{ width:24px; height:24px; border-radius:50%; background:var(--muted); color:#fff; display:flex; align-items:center; justify-content:center; font-size:14px; }
-  .steps .st.on{ opacity:1; color:var(--accent); }
+  .steps .st.on{ font-weight:900; color:var(--accent); }
   .steps .st.on b{ background:var(--accent); }
   .steps .ar{ opacity:.4; font-size:18px; }
 
@@ -345,7 +345,7 @@
       <div class="pointer" id="pointer" aria-hidden="true">
         <svg viewBox="0 0 72 96"><path d="M36 92 L8 26 A30 30 0 1 1 64 26 Z" fill="#C2502E" stroke="#FFFDF8" stroke-width="6" stroke-linejoin="round"/><circle cx="36" cy="24" r="9" fill="#FFFDF8"/></svg>
       </div>
-      <button class="hub" id="hub" type="button"><span class="ms" aria-hidden="true">casino</span><span>まわす</span></button>
+      <button class="hub" id="hub" type="button" data-step><span class="ms" aria-hidden="true">casino</span><span>まわす</span></button>
     </div>
     <div class="side">
       <h2 id="wheelTitle">ルーレットで決めよう</h2>
@@ -376,27 +376,27 @@
 <div id="bar">
   <button type="button" class="i-only" id="kPrev" title="←"><span class="ms" aria-hidden="true">chevron_left</span>前のコマ</button>
   <button type="button" class="i-only" id="kNext" title="→">つぎのコマ<span class="ms" aria-hidden="true">chevron_right</span></button>
-  <button type="button" class="i-only main" id="toSugoshi" title="Enter"><span class="ms" aria-hidden="true">arrow_forward</span>どう過ごしたい？へ</button>
-  <button type="button" class="s-only" id="sBack"><span class="ms" aria-hidden="true">arrow_back</span>もどる</button>
+  <button type="button" class="i-only main" id="toSugoshi" data-step title="Enter"><span class="ms" aria-hidden="true">arrow_forward</span>どう過ごしたい？へ</button>
+  <button type="button" class="s-only" id="sBack" data-step><span class="ms" aria-hidden="true">arrow_back</span>もどる</button>
   <button type="button" class="s-only" id="sTopic" title="T"><span class="ms" aria-hidden="true">shuffle</span>お題をかえる</button>
   <button type="button" class="s-only" id="sClear"><span class="ms" aria-hidden="true">restart_alt</span>えらんだ数を消す</button>
-  <button type="button" class="s-only main" id="toAsk" title="Enter"><span class="ms" aria-hidden="true">arrow_forward</span>遊びを決めるへ</button>
-  <button type="button" class="a-only" id="aBack"><span class="ms" aria-hidden="true">arrow_back</span>もどる</button>
+  <button type="button" class="s-only main" id="toAsk" data-step title="Enter"><span class="ms" aria-hidden="true">arrow_forward</span>遊びを決めるへ</button>
+  <button type="button" class="a-only" id="aBack" data-step><span class="ms" aria-hidden="true">arrow_back</span>もどる</button>
   <span class="ppl a-only">人数<button type="button" id="pplMinus" aria-label="1人へらす">−</button><b id="pplText"></b><button type="button" id="pplPlus" aria-label="1人ふやす">＋</button></span>
   <button type="button" class="a-only" id="btnShuffle"><span class="ms" aria-hidden="true">autorenew</span>ほかの候補</button>
   <button type="button" class="a-only" id="btnTopic" title="T"><span class="ms" aria-hidden="true">shuffle</span>お題をかえる</button>
   <button type="button" class="a-only" id="btnClear"><span class="ms" aria-hidden="true">restart_alt</span>えらんだ数を消す</button>
-  <button type="button" class="a-only main" id="btnToWheel" title="Enter"><span class="ms" aria-hidden="true">casino</span>ルーレットへ</button>
-  <button type="button" class="w-only" id="btnBack"><span class="ms" aria-hidden="true">arrow_back</span>もどる</button>
-  <button type="button" class="w-only main" id="btnSpin" title="Space"><span class="ms" aria-hidden="true">casino</span>まわす</button>
-  <button type="button" class="w-only" id="btnNext"><span class="ms" aria-hidden="true">playlist_add</span>もう1つ決める</button>
+  <button type="button" class="a-only main" id="btnToWheel" data-step title="Enter"><span class="ms" aria-hidden="true">casino</span>ルーレットへ</button>
+  <button type="button" class="w-only" id="btnBack" data-step><span class="ms" aria-hidden="true">arrow_back</span>もどる</button>
+  <button type="button" class="w-only main" id="btnSpin" data-step title="Space"><span class="ms" aria-hidden="true">casino</span>まわす</button>
+  <button type="button" class="w-only" id="btnNext" data-step><span class="ms" aria-hidden="true">playlist_add</span>もう1つ決める</button>
   <span class="sep"></span>
   <button type="button" class="nr-only" id="btnRoom"><span class="ms" aria-hidden="true">devices</span>ルームを作る（端末で選べる）</button>
   <button type="button" class="r-only" id="btnCopyCode"><span class="ms" aria-hidden="true">content_copy</span>コードをコピー</button>
   <button type="button" class="r-only" id="btnCopyLink"><span class="ms" aria-hidden="true">link</span>リンクをコピー</button>
   <button type="button" class="r-only" id="btnShowQr"><span class="ms" aria-hidden="true">qr_code_2</span>QRコードを出す</button>
-  <button type="button" class="r-only" id="btnCloseRoom"><span class="ms" aria-hidden="true">logout</span>ルームを閉じる</button>
-  <button type="button" id="btnReset"><span class="ms" aria-hidden="true">replay</span>はじめから</button>
+  <button type="button" class="r-only" id="btnCloseRoom" data-step><span class="ms" aria-hidden="true">logout</span>ルームを閉じる</button>
+  <button type="button" id="btnReset" data-step><span class="ms" aria-hidden="true">replay</span>はじめから</button>
   <button type="button" id="btnFull" title="F"><span class="ms" aria-hidden="true">fullscreen</span>全画面</button>
 </div>
 
@@ -406,7 +406,7 @@
     <span class="gu-title">なにするルーレット</span>
     <span id="guCode" hidden>ルーム <b id="guCodeText"></b></span>
     <span id="guMe"></span>
-    <button type="button" class="btn btn-secondary btn-sm" id="btnGuLeave" hidden>退出する</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="btnGuLeave" data-step hidden>退出する</button>
   </div>
 
   <section class="gu-card" id="guJoin">
@@ -426,12 +426,12 @@
     <div class="gu-card">
       <h2 class="gu-h" id="hostOffOverlay-title">進行役の戻りを待っています</h2>
       <p class="gu-lead">しばらく待っても戻らないときは退出してね。</p>
-      <button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button>
+      <button type="button" class="btn btn-secondary" id="btnOverlayLeave" data-step>退出する</button>
     </div>
   </div>
 </main>
 
-<script type="module" src="app.js?v=20261115a"></script>
+<script type="module" src="app.js?v=20261226"></script>
 <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
 <script src="../shared/js/focus-keep.js?v=1" defer></script>
 <script src="../shared/js/stats.js?v=1" defer></script>

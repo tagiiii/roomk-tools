@@ -11,7 +11,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261226"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
   <style>
     /* ── 画面管理（共通パターン） ── */
@@ -232,7 +232,7 @@
     <button class="btn btn-primary btn-full" onclick="hostCreateRoom()">
       <span class="material-symbols-rounded">add_home</span>ルームを作る
     </button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button class="btn btn-ghost btn-full" onclick="entryBack()">← 戻る</button>
   </div>
 </div>
 
@@ -255,7 +255,7 @@
     <button class="btn btn-primary btn-full" onclick="guestJoin()">
       <span class="material-symbols-rounded">login</span>参加する
     </button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button class="btn btn-ghost btn-full" onclick="entryBack()">← 戻る</button>
   </div>
 </div>
 
@@ -272,7 +272,7 @@
     <button class="btn btn-primary btn-full" onclick="boardJoin()">
       <span class="material-symbols-rounded">visibility</span>見る
     </button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button class="btn btn-ghost btn-full" onclick="entryBack()">← 戻る</button>
   </div>
 </div>
 
@@ -325,7 +325,7 @@
       <p style="margin-top:12px;font-weight:700;color:var(--color-primary)">ホストが始めるのを待っているよ</p>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveLobby()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveLobby()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -366,7 +366,7 @@
         <span class="esa-hostmenu__note">勝負はなしになるよ</span>
       </div>
     </details>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" onclick="guestGoToTop()" style="display:none">
+    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave-game" data-step onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -381,14 +381,14 @@
     <div id="result-main" style="display:none"></div>
 
     <div id="result-host-actions" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" id="btn-rematch" onclick="hostRematch()">
+      <button class="btn btn-primary btn-full" id="btn-rematch" data-step onclick="hostRematch()">
         <span class="material-symbols-rounded">replay</span>もう一度
       </button>
-      <button class="btn btn-ghost btn-full" onclick="hostGoToTop()">
+      <button class="btn btn-ghost btn-full" data-step onclick="hostGoToTop()">
         <span class="material-symbols-rounded">home</span>トップへ戻る
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" onclick="guestGoToTop()" style="display:none">
+    <button class="btn btn-ghost btn-full mt-md" id="btn-guest-leave" data-step onclick="guestGoToTop()" style="display:none">
       <span class="material-symbols-rounded">home</span>退出する
     </button>
   </div>
@@ -419,7 +419,7 @@
       </div>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="spectatorGoToTop()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="spectatorGoToTop()">
       <span class="material-symbols-rounded">home</span>トップへ戻る
     </button>
   </div>
@@ -438,7 +438,7 @@
   <p class="esa-overlay__sub">戻ってくるのを待っているよ</p>
   <div class="esa-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="esa-overlay__sub">秒後に自動で終わるよ</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestGoToTop()">退出する</button>
+  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" data-step onclick="guestGoToTop()">退出する</button>
 </div>
 
 <script>
@@ -474,6 +474,8 @@ const state = {
   timerInterval: null,   // ホスト切断カウントダウン / ボード期限再判定
   hostDisconnectDeadline: null,
   entryBusy:     false,  // ルーム作成・参加・みるだけの連打防止
+  entryGen:      0,      // 入口の処理の番号（enterRoom）
+  joinId:        null,   // この参加の番号（newJoinId）
   lastRoom:      null,
   lastPhaseKey:  null,
   pick:          { selected: null },
@@ -544,13 +546,9 @@ function validateNickname(value) {
   return null;
 }
 
-let _authBusy = false;
 async function waitAuthOrExplain() {
-  if (_authBusy) return false;
-  _authBusy = true;
   try { await authReady; return true; }
   catch { showMsg('うまくつながらなかったよ。ページを読み込みなおしてね'); return false; }
-  finally { _authBusy = false; }
 }
 
 // ══════════════════════════════════════════════════
@@ -601,6 +599,7 @@ function saveSession(matchId) {
     nickname: state.nickname,
     isHost:   state.role === 'host',
     matchId:  matchId == null ? null : matchId,
+    joinId:   state.joinId,
   }));
 }
 function loadSession() {
@@ -617,7 +616,10 @@ function updateSessionMatchId(mid) {
 // ══════════════════════════════════════════════════
 // 画面管理
 // ══════════════════════════════════════════════════
+const ENTRY_SCREENS = ['top', 'host-setup', 'guest-join', 'board-join'];
 function showScreen(id) {
+  if (ENTRY_SCREENS.includes(id)) { state.entryGen += 1; state.entryBusy = false; } // 途中の作る・参加するは、取りやめる（enterRoom）
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -858,7 +860,7 @@ function renderPhase(room) {
     let html = '<div class="esa-reveal">' + buildRevealPanel(m) + '</div>';
     if (state.role === 'host' && room.status === 'playing') {
       const label = m.round >= TOTAL_ROUNDS ? '結果を見る' : '次へ';
-      html += '<button class="btn btn-primary btn-full mt-md" onclick="submitAdvance()"><span class="material-symbols-rounded">arrow_forward</span>' + label + '</button>';
+      html += '<button class="btn btn-primary btn-full mt-md" data-step onclick="submitAdvance()"><span class="material-symbols-rounded">arrow_forward</span>' + label + '</button>';
     }
     el.innerHTML = html;
   } else {
@@ -1014,19 +1016,37 @@ function renderBoard(room) {
 // ══════════════════════════════════════════════════
 // ルーム作成 / 参加 / みるだけ
 // ══════════════════════════════════════════════════
-async function hostCreateRoom() {
+// 入口の処理（作る・参加するなど）。入口の画面を出すたびに番号を進めて、また押せるようにする（showScreen）。
+// 途中で「戻る」を押したときは番号がちがうので、あとから通っても、できたルームや席を消して、中へは進まない。
+// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）。
+// 「戻る」のあとすぐに押したときは、前の回の片づけ（entryLast）を3秒まで待つ（まだ残っている自分の席とぶつかって、断られないように）
+let entryLast = null;
+function enterRoom(inner, onError) {
   if (state.entryBusy) return;
   state.entryBusy = true;
-  // 作成が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-  try { await hostCreateRoomInner(); }
-  catch (error) { console.error('[esadori] create failed', error); showMsg('ルームを作れなかったよ。もう一度ためしてね'); }
-  finally { state.entryBusy = false; }
+  Object.assign(state, { roomRef: null, leaving: false }); // 前のルームに戻れなかったときの残り
+  const gen = state.entryGen;
+  const isCurrent = () => gen === state.entryGen;
+  const before = Promise.race([entryLast, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  entryLast = (async () => {
+    let entered = false;
+    try { await before; entered = isCurrent() && await inner(isCurrent); }
+    catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+    finally { if (isCurrent() && !entered) state.entryBusy = false; }
+  })();
+  return entryLast;
 }
-async function hostCreateRoomInner() {
+// 参加ごとの番号。席に持たせて、やめるとき（dropSeat）に、その参加で作った席だけを消す（切れているあいだに、同じ名前で、別の端末や
+// 同じブラウザーの別のタブが入り直していることがある。uid では、別のタブを見分けられない）
+const newJoinId = () => db.ref().push().key;
+function hostCreateRoom() {
+  return enterRoom(hostCreateRoomInner, (error) => { console.error('[esadori] create failed', error); showMsg('ルームを作れなかったよ。もう一度ためしてね'); });
+}
+async function hostCreateRoomInner(isCurrent) {
   const nickname = document.getElementById('top-host-nickname').value.trim();
   const err = validateNickname(nickname);
   if (err) { showMsg(err); return; }
-  if (!await waitAuthOrExplain()) return;
+  if (!await waitAuthOrExplain() || !isCurrent()) return;
 
   let roomCode = null; let roomRef = null;
   for (let i = 0; i < 5; i += 1) {
@@ -1042,6 +1062,7 @@ async function hostCreateRoomInner() {
       settings: { hostPlays: true }, // 初期値は従来どおり「ホストも遊ぶ」
     };
     const { committed } = await ref.transaction((room) => (room ? undefined : initialRoom));
+    if (!isCurrent()) { if (committed) await ref.remove().catch(() => {}); return; }
     if (committed) { roomCode = code; roomRef = ref; break; }
   }
   if (!roomRef) { showMsg('ルームを作れなかったよ'); return; }
@@ -1052,17 +1073,13 @@ async function hostCreateRoomInner() {
   state.roomCode = roomCode;
   state.roomRef = roomRef;
   saveSession(null);
-  await armOnDisconnect();
+  armOnDisconnect(); // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
   startRoomListener();
+  return true;
 }
 
-async function guestJoin() {
-  if (state.entryBusy) return;
-  state.entryBusy = true;
-  // 参加が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-  try { await guestJoinInner(); }
-  catch (error) { console.error('[esadori] join failed', error); RoomkRTDB.showFormError('join-form-error', '入れなかったよ。もう一度ためしてね'); }
-  finally { state.entryBusy = false; }
+function guestJoin() {
+  return enterRoom(guestJoinInner, (error) => { console.error('[esadori] join failed', error); RoomkRTDB.showFormError('join-form-error', '入れなかったよ。もう一度ためしてね'); });
 }
 
 // ルームコード: 日本語入力のまま打った全角の英数字は半角に、小文字は大文字にそろえて読む。
@@ -1088,7 +1105,7 @@ function warmRoomCache(ref) {
   });
 }
 
-async function guestJoinInner() {
+async function guestJoinInner(isCurrent) {
   const reportJoinError = message => RoomkRTDB.showFormError('join-form-error', message);
   reportJoinError('');
   const nickname = document.getElementById('top-guest-nickname').value.trim();
@@ -1098,10 +1115,11 @@ async function guestJoinInner() {
   const imeErr = roomCodeImeError(roomCode);
   if (imeErr) { reportJoinError(imeErr); return; }
   if (!/^[A-Z0-9]{6}$/.test(roomCode)) { reportJoinError('ルームコードは6文字だよ'); return; }
-  if (!await waitAuthOrExplain()) return;
+  if (!await waitAuthOrExplain() || !isCurrent()) return;
 
   const roomRef = db.ref(ROOMS_PATH + '/' + roomCode);
   const warm = await warmRoomCache(roomRef);
+  if (!isCurrent()) { warm.release(); return; }
   const preSnap = warm.snap;
   if (!preSnap.exists()) { warm.release(); reportJoinError('ルームが見つからないよ'); return; }
   const preRoom = preSnap.val();
@@ -1109,7 +1127,9 @@ async function guestJoinInner() {
   if (isRoomExpired(preRoom)) { warm.release(); await removeRoomIfExpired(roomRef); reportJoinError('このルームは終わっているよ'); return; }
 
   let reason = null;
+  const joinId = newJoinId();
   const { committed } = await roomRef.transaction((room) => {
+    if (!isCurrent()) return;
     const cur = room; // null は「ルームがない」（先に購読しているので、空のキャッシュではない）
     if (!cur) { reason = 'not_found'; return; }
     if (!cur.status || !cur.host) { reason = 'broken'; return; }
@@ -1120,8 +1140,9 @@ async function guestJoinInner() {
     if (players[nickname]) { reason = 'nick_taken'; return; }
     if (playingEntries(players, cur).length >= MAX_PLAYERS) { reason = 'full'; return; } // 遊ぶ人で数える
     reason = null;
-    return { ...cur, players: { ...players, [nickname]: { isHost: false, seat: maxSeat(players) + 1, uid: myUid() } } };
+    return { ...cur, players: { ...players, [nickname]: { isHost: false, seat: maxSeat(players) + 1, uid: myUid(), joinId } } };
   }).finally(warm.release);
+  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nickname, joinId); return; }
 
   if (!committed) {
     const map = {
@@ -1141,20 +1162,17 @@ async function guestJoinInner() {
   state.nickname = nickname;
   state.roomCode = roomCode;
   state.roomRef = roomRef;
+  state.joinId = joinId;
   saveSession(null);
-  await armOnDisconnect();
+  armOnDisconnect(); // 返事は待たない。届く前に通信が切れると返事はもう来ず、入口で止まったままになる（つながり直したら、見守りが張り直す）
   startRoomListener();
+  return true;
 }
 
-async function boardJoin() {
-  if (state.entryBusy) return;
-  state.entryBusy = true;
-  // 見るだけで入る処理が例外で終わったとき（読み込みの失敗・権限エラーなど）も無反応にしない
-  try { await boardJoinInner(); }
-  catch (error) { console.error('[esadori] board join failed', error); showMsg('うまくつながらなかったよ。もう一度ためしてね'); }
-  finally { state.entryBusy = false; }
+function boardJoin() {
+  return enterRoom(boardJoinInner, (error) => { console.error('[esadori] board join failed', error); showMsg('うまくつながらなかったよ。もう一度ためしてね'); });
 }
-async function boardJoinInner() {
+async function boardJoinInner(isCurrent) {
   const roomCode = normalizeRoomCode(document.getElementById('top-board-code').value);
   const imeErr = roomCodeImeError(roomCode);
   if (imeErr) { showMsg(imeErr, true, 8000); return; }
@@ -1163,6 +1181,7 @@ async function boardJoinInner() {
 
   const roomRef = db.ref(ROOMS_PATH + '/' + roomCode);
   const snap = await roomRef.get();
+  if (!isCurrent()) return;
   if (!snap.exists()) { showMsg('ルームが見つからないよ'); return; }
   const room = snap.val();
   if (!room.status || !room.host) { await removeBrokenRoom(roomRef); showMsg('そのルームはもうないみたい'); return; }
@@ -1174,6 +1193,7 @@ async function boardJoinInner() {
   state.roomRef = roomRef;
   showScreen('board');
   startRoomListener();
+  return true;
 }
 
 // ══════════════════════════════════════════════════
@@ -1214,6 +1234,7 @@ async function handleRoomGone() {
   const roomRef = state.roomRef;
   clearSession();
   if (roomRef) await RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
+  if (state.roomRef !== roomRef) return; // 待つあいだに、別のルームに入った
   resetLocalStateAndShowTop('ルームが閉じられたよ');
 }
 
@@ -1258,6 +1279,24 @@ function handleRoom(room) {
     default: break;
   }
 }
+
+// ══════════════════════════════════════════════════
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に
+// 当たったときは捨てる（公開や結果を飛ばさないように）。手札とキーボードの操作は止めない
+// ══════════════════════════════════════════════════
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  const prev = lastTap;
+  lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+  if (!prev || !e.target.closest('[data-step]')) return;
+  if (e.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= DOUBLE_TAP_PX) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
 
 // ══════════════════════════════════════════════════
 // メンバー操作（pick 確定・つぎへ）— すべてルームルートへの transaction
@@ -1405,7 +1444,7 @@ async function hostRematch() {
     // ホストの参加・不参加は待合室で決めたまま引き継ぐ（人数は遊ぶ人だけで数える）
     const active = Object.entries(room.players || {}).sort((a, b) => ((a[1] && a[1].seat) || 0) - ((b[1] && b[1].seat) || 0));
     const newPlayers = {};
-    active.forEach(([nick, p], i) => { newPlayers[nick] = { isHost: nick === room.host, seat: i, uid: p?.uid ?? null }; });
+    active.forEach(([nick, p], i) => { newPlayers[nick] = { isHost: nick === room.host, seat: i, uid: p?.uid ?? null, joinId: p?.joinId ?? null }; });
     const playing = playingEntries(newPlayers, room);
     playerCount = playing.length;
     if (playing.length < MIN_PLAYERS) { reason = 'count'; return; }
@@ -1521,6 +1560,24 @@ function resetLocalStateAndShowTop(msg) {
   if (msg) showMsg(msg, false);
 }
 
+// 入れたあと、最初の画面が出る前に「戻る」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
+// 手元を先に片づけて、自分の席（ホストはルーム）は、つながったら消えるように頼んでおく。
+// 残しておくと、別のルームに入ったあとで、前のルームの画面に変わったり、トップへ出されたりする
+function entryBack() {
+  const { roomRef, role, nickname, joinId } = state;
+  if (!state.entryBusy || !roomRef || state.lastRoom) { showScreen('top'); return; }
+  clearSession();
+  RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
+  resetLocalStateAndShowTop();
+  if (role === 'host') entryLast = roomRef.remove().catch(() => {});
+  else if (role === 'guest') entryLast = dropSeat(roomRef, nickname, joinId);
+}
+// 参加を取りやめた人の席を消す。その参加（joinId）で作った席だけ
+function dropSeat(roomRef, nick, joinId) {
+  const drop = () => roomRef.child('players/' + nick).transaction((seat) => (seat && seat.joinId !== joinId ? undefined : null));
+  return drop().catch(drop).catch(() => {}); // 送ったあとに切れると捨てられるので、もう一度だけ送る
+}
+
 async function hostGoToTop() {
   clearSession();
   const roomRef = state.roomRef;
@@ -1529,6 +1586,7 @@ async function hostGoToTop() {
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef);
     await roomRef.remove().catch(() => {});
+    if (state.roomRef !== roomRef) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている
   }
   resetLocalStateAndShowTop();
 }
@@ -1537,11 +1595,16 @@ async function guestGoToTop(msg) {
   clearSession();
   const roomRef = state.roomRef;
   const nick = state.nickname;
+  const joinId = state.joinId; // 待つあいだに別のルームに入ると変わるので、先に控える
   if (roomRef) {
     state.leaving = true;
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef); // players/{nick} の remove 予約も取り消す
-    if (nick) await roomRef.child('players/' + nick).remove().catch(() => {});
+    if (nick) { // 待つあいだに同じ名前で入った、別の端末・別のタブの席は残す。送ったあとに切れると捨てられるので、もう一度だけ送る
+      const drop = () => roomRef.child('players/' + nick).transaction((seat) => (seatTaken({ players: { [nick]: seat } }, nick, joinId) ? undefined : null));
+      await drop().catch(drop).catch(() => {});
+    }
+    if (state.roomRef !== roomRef) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている
   }
   resetLocalStateAndShowTop(msg);
 }
@@ -1566,7 +1629,7 @@ async function bailToTop(msg) {
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
   }
-  resetLocalStateAndShowTop(msg);
+  if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
 }
 
 // ══════════════════════════════════════════════════
@@ -1597,7 +1660,7 @@ async function writeBackPresence() {
       if (!isHost && !players[nick] && playingEntries(players, cur).length >= MAX_PLAYERS) { reason = 'full'; return; }
       const seat = players[nick] ? players[nick].seat : (isHost ? 0 : maxSeat(players) + 1); // ホストは先頭の席に戻す
       reason = null;
-      const patch = { ...cur, players: { ...players, [nick]: { isHost, seat, uid: myUid() } } };
+      const patch = { ...cur, players: { ...players, [nick]: { isHost, seat, uid: myUid(), joinId: state.joinId } } };
       if (isHost) { patch.hostConnected = true; patch.hostDisconnectedAt = null; }
       return patch;
     }
@@ -1608,7 +1671,7 @@ async function writeBackPresence() {
     if (!members[nick] && !isHost) { reason = 'not_member'; return; }
     reason = null;
     const seat = members[nick] ? members[nick].seat : 0;
-    const patch = { ...cur, players: { ...(cur.players || {}), [nick]: { isHost, seat, uid: myUid() } } };
+    const patch = { ...cur, players: { ...(cur.players || {}), [nick]: { isHost, seat, uid: myUid(), joinId: state.joinId } } };
     if (isHost) { patch.hostConnected = true; patch.hostDisconnectedAt = null; }
     return patch;
   }).finally(() => { if (warm) warm.release(); });
@@ -1638,13 +1701,13 @@ function checkPresence() {
   if (lost && Date.now() - presenceWatch.at >= PRESENCE_RETRY_MS) handleReconnected();
 }
 
-// 席には匿名認証の uid を持たせる。通信が切れているあいだに同じ名前で別の端末が入っていたら、こちらが外れる
-//（uid のない席は古い画面の人なので、別の端末とみなさない）
+// 席には匿名認証の uid と、参加ごとの番号（joinId）を持たせる。通信が切れているあいだに、同じ名前で別の端末や、同じ端末の別のタブが
+// 入っていたら、こちらが外れる（別のタブは uid が同じなので、番号で見分ける。uid や番号のない席は古い画面の人なので、別の人とみなさない）
 const SEAT_TAKEN_MSG = '同じ名前の人が参加したので、ルームから外れました';
 const myUid = () => firebase.auth().currentUser?.uid ?? null;
-function seatTaken(room, nick) {
+function seatTaken(room, nick, joinId = state.joinId) {
   const seat = room?.players?.[nick];
-  return !!seat?.uid && seat.uid !== myUid();
+  return (!!seat?.uid && seat.uid !== myUid()) || !!(joinId && seat?.joinId && seat.joinId !== joinId);
 }
 
 async function handleReconnected() {
@@ -1703,22 +1766,28 @@ async function tryReconnect() {
 
     state.role = isHost ? 'host' : 'guest';
     state.nickname = nickname;
+    state.joinId = session.joinId ?? null;
     state.roomCode = roomCode;
     state.roomRef = roomRef;
 
-    const { committed, reason } = await writeBackPresence();
+    // 送ったあとに通信が切れると、書き戻せたかどうかの返事が来ずに、例外で終わる。つながったら、もう一度書き戻す（同じ席に書くだけ）。
+    // 途中でやめると席だけが残るので、続けて切れても、5回まではやり直す
+    const writeBack = (left) => writeBackPresence().catch((error) => { if (!left) throw error; return writeBack(left - 1); });
+    const { committed, reason } = await writeBack(5);
     if (!committed) {
-      Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null });
+      Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null, leaving: false });
       clearSession();
       if (reason === 'not_member') showMsg('メンバーからはずれたよ', false);
       else if (reason === 'taken') showMsg(SEAT_TAKEN_MSG, false);
       return false;
     }
     saveSession(room.match ? room.match.matchId : null);
-    await armOnDisconnect();
+    armOnDisconnect(); // 返事は待たない（ルームを作る・参加するときと同じ）
     startRoomListener();
     return true;
   } catch {
+    // 残すと、つながったときに、席だけが書き戻る。退出中の印（bailToTop が待っているあいだに、先にここへ来たとき）が残ると、次のルームで席が戻らない
+    Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null, leaving: false });
     clearSession();
     return false;
   } finally {

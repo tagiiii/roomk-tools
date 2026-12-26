@@ -106,6 +106,13 @@ const pageText = (c, tab) => c.page.$eval('#ruleBody [data-tab="' + tab + '"]', 
   await L.open(W, '?watch=' + code);
   await L.waitScreen(W, 'waiting');
   check('R31 みんなにみせる画面には出さない', !(await L.visible(W, '#btnRules')));
+  await H.page.click('#btnLeave');
+  await L.waitScreen(W, 'watch-end');
+  await W.page.click('#btnWatchEndTop');
+  await W.page.click('#btnGoLocal');
+  await W.page.click('#btnLocalStart');
+  await L.waitScreen(W, 'game');
+  check('R32 みせる画面のあと、同じタブの1台の画面に「ルール」が出る', await L.visible(W, '#btnRules'));
 
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });

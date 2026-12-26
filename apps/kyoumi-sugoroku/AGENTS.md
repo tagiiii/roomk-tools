@@ -52,7 +52,7 @@ apps/kyoumi-sugoroku/
 
 - index.html・app.js・logic.js・art.js・style.css はセットで変わるので、変えたら `?v=` をそろえて上げる（app.js の `import ... from './logic.js?v=…'`・`'./art.js?v=…'` も）
 - `QUESTIONS` は app.js に置く（`scripts/content-audit.mjs` が app.js から読む）
-- Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証、`../shared/js/rtdb-utils.js?v=20261005`、`../shared/js/room-qr.js?v=20261022`
+- Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証、`../shared/js/rtdb-utils.js?v=20261226`、`../shared/js/room-qr.js?v=20261022`
 - ゲームの通信は、ルームを作る・参加する・再読み込みでルームにもどるときだけ準備する（`firebaseReady`）。1台の画面では Firebase を初期化せず、接続もしない
 - 共通の `shared/js/utils.js` の `shuffle`（1台の画面の質問の山）・`popIn`（質問・ゴールのカード）
 - 描画は DOM API（textContent）。名前は innerHTML に入れない
@@ -135,6 +135,8 @@ TOP（screen-top）: 「ルームを作る」（主）・「ルームに参加�
 - **おたすけカード**（2026-11-18。オーナーが選んだ案）: 「きく」で答えてもらったら、聞いた人が1枚もらう（3枚まで。`game.cards`）。自分の番のサイコロの前に「おたすけカードを使う」で、自分以外の、まだゴールしていない、いまいる人を1人選んで2マス進める（進んだ先のマスでは何も起きない）。使っても番はそのままで、そのあとサイコロを振る。自分には使えない。枚数は、名前の横の印に出す。相手を選ぶカードは、押した人の画面にだけ出る
 - **サイコロは2つ**（2026-11-18 オーナーが選んだ案）: 振ると目が2つ出て、番の人が進む目を選ぶ（止まるマスの種類を見て選べる）。同じ目のときはそのまま進む
 - **おうえん**（同上）: ゴールした人にも番が回り、サイコロのかわりに、まだゴールしていない人（いまいる人）を1人選んで1マス進める。先に着いた人が待つだけにならないように
+- **続けて2回押したとき**: 前に押してからカードが変わっていて、0.5秒以内・同じ場所の、ちがうボタンへの2回目は捨てる（「だれに聞く？」の2回目で、見ていない質問カードまで選ばないように。遊ぶ画面のボタンすべて）
+- **「外す」の二度押し（2026-12-25）**: 待合室で端末のない人を外すと、行がつまって、次の人の「外す」が同じ場所に来る。押してから500ミリ秒は、次の「外す」を受けつけない（`removeProxy`。直す前は、続けて2回押すと2人外れた）
 - 「はなす」のマス（選択肢のない質問）は、全部3択にしたのでなくした
 - **おわり**: みんながゴールしたらおわり。ルームに `winner` は持たない。ゴールした人がいても遊ぶ人が戻らないときは、ホストが「待合室に戻る」で終える
 - **順位**（2026-11-18 オーナー: 出してもいい）: 待合室（1台の画面は設定）の「順位」で「出さない」（初期値）か「出す」を選ぶ（`room.rank`。「はじめる」の時点で `game.showRank` に固定）。だれがどの順でゴールしたかは、出す・出さないにかかわらず `game.places`（順番の番号ごとの順位。まだなら 0）に記録する（`lifeSettle`）。同時に着いた人（みんな進むできごと・いっしょ など）は同じ順位（それまでに着いた人の数 + 1）。出すときは、ゴールの知らせ（「○○さんが1位でゴール！」）・名前の印（「1位でゴール」）・ゴールのカード（順位ごとに1行・同じ順位はまとめる）に出す。みんながゴールするまで続けるので、最後まで遊んだ人も順位に並ぶ（0点の人を並べる形にはならない）。今までの遊び方（テーマで話す）には出さない
@@ -276,6 +278,7 @@ playing ─待合室に戻る（ホスト・確認あり）→ waiting
 
 - `.info/connected` が true になるたびに切断予約を張り直し、在室を書き戻す（3秒に1回まで）
 - コマと名前の予約はゲームにあるので、在室が消えても残る。戻ると続きから
+- 切れている間に、ホストが同じ名前の「端末のない人」を足していたら、もどったゲストは知らせを出して外れる（その名前はホストが押すため）
 - ホスト切断中、ゲストには共通のオーバーレイ（2分）。`ORPHAN_TTL_MS = 2 * 60 * 1000`。ホストが戻ると消え、続きから遊べる
 - 遊んでいる途中に新しい名前では参加できない（「もうゲームが始まっているよ」）
 - 再読み込み: `sessionStorage['kyoumisugoroku_session'] = { role, nickname, roomCode, uid, joinedAt }` で同じ席にもどる
@@ -344,7 +347,7 @@ playing ─待合室に戻る（ホスト・確認あり）→ waiting
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン、`.form-input` |
 | utils.js | `shuffle`（1台の画面の質問の山）・`popIn`（質問・ゴールのカード） |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | room-qr.js（`?v=20261022`） | 「QRコードを出す」 |
 | stats.js（`?v=1`） | 起動回数（`open`）と、上の「利用回数」 |
 | howto.js | 「あそびかた」モーダル |

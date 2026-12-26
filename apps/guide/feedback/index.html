@@ -113,6 +113,8 @@
     .fb-count.over { color: var(--color-error); font-weight: 700; }
 
     .fb-send { margin-top: var(--space-sm); }
+    .fb-wait { margin: var(--space-sm) 0 0; font-weight: 700; color: #8A5000; }
+    .fb-wait:empty { display: none; }
 
     /* 送信したあと */
     .fb-done { text-align: center; padding: var(--space-lg) var(--space-md); }
@@ -202,8 +204,9 @@
           </section>
 
           <button type="submit" class="btn btn-primary btn-full fb-send" id="fb-send">
-            <span class="material-symbols-rounded" aria-hidden="true">send</span>送信する
+            <span class="material-symbols-rounded" aria-hidden="true">send</span><span id="fb-send-label">送信する</span>
           </button>
+          <p class="fb-wait" id="fb-wait" role="status"></p>
         </form>
       </div>
 
@@ -222,7 +225,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="../../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../../shared/js/rtdb-utils.js?v=20261226"></script>
   <script src="../../shared/js/stats.js?v=1" defer></script>
   <script>
   (function () {
@@ -252,6 +255,7 @@
       ['suki-bingo', '好きなものビンゴ', 'すきなものびんご'], ['minna-ranking', 'みんなでランキング'], ['kyoumi-sugoroku', '興味スゴロク', 'きょうみすごろく'],
       ['nurie-week', '塗り絵カレンダー', 'ぬりえかれんだー'], ['value-card', 'バリューカード'], ['ikutsu-ieru', 'いくつ言える？', 'いくついえる'],
       ['kyapa-graph', 'キャパグラフ'], ['career-sugoroku', 'キャリアすごろく'],
+      ['circle-time', 'サークルタイム'], ['sakusen-kaigi', '作戦会議', 'さくせんかいぎ'], ['yasumi-board', '休み時間ボード', 'やすみじかんぼーど'], ['hiroba-roulette', 'なにするルーレット'],
       ['portal', 'ツール一覧（トップ）', 'つーるいちらん とっぷ'], ['guide', 'スタッフ向けのページ', 'すたっふむけのぺーじ'], ['hajimete', 'はじめての人へ', 'はじめてのひとへ'], ['other', 'どれでもない・わからない', 'どれでもない わからない'],
     ];
     // 種類ごとの書き方の例（手順4のプレースホルダー）。押したもの・出ていた文字を書くと伝わる、が分かる例にする
@@ -274,6 +278,7 @@
       other: [],
     };
     const MAX = 300;
+    const SLOW_MS = 8000; // 送信がこれより長くかかったら、まだ送れていないことを知らせる
     const $ = (id) => document.getElementById(id);
     const appSel = $('fb-app'), text = $('fb-text'), count = $('fb-count'), send = $('fb-send');
 
@@ -343,7 +348,7 @@
     };
 
     const updateCount = () => {
-      const n = [...compose()].length;
+      const n = compose().length; // ルール（300まで）と同じ数え方。絵文字は2と数える
       count.textContent = n + ' / ' + MAX;
       count.classList.toggle('near', n >= MAX - 30 && n <= MAX);
       count.classList.toggle('over', n > MAX);
@@ -371,8 +376,13 @@
         RoomkRTDB.showToast(chosen().length || (CHIPS[kindOf()] || []).length ? '4の「どんなこと？」を選ぶか、書いてから送信してね' : '4に何があったかを書いてから送信してね');
         text.focus(); return;
       }
-      if ([...body].length > MAX) { RoomkRTDB.showToast(MAX + '字までにしてね'); text.focus(); return; }
+      if (body.length > MAX) { RoomkRTDB.showToast(MAX + '字までにしてね'); text.focus(); return; }
       busy = true; send.disabled = true;
+      $('fb-send-label').textContent = '送信中…';
+      // 電波が切れている間、push は失敗にならずに待ち続け、つながったときに届く。待っていることを画面に出す
+      const slow = setTimeout(() => {
+        $('fb-wait').textContent = 'まだ送れていません。電波がもどると送られるので、閉じずに待ってね。';
+      }, SLOW_MS);
       try {
         if (setupError) throw setupError;
         await authReady;
@@ -392,6 +402,9 @@
         console.error('[feedback] send failed', error);
         RoomkRTDB.showToast('送信できませんでした。電波のいいところで、もう一度ためしてね');
       } finally {
+        clearTimeout(slow);
+        $('fb-wait').textContent = '';
+        $('fb-send-label').textContent = '送信する';
         busy = false; send.disabled = false;
       }
     });

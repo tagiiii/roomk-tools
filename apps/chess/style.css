@@ -216,8 +216,9 @@ body { background: var(--color-bg); }
 .ch-board.has-names .ch-piece__glyph { font-size: calc(var(--ch-board) / 8 * 0.62); margin-top: -8%; }
 .ch-piece__name {
   font-size: max(8px, calc(var(--ch-board) / 8 * 0.17)); font-weight: 700; line-height: 1.1; white-space: nowrap;
-  letter-spacing: -0.04em; max-width: 100%; overflow: hidden; box-sizing: border-box;
-  padding: 0 3px; border-radius: 4px; background: rgba(255, 255, 255, 0.85); color: var(--ch-ink);
+  /* せまいマスでは、5文字の「ビショップ」が切れないよう、字の間と左右の余白をつめる */
+  letter-spacing: min(-0.04em, calc(var(--ch-board) / 8 / 5 - 1em)); max-width: 100%; overflow: hidden; box-sizing: border-box;
+  padding: 0 clamp(0px, calc((var(--ch-board) / 8 - 4.8em) / 2), 3px); border-radius: 4px; background: rgba(255, 255, 255, 0.85); color: var(--ch-ink);
 }
 .ch-piece.is-new { animation: ch-put 0.22s ease-out both; }
 @keyframes ch-put { from { transform: scale(1.2); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }

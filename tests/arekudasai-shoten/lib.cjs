@@ -3,6 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadRules } = require('../load-rules.cjs');
 const E = require('../../apps/arekudasai-shoten/engine.js');
 
 // 検証用の写しと画面の写真は、リポジトリの外（AK_WORK）に置く
@@ -66,7 +67,7 @@ function isProd(hostname) {
 
 let browser;
 const clients = [];
-async function launch() { browser = await chromium.launch({ channel: 'chrome' }); return browser; }
+async function launch() { await loadRules(DB, NS); browser = await chromium.launch({ channel: 'chrome' }); return browser; }
 async function newContext(label, opts = {}) {
   const context = await browser.newContext({ viewport: opts.viewport || { width: 1100, height: 900 }, ...(opts.mobile ? { isMobile: true, hasTouch: true } : {}) });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
@@ -164,6 +165,11 @@ async function joinRoom(c, name, code) {
   await c.page.click('#btnJoinRoom');
   await waitScreen(c, 'waiting');
 }
+// いまの番: 番の番号 n・時刻 s と、その番にみんなが送った分（r/b{番の番号} の中の h・at・d・q・a・v・m）
+function turnOf(room) {
+  const r = room?.play?.[room?.game?.id]?.r;
+  return r ? { n: r.n, s: r.s, ...(r['b' + r.n] || {}) } : {};
+}
 // いまのステージ（サーバーの値を読んで、ルールの形にもどす）
 async function gameOf(code) {
   const room = await roomOf(code);
@@ -172,7 +178,7 @@ async function gameOf(code) {
   const n = (g.seats || []).length;
   const raw = room.play?.[g.id];
   const S = E.fromRoom(raw, n);
-  return S ? { id: g.id, seats: g.seats, S, r: raw.r || {}, last: raw.last || null, raw: g, room } : null;
+  return S ? { id: g.id, seats: g.seats, S, r: turnOf(room), last: raw.last || null, raw: g, room } : null;
 }
 // 席の名前から、その人の画面
 const clientOf = (list, name) => list.find((c) => c.name === name);
@@ -204,6 +210,6 @@ async function finishAll(server) {
 module.exports = {
   E, T, check, sleep, startServer, rest, roomOf, roomWhen, launch, newContext, newPage, newClient, open,
   text, waitText, visible, waitVisible, screen, waitScreen, overflow, stats, waitStats, waitToast, waitFor,
-  createRoom, joinRoom, gameOf, clientOf, shot, finishAll, closeCards,
+  createRoom, joinRoom, gameOf, turnOf, clientOf, shot, finishAll, closeCards,
   BASE, OUT, NS, DB, ROOMS, clients,
 };

@@ -20,6 +20,7 @@ const STATUS = { WAITING: 'waiting', PLAY: 'play', RESULT: 'result' };
 const READY_MS = 4000;      // 「はじめる」から動きだすまで
 const HOLD_MS = 900;        // 押しつづける手順にかかる時間
 const HOLD_CLICK = 0.34;    // 押しつづけるかわりに、短く押したときに進む量（3回で終わる）
+const SKIP_GUARD_MS = 800;  // 「たのむ」のすぐあとの「なしで進む」は、このあいだ受け付けない
 const THANKS_MS = 5000;     // 「ありがとう」を出しておく時間
 const FLASH_MS = 1600;      // 仕上がった札を見せておく時間
 const NEWS_MS = 6000;       // 「そろった」の知らせを出しておく時間
@@ -136,13 +137,14 @@ const state = {
   presenceTimer: null,
 };
 // 遊んでいるあいだの、この端末だけの状態（札の途中の手順はルームに書かない）
-const P = { game: null, slots: [], claiming: false, seenDone: -1, news: null, newsUntil: 0, ending: false, zukanGame: null, fresh: [], partSt: {} };
+const P = { game: null, slots: [], claiming: false, seenDone: null, news: null, newsUntil: 0, ending: false, zukanGame: null, fresh: [], partSt: {} };
 function resetPlay(game) {
   P.game = game == null ? null : game;
   P.slots = Array.from({ length: SLOT_COUNT }, () => null);
   P.claiming = false;
-  P.seenDone = -1;
+  P.seenDone = null;
   P.news = null;
+  delete $('playNews').dataset.order; // 残すと、次の回の同じ番号の注文で、知らせが前の回のままになる
   P.newsUntil = 0;
   P.ending = false;
   P.partSt = {};
@@ -150,6 +152,7 @@ function resetPlay(game) {
 }
 
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.tw-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -190,7 +193,7 @@ async function removeExpired(ref, fallback) {
     await ref.transaction((room) => {
       const current = room || fallback;
       return current && isExpired(current) ? null : undefined;
-    });
+    }, undefined, false); // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「閉じられた」と見ないため）
   } catch (error) {
     console.warn('[tenteko-tewake] expired room cleanup failed', error);
   }
@@ -523,6 +526,7 @@ async function leaveRoom() {
   const nickname = state.nickname;
   try {
     await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    if (state.roomRef !== ref) { state.busy = false; return; } // 待つあいだにルームから外れた。同じ名前で入った、別の端末の席は消さない
     if (role === 'host') {
       await ref.remove();
     } else {
@@ -690,6 +694,14 @@ async function fillSlots() {
   drawSlot(idx);
 }
 
+// 通信が切れているあいだに、ほかの人が引きついだ札・仕上げた札は、作業台から外す（つぎの札が入る）
+function dropLostSlots(room) {
+  const claim = mapOf(playOf(room).claim);
+  const done = mapOf(playOf(room).done);
+  P.slots.forEach((slot, i) => {
+    if (slot && !slot.result && (done[slot.t] != null || claim[slot.t] !== state.nickname)) P.slots[i] = null;
+  });
+}
 function removeAsk(slot, s) {
   if (!slot.asks[s]) return;
   delete slot.asks[s];
@@ -716,15 +728,21 @@ function advance(i) {
   if (slot.step >= slot.info.dish.steps.length) finishSlot(i);
   else drawSlot(i);
 }
-// 仕上げた札を書く。通信が切れているあいだの書き込みは、つながったときに届く。
+// 仕上げた札を書く（ほかの人がもう仕上げていたら、書きかえない）。通信が切れているあいだの書き込みは、つながったときに届く。
 // そのときに次の回がはじまっていたら書かない（同じ番号の、まだだれも作っていない札ができたことになる）
 function sendDone(t, code) {
-  if (state.isConnected) return state.roomRef.child(`play/done/${t}`).set(code);
+  const playRef = state.roomRef.child('play');
   const seed = playOf(state.room).seed;
-  return transactRetry(state.roomRef.child('play'), (play) => {
+  const sendLate = () => transactRetry(playRef, (play) => {
     if (!play || play.seed !== seed) return undefined;
     const done = mapOf(play.done);
     return done[t] != null ? undefined : { ...play, done: { ...done, [t]: code } };
+  });
+  if (!state.isConnected) return sendLate();
+  return playRef.child(`done/${t}`).transaction((cur) => (cur == null ? code : undefined)).catch((error) => {
+    // 送ったところで通信が切れた。つながったときに、回を確かめて送り直す
+    if (error?.message !== 'disconnect') throw error;
+    return sendLate();
   });
 }
 function finishSlot(i) {
@@ -780,7 +798,14 @@ function act(i, kind, arg) {
       drawSlot(i);
       return;
     }
-    if (kind === 'skip' && st === 'wait') { slot.flaws.push('s' + slot.step); removeAsk(slot, slot.step); advance(i); return; }
+    if (kind === 'skip' && st === 'wait') {
+      // 「たのむ」と同じ場所に出るので、つづけて押したぶんは数えない
+      if (now() - slot.asks[slot.step].at < SKIP_GUARD_MS) return;
+      slot.flaws.push('s' + slot.step);
+      removeAsk(slot, slot.step);
+      advance(i);
+      return;
+    }
   }
   if (step.k === 'time') {
     if (kind === 'heat' && slot.heatStart == null) { slot.heatStart = Date.now(); drawSlot(i); return; }
@@ -945,6 +970,7 @@ function renderPlay(room) {
   document.querySelector('.tw-wrap').classList.toggle('is-watch', !playing);
   drawBoard(room);
   if (playing) {
+    dropLostSlots(room);
     drawAsks(room);
     drawShelf(room);
     for (let i = 0; i < SLOT_COUNT; i += 1) drawSlot(i);
@@ -1181,11 +1207,12 @@ function drawBoard(room) {
     if (completed.length > 0) replay($('hudCount'), 'is-bump');
   }
   // そろったときの知らせ（読み直した直後は、前のぶんを出しなおさない）
-  if (P.seenDone < 0) P.seenDone = completed.length;
-  if (completed.length > P.seenDone) {
-    P.seenDone = completed.length;
-    const latest = completed.reduce((a, b) => (a.order > b.order ? a : b));
-    P.news = latest;
+  if (!P.seenDone) P.seenDone = new Set(doneSet);
+  // 番号の順にそろうとは限らないので、まだ知らせていない注文を番号で見分ける
+  const fresh = completed.filter((o) => !P.seenDone.has(o.order));
+  if (fresh.length) {
+    fresh.forEach((o) => P.seenDone.add(o.order));
+    P.news = fresh[fresh.length - 1];
     P.newsUntil = Date.now() + NEWS_MS;
   }
   const nums = Object.keys(claim).map(Number);
@@ -1345,7 +1372,7 @@ function renderResult(room) {
     if (P.fresh.includes(n)) li.appendChild(el('small', 'tw-zukan__new', 'はじめて'));
     ul.appendChild(li);
   });
-  $('resOddNone').hidden = odd.length > 0;
+  $('resOddNone').hidden = odd.length > 0 || !tickets.length;
   $('resZukan').textContent = `この端末で見つけた「${theme.name}」のめずらしいできあがり: ${known.size} / ${all.length}`;
 
   const tips = Array.from(new Set(tickets.map((x) => x.dish.tip))).slice(0, 6);

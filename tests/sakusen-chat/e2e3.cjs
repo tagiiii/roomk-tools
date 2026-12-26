@@ -1,15 +1,17 @@
-// E2E その3: 作成・参加の transaction を送ったあとに通信が切れる（Error('disconnect')）→ やり直して1つだけできる
+// E2E その3: 作成・参加の transaction を送ったあとに通信が切れる（Error('disconnect')）→ やり直して1つだけできる。終わるの直後に切れても終われる
 const L = require('./lib.cjs');
 const { check, sleep, rest, roomOf, roomWhen, open, screen, waitScreen, text, visible, msgs, waitMsgs, sendText } = L;
 
-// transaction の送信をサーバーへ通したあと、応答を捨ててページ側の接続を閉じる（1回だけ）
+// transaction の送信（state.cancel のときは、切断時の予約の取り消し。state.reserve のときは、切断時の予約）をサーバーへ通したあと、応答を捨ててページ側の接続を閉じる（1回だけ）
 async function armDrop(page, state) {
   await page.routeWebSocket(/127\.0\.0\.1:9482/, (ws) => {
+    if (state.hold) { ws.close(); return; } // 切れたままにする
     const server = ws.connectToServer();
     let drop = false;
     ws.onMessage((msg) => {
       server.send(msg);
-      if (state.armed && typeof msg === 'string' && msg.includes('"a":"p"') && msg.includes('"h"')) {
+      const hit = typeof msg === 'string' && (state.reserve ? /"a":"om?"/.test(msg) : state.cancel ? msg.includes('"a":"oc"') : msg.includes('"a":"p"') && msg.includes('"h"'));
+      if (state.armed && hit) {
         state.armed = false;
         state.fired += 1;
         drop = true;
@@ -82,6 +84,38 @@ async function armDrop(page, state) {
   check('leftover: messages without meta are removed by the open client', room === null, room);
   await sleep(500);
   check('leftover: forgotten after it is cleared', (await G.page.evaluate(() => JSON.parse(localStorage.getItem('sakusenchat_my_rooms') || '[]').length)) === 0);
+
+  // ── 参加: 切断時の予約の返事が来る前に切れても、つながり直して入れる
+  // ── 終わる: 予約の取り消しの返事が来る前に切れても、つながり直して、会話ごと消える。切れている間は、切れていると知らせる
+  const H3 = await L.newClient('host3');
+  const fs3 = { armed: false, fired: 0, cancel: true };
+  await armDrop(H3.page, fs3);
+  await L.mentorTop(H3);
+  const last = await L.createRoom(H3, 'メンター');
+  await sendText(H3, 'きえる会話');
+  await roomWhen(last.key, (r) => JSON.stringify(r).includes('きえる会話'));
+  const G3 = await L.newClient('guest3');
+  const js = { armed: false, fired: 0, reserve: true };
+  await armDrop(G3.page, js);
+  await open(G3, '?room=' + last.key);
+  await waitScreen(G3, 'join');
+  await G3.page.fill('#guestName', 'さぶろう');
+  js.armed = true;
+  await G3.page.click('#btnJoinRoom');
+  await waitScreen(G3, 'chat', 20000);
+  check('join: the drop happened at the reservation', js.fired === 1, js);
+  await G3.page.close();
+  await H3.page.click('#btnFinish');
+  fs3.armed = fs3.hold = true;
+  await H3.page.click('#btnConfirmOk');
+  while (!fs3.fired) await sleep(20);
+  await H3.context.setOffline(true);
+  check('finish: told that the line is down', await H3.page.waitForSelector('#offlineNote', { state: 'visible', timeout: 15000 }).then(() => true, () => false));
+  fs3.hold = false;
+  await H3.context.setOffline(false);
+  await waitScreen(H3, 'end', 20000);
+  check('finish: the drop happened', fs3.fired === 1, fs3);
+  check('finish: room and messages are gone', (await roomWhen(last.key, (r) => r === null)) === null);
 
   await rest('DELETE', 'sakusenchat_rooms');
   for (const c of L.clients) c.errors = c.errors.filter((e) => !/WebSocket|ERR_|disconnect/i.test(e));

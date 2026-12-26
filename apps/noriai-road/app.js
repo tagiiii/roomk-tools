@@ -450,6 +450,7 @@ async function ensurePresence(force = false) {
   try {
     if (role === 'host') {
       await ref.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: serverTimestamp() });
+      if (state.roomRef !== ref) return; // 待つあいだに、ルームが閉じられて片づいた
       // 手元の値で確かめてから、2つの欄だけを書く（ルーム全体の transaction は、みんなが動いている間は通りにくい）
       const room = state.room;
       if (room.hostUid === uid && !isExpired(room) && !(room.hostConnected === true && room.hostDisconnectedAt == null)) {
@@ -457,6 +458,7 @@ async function ensurePresence(force = false) {
       }
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
+      if (state.roomRef !== ref) return; // ホストと同じ
       let full = false;
       let taken = false;
       const room = state.room;
@@ -675,7 +677,7 @@ async function leaveRoom() {
   try {
     await RoomkRTDB.cancelRoomOnDisconnect(ref);
     if (role === 'host') await ref.remove();
-    else await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid === uid ? null : undefined));
+    else await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid !== uid ? undefined : null)); // 手元に席がないだけのときも、サーバーの値で確かめて消す
   } catch (error) {
     console.warn('[noriai-road] leave failed', error);
     toast('退出できませんでした。もう一度ためしてね');
@@ -1462,7 +1464,8 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
-// とびらに入っている間は、「投げる」のボタンを「出る」に（スマホの幅でも1行に収まる長さ）、キーの案内を出かたにする
+// とびらに入っている間は、「投げる」のボタンを「出る」に（スマホの幅でも1行に収まる長さ）、キーの案内を出かたにする。
+// クリアのあとは出られないので、いつもの文字にもどす
 function updateActLabel() {
   const w = state.world;
   const seat = state.mode === 'local' ? state.pick : state.seat;
@@ -1470,7 +1473,7 @@ function updateActLabel() {
   const inside = !!(me && me.entered && !me.away);
   // 持ち運べるばね・運べるブロック: 持っていれば「置く」、近くにあれば「ひろう」
   const hold = me && !inside ? E.holdingOf(w, me.seat) : null;
-  const mode = inside ? 'in' : hold === 'spring' ? 'put' : hold === 'block' ? 'putb' : !hold && me ? ({ spring: 'pick', block: 'pickb' }[E.pickKind(w, me)] || '') : '';
+  const mode = inside ? (w.clear ? '' : 'in') : hold === 'spring' ? 'put' : hold === 'block' ? 'putb' : !hold && me ? ({ spring: 'pick', block: 'pickb' }[E.pickKind(w, me)] || '') : '';
   if (state.actMode === mode) return;
   state.actMode = mode;
   const LABELS = {
@@ -1509,7 +1512,8 @@ function updateClear() {
   const canPick = state.mode === 'local' || state.role === 'host';
   $('clearBtns').hidden = !canPick;
   $('clearWait').hidden = canPick;
-  if (clear && canPick) $('btnNext').focus({ preventScroll: true });
+  // ボタンでなく札に置く（スペースでジャンプしていた人が、そのまま「次のステージへ」を押さないように。Tab でボタンへ進める）
+  if (clear && canPick) $('clearCard').focus({ preventScroll: true });
 }
 
 /* ── 描く ── */

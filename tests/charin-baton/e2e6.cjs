@@ -47,6 +47,8 @@ const jamBtn = (c) => c.page.evaluate(() => {
   await L.open(W, '?watch=' + code);
   await H.page.click('#btnStartGame');
   await L.waitActive(H);
+  // 前の対決の「番」の印が残っていて、カウントダウンのうちに先へ進むことがある。小銭が出るまで待つ
+  for (const c of [H, G, W]) await c.page.waitForSelector('#tray g', { state: 'attached', timeout: 9000 });
   D = await L.duelOf(code);
   check('B2 対決の設定と回数', D.settings.arrange === 'move' && D.settings.jam === 3 && D.jam.join() === '3,3' && D.turn === 0);
   for (const c of [H, G, W]) {
@@ -66,12 +68,14 @@ const jamBtn = (c) => c.page.evaluate(() => {
   await H.page.keyboard.type('1');
   const sum = await L.traySum(H);
   const before = D.problem.coins.map((c) => c.x + ',' + c.y).join(';');
+  // 小銭がトレーの中を1回まわる（置いたときの傾きは ±30 度まで）
+  const spun = H.page.waitForFunction(() => [...document.querySelectorAll('#tray .cb-tray__svg > g')].some((g) => Number((/rotate\(([-\d.]+)/.exec(g.getAttribute('transform')) || [])[1]) > 60), null, { timeout: 8000 }).then(() => true, () => false);
   await G.page.click('.cb-jambtn');
   const R = await L.roomWhen(code, (r) => r.game.duel.problem.mix === 1);
   const D2 = R.game.duel;
   check('B7 ならべなおした（回数が減る・金額と場面の番号はそのまま）', D2.problem.mix === 1 && D2.jam.join() === '3,2' && D2.rev === D.rev && D2.turn === 0
     && D2.problem.coins.map((c) => c.x + ',' + c.y).join(';') !== before && D2.problem.coins.map((c) => c.v).join() === D.problem.coins.map((c) => c.v).join());
-  check('B8 番の人の入れている数字は残る・金額は同じ・トレーがゆれる', await waitFor(async () => (await H.page.$eval('#tray', (t) => t.classList.contains('is-mixed')))) && (await L.text(H, '#displayNum')) === '1' && (await L.traySum(H)) === sum);
+  check('B8 番の人の入れている数字は残る・金額は同じ・小銭がまわる', await spun && (await L.text(H, '#displayNum')) === '1' && (await L.traySum(H)) === sum);
   check('B9 ボタンは「あと2回」', await waitFor(async () => (await jamBtn(G))?.text === 'cycloneまぜるあと2回'));
   await G.page.click('.cb-jambtn');
   await L.roomWhen(code, (r) => r.game.duel.jam[1] === 1);
@@ -130,6 +134,7 @@ const jamBtn = (c) => c.page.evaluate(() => {
   await P.page.keyboard.type('2');
   const ps = await L.traySum(P);
   await P.page.click('.cb-jams .cb-jambtn');
+  await waitFor(async () => (await P.page.$eval('.cb-jams .cb-jambtn', (b) => b.textContent)).includes('あと2回'));
   check('C3 まぜても金額と入れている数字は同じ・あと2回', (await L.traySum(P)) === ps && (await L.text(P, '#displayNum')) === '2' && (await P.page.$eval('.cb-jams .cb-jambtn', (b) => b.textContent)).includes('あと2回'));
   await L.shot(P, 'e6-local');
   // 読み込み直しても回数が残る

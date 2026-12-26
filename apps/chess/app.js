@@ -90,6 +90,7 @@ const $ = (id) => document.getElementById(id);
 
 /* ── 共通 ── */
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.ch-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -266,13 +267,14 @@ function swapAid(aid) {
   return { ...a, who: a.who === 'w' ? 'b' : a.who === 'b' ? 'w' : a.who };
 }
 
-// 投了できる人。1台の画面は番の人。ルームは自分の席の人（相手の番でもよい）か、ホストが代わりに指している人
+// 投了する人。1台の画面は番の人。ルームは自分の席の人（相手の番でもよい）。
+// ホストが代わりに指している番なら、自分も対戦していても、その番の人（ホストの投了は自分の番に押す）
 function resignSide(V) {
   if (V.over) return null;
   if (state.role === 'local') return V.cpu != null ? 1 - V.cpu : V.G.turn;
+  if (V.canPlay()) return V.G.turn;
   if (V.mine(0) !== V.mine(1)) return V.mine(0) ? 0 : 1;
-  if (V.mine(0) && V.mine(1)) return V.G.turn;
-  return V.canPlay() ? V.G.turn : null;
+  return null;
 }
 
 /* ── 持ち時間・秒読み ──
@@ -934,7 +936,8 @@ async function leaveRoom() {
         const players = { ...(room.players || {}) };
         delete players[nickname];
         const next = { ...room, players };
-        if (room.status === STATUS.WAITING) {
+        // 切れているあいだに、ホストが同じ名前の「端末のない参加者」を席に入れていたら、その席は残す
+        if (room.status === STATUS.WAITING && !room.proxies?.[nickname]) {
           const seats = seatsOf(room);
           KEYS.forEach((k) => { if (seats[k] === nickname) seats[k] = null; });
           next.seats = seats;
@@ -1047,6 +1050,8 @@ function stopWatch() {
   document.title = DEFAULT_TITLE;
   document.body.classList.remove('is-watch');
   $('watchBadge').hidden = true;
+  // 見る画面で隠した「ルール」をもどす（同じタブで続けて1台の画面で遊ぶとき）
+  $('btnRules').hidden = false;
   history.replaceState(null, '', location.pathname);
 }
 
@@ -1136,7 +1141,10 @@ async function addProxy() {
     reason = '';
     if (room.status !== STATUS.WAITING) { reason = 'はじめる前だけ足せるよ'; return; }
     const seats = seatsOf(room);
-    if (room.players?.[name] || room.proxies?.[name] || name === room.host || seats.w === name || seats.b === name) { reason = '「' + name + '」はもういるよ'; return; }
+    if (room.players?.[name] || room.proxies?.[name] || name === room.host) { reason = '「' + name + '」はもういるよ'; return; }
+    // 通信が切れて一覧にいない人の名前が、席にだけ残っているとき
+    const left = KEYS.findIndex((k) => seats[k] === name);
+    if (left >= 0) { reason = '「' + name + '」は' + SIDE[left] + 'の席に残っているよ。' + SIDE[left] + 'を選びなおしてから足してね'; return; }
     if (proxyNames(room).length >= MAX_PROXIES) { reason = '端末なしの参加者は' + MAX_PROXIES + '人までだよ'; return; }
     const next = { ...room, proxies: { ...(room.proxies || {}), [name]: { joinedAt: RoomkRTDB.now() } } };
     const k = KEYS.find((x) => !seats[x]);
@@ -1611,9 +1619,11 @@ function undoLocal() {
   stopCpu();
   if (L.clock) L.clock = clockRestart(L.clock, Date.now());
   L.rev += 1;
-  state.msg = '1手もどしたよ。';
   saveLocal();
   renderGame();
+  // 局面が変わったときに知らせは消えるので、描いたあとに出す（次に局面が変わるまで）
+  state.msg = '1手もどしたよ。';
+  $('gameMsg').textContent = state.msg;
 }
 
 function quitLocal() {
@@ -1798,6 +1808,7 @@ function renderWaiting(room) {
     if (host && proxy) {
       const del = makeElement('button', 'ch-quiet ch-person__del', '外す');
       del.type = 'button';
+      del.dataset.step = '';
       del.addEventListener('click', () => removeProxy(name));
       li.append(del);
     }
@@ -1928,10 +1939,10 @@ function renderGame() {
   const can = V.canPlay();
   const selKey = V.key + ':' + V.rev;
   if (state.selKey !== selKey) {
-    // 局面が変わったら、選んでいる駒・おすすめの手・知らせを消す（自分で「1手もどす」を押したときの知らせは残す）
+    // 局面が変わったら、選んでいる駒・おすすめの手・知らせを消す
     state.sel = null;
     state.hint = null;
-    if (state.selKey && state.msg !== '1手もどしたよ。') state.msg = '';
+    if (state.selKey) state.msg = '';
     state.selKey = selKey;
     if (state.promo && $('promoDialog').open) $('promoDialog').close();
     state.promo = null;
@@ -2458,7 +2469,8 @@ function resign() {
   const V = viewModel();
   const side = V ? resignSide(V) : null;
   if (side == null) return;
-  const who = state.role === 'local' || !V.mine(side) ? sideLabel(V, side) + 'が' : '';
+  // 1台の画面とホストは、ほかの人の分も押すので、だれの投了かを出す
+  const who = state.role === 'guest' ? '' : sideLabel(V, side) + 'が';
   if (!window.confirm(who + '投了する？（負けを認めて、この対局を終わりにするよ）')) return;
   if (state.role === 'local') actLocal('resign', null, side);
   else actRoom('resign', null, side);
@@ -2471,6 +2483,24 @@ function submitOnEnter(input, handler) {
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) handler();
   });
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「閉じる」の2回目で、もう一回が始まって結果が消えないように）。
+// 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 $('btnGoCreate').addEventListener('click', () => {
   setError('createError', '');

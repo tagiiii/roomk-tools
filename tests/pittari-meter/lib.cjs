@@ -3,6 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadRules } = require('../load-rules.cjs');
 
 // 検証用の写しと画面の写真は、リポジトリの外（PM_WORK）に置く
 const WORK = process.env.PM_WORK;
@@ -55,7 +56,7 @@ function isProd(hostname) {
 
 let browser;
 const clients = [];
-async function launch() { browser = await chromium.launch({ channel: 'chrome' }); return browser; }
+async function launch() { await loadRules(DB, NS); browser = await chromium.launch({ channel: 'chrome' }); return browser; }
 async function newClient(label, opts = {}) {
   const context = await browser.newContext({ viewport: opts.viewport || { width: 1100, height: 900 } });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
@@ -95,9 +96,16 @@ async function newClient(label, opts = {}) {
   // ホストのたまに使う操作（「そのほかの操作」）と待合室の「くわしい設定」は <details> にたたんである（2026-11-06）。
   // このテストの手順はたたむ前に書いたものなので、操作や表示の確かめの前に、たたんだ欄を開いておく
   const openAll = () => page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; })).catch(() => {});
+  // 同じ人が続けて押すときは、二度押しの守り（500ミリ秒・同じ場所）に当たらないよう、人の速さまで間をあける
+  let clickedAt = 0;
   for (const m of ['click', 'fill', 'check', 'uncheck', 'selectOption', 'press']) {
     const orig = page[m].bind(page);
-    page[m] = async (...args) => { await openAll(); return orig(...args); };
+    page[m] = async (...args) => {
+      await openAll();
+      if (m !== 'click') return orig(...args);
+      await new Promise((r) => setTimeout(r, Math.max(0, clickedAt + 560 - Date.now())));
+      try { return await orig(...args); } finally { clickedAt = Date.now(); }
+    };
   }
   client.openAll = openAll;
   clients.push(client);

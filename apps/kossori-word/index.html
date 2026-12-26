@@ -11,7 +11,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261226"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
   <style>
     /* ── 画面管理 ── */
@@ -356,7 +356,7 @@
     </div>
 
     <div id="host-start-area" class="mt-md" hidden>
-      <button class="btn btn-primary btn-full" id="btn-deal" onclick="dealTopic()" disabled>
+      <button class="btn btn-primary btn-full" id="btn-deal" data-step onclick="dealTopic()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>お題をくばる
       </button>
       <button class="btn btn-secondary btn-full sep" id="btn-random" onclick="pickSpeakersRandomly()">
@@ -364,7 +364,7 @@
       </button>
       <p id="w-start-hint" class="ksw-note" style="text-align:center;margin-top:8px"></p>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>退出する
     </button>
   </div>
@@ -398,7 +398,7 @@
         <p id="c-wait-text"></p>
       </div>
     </div>
-    <button type="button" class="ksw-quiet" id="c-back" onclick="backToWaiting()" hidden>話し手をえらび直す</button>
+    <button type="button" class="ksw-quiet" id="c-back" data-step onclick="backToWaiting()" hidden>話し手をえらび直す</button>
   </div>
 </div>
 
@@ -421,10 +421,10 @@
       </details>
       <p class="ksw-sub" id="t-speaker-lead"></p>
       <p class="ksw-hint" id="t-speaker-hint" style="text-align:center">回数は数えなくてOK。2人が「3回以上言えた」と思ったら、どちらかが押してね。</p>
-      <button class="btn btn-primary btn-full mt-md" id="btn-start-talk" onclick="startTalk()">
+      <button class="btn btn-primary btn-full mt-md" id="btn-start-talk" data-step onclick="startTalk()">
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>雑談をはじめる
       </button>
-      <button class="btn btn-primary btn-full mt-md" id="btn-end-talk" onclick="endTalk()">
+      <button class="btn btn-primary btn-full mt-md" id="btn-end-talk" data-step onclick="endTalk()">
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>話しおわった
       </button>
     </div>
@@ -437,8 +437,8 @@
         <p id="t-listener-sub"></p>
       </div>
     </div>
-    <button type="button" class="ksw-quiet" id="t-host-start" onclick="startTalk()" hidden>雑談をはじめる（時間をスタートする）</button>
-    <button type="button" class="ksw-quiet" id="t-force" onclick="endTalk()" hidden>雑談を終わりにして、答える時間にすすむ</button>
+    <button type="button" class="ksw-quiet" id="t-host-start" data-step onclick="startTalk()" hidden>雑談をはじめる（時間をスタートする）</button>
+    <button type="button" class="ksw-quiet" id="t-force" data-step onclick="endTalk()" hidden>雑談を終わりにして、答える時間にすすむ</button>
   </div>
 </div>
 
@@ -467,7 +467,7 @@
     </div>
 
     <div id="a-host-area" class="mt-md" hidden>
-      <button class="btn btn-primary btn-full" id="btn-reveal" onclick="revealTopic()">
+      <button class="btn btn-primary btn-full" id="btn-reveal" data-step onclick="revealTopic()">
         <span class="material-symbols-rounded" aria-hidden="true">campaign</span>お題を発表する
       </button>
     </div>
@@ -493,7 +493,7 @@
 
     <!-- ホストだけ: 書き方がちがうだけの答えを当たりにできる（共有画面に出さないよう折りたたむ） -->
     <details class="ksw-fold mt-md" id="r-fold" hidden>
-      <summary><span class="material-symbols-rounded" aria-hidden="true">visibility</span>ほかの答え（タップで見る）</summary>
+      <summary data-step><span class="material-symbols-rounded" aria-hidden="true">visibility</span>ほかの答え（タップで見る）</summary>
       <div class="ksw-fold__body">
         <div class="ksw-judge" id="r-others"></div>
         <p class="ksw-note" style="margin-top:8px">漢字など、書き方がちがうだけの答えは「当たりにする」を押してね。</p>
@@ -501,12 +501,12 @@
     </details>
 
     <div id="r-host-area" class="mt-md" hidden>
-      <button class="btn btn-primary btn-full" id="btn-next" onclick="nextRound()">
+      <button class="btn btn-primary btn-full" id="btn-next" data-step onclick="nextRound()">
         <span class="material-symbols-rounded" aria-hidden="true">replay</span>つぎのお題へ
       </button>
     </div>
     <p class="ksw-hint" id="r-guest-note" style="text-align:center" hidden>ホストがつぎの準備をするのを待ってね。</p>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>退出する
     </button>
   </div>
@@ -521,13 +521,13 @@
   <span class="material-symbols-rounded" aria-hidden="true" style="font-size:48px">signal_disconnected</span>
   <p class="overlay-title" id="host-off-overlay-title">ホストの接続が切れたよ</p>
   <p class="overlay-sub">もどってくるのを待っているよ</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button class="btn btn-ghost" style="margin-top:16px" data-step onclick="leaveGame()">退出する</button>
 </div>
 <div class="overlay" id="guest-off-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="guest-off-overlay-title">
   <div class="ksw-spinner"></div>
   <p class="overlay-title" id="guest-off-overlay-title">接続を待っているよ</p>
   <p class="overlay-sub">答えはそのまま残っているよ。このページで待ってね</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button class="btn btn-ghost" style="margin-top:16px" data-step onclick="leaveGame()">退出する</button>
 </div>
 
 <script>
@@ -600,6 +600,7 @@ const state = {
   timerEndsAt: null,
   room: null,         // 最後に受け取ったルーム
   busy: false,
+  answerRound: null,  // 答えの欄を整えた回
 };
 
 const $ = id => document.getElementById(id);
@@ -626,6 +627,9 @@ function isRoomExpired(room) {
 // 接続ごとに players/{名前}/connections/{id} を置き、切断時はその1件だけを消す
 let guestPresence = null;
 let guestPresenceWork = Promise.resolve();
+// 前の処理が終わってから続ける。ただし待つのは3秒まで（切断の予約の返事は、届く前に通信が切れると、もう来ない。
+// 待ちつづけると、つながり直しても、読み込み直すまで「切断」のままになる）
+const afterGuestWork = () => Promise.race([guestPresenceWork, new Promise(done => setTimeout(done, 3000))]);
 
 function validGuestRoom(room, nickname) {
   const player = room?.players?.[nickname];
@@ -649,9 +653,10 @@ function stopGuestPresence() {
   if (!presence) return guestPresenceWork;
   presence.generation++;
   presence.connectionRef.off('value', presence.listener);
-  guestPresenceWork = guestPresenceWork.then(async () => {
+  guestPresenceWork = afterGuestWork().then(async () => {
     for (const ref of presence.refs) {
-      await ref.onDisconnect().cancel();
+      // 取り消しの返事は待たない（返事が来る前に切れると、待ちつづけて「いる」の印が残る）。消すほうは、切れても送り直される
+      ref.onDisconnect().cancel().catch(() => {});
       await ref.remove();
     }
   }).catch(error => console.warn('[kossori-word] presence cleanup failed', error));
@@ -674,7 +679,7 @@ function startGuestPresence() {
     const current = () => guestPresence === presence && presence.connected
       && presence.generation === generation && state.roomRef === presence.roomRef
       && state.nickname === presence.nickname && state.role === 'guest' && !state.expectedRoomRemoval;
-    guestPresenceWork = guestPresenceWork.then(async () => {
+    guestPresenceWork = afterGuestWork().then(async () => {
       if (!current()) return;
       const ref = presence.roomRef.child(`players/${presence.nickname}/connections`).push();
       presence.refs.push(ref);
@@ -755,6 +760,7 @@ function startHostPresence() {
   };
   presence.listener = snap => {
     presence.connected = snap.val() === true;
+    if (presence.connected) presence.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
     presence.needs = presence.connected;
     restore();
   };
@@ -802,22 +808,51 @@ function normalizeWord(text) {
   return String(text || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase()
     .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
-function isAutoHit(room, player) {
-  const answer = normalizeWord(player?.answer);
+function isAutoHit(room, text) {
+  const answer = normalizeWord(text);
   if (!answer || !room?.topic) return false;
   return [room.topic].concat(ALIASES[room.topic] || []).some(word => normalizeWord(word) === answer);
 }
-function isHit(room, players, nick) {
-  return isAutoHit(room, players[nick]) || room?.manualHits?.[nick] === true;
+// 発表に出す聞き手と、その答え（{ 名前: 答え }。答えなかった人は空）。
+// 発表したときの控え（result）から出す。発表のあとに退出したり通信が切れたりしても、結果は変わらない
+function resultAnswers(room, players) {
+  if (room.result) return room.result.answers || {};
+  // 控えのない部屋は、直す前の版で発表したもの
+  return answersNow(room, players);
+}
+function answersNow(room, players) {
+  const answers = {};
+  listenerNames(room, players).forEach(nick => { answers[nick] = players[nick].answer || ''; });
+  return answers;
+}
+function hitNames(room, answers) {
+  return Object.keys(answers).filter(nick => isAutoHit(room, answers[nick]) || room.manualHits?.[nick] === true);
 }
 
 // ── 画面管理 ──
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
 }
 function goTo(id) { showScreen(id); }
+
+// 二度押しの2回目が、切り替わった次の画面の同じ場所のボタンに当たって、場面を飛ばしたり退出したりしないようにする。
+// 進行のボタン（data-step）だけ、前のクリックからすぐ（500ミリ秒以内）・同じ場所（12px以内）のクリックを捨てる
+const DOUBLE_CLICK_MS = 500, DOUBLE_CLICK_PX = 12;
+let lastClick = null;
+document.addEventListener('click', event => {
+  if (event.detail === 0) return; // キーボードの操作は対象にしない
+  const prev = lastClick;
+  const step = !!event.target.closest?.('[data-step]');
+  const near = !!prev && event.timeStamp - prev.at <= DOUBLE_CLICK_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_CLICK_PX;
+  lastClick = { at: event.timeStamp, x: event.clientX, y: event.clientY, step: step || (near && prev.step) };
+  if (near && (step || prev.step)) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 function showOverlay(id, show) { $(id).classList.toggle('show', show); }
 
 // ── バリデーション ──
@@ -1108,7 +1143,7 @@ async function dealTopic() {
         options,
         used: used.length ? used : null,
         speakers: { [picks[0]]: true, [picks[1]]: true },
-        manualHits: null,
+        manualHits: null, result: null,
         players: nextPlayers,
       };
     });
@@ -1310,7 +1345,7 @@ async function revealTopic() {
   try {
     const { committed } = await ref.transaction(room => {
       if (!room || room.status !== 'answering' || room.host !== me) return;
-      return { ...room, status: 'result' };
+      return { ...room, status: 'result', result: { round: Number(room.round) || 1, answers: answersNow(room, room.players || {}) } };
     });
     // 利用回数: 発表まで進んだ
     if (committed) window.RoomkStats?.count('finish');
@@ -1326,7 +1361,7 @@ async function toggleManualHit(nick) {
   const ref = state.roomRef, me = state.nickname;
   try {
     await ref.transaction(room => {
-      if (!room || room.status !== 'result' || room.host !== me || !room.players?.[nick]) return;
+      if (!room || room.status !== 'result' || room.host !== me || resultAnswers(room, room.players || {})[nick] == null) return;
       const hits = { ...(room.manualHits || {}) };
       if (hits[nick]) delete hits[nick]; else hits[nick] = true;
       return { ...room, manualHits: Object.keys(hits).length ? hits : null };
@@ -1354,7 +1389,7 @@ async function nextRound() {
       Object.entries(players).forEach(([nick, player]) => { nextPlayers[nick] = { ...player, answer: null }; });
       return {
         ...room,
-        status: 'waiting', topic: null, speakers: null, manualHits: null, options: null, talkStarted: null, talkEndsAt: null,
+        status: 'waiting', topic: null, speakers: null, manualHits: null, result: null, options: null, talkStarted: null, talkEndsAt: null,
         spoken: Object.keys(spoken).length ? spoken : null,
         players: nextPlayers,
       };
@@ -1368,6 +1403,8 @@ async function nextRound() {
 }
 
 // ── 退出 ──
+const LEAVE_WAIT_MS = 3000;
+let leavingRef = null; // 退出の片付けをはじめたルーム
 function resetState() {
   stopTalkTimer();
   Object.assign(state, {
@@ -1380,6 +1417,8 @@ function resetState() {
 }
 async function leaveGame() {
   const roomRef = state.roomRef, role = state.role, nickname = state.nickname;
+  if (roomRef && leavingRef === roomRef) return; // 二度押しの2回目。片付けが2つ動くと、入り直した席をあとから消してしまう
+  leavingRef = roomRef;
   state.expectedRoomRemoval = true;
   const stopped = stopGuestPresence();
   stopHostPresence();
@@ -1387,18 +1426,19 @@ async function leaveGame() {
   clearTimeout(state.orphanTimer);
   clearSession();
   if (roomRef) {
-    try {
+    const removing = (async () => {
       await stopped;
       // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
-      await RoomkRTDB.cancelRoomOnDisconnect(roomRef);
+      await Promise.race([RoomkRTDB.cancelRoomOnDisconnect(roomRef), new Promise(done => setTimeout(done, 3000))]); // 返事が来なくても、退出は続ける
       if (role === 'host') await roomRef.remove();
       else await roomRef.child(`players/${nickname}`).remove();
-    } catch (error) {
-      console.warn('[kossori-word] leave failed', error);
-    }
-    roomRef.off();
+    })().catch(error => console.warn('[kossori-word] leave failed', error));
+    // 通信が切れているときは返事が来ない。止まったままにならないよう、待つのは3秒まで（片付けは、つながったときに続きから進む）
+    await Promise.race([removing, new Promise(resolve => setTimeout(resolve, LEAVE_WAIT_MS))]);
   }
+  // 退出の二度押しなどで、もうトップにもどっているときは何もしない（入り直したルームの購読を外さない）
   if (state.roomRef !== roomRef) return;
+  if (roomRef) roomRef.off();
   resetState();
   showScreen('top');
 }
@@ -1701,7 +1741,9 @@ function handleAnswering(room, players) {
   const isHost = state.role === 'host';
   const iListen = isPlaying(room, me) && !iSpeak;
   const mine = players[me];
-  if (state.currentScreen !== 'answering') {
+  // 通信が切れている間に次の回の答える時間まで進むと、画面は同じまま回だけが変わる。そのときも欄を整えなおす
+  if (state.currentScreen !== 'answering' || state.answerRound !== room.round) {
+    state.answerRound = room.round;
     // 再読み込みでもどったときは、答えた言葉を欄にもどす
     $('a-input').value = hasAnswer(mine) ? mine.answer : '';
     $('btn-answer').disabled = false;
@@ -1757,8 +1799,9 @@ function handleResult(room, players) {
   $('r-topic').textContent = room.topic || '';
   $('r-speakers').textContent = speakers.length ? `話し手は、${speakersLabel(room)}。` : '';
 
-  const listeners = listenerNames(room, players);
-  const hits = listeners.filter(nick => isHit(room, players, nick));
+  const answers = resultAnswers(room, players);
+  const listeners = Object.keys(answers);
+  const hits = hitNames(room, answers);
   $('r-line').textContent = resultLine(listeners, hits);
 
   setHidden('r-hits-card', !hits.length);
@@ -1773,7 +1816,7 @@ function handleResult(room, players) {
   }
 
   // 外れた答えはホストにだけ見せる（書き方がちがうだけの答えを当たりにするため）
-  const others = isHost ? listeners.filter(nick => hasAnswer(players[nick]) && !isAutoHit(room, players[nick])) : [];
+  const others = isHost ? listeners.filter(nick => answers[nick] && !isAutoHit(room, answers[nick])) : [];
   setHidden('r-fold', !others.length);
   const judge = $('r-others');
   judge.textContent = '';
@@ -1781,12 +1824,13 @@ function handleResult(room, players) {
     const row = document.createElement('div');
     row.className = 'ksw-judge__row';
     const label = document.createElement('span');
-    label.textContent = `${nick}「${players[nick].answer}」`;
+    label.textContent = `${nick}「${answers[nick]}」`;
     const manual = room.manualHits?.[nick] === true;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn btn-secondary btn-sm';
     button.textContent = manual ? '当たりを取り消す' : '当たりにする';
+    button.dataset.step = ''; // 続けて2回押すと、同じ場所の「取り消す」に当たって元に戻る
     button.addEventListener('click', () => toggleManualHit(nick));
     row.appendChild(label);
     row.appendChild(button);
@@ -1910,8 +1954,10 @@ function handleSpectator(room) {
   if (hostGone && isRoomExpired(room)) { showSpectatorEnded(); return; }
   setHidden('s-host-off', !hostGone);
   if (hostGone) {
+    // 切れた時刻だけが新しくなったら、期限のタイマーを仕掛けなおす（参加者の orphanTimer と同じ）
+    if (state.specTimer && state.orphanAt !== getHostDisconnectedAt(room)) { clearTimeout(state.specTimer); state.specTimer = null; }
     if (!state.specTimer) {
-      const disconnectedAt = getHostDisconnectedAt(room);
+      const disconnectedAt = state.orphanAt = getHostDisconnectedAt(room);
       const delay = disconnectedAt == null ? ORPHAN_TTL_MS : Math.max(0, disconnectedAt + ORPHAN_TTL_MS - getEstimatedServerNow());
       const watchedRef = state.roomRef;
       state.specTimer = setTimeout(() => {
@@ -1952,8 +1998,9 @@ function handleSpectator(room) {
       'ルームに入っている人は、自分の画面に書いて答えてね。入っていない人は、声やチャットで答えてね。',
       listeners.length ? `ルームの聞き手 ${listeners.length}人のうち${done}人が答えたよ。` : '');
   } else {
-    const listeners = listenerNames(room, players);
-    const hits = listeners.filter(nick => isHit(room, players, nick));
+    const answers = resultAnswers(room, players);
+    const listeners = Object.keys(answers);
+    const hits = hitNames(room, answers);
     $('s-progress').textContent = roundLabel(room, '発表');
     setHidden('s-wait', true);
     setHidden('s-result', false);

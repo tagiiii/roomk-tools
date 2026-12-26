@@ -115,11 +115,42 @@
   //   （順序が逆だと、remove 成功後 cancel 到達前の切断でゴーストが残る）。
   // - 別接続（他のゲスト等）の予約はこの呼び出しでは取り消せない（接続単位のため）。
   //   クロス接続のゴースト完全防止は validation rules 側のバックストップで別途対応する。
+  // - 返事が届く前に通信が切れると、その返事はつながり直しても来ない（set・remove とちがって、SDK は送り直さない）。
+  //   待ちつづけると「退出する」「ルームを閉じる」が何度押しても効かなくなるので、切れるたびに、もう一度頼む（2026-12-26）。
+  //   頼むのは切れたとき。つながったとき、SDK がほかの予約より先に送る。つながってから頼むと、在室の見はりが
+  //   先に張り直した予約まで消してしまい、ルームに残る人が画面を閉じても「いる」のままになる。
+  //   先へ進むのは、つながっていて、返事が来たときだけ。時間で区切って先へ進むと、切れたまま続きが動いて、
+  //   手元の古い値で「自分の席はもうない」と判断し、席を残したままトップに戻るアプリがある。
+  // - 同じ ref を待っているもの（「退出する」を2回押したときなど）は、どれかの返事が来たら、いっしょに先へ進む。
+  //   1回目の残りがあとから1つだけ動くと、すぐ入り直した人の新しい席を消してしまう。
+  const cancelWaits = new Map(); // ref の場所 → 返事を待っているもの
   function cancelRoomOnDisconnect(ref) {
     if (!ref) return Promise.resolve();
-    return ref.onDisconnect().cancel().catch((error) => {
-      console.warn('[rtdb] onDisconnect().cancel() failed', error);
-    });
+    const key = ref.toString();
+    let wait = cancelWaits.get(key);
+    if (!wait) {
+      wait = {};
+      cancelWaits.set(key, wait);
+      const connectedRef = ref.root.child('.info/connected');
+      let online = false;
+      const onConnected = (snap) => {
+        const was = online;
+        online = snap.val() === true;
+        if (was && !online) wait.ask();
+      };
+      wait.done = new Promise((resolve) => {
+        wait.ask = () => ref.onDisconnect().cancel().catch((error) => {
+          console.warn('[rtdb] onDisconnect().cancel() failed', error);
+        }).then(() => {
+          if (cancelWaits.get(key) === wait) cancelWaits.delete(key);
+          connectedRef.off('value', onConnected);
+          resolve();
+        });
+      });
+      connectedRef.on('value', onConnected);
+    }
+    wait.ask();
+    return wait.done;
   }
 
   // 文字列をコピーし、成功・失敗をトーストで通知する（クリックから直接呼ぶ。連打ガードつき）。

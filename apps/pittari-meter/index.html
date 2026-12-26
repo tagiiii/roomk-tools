@@ -10,7 +10,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-<script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+<script src="../shared/js/rtdb-utils.js?v=20261226"></script>
 <script src="../shared/js/room-qr.js?v=20261022"></script>
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
   <style>
@@ -131,14 +131,14 @@
       background: var(--color-primary); border-radius: 2px;
     }
     .ptm-meter__flag {
-      position: absolute; top: 0; transform: translateX(-50%);
+      position: absolute; top: 0; transform: translateX(calc(-50% + var(--shift, 0px)));
       background: var(--color-primary); color: #fff;
       font-size: 16px; font-weight: 700; line-height: 1;
       padding: 8px 12px; border-radius: 10px;
       white-space: nowrap;
     }
     .ptm-meter__flag::after {
-      content: ''; position: absolute; left: 50%; bottom: -6px;
+      content: ''; position: absolute; left: calc(50% - var(--shift, 0px)); bottom: -6px;
       transform: translateX(-50%);
       border: 6px solid transparent; border-bottom: none;
       border-top: 6px solid var(--color-primary);
@@ -149,10 +149,10 @@
       font-size: 11px; font-weight: 700; color: var(--color-muted);
     }
     .ptm-meter__pins { position: relative; margin-top: 2px; }
+    /* 幅は0（中身はまんなかからはみ出して置く）。札を寄せても、元の幅の箱が画面の外に残って横スクロールが出ないように */
     .ptm-pin {
-      position: absolute; transform: translateX(-50%);
+      position: absolute; width: 0;
       display: flex; flex-direction: column; align-items: center;
-      max-width: 110px;
     }
     .ptm-pin__tri {
       width: 0; height: 0;
@@ -164,8 +164,8 @@
       font-size: 11px; font-weight: 700; color: var(--color-primary);
       background: var(--color-primary-soft); border: 1px solid var(--color-border);
       border-radius: 8px; padding: 2px 7px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      max-width: 110px;
+      white-space: nowrap;
+      transform: translateX(var(--shift, 0px));
     }
 
     /* ── スライダー（回答用）── */
@@ -334,11 +334,11 @@
       <h1 class="ptm-hero__title app-title">ピッタリメーター</h1>
       <p class="ptm-hero__sub app-catch">ヒントを頼りに、メーターの位置をぴったり当てるゲーム。ターゲットに近いほど高得点！</p>
       <div class="ptm-hero__buttons app-entry__actions">
-        <button class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
+        <button data-step class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
           <span class="material-symbols-rounded">add_home</span>
           ルームを作る（ホスト）
         </button>
-        <button class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
+        <button data-step class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
           <span class="material-symbols-rounded">login</span>
           ルームに参加する
         </button>
@@ -369,8 +369,8 @@
         <p class="text-muted" style="font-size:12px; margin-top:6px">少人数で全員遊ぶときにチェック。進行に専念するときはそのままでOK</p>
       </div>
       <div class="ptm-error" id="host-nickname-error" role="alert"></div>
-      <button class="btn btn-primary btn-full" id="btn-create-room" onclick="hostCreateRoom()">ルームを作る</button>
-      <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+      <button data-step class="btn btn-primary btn-full" id="btn-create-room" onclick="hostCreateRoom()">ルームを作る</button>
+      <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
     </div>
 
     <div id="host-step-room" style="display:none">
@@ -386,7 +386,7 @@
         <span class="material-symbols-rounded" aria-hidden="true">link</span>
         リンクをコピー
       </button>
-      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
+      <button data-step type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
         <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
         QRコードを出す
       </button>
@@ -396,12 +396,12 @@
       <div class="ptm-players" id="host-player-list"></div>
 
       <div class="mt-lg">
-        <button class="btn btn-primary btn-lg btn-full" id="btn-start-game"
+        <button data-step class="btn btn-primary btn-lg btn-full" id="btn-start-game"
                 disabled onclick="hostStartGame()">
           <span class="material-symbols-rounded">sports_esports</span>
           ゲームを始める
         </button>
-        <button type="button" class="btn btn-ghost btn-full" id="btn-close-room" onclick="hostCloseRoom()">
+        <button data-step type="button" class="btn btn-ghost btn-full" id="btn-close-room" onclick="hostCloseRoom()">
           <span class="material-symbols-rounded" aria-hidden="true">logout</span>
           ルームを閉じる
         </button>
@@ -431,8 +431,8 @@
              maxlength="6" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXXXX" autocomplete="off">
     </div>
     <div class="ptm-error" id="guest-join-error" role="alert"></div>
-    <button class="btn btn-primary btn-full" id="btn-guest-join" onclick="guestJoin()">参加する</button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
+    <button data-step class="btn btn-primary btn-full" id="btn-guest-join" onclick="guestJoin()">参加する</button>
+    <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← 戻る</button>
   </div>
 </div>
 
@@ -449,7 +449,7 @@
     <div class="ptm-label" style="margin-top:24px">参加者</div>
     <div class="ptm-players" id="waiting-player-list"></div>
     <!-- ゲスト用: 退出（2026-11-08） -->
-    <button type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-waiting-leave" onclick="guestLeave()">
+    <button data-step type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-waiting-leave" onclick="guestLeave()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>
       退出する
     </button>
@@ -477,7 +477,7 @@
                placeholder="例：にくまん" autocomplete="off">
       </div>
       <div class="ptm-error" id="hint-error" role="alert"></div>
-      <button class="btn btn-primary btn-lg btn-full" onclick="speakerSubmitHint()">ヒントを送る</button>
+      <button data-step class="btn btn-primary btn-lg btn-full" onclick="speakerSubmitHint()">ヒントを送る</button>
     </div>
 
     <!-- 出題者以外用 -->
@@ -491,25 +491,25 @@
 
     <!-- ホスト用: 出題者が切断したとき -->
     <div id="hinting-host-actions" style="display:none; margin-top:24px">
-      <button class="btn btn-secondary btn-full" onclick="hostChangeSpeaker()">出題者を変える</button>
+      <button data-step class="btn btn-secondary btn-full" onclick="hostChangeSpeaker()">出題者を変える</button>
       <p class="text-muted text-center" style="margin-top:8px; font-size:13px">出題者の接続が切れています。新しいものさしで別の人に交代できます</p>
     </div>
 
     <!-- ホスト用: 遊ぶ人が足りないとき（2026-11-07） -->
     <div class="ptm-few" id="hinting-few" style="display:none">
       <p class="ptm-few__text">遊ぶ人が足りないので、ここで終わりにできるよ</p>
-      <button class="btn btn-secondary btn-full" id="btn-hinting-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
+      <button data-step class="btn btn-secondary btn-full" id="btn-hinting-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
     </div>
     <!-- ホスト用: たまに使う操作（開くと出る） -->
     <details class="card ptm-hostmenu" id="hinting-host-menu" style="display:none">
       <summary>そのほかの操作</summary>
       <div class="ptm-hostmenu__row">
-        <button class="btn btn-secondary btn-sm" id="btn-hinting-menu-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
+        <button data-step class="btn btn-secondary btn-sm" id="btn-hinting-menu-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
         <span class="ptm-hostmenu__note">最終ランキングが出るよ</span>
       </div>
     </details>
     <!-- ゲスト用: 退出（2026-11-08） -->
-    <button type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-hinting-leave" style="display:none" onclick="guestLeave()">
+    <button data-step type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-hinting-leave" style="display:none" onclick="guestLeave()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>
       退出する
     </button>
@@ -541,7 +541,7 @@
           <div class="ptm-meter__ticks" id="guess-ticks"></div>
         </div>
         <div class="mt-lg">
-          <button class="btn btn-primary btn-lg btn-full" onclick="guestDecide()">決めた</button>
+          <button data-step class="btn btn-primary btn-lg btn-full" onclick="guestDecide()">決めた</button>
         </div>
       </div>
       <div id="guessing-decided-area" style="display:none">
@@ -551,7 +551,7 @@
             決めた！（<span id="decided-value">50</span>）
           </div>
           <div class="ptm-decided__sub">みんなが決めるまで待ってね</div>
-          <button class="btn btn-ghost" onclick="guestUndecide()">選び直す</button>
+          <button data-step class="btn btn-ghost" onclick="guestUndecide()">選び直す</button>
         </div>
       </div>
     </div>
@@ -570,7 +570,7 @@
       <div class="ptm-thinking" id="guessing-host-thinking" style="padding:16px 12px">
         <div class="ptm-thinking__text">みんながメーターを動かしているよ</div>
       </div>
-      <button class="btn btn-primary btn-lg btn-full" id="btn-reveal" disabled onclick="hostReveal()">
+      <button data-step class="btn btn-primary btn-lg btn-full" id="btn-reveal" disabled onclick="hostReveal()">
         <span class="material-symbols-rounded">campaign</span>
         結果発表
       </button>
@@ -580,7 +580,7 @@
     <!-- ホスト用: 答える人がいなくなったとき（2026-11-07） -->
     <div class="ptm-few" id="guessing-few" style="display:none">
       <p class="ptm-few__text">答える人がいなくなったので、ここで終わりにできるよ</p>
-      <button class="btn btn-secondary btn-full" id="btn-guessing-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
+      <button data-step class="btn btn-secondary btn-full" id="btn-guessing-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
     </div>
 
     <div class="ptm-progress" id="guessing-progress"></div>
@@ -589,12 +589,12 @@
     <details class="card ptm-hostmenu" id="guessing-host-menu" style="display:none">
       <summary>そのほかの操作</summary>
       <div class="ptm-hostmenu__row">
-        <button class="btn btn-secondary btn-sm" id="btn-guessing-menu-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
+        <button data-step class="btn btn-secondary btn-sm" id="btn-guessing-menu-finish" type="button" onclick="hostFinishEarly()">ここで終わる</button>
         <span class="ptm-hostmenu__note">最終ランキングが出るよ</span>
       </div>
     </details>
     <!-- ゲスト用: 退出（2026-11-08） -->
-    <button type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-guessing-leave" style="display:none" onclick="guestLeave()">
+    <button data-step type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-guessing-leave" style="display:none" onclick="guestLeave()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>
       退出する
     </button>
@@ -620,14 +620,14 @@
     <!-- ホストのみ -->
     <div id="reveal-host-actions" style="display:none; margin-top:16px">
       <p class="ptm-few__text text-center" id="reveal-few" style="display:none">遊ぶ人が足りないので、ここで終わりにできるよ</p>
-      <button class="btn btn-primary btn-full" id="btn-next-round" onclick="hostNextRound()">次のラウンドへ →</button>
-      <button class="btn btn-ghost btn-full" id="btn-reveal-finish" onclick="hostFinish()">終わる</button>
+      <button data-step class="btn btn-primary btn-full" id="btn-next-round" onclick="hostNextRound()">次のラウンドへ →</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-reveal-finish" onclick="hostFinish()">終わる</button>
     </div>
     <div id="reveal-guest-waiting" class="text-center text-muted mt-lg" style="display:none">
       ホストの操作を待っています…
     </div>
     <!-- ゲスト用: 退出（2026-11-08） -->
-    <button type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-reveal-leave" style="display:none" onclick="guestLeave()">
+    <button data-step type="button" class="btn btn-ghost btn-full ptm-leave" id="btn-reveal-leave" style="display:none" onclick="guestLeave()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>
       退出する
     </button>
@@ -650,7 +650,7 @@
     <div class="ptm-rank" id="done-rank"></div>
 
     <div class="mt-lg">
-      <button class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
+      <button data-step class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
         <span class="material-symbols-rounded">home</span>
         トップへ戻る
       </button>
@@ -671,7 +671,7 @@
   <p class="ptm-overlay__sub">再接続を待っています</p>
   <div class="ptm-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="ptm-overlay__sub">秒後に自動終了します</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px"
+  <button data-step class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px"
           onclick="guestLeave(true)">退出する</button>
 </div>
 
@@ -766,6 +766,7 @@
     players:       {},
     room:          null,   // 最新のルームスナップショット
     currentScreen: 'top',
+    hintRoundKey: null,    // hinting 画面の入力欄を空にしたものさしの識別子
     guessRoundKey: null,   // guessing 画面の初期化済みラウンド識別子
     revealRoundKey: null,  // reveal 画面の描画済みラウンド識別子
   };
@@ -799,6 +800,25 @@
     // ゴースト（部分 room）。TTL を待たず期限切れ扱いにして掃除する
     return RoomkRTDB.isRoomExpired(room, ORPHAN_TTL_MS) || (!!room && !room.status);
   }
+
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「参加する」の2回目が、待合室の「退出する」に当たって、入ってすぐ出てしまわないように）。
+  // どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  document.addEventListener('click', (event) => {
+    if (event.detail === 0) return;
+    const button = event.target.closest?.('button');
+    const prev = lastTap;
+    const step = !!button?.closest('[data-step]');
+    const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+      && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+    // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+    if (!slipped) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   // ════════════════════════════════════
   // ユーティリティ
@@ -870,6 +890,7 @@
   }
 
   function showScreen(name) {
+    if (state.currentScreen !== name) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     const el = document.getElementById('screen-' + name);
     if (el) {
@@ -1012,8 +1033,7 @@
           clearInterval(_hostDisconnectTimer);
           _hostDisconnectTimer = null;
           _hostDisconnectDeadline = null;
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
-          leaveGame('ホストが再接続できなかったためゲームが終了しました');
+          leaveGame('ホストが再接続できなかったためゲームが終了しました', state.roomRef);
         }
       }, 1000);
     } else if (show && _hostDisconnectTimer) {
@@ -1054,7 +1074,13 @@
     // 在室の予約（players/自分 の remove）を取り消してから消す。逆にすると、あとで同じ名前で入った人を
     // このタブの切断で消してしまう
     await settleWithin(RoomkRTDB.cancelRoomOnDisconnect(ref), CANCEL_WAIT_MS);
-    ref.child(`players/${nick}`).remove().catch(() => {});
+    if (state.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップへ戻している
+    // 切れているあいだに、同じ名前で別の端末が入っていることがある。つながったら、自分の席だけを消す
+    const seat = ref.child(`players/${nick}`);
+    seat.get().then((snap) => {
+      const now = snap.val();
+      return now && (!now.uid || now.uid === myUid()) ? seat.remove() : null;
+    }).catch(() => {});
     leaveGame();
   }
 
@@ -1068,17 +1094,30 @@
     ref.off();
     // 切断の予約（hostConnected:false の update）を取り消してから消す。残すとタブを閉じたときにゴーストができる
     await settleWithin(RoomkRTDB.cancelRoomOnDisconnect(ref), CANCEL_WAIT_MS);
+    if (state.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップへ戻している
     ref.remove().catch(() => {});
     leaveGame();
   }
 
-  function leaveGame(msg) {
+  // 期限切れのルームを消す。通信が切れているあいだに頼んだ分は、つながったときに届くので、サーバーの値で期限を
+  // 確かめなおす（そのあいだにホストが戻って続けているルームは消さない。2026-12-25）
+  function removeIfExpired(ref) {
+    if (!ref) return;
+    ref.transaction((room) => (room === null || isRoomExpired(room) ? null : undefined), undefined, false).catch(() => {});
+  }
+
+  // expiredRef: 期限切れで片づけるルーム。ホストがちょうど戻っていてルームが残るときのために、自分の席も片づける
+  // （席を消してからルームを頼む。先に頼むと、席を消す書き込みで取り消される）
+  function leaveGame(msg, expiredRef = null) {
+    const seatRef = expiredRef && state.nickname ? expiredRef.child(`players/${state.nickname}`) : null;
     clearInterval(_hostDisconnectTimer);
     _hostDisconnectTimer = null;
     _hostDisconnectDeadline = null;
     clearSession();
     document.getElementById('host-disconnect-overlay').style.display = 'none';
     goToTop();
+    if (seatRef) seatRef.transaction((seat) => (seat?.uid && seat.uid !== myUid() ? undefined : null)).catch(() => {});
+    removeIfExpired(expiredRef);
     if (msg) alert(msg);
   }
 
@@ -1384,10 +1423,21 @@
     if (hint.length > 20)   { showError('hint-error', '20文字以内で入力してください'); return; }
     hideError('hint-error');
 
-    await state.roomRef.update({
-      'round/hint': hint,
-      status: ST.GUESSING,
-    });
+    // 切れているあいだに送ったヒントは、つながったときに届く。出題者の交代・終了・ルームの削除のあとなら捨てる
+    const ref = state.roomRef;
+    const expected = state.room?.round;
+    if (!ref || !expected || state.room.status !== ST.HINTING) return;
+    try {
+      await ref.transaction(room => {
+        if (!room) return room; // 手元が空のときは、サーバーの値で計算し直させる（ルームがなければ何も起きない）
+        const round = room.round;
+        if (!round || room.status !== ST.HINTING || round.number !== expected.number ||
+            round.speaker !== expected.speaker || round.axisIndex !== expected.axisIndex) return;
+        return { ...room, status: ST.GUESSING, round: { ...round, hint } };
+      });
+    } catch (error) {
+      if (ref === state.roomRef) alert('うまく送れませんでした。もう一度試してね');
+    }
   }
 
   // ════════════════════════════════════
@@ -1634,19 +1684,10 @@
       return `<div class="ptm-meter__zone ${cls}" style="left:${lo}%; width:${hi - lo}%"></div>`;
     };
 
-    // ピンのレーン割り当て（近い位置は下の段へずらす）
+    // 位置の小さい順に置く（重ならないようにずらすのは layoutRevealMeter）
     const pins = Object.entries(results || {})
       .map(([name, guess]) => ({ name, guess: Number(guess) }))
       .sort((a, b) => a.guess - b.guess);
-    const laneEnds = [];
-    for (const pin of pins) {
-      let lane = laneEnds.findIndex(end => pin.guess - end >= 16);
-      if (lane === -1) { lane = laneEnds.length; laneEnds.push(pin.guess); }
-      else laneEnds[lane] = pin.guess;
-      pin.lane = lane;
-    }
-    const laneHeight = 40;
-    const pinsHeight = Math.max(1, laneEnds.length) * laneHeight + 6;
 
     let html = '';
     html += `<div class="ptm-meter ptm-meter--flagged">`;
@@ -1657,11 +1698,11 @@
     html += zone(5,  'ptm-meter__zone--z3');
     html += `<div class="ptm-meter__targetline" style="left:${t}%"></div>`;
     html += `</div>`;
-    html += `<div class="ptm-meter__pins" style="height:${pinsHeight}px">`;
+    html += `<div class="ptm-meter__pins">`;
     for (const pin of pins) {
       const left = Math.min(97, Math.max(3, pin.guess));
       const meMark = pin.name === myName ? '（あなた）' : '';
-      html += `<div class="ptm-pin" style="left:${left}%; top:${pin.lane * laneHeight}px">`;
+      html += `<div class="ptm-pin" style="left:${left}%">`;
       html += `<div class="ptm-pin__tri"></div>`;
       html += `<div class="ptm-pin__name">${esc(pin.name)}${meMark}・${pin.guess}</div>`;
       html += `</div>`;
@@ -1670,7 +1711,39 @@
     html += `<div class="ptm-meter__ticks" style="margin-top:0">${ticksHTML()}</div>`;
     html += `</div>`;
     el.innerHTML = html;
+    layoutRevealMeter();
   }
+
+  // 札の実際の幅で並べる: 端からはみ出す札は内側へ寄せ（三角は位置に残す）、重なる札は下の段へずらす。
+  // 画面の幅が変わったときも並べ直す
+  function layoutRevealMeter() {
+    const meter = document.querySelector('#reveal-meter .ptm-meter');
+    const width = meter?.clientWidth;
+    if (!width) return;
+    // center を中心に置いた札を、メーターの端から over まではみ出してよいとして、寄せる量を返す
+    const shiftOf = (center, w, over) =>
+      Math.max(-over, Math.min(width + over - w, center - w / 2)) - (center - w / 2);
+
+    const flag = meter.querySelector('.ptm-meter__flag');
+    flag.style.setProperty('--shift', shiftOf(flag.offsetLeft, flag.offsetWidth, 14) + 'px');
+
+    const laneHeight = 40;
+    const laneEnds = [];
+    for (const pin of meter.querySelectorAll('.ptm-pin')) {
+      const label = pin.querySelector('.ptm-pin__name');
+      const w = label.offsetWidth;
+      const shift = shiftOf(pin.offsetLeft, w, 8);
+      const start = pin.offsetLeft - w / 2 + shift;
+      let lane = laneEnds.findIndex(end => start - end >= 4);
+      if (lane === -1) lane = laneEnds.length;
+      laneEnds[lane] = start + w;
+      label.style.setProperty('--shift', shift + 'px');
+      pin.style.top = lane * laneHeight + 'px';
+    }
+    meter.querySelector('.ptm-meter__pins').style.height =
+      Math.max(1, laneEnds.length) * laneHeight + 6 + 'px';
+  }
+  window.addEventListener('resize', layoutRevealMeter);
 
   function renderAxis(containerId, axis) {
     const el = document.getElementById(containerId);
@@ -1801,6 +1874,7 @@
       watch.connected = snap.val() === true;
       if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
       watch.connection += 1;
+      watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
       watch.needs = true;
       restore();
     };
@@ -1886,6 +1960,7 @@
       watch.connected = snap.val() === true;
       if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
       watch.connection += 1;
+      watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
       watch.needs = true;
       restore();
     };
@@ -1937,8 +2012,7 @@
       // ホスト切断チェック（ゲストのみ）
       if (state.role === 'guest') {
         if (isRoomExpired(room)) {
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
-          leaveGame('ホストが再接続できなかったためゲームが終了しました');
+          leaveGame('ホストが再接続できなかったためゲームが終了しました', state.roomRef);
           return;
         }
         if (room.hostConnected === false && room.status !== ST.DONE) {
@@ -1980,16 +2054,23 @@
 
   // ── hinting ──
   function handleHinting(room) {
+    const round = room.round || {};
+    const roundKey = `${round.number}:${round.axisIndex}:${round.speaker}`;
+
     if (state.currentScreen !== 'hinting') {
       showScreen('hinting');
       document.getElementById('hinting-host-menu').open = false;
-      document.getElementById('hint-input').value = '';
-      hideError('hint-error');
+      state.hintRoundKey = null;
       state.guessRoundKey = null;
       state.revealRoundKey = null;
     }
+    // 「出題者を変える」では画面が変わらないので、ものさしと出題者でも見て、書きかけの文字を消す
+    if (state.hintRoundKey !== roundKey) {
+      state.hintRoundKey = roundKey;
+      document.getElementById('hint-input').value = '';
+      hideError('hint-error');
+    }
 
-    const round = room.round || {};
     const axis  = AXES[round.axisIndex] || null;
     document.getElementById('hinting-round-num').textContent = round.number || 1;
     renderAxis('hinting-axis', axis);
@@ -2211,7 +2292,7 @@
     Object.assign(state, {
       role: null, nickname: '', roomCode: '',
       players: {}, room: null,
-      guessRoundKey: null, revealRoundKey: null,
+      hintRoundKey: null, guessRoundKey: null, revealRoundKey: null,
     });
 
     document.getElementById('host-nickname').value   = '';

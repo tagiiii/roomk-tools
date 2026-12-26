@@ -37,6 +37,7 @@ const { E, check, sleep } = L;
   await sleep(35000);
   check('30秒では、まだ抜けた人にしない', !(await L.roomOf(code)).game.left?.['みどり']);
   check('1分たつと、抜けた人になる', await L.waitFor(async () => (await L.roomOf(code)).game.left?.['みどり'] === true, 40000));
+  await L.waitFor(async () => (await L.gameIn(g1)).left?.['みどり'] === true); // DB に書かれてから、あおの画面に届くまで待つ
   const gLeft = await L.gameIn(g1);
   const midoriLeft = gLeft.tasks['みどり'].filter((t) => !t.done).length;
   check('抜けた人の、のこりの仕事は全体の数から外れる', E.taskProgress(gLeft).total === tpBefore.total - midoriLeft, { before: tpBefore, after: E.taskProgress(gLeft) });

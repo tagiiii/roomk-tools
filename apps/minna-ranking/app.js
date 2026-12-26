@@ -106,6 +106,7 @@ function closeHostSecret() {
 }
 
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.mr-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -179,7 +180,7 @@ async function removeExpired(ref, fallback) {
     await ref.transaction((room) => {
       const current = room || fallback;
       return current && isExpired(current) ? null : undefined;
-    });
+    }, undefined, false); // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「閉じられた」と見ないため）
   } catch (error) {
     console.warn('[minna-ranking] expired room cleanup failed', error);
   }
@@ -390,13 +391,19 @@ async function ensurePresence(notify = false) {
         if (current) return;
         // お題の途中なら、始めたときの参加順を保つ
         const member = room.roundMembers?.[nickname];
-        return {
+        const joinedAt = member?.uid === uid && member.joinedAt ? member.joinedAt : RoomkRTDB.now();
+        const next = {
           ...room,
-          players: {
-            ...(room.players || {}),
-            [nickname]: { isHost: false, uid, joinedAt: member?.uid === uid && member.joinedAt ? member.joinedAt : RoomkRTDB.now() },
-          },
+          players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt } },
         };
+        // 始める瞬間に通信が切れていた子は roundOrder に入っていない。戻ると提出も予想もできるので、このお題の遊ぶ人に足す
+        // （足さないと、公開・予想の一覧・結果から抜け落ちる）
+        const order = Array.isArray(room.roundOrder) ? room.roundOrder : [];
+        if (room.status !== STATUS.WAITING && room.status !== STATUS.DONE && !order.includes(nickname)) {
+          next.roundOrder = order.concat(nickname);
+          next.roundMembers = { ...(room.roundMembers || {}), [nickname]: { uid, joinedAt } };
+        }
+        return next;
       });
     }
   } catch (error) {
@@ -823,6 +830,7 @@ async function startRound() {
         submissions: null,
         targets: null,
         targetIndex: 0,
+        revealed: null,
         guesses: null,
         scores: null,
       };
@@ -859,10 +867,21 @@ function computeRanks(items) {
   return ranks;
 }
 
+// カードを1枚抜く。tied は「すぐ上のカードと同じ順位」の印なので、タイの組の先頭を抜いたら、次のカードを新しい先頭にする
+// （印を残すと、組とは関係のない、その上のカードとタイになる）
+function takeItem(index) {
+  const [item] = state.items.splice(index, 1);
+  if (!item.tied && state.items[index]?.tied) state.items[index].tied = false;
+  return item;
+}
+
 function moveItem(from, to) {
   if (to < 0 || to >= state.items.length || from === to) return;
-  const [item] = state.items.splice(from, 1);
+  const step = to < from ? -1 : 1;
+  const item = takeItem(from);
   item.tied = false;
+  // タイの組の間には入れず、動かす向きに組ごととびこす（間に入れると、下のカードが動かしたカードとのタイに変わる）
+  while (state.items[to]?.tied) to += step;
   state.items.splice(to, 0, item);
   saveDraft();
   renderRankEditor();
@@ -876,7 +895,7 @@ function rankAction(action, index) {
     saveDraft();
     renderRankEditor();
   } else if (action === 'out' && state.items.length > 1) {
-    const [item] = state.items.splice(index, 1);
+    const item = takeItem(index);
     state.out.push(item.text);
     saveDraft();
     renderRankEditor();
@@ -1157,7 +1176,7 @@ async function reveal() {
       Object.entries(room.guesses?.[target] || {}).forEach(([name, choice]) => {
         if (firsts.includes(choice)) scores[name] = (Number(scores[name]) || 0) + 1;
       });
-      return { ...room, status: STATUS.REVEAL, scores };
+      return { ...room, status: STATUS.REVEAL, revealed: true, scores };
     });
   } catch (error) {
     console.warn('[minna-ranking] reveal failed', error);
@@ -1225,11 +1244,16 @@ async function nextReveal() {
   }
 }
 
+// このお題で、だれかのランキングを公開したか。公開した子が退出すると targets が空になるので、公開の印（revealed）でも見る
+function hasResult(room) {
+  return !!room.targets?.length || !!room.revealed;
+}
+
 function renderDone(room) {
   showScreen('done');
   const names = (room.roundOrder || playerNames(room)).filter((name) =>
     room.players?.[name] || room.submissions?.[name] || room.scores?.[name] != null);
-  if (!room.targets?.length) {
+  if (!hasResult(room)) {
     $('scoreList').replaceChildren(makeElement('li', 'mr-people__item', '提出済みのランキングはありませんでした。'));
   } else {
     renderNames('scoreList', names, (name) => String(Number(room.scores?.[name]) || 0) + 'ポイント');
@@ -1244,7 +1268,7 @@ async function nextTopic() {
   try {
     const result = await state.roomRef.transaction((room) => {
       if (!room || room.status !== STATUS.DONE || room.hostUid !== firebase.auth().currentUser?.uid) return;
-      hadResult = !!room.targets?.length;
+      hadResult = hasResult(room);
       return {
         ...room,
         status: STATUS.WAITING,
@@ -1255,6 +1279,7 @@ async function nextTopic() {
         submissions: null,
         targets: null,
         targetIndex: 0,
+        revealed: null,
         guesses: null,
         scores: null,
       };
@@ -1268,6 +1293,25 @@ async function nextTopic() {
     state.busy = false;
   }
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「このお題の結果へ」の2回目が「次のお題を選ぶ」に当たると、結果の画面が飛ぶ）。
+// どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 $('btnGoCreate').addEventListener('click', () => showScreen('create'));
 $('btnGoJoin').addEventListener('click', () => {

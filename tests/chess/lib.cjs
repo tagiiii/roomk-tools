@@ -3,6 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadRules } = require('../load-rules.cjs');
 const E = require('../../apps/chess/engine.js');
 
 // 検証用の写しと画面の写真は、リポジトリの外（CH_WORK）に置く
@@ -66,7 +67,7 @@ function isProd(hostname) {
 
 let browser;
 const clients = [];
-async function launch() { browser = await chromium.launch({ channel: 'chrome' }); return browser; }
+async function launch() { await loadRules(DB, NS); browser = await chromium.launch({ channel: 'chrome' }); return browser; }
 async function newContext(label, opts = {}) {
   const context = await browser.newContext({ viewport: opts.viewport || { width: 1100, height: 900 } });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
@@ -105,6 +106,16 @@ async function newPage(context, label) {
   });
   page.on('pageerror', (err) => client.errors.push('pageerror: ' + err.message));
   page.on('dialog', (d) => d.accept());
+  // 二度押しの守り（data-step）は、前のクリックから0.5秒以内に同じ場所で別のボタンを押すと捨てる。
+  // 検査は人より速く次のボタンを押すので、印のあるボタンは、前のクリックから間をあけて押す
+  const click = page.click.bind(page);
+  let last = 0;
+  page.click = async (sel, options) => {
+    const guarded = await page.locator(sel).first().evaluate((n) => !!n.closest('[data-step]'), null, { timeout: 5000 }).catch(() => false);
+    if (guarded) await sleep(Math.max(0, 550 - (Date.now() - last)));
+    await click(sel, options);
+    last = Date.now();
+  };
   clients.push(client);
   return client;
 }

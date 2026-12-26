@@ -5,6 +5,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadRules } = require('../load-rules.cjs');
 const E = require('../../apps/iro-tsunagi/engine.js');
 
 const REPO = path.join(__dirname, '../..');
@@ -117,7 +118,8 @@ const waitScreen = (c, id, timeout = 9000) => waitFor(() => screenIs(c, id), tim
 const stats = (c, item) => c.page.evaluate((x) => (window.__STATS__ || []).filter((s) => s === x).length, item);
 const openDetails = (c) => c.page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
 const waitPlaying = (c, timeout = 9000) => waitFor(async () => { const v = await st(c); return v.screen === 'play' && v.mode === 'play' && v.piece && v.t >= 0 && (await c.page.evaluate(() => document.getElementById('countdown').hidden)); }, timeout);
-const waitPieceTop = (c, timeout = 6000) => waitFor(async () => { const v = await st(c); return v.mode === 'play' && v.t >= 0 && v.piece && v.piece.y === 0 && v.piece.x === 2 && v.piece.rot === 0; }, timeout);
+// 送った知らせはれんさの表示のあとに出るので、そのあいだに玉が下がっている。つぎの玉（ゆっくりで約12秒）まで待つ
+const waitPieceTop = (c, timeout = 15000) => waitFor(async () => { const v = await st(c); return v.mode === 'play' && v.t >= 0 && v.piece && v.piece.y === 0 && v.piece.x === 2 && v.piece.rot === 0; }, timeout);
 
 // 盤を文字の絵から作る（上が y=0。'.' は空き）。見えない段は空き
 function boardRows(rows) {
@@ -143,6 +145,7 @@ const sentTo = (c, name) => waitFor(async () => (await text(c, '#chainText')).in
 (async () => {
   syncSite();
   const server = await startServer();
+  await loadRules(DB, NS);
   browser = await chromium.launch({ channel: 'chrome' });
 
   const H = await newClient('host');
@@ -204,6 +207,23 @@ const sentTo = (c, name) => waitFor(async () => (await text(c, '#chainText')).in
   await chain2(A);
   check('B13 送ってきた人がここまでなら、並びのつぎの人（はる）へ', await sentTo(A, 'はる'));
   check('B14 はるに届く', await waitFor(async () => (await st(B)).pending === 5 || (await st(B)).board.flat().includes(E.JAMA)));
+
+  // 「からにしてつづける」で退出した人（2026-12-25）: 送る相手からはずれ、のこっている人へ届く
+  await H.page.click('#btnQuit');
+  check('B15 早めにおわる → 結果', await waitScreen(H, 'result'));
+  await H.page.click('#btnAgain');
+  await waitScreen(H, 'waiting');
+  await openDetails(H);
+  await H.page.click('label:has(input[name="roomFull"][value="clear"])');
+  await waitFor(async () => (await roomOf(code)).settings.full === 'clear');
+  await H.page.click('#btnStartGame');
+  check('B16 からにしてつづける対戦がはじまる', await waitPlaying(H) && await waitPlaying(A) && await waitPlaying(B));
+  await A.page.click('#btnQuit');
+  await waitFor(async () => !((await roomOf(code)).players || {})['あおい']);
+  await chain2(H);
+  check('B17 退出した人（あおい）をとばして、はるへ', await sentTo(H, 'はる'));
+  check('B18 はるに5こ届く', await waitFor(async () => (await st(B)).pending === 5 || (await st(B)).board.flat().includes(E.JAMA)));
+  check('B19 いない人あてのじゃまはない', !((await roomOf(code)).jama || {})['あおい']);
 
   for (const c of clients) check('console errors: ' + c.label, c.errors.length === 0, c.errors.slice(0, 5));
   check('本番に接続しない', T.violations.length === 0, T.violations.slice(0, 5));

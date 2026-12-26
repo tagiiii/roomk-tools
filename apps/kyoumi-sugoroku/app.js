@@ -3,7 +3,7 @@
 // ルームの決まりは logic.js。質問はテーマのキーと QUESTIONS の中の番号で共有するので、
 // QUESTIONS は並べ替え・途中の削除をしない（足すのは末尾だけ）。
 import { shuffle, popIn } from '../shared/js/utils.js';
-import * as L from './logic.js?v=20261118rank';
+import * as L from './logic.js?v=20261225fix';
 import { SCENE_W, sceneHeight, squarePoints, squareWidth, rowCenters, sceneElement } from './art.js?v=20261118more';
 
 const NUMBERS = ['①', '②', '③', '④', '⑤'];
@@ -325,6 +325,7 @@ function toast(message, isError = true) {
 
 const SCREENS = ['top', 'settings', 'create', 'join', 'waiting', 'game'];
 function showScreen(name) {
+  if ($('screen-' + name).hidden) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   SCREENS.forEach((s) => { $('screen-' + s).hidden = s !== name; });
   // 説明の1行はトップだけ（ほかの画面では盤や質問を上に寄せる）
   $('headerSub').hidden = name !== 'top';
@@ -1202,16 +1203,21 @@ function startLocalLife(names) {
   trackRoll(room);
   renderRoom(room);
 }
+// 番の途中の欄（進む目・おたすけカード・書く欄）を片付ける。次のゲームに持ちこさない（1台の画面・ルーム共通）
+function clearTurnParts() {
+  Object.assign(net, { helpOpen: null, voteFor: null, pickKey: null, arrivedKey: null });
+  $('lifeLegend').hidden = true;
+  $('btnHelp').hidden = true;
+  $('dicePick').hidden = true;
+  closeWrite();
+}
 function endLocalLife() {
   if (!net.offline) return;
   stopAnim();
   Object.assign(net, { offline: false, role: null, room: null, seen: null, shownKey: null });
   $('roomStage').hidden = true;
   $('diceArea').hidden = false;
-  $('lifeLegend').hidden = true;
-  $('btnHelp').hidden = true;
-  $('dicePick').hidden = true;
-  closeWrite();
+  clearTurnParts();
   placeCards(false);
 }
 
@@ -1430,6 +1436,7 @@ function cleanupRoom() {
   $('lastPick').hidden = true;
   $('turnNote').hidden = true;
   $('diceArea').hidden = false;
+  clearTurnParts();
   setDiceRolling(false);
   setDice('?');
   placeCards(false);
@@ -1803,13 +1810,14 @@ async function leaveRoom() {
       // 自分の在室だけを消す（コマと名前はゲームが終わるまで残す。入りなおせるように）
       await ref.transaction((room) => {
         if (!room) return;
-        if (room.players?.[nickname]?.uid !== uid) return;
-        const players = { ...room.players };
+        const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        const players = { ...(room.players || {}) };
         delete players[nickname];
         const left = { ...room, players };
         // 自分の番だったら、待たせないように次の人へ
         const game = L.gameOf(left);
-        if (game && left.status === L.STATUS.PLAYING && L.actorOf(game) === nickname) {
+        if (game && left.status === L.STATUS.PLAYING && L.actorOf(game) === nickname && L.ownsName(game, nickname, uid)) {
           // カードが出ていたら、中身（できごとの効き目など）は確定させずに次の人へ
           return (L.isTalkStep(game) ? L.leaveTalk(left) : L.skipAbsent(left)) || left;
         }
@@ -1836,6 +1844,11 @@ function handleRoom(room) {
     const me = room.players?.[net.nickname];
     if (me && me.uid !== currentUid()) {
       leaveLocally('同じ名前の人が参加したので、ルームから外れました');
+      return;
+    }
+    // 切れている間に、ホストが同じ名前の「端末のない人」を足していたとき（この画面からは押せないので外れる）
+    if (!me && room.proxies?.[net.nickname]) {
+      leaveLocally('同じ名前の「端末のない人」が足されたので、ルームから外れました');
       return;
     }
   }
@@ -2118,10 +2131,10 @@ function renderRoomGame(room, game) {
     else if (life) note.textContent = mine ? 'あなたが選ぶ番だよ' : `${actor}さんが選ぶ番だよ`;
     else note.textContent = mine ? 'あなたが話す番だよ' : `${actor}さんが話す番だよ`;
   }
-  // 「道中すごろく」: ゴールに着いた人を、次のサイコロまで知らせる（紙ふぶきは1回だけ）
+  // 「道中すごろく」: ゴールに着いた人を、次のサイコロ（おうえん）まで知らせる（紙ふぶきは1回だけ）
   const arrived = life && !goal && !anim && game.arrived && Number(game.arrived.rollNo) === (Number(game.rollNo) || 0)
     ? L.asList(game.arrived.who).filter((i) => Number.isInteger(i) && order[i] != null) : [];
-  if (arrived.length && rolling && !cheering) {
+  if (arrived.length && rolling) {
     const place = L.showsRank(game) ? L.placeOf(game, arrived[0]) : 0;
     note.textContent = `${arrived.map((i) => order[i]).join('さん・')}さんが${place ? place + '位で' : ''}ゴール！ ${note.textContent}`;
     const arrivedKey = `${game.id}:${game.rollNo}:${arrived.join()}`;
@@ -2188,7 +2201,9 @@ function renderRoomGame(room, game) {
     const lq = L.lifeQuestionOf(game);
     key = lq.kind === L.KIND.MINNA
       ? 'q:' + game.id + ':' + game.rollNo + ':minna:' + lq.idx // 1人選ぶたびに n が進むが、カードは同じ
-      : 'q:' + game.id + ':' + game.rollNo + ':' + lq.n + (lq.open ? ':open' : '');
+      : 'q:' + game.id + ':' + game.rollNo + ':' + lq.n + (lq.open ? ':open' : '')
+        // 聞かれた人がいなくなると、相手を選びなおすカードに変わる。聞かれた本人の画面では、とぎれた間も書きかけの文を残す
+        + (L.targetGone(room, game, lq) && order[lq.target] !== net.nickname ? ':gone' : '');
     $('goalCard').hidden = true;
     $('questionCard').hidden = false;
     if (lq.kind === L.KIND.MINNA) {
@@ -2606,7 +2621,11 @@ async function addProxy() {
   else if (ok === false) setError('proxyError', reason || '足せませんでした。もう一度ためしてね');
 }
 
+// 「外す」を続けて2回押すと、行がつまって、2回目が次の人に当たる。押してから0.5秒は受けつけない
+let removedAt = -Infinity;
 async function removeProxy(name) {
+  if (performance.now() - removedAt < 500) return;
+  removedAt = performance.now();
   await hostTransaction((room) => {
     if (room.status !== L.STATUS.WAITING || !room.proxies?.[name]) return;
     const proxies = { ...room.proxies };
@@ -2706,6 +2725,23 @@ $('btnAddProxy').addEventListener('click', addProxy);
 submitOnEnter($('proxyName'), addProxy);
 $('btnStartGame').addEventListener('click', startRoomGame);
 $('btnRoomBack').addEventListener('click', () => backToWaiting(false));
+
+// 続けて2回押したとき、2回目が、変わったあとのカードの同じ場所のボタンに当たって、見ないまま選ばないようにする。
+// 前に押してからカードが変わっていて、500ミリ秒以内・同じ場所（12px以内）で、ちがうボタンのものだけ捨てる。キーボードの操作（detail が 0）はそのまま通す
+let lastPress = null;
+$('screen-game').addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  const prev = lastPress;
+  const button = e.target.closest('button');
+  lastPress = { at: e.timeStamp, x: e.clientX, y: e.clientY, key: net.shownKey, button };
+  if (!prev || prev.key === net.shownKey || prev.button === button) return;
+  if (e.timeStamp - prev.at < 500 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= 12) {
+    lastPress.key = prev.key; // 3回目も同じように見る
+    lastPress.button = prev.button;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
 
 $('btn-roll').addEventListener('click', () => (inRoom() ? roomRoll() : rollLocalDice()));
 $('btn-next').addEventListener('click', () => (inRoom() ? roomNext() : closeLocalQuestion()));

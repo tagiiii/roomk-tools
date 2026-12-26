@@ -384,6 +384,25 @@
     const r = rowOf(i); const c = colOf(i);
     CENTER.push(Math.round((3.5 - Math.abs(3.5 - r)) + (3.5 - Math.abs(3.5 - c))));
   }
+  // 相手がキングだけで、こちらにクイーンかルークがある側（0・1）。なければ -1
+  function chaser(board) {
+    const big = [false, false];
+    const any = [false, false];
+    for (const p of board) {
+      const t = p && typeOf(p);
+      if (!p || t === 'K') continue;
+      any[ownerOf(p)] = true;
+      if (t === 'Q' || t === 'R') big[ownerOf(p)] = true;
+    }
+    return big[0] && !any[1] ? 0 : big[1] && !any[0] ? 1 : -1;
+  }
+  // 追いつめる点: 相手のキングが端に近いほど、自分のキングが相手のキングに近いほど高い
+  function chaseScore(board, side) {
+    const a = kingSquare(board, side);
+    const b = kingSquare(board, 1 - side);
+    if (a < 0 || b < 0) return 0;
+    return (8 - CENTER[b]) * 10 + (14 - Math.abs(rowOf(a) - rowOf(b)) - Math.abs(colOf(a) - colOf(b))) * 7;
+  }
   function evaluate(N) {
     const { board, turn } = N;
     let s = 0;
@@ -396,6 +415,8 @@
       else if (t === 'R' || t === 'B' || t === 'N') minor += 1;
     }
     const endgame = minor <= 4;
+    const chase = minor ? chaser(board) : -1;
+    if (chase >= 0) s = chaseScore(board, chase) * (chase === turn ? 1 : -1);
     for (let i = 0; i < 64; i += 1) {
       const p = board[i];
       if (!p) continue;
@@ -406,7 +427,7 @@
       if (t === 'N' || t === 'B') v += CENTER[i] * 5 - (adv === 0 ? 15 : 0);
       else if (t === 'P') v += adv * (endgame ? 12 : 5) + (colOf(i) >= 2 && colOf(i) <= 5 ? CENTER[i] * 3 : 0);
       else if (t === 'Q') v += CENTER[i] * 1;
-      else if (t === 'K') v += endgame ? CENTER[i] * 6 : (adv === 0 ? 20 : -adv * 15) + (colOf(i) === 6 || colOf(i) === 1 || colOf(i) === 2 ? 15 : 0);
+      else if (t === 'K') v += chase >= 0 ? 0 : endgame ? CENTER[i] * 6 : (adv === 0 ? 20 : -adv * 15) + (colOf(i) === 6 || colOf(i) === 1 || colOf(i) === 2 ? 15 : 0);
       s += o === turn ? v : -v;
     }
     return s;
@@ -461,7 +482,9 @@
     const ctx = { nodes: 0, deadline: Date.now() + (ms || L.ms) };
     let scores = roots.map(() => 0);
     let order = roots.map((m, i) => i);
-    for (let d = 1; d <= L.depth; d += 1) {
+    // 相手がキングだけなら、メイトまで読めるように深く見る（駒が少ないので時間はかからない）
+    const depth = L.depth >= 3 && chaser(S.board) === S.turn ? Math.max(L.depth, 6) : L.depth;
+    for (let d = 1; d <= depth; d += 1) {
       const next = roots.map(() => -Infinity);
       try {
         let alpha = -Infinity;
@@ -473,6 +496,12 @@
           if (!hasLegalMove(T)) v = inCheck(C.board, C.turn) ? MATE : 0;
           else if (L.flat) v = -evaluate(C);
           else v = -search(C, d - 1, -Infinity, -(alpha - L.noise), ctx, 1);
+          // 3回目の同じ形・50手になる手は引き分け（0点）。勝っているときは、2回目の同じ形もさける
+          if (!L.flat && Math.abs(v) < MATE) {
+            const seen = S.keys.filter((k) => k === keyOf(C)).length;
+            if (seen >= 2 || C.half >= 100) v = 0;
+            else if (seen === 1 && v > 0) v /= 2;
+          }
           next[i] = v;
           if (v > alpha) alpha = v;
         }

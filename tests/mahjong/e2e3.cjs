@@ -37,8 +37,14 @@ const F = (k0, n, copy) => Array.from({ length: n }, (_, i) => id(k0 + i, copy))
   await L.roomWhen(code, (r) => r.settings.rule === 'yaku' && r.settings.time === 0);
   check('chiitoi option hidden in yaku', !(await host.page.$('input[data-rule="chiitoi"]')));
   check('calls label mentions kan', (await L.text(host, '#lobbyRules')).includes('ポン・チー・カン'));
+  // はじめの番の人も、せまい画面で手牌が見える所まで動く（2026-12-25）
+  await host.page.setViewportSize({ width: 320, height: 568 });
   await host.page.click('#btnStartGame');
   await Promise.all([L.waitScreen(host, 'game'), L.waitScreen(guest, 'game')]);
+  await sleep(900);
+  const firstHand = () => host.page.evaluate(() => { const r = document.querySelector('#me .mj-hand').getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight - 80; });
+  check('320: first turn hand is on screen', await firstHand());
+  await host.page.setViewportSize({ width: 1100, height: 900 });
   check('stats rule-yaku', await L.waitStats(host, 'rule-yaku', 1));
   check('round line 東1局', (await L.text(host, '#roundLine')).startsWith('東1局'));
   check('dora line shown', await L.visible(host, '#doraLine') && (await host.page.$$('#doraLine .mj-tile')).length === 2);
@@ -128,8 +134,15 @@ const F = (k0, n, copy) => Array.from({ length: n }, (_, i) => id(k0 + i, copy))
   check('still 14 tiles after first tap', (await guest.page.$$('#me .mj-hand button')).length === 14);
   await guest.page.keyboard.press('Escape');
   check('Esc unpicks', (await guest.page.$$('#me .mj-hand .is-picked')).length === 0);
+  // ほかの人が手牌のあたりを見ていても、終わったら結果のカードが見える所まで動く（2026-12-25）
+  await host.page.setViewportSize({ width: 375, height: 667 });
+  await host.page.evaluate(() => window.scrollTo(0, window.scrollY + document.getElementById('gameStatus').getBoundingClientRect().top));
   await guest.page.click('#actions button:text-is("ツモ（あがる）")');
   await Promise.all([L.waitVisible(host, '#result'), L.waitVisible(guest, '#result')]);
+  await sleep(900);
+  const resTop = await host.page.evaluate(() => document.getElementById('result').getBoundingClientRect().top);
+  check('375: result card is on screen after the round ends', resTop >= 0 && resTop < 200, resTop);
+  await host.page.setViewportSize({ width: 1100, height: 900 });
   const yk = await host.page.$$eval('#resultYaku .mj-yaku__name', (xs) => xs.map((x) => x.textContent));
   check('yaku listed', yk.includes('門前清自摸和') && yk.includes('合計') && yk.some((x) => /立直/.test(x)), yk);
   check('han shown', /翻$/.test(await L.text(host, '#resultYaku .mj-yaku__total .mj-yaku__han')));
@@ -241,8 +254,45 @@ const F = (k0, n, copy) => Array.from({ length: n }, (_, i) => id(k0 + i, copy))
     } else await guest.page.screenshot({ path: L.OUT + '/yaku-375-turn.png' });
   }
 
+  // ── 途中流局（あがった人がいない終わり方）も書きこめて、結果が出る（2026-12-25） ──
+  // 九種九牌: ホストが「流す」を押す
+  const ORPHAN = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33].map((k) => id(k, 0));
+  room = await L.roomOf(code);
+  G = L.gameOf(room);
+  rebuild(G.s, [ORPHAN, [...F(0, 9, 1), ...F(27, 4, 1)], [...F(9, 9, 1), ...F(27, 4, 2)], [...F(18, 9, 1), ...F(27, 4, 3)]], 0, id(1, 0));
+  G.s.wall = G.s.wall.filter((x) => x !== id(1, 0));
+  G.s.seats[0].hand.push(id(1, 0));
+  G.s.dealer = 0; G.s.rev += 1;
+  await putGame(code, G);
+  await host.page.click('#actions button:text-is("流す（九種九牌）")');
+  await L.waitVisible(guest, '#result');
+  check('kyushu: result shown', (await L.text(guest, '#resultTitle')) === '途中流局（九種九牌）', await L.text(guest, '#resultTitle'));
+  // 四風連打: 最後の北を CPU が捨てる
+  room = await L.roomOf(code);
+  const winsBefore = room.wins;
+  G = L.gameOf(room);
+  const norths = [0, 1, 2].map((c) => id(30, c));
+  rebuild(G.s, [[...F(0, 9, 1), ...F(18, 4, 1)], [...F(9, 9, 1), ...F(22, 4, 1)], [...F(0, 9, 2), ...F(18, 4, 2)], [...F(1, 6, 0), ...F(10, 6, 0), id(22, 0), id(30, 3)]], 3, id(30, 3));
+  G.s.wall = G.s.wall.filter((x) => !norths.includes(x));
+  norths.forEach((x, i) => { G.s.seats[i].river = [{ id: x, called: false, riichi: false }]; });
+  G.s.opts.level = 'normal'; G.s.result = null; G.s.disc = 3; G.s.last = { seat: 2, id: norths[2] }; G.s.rev += 1;
+  await putGame(code, G);
+  await L.waitText(guest, '#resultTitle', '四風連打');
+  check('abort by CPU discard: result shown, wins unchanged', (await L.roomOf(code)).wins === winsBefore);
+
+  // ── だれかが抜けている間にホストが読み込み直しても、「通信が切れた」は1回だけ（2026-12-25） ──
+  await host.page.click('#btnAgain');
+  await guest.page.waitForFunction(() => document.getElementById('result').hidden);
+  await guest.page.click('#btnLeave');
+  await L.waitText(host, '#log', 'うみの通信が切れた');
+  await host.page.reload();
+  await L.waitScreen(host, 'game');
+  await sleep(4500);
+  const cut = async () => (await L.text(host, '#log')).split('うみの通信が切れた').length - 1;
+  check('away line is written once after host reload', (await cut()) === 1, await L.text(host, '#log'));
+
   await host.page.click('#btnLeave');
-  await L.waitScreen(guest, 'top', 10000);
+  await L.waitScreen(host, 'top', 10000);
   await L.finishAll(server);
 })().catch(async (e) => {
   console.error('FATAL', e);

@@ -30,7 +30,7 @@
           <li>交換は5回まで。使わなくてもOK</li>
         </ul>
         <div class="vc-top-actions app-entry__actions">
-          <button class="btn btn-primary btn-lg" id="btn-start">はじめる</button>
+          <button class="btn btn-primary btn-lg" id="btn-start" data-step>はじめる</button>
         </div>
       </section>
     </div>
@@ -56,11 +56,11 @@
           <span class="material-symbols-rounded" aria-hidden="true">sync</span>
           交換する
         </button>
-        <button class="btn btn-primary btn-lg btn-full" id="btn-confirm">この5枚で決定する</button>
+        <button class="btn btn-primary btn-lg btn-full" id="btn-confirm" data-step>この5枚で決定する</button>
       </div>
 
       <div class="vc-quit">
-        <button class="btn btn-ghost btn-sm" id="btn-quit-game">きょうはここまで</button>
+        <button class="btn btn-ghost btn-sm" id="btn-quit-game" data-step>きょうはここまで</button>
       </div>
     </div>
 
@@ -74,11 +74,11 @@
       <div class="vc-ranking-list" id="ranking-area"></div>
 
       <div class="vc-ranking-actions">
-        <button class="btn btn-primary btn-lg btn-full" id="btn-finish-ranking">順番を決定する</button>
+        <button class="btn btn-primary btn-lg btn-full" id="btn-finish-ranking" data-step>順番を決定する</button>
       </div>
 
       <div class="vc-quit">
-        <button class="btn btn-ghost btn-sm" id="btn-quit-ranking">きょうはここまで</button>
+        <button class="btn btn-ghost btn-sm" id="btn-quit-ranking" data-step>きょうはここまで</button>
       </div>
     </div>
 
@@ -96,13 +96,13 @@
           <span class="material-symbols-rounded" aria-hidden="true">download</span>
           画像を保存する
         </button>
-        <button class="btn btn-ghost" id="btn-restart">最初からやり直す</button>
+        <button class="btn btn-ghost" id="btn-restart" data-step>最初からやり直す</button>
       </div>
     </div>
 
   </div>
 
-  <script type="module" src="app.js?v=20261106"></script>
+  <script type="module" src="app.js?v=20261225"></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
   <script src="../shared/js/howto.js"></script>
   <script>

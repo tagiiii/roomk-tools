@@ -62,12 +62,18 @@ const FX_KIND = {
   revolution: 'rev', 'revolution-back': 'rev', back: 'back', eight: 'cut', queen: 'cut', four: 'cut', spade3: 'cut',
   gekilock: 'lock', lock: 'lock', numlock: 'lock', five: 'info',
 };
+// いちばん新しい手で起きたこと。出したとたんに場が流れたとき（8切りなど）は、しばりはもう効いていないので外す
+function fxOf(g) {
+  const fx = (g.last && g.last.fx) || [];
+  return g.field ? fx : fx.filter((f) => FX_KIND[f] !== 'lock');
+}
 const SPLASH_ORDER = ['revolution', 'revolution-back', 'gekilock', 'eight', 'queen', 'four', 'back', 'spade3', 'five', 'lock', 'numlock'];
 const REASON = {
   shape: (r) => (r.stairs ? '同じ数のカードか、同じマークで続いた3枚以上（階段）を選んでね' : '同じ数のカードを選んでね'),
-  count: () => '場と同じ枚数で出してね',
+  count: (r, dir, g, n) => (n === g.field.play.n ? '場は同じ数の' + n + '枚だよ。同じ数でそろえて出してね' : '場と同じ枚数で出してね'),
   stairs: () => '場は階段だよ。同じ枚数の階段で出してね',
   lock: () => 'しばり中だよ。場と同じマークで出してね',
+  numlock: (r, dir, g) => '数しばり中だよ。次は ' + (E.numLockNext(g) != null ? E.rankLabel(E.numLockNext(g)) : 'ジョーカー') + ' だけ出せるよ',
   weak: (r, dir) => (dir > 0 ? '場より強いカードを選んでね' : 'いまは強さが逆。場より弱い数を選んでね'),
   forbidden: (r, dir) => ['ジョーカー', dir > 0 ? '2' : '3'].concat(r.eightCut ? ['8'] : []).join('・') + ' では、あがれないよ',
 };
@@ -418,7 +424,7 @@ function describe(room, G, g, cause) {
   const parts = [];
   if (L.kind === 'play') {
     parts.push(pre + who + 'が ' + L.cards.map(E.cardLabel).join('・') + ' を出した' + (L.as ? '（' + E.rankLabel(L.as) + 'として）' : ''));
-    L.fx.forEach((f) => {
+    fxOf(g).forEach((f) => {
       if (f === 'revolution') parts.push('革命！ 強さが逆になった');
       else if (f === 'revolution-back') parts.push('革命返し！ 強さが元にもどった');
       else if (f === 'eight') parts.push('8切り！');
@@ -674,7 +680,8 @@ function hostTick() {
     const seq = g.seq;
     const deadline = R.deadline;
     hostRun((rm, GG, settings) => {
-      if (GG.s.seq !== seq || GG.deadline !== deadline) return false;
+      // もどった直後（hostConnected がまだ false）は時間切れにしない。ensurePresence が考える時間を数えなおす
+      if (GG.s.seq !== seq || GG.deadline !== deadline || rm.hostConnected === false) return false;
       humans.forEach((i) => { if (dueSeats(GG.s).includes(i) && !seatState(rm, GG, i, true).cpu) timeUp(rm, GG, i, settings); });
       return true;
     }, R.round);
@@ -766,6 +773,7 @@ function cleanupRoom() {
     acting: false,
   });
   clearSession();
+  window.RoomkQR?.close(); // 開いたままだと、もうないルームのQRコードがトップに残る
   resetBoxes();
   $('hostOffOverlay').hidden = true;
   $('btnOpenWatch').hidden = true;
@@ -881,7 +889,14 @@ async function ensurePresence(force = false) {
       await ref.transaction((room) => {
         if (!room || room.hostUid !== uid || isExpired(room)) return;
         if (room.hostConnected === true && room.hostDisconnectedAt == null) return;
-        return { ...room, hostConnected: true, hostDisconnectedAt: null };
+        const next = { ...room, hostConnected: true, hostDisconnectedAt: null };
+        // 切れている間は、参加する人の画面がおおわれて出せない。その分は数えず、いまの番の人の考える時間をはじめからにする
+        const G = room.hostConnected === false && room.status === STATUS.PLAYING ? parseGame(room.game, true) : null;
+        if (G && !G.s.over) {
+          restartClock(G, settingsOf(room));
+          next.game = JSON.stringify(G);
+        }
+        return next;
       });
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
@@ -1140,8 +1155,9 @@ async function leaveRoom() {
       // 自分の在室だけを消す（席と手札はゲームが終わるまで残す。入りなおせるように）
       await ref.transaction((room) => {
         if (!room) return;
-        if (room.players?.[nickname]?.uid !== uid) return;
-        const next = { ...room.players };
+        const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        const next = { ...(room.players || {}) };
         delete next[nickname];
         return { ...room, players: next };
       });
@@ -1441,6 +1457,7 @@ function renderLobby(R) {
     if (isHost && p.kind === 'cpu') {
       const del = el('button', 'df-quiet df-person__del', '外す');
       del.type = 'button';
+      del.dataset.step = '';
       del.addEventListener('click', () => removeCpu(p.id.slice(2)));
       li.append(del);
     }
@@ -1511,7 +1528,7 @@ function centerNews(R, g) {
   else if (L.kind === 'discard') out.push(['info', L.cards.length ? name(L.by) + 'が ' + L.cards.length + '枚 捨てた' : name(L.by) + 'は捨てなかった', '']);
   else if (L.kind === 'give7') out.push(['info', L.cards.length ? name(L.by) + 'が ' + name(L.to) + 'に ' + L.cards.length + '枚 わたした' : name(L.by) + 'はわたさなかった', '']);
   else if (L.kind === 'give' && L.fx.includes('exchanged')) out.push(['info', 'カード交換がおわった', '']);
-  const fx = L.fx || [];
+  const fx = fxOf(g);
   const has = (f) => fx.includes(f);
   if (has('revolution')) out.push(['rev', '革命！', '強さが逆になった（3がいちばん強い）']);
   if (has('revolution-back')) out.push(['rev', '革命返し！', '強さが元にもどった（2がいちばん強い）']);
@@ -1597,13 +1614,16 @@ function renderGame(R) {
     box.style.gridRow = String(slot.row);
     box.style.gridColumn = slot.col;
     box.dataset.side = slot.side || (i === bottom ? 'bottom' : 'top');
+    // 6人の卓は上に3席並ぶ。せまい画面では、名前と枚数を2行に分ける（style.css）
+    if (others.length >= 5 && slot.side === 'top') box.classList.add('is-slim');
     return box;
   }));
 
   // 強さ・しばり
   const modes = [];
-  if (g.rev && g.back) modes.push(['revolution', '革命中にイレブンバック（いまはふつうの強さ）']);
-  else if (g.rev) modes.push(['revolution', '革命中（3がいちばん強い）']);
+  const rev = g.rev && !g.over; // 結果の画面では、続いている状態の札は出さない（卓のふちの色と同じ）
+  if (rev && g.back) modes.push(['revolution', '革命中にイレブンバック（いまはふつうの強さ）']);
+  else if (rev) modes.push(['revolution', '革命中（3がいちばん強い）']);
   else if (g.back) modes.push(['back', 'イレブンバック中（場が流れるまで3がいちばん強い）']);
   const nlNext = E.numLockNext(g);
   if (g.lock && g.numLock != null) modes.push(['lock', '激しばり：' + g.lock.map((x) => E.SUIT_MARK[x]).join('') + 'の' + (nlNext != null ? E.rankLabel(nlNext) : 'ジョーカー') + 'だけ']);
@@ -1666,7 +1686,7 @@ function renderGame(R) {
     state.fxRound = R.round;
     state.fxSeq = g.seq;
   } else if (g.seq !== state.fxSeq) {
-    const fx = SPLASH_ORDER.find((f) => g.last?.fx?.includes(f));
+    const fx = SPLASH_ORDER.find((f) => fxOf(g).includes(f));
     // 8切りなどで出したとたんに場が流れたときは、カードが場に着いてから出す
     const L = g.last;
     const wait = L && L.kind === 'play' && L.flow && !g.field && motionOK() ? FLY_MS + (L.cards.length - 1) * FLY_STEP : 0;
@@ -1697,7 +1717,7 @@ function renderGame(R) {
   $('myCount').textContent = seatedNow ? 'のこり' + g.hands[myIdx].length + '枚' + (rank ? '・前回は' + rank : '') : '';
   $('dock').classList.toggle('is-seated', seatedNow);
   $('dock').classList.toggle('is-myturn', myTurnNow);
-  // 卓の下のふちにも大きく（カード交換・10捨て・7渡しの番は、することを短く）
+  // 手札の欄の上のふちにも大きく（カード交換・10捨て・7渡しの番は、することを短く）
   $('myTurnMark').hidden = !myTurnNow;
   if (myTurnNow) $('myTurnText').textContent = myGive ? 'カードを返す番！' : g.pending ? (g.pending.kind === 'give7' ? 'わたすカードを選ぶ番！' : '捨てるカードを選ぶ番！') : 'あなたの番！';
   // 自分の番は、タブの題名でも（別のタブを見ていても気づけるように。効果音を入にした端末では短い音も）
@@ -2085,7 +2105,7 @@ function renderMine(R, g, myIdx, actor, dir) {
     $('btnPlay').hidden = asOpts.length > 0;
     $('btnPass').disabled = !g.field;
     if (!state.sel.length) msg = g.field ? '出すカードを選んでね。出せないときはパス' : '出すカードを選んでね';
-    else if (!chk.ok) msg = (REASON[chk.reason] || (() => ''))(g.rules, dir);
+    else if (!chk.ok) msg = (REASON[chk.reason] || (() => ''))(g.rules, dir, g, state.sel.length);
     else if (asOpts.length) msg = 'ジョーカーを何として出す？（強さはいちばん強いまま）';
     else msg = labels(state.sel) + ' を出せるよ';
   } else if (discarding) {
@@ -2111,11 +2131,11 @@ function renderMine(R, g, myIdx, actor, dir) {
   $('btnClearGive').hidden = !state.sel.length;
 }
 
-// 残り時間（ホストの決めた締め切りまで）
+// 残り時間（ホストの決めた締め切りまで。ホストの通信が切れている間は数えないので出さない）
 function updateTimer() {
   const R = state.view;
   const g = R && R.game;
-  const show = !!(R && R.phase === 'play' && g && !g.over && R.deadline && R.time.limit && dueSeats(g).some((i) => !cpuSeat(R, i)));
+  const show = !!(R && R.phase === 'play' && g && !g.over && R.deadline && R.time.limit && state.room?.hostConnected !== false && dueSeats(g).some((i) => !cpuSeat(R, i)));
   $('timer').hidden = !show;
   const seatTimers = document.querySelectorAll('#players .df-player__time');
   seatTimers.forEach((t) => { t.hidden = !show; });
@@ -2277,7 +2297,7 @@ function playSfx(name, when = 0) {
 function fxSound(g, myIdx) {
   const L = g.last;
   if (!L) return;
-  const fx = L.fx || [];
+  const fx = fxOf(g);
   const has = (f) => fx.includes(f);
   const land = motionOK() && L.kind === 'play' ? (FLY_MS * 0.75 + (L.cards.length - 1) * FLY_STEP) / 1000 : 0;
   if (L.kind === 'play') playSfx('play', land);
@@ -2453,6 +2473,24 @@ function submitOnEnter(input, handler) {
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) handler();
   });
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「選びなおす」の2回目で、パスしないように）。
+// 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 $('btnGoCreate').addEventListener('click', () => {
   setError('createError', '');

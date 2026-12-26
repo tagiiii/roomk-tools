@@ -119,6 +119,7 @@ const $ = (id) => document.getElementById(id);
 
 /* ── 共通 ── */
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.sa-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -856,8 +857,9 @@ async function leaveRoom() {
       // 自分の在室だけを消す（押した絵とお題はゲームが終わるまで残す。入りなおせるように）
       await ref.transaction((room) => {
         if (!room) return;
-        if (room.players?.[nickname]?.uid !== uid) return;
-        const players = { ...room.players };
+        const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        const players = { ...(room.players || {}) };
         delete players[nickname];
         return { ...room, players };
       });
@@ -1245,6 +1247,11 @@ function updateGhost() {
 }
 
 /* ── 当てる回 ── */
+// 並べる絵の中身。手元で先に描いたあとに届いた正しい値で中身が変わったら、作り直すための鍵に使う
+function sheetsKey(game, slots) {
+  return JSON.stringify(slots.map((name) => [name, sheetOf(game, name)]));
+}
+
 function guessCaption(room, game) {
   if (isCaptain(room, state.nickname, currentUid())) return 'あなたが当てる番だよ';
   return game.captain + 'さんが当てる番';
@@ -1294,7 +1301,7 @@ function renderGuessing(room) {
 
 function renderGuessPictures(game, slots, choices, guess, operator) {
   const box = $('guessPictures');
-  const key = [game.id, game.round, slots.join('\n'), operator].join('|');
+  const key = [game.id, game.round, sheetsKey(game, slots), operator].join('|');
   if (box.dataset.key !== key) {
     box.replaceChildren();
     slots.forEach((name, index) => {
@@ -1341,6 +1348,7 @@ function renderChoices(game, slots, choices, guess, operator) {
       const item = makeElement(operator ? 'button' : 'span', 'sa-choice');
       if (operator) {
         item.type = 'button';
+        item.dataset.step = ''; // 二度押しの2回目で、置いたお題が次の絵に移ったり外れたりしないように
         item.addEventListener('click', () => chooseTopic(index));
       }
       item.dataset.index = String(index);
@@ -1387,7 +1395,7 @@ function renderReveal(room) {
   $('revealMisses').textContent = 'ここまでのちがった数 ' + misses + '（チームの人数の ' + team + ' までならクリア）';
 
   const box = $('revealPictures');
-  const key = [game.id, game.round].join('|');
+  const key = [game.id, game.round, sheetsKey(game, slots), choices.join(','), JSON.stringify(guess)].join('|');
   if (box.dataset.key !== key) {
     box.replaceChildren();
     slots.forEach((name, index) => {
@@ -1862,7 +1870,10 @@ async function closeStamping() {
     if (room.status !== STATUS.STAMPING || !current || current.id !== gameId || current.round !== round) return;
     return toGuessing(room, seed) || undefined;
   }, '進めませんでした。もう一度ためしてね');
-  if (ok === false) toast('進めませんでした。画面を確かめてね');
+  // 確認の間に全員が完了して、もう当てる番に進んでいるときは、画面でわかるので知らせない
+  const latest = gameOf(state.room);
+  const stuck = state.room?.status === STATUS.STAMPING && latest?.id === gameId && latest?.round === round;
+  if (ok === false && stuck) toast('進めませんでした。画面を確かめてね');
 }
 
 async function nextRound() {
@@ -2014,6 +2025,22 @@ $('btnDone').addEventListener('click', finishSheet);
 $('btnUndone').addEventListener('click', reopenSheet);
 $('btnChangeTopic').addEventListener('click', changeTopic);
 $('btnDecide').addEventListener('click', decideGuess);
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （答え合わせやおしまいの画面を飛ばさないように）。当てる番のお題のボタンにも付ける。スタンプを押す操作と、キーボードの操作は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const prev = lastTap;
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (!prev || !event.target.closest('[data-step]')) return;
+  if (event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 
 showScreen('top');
 const startParams = new URLSearchParams(location.search);

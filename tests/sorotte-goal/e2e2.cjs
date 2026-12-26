@@ -80,6 +80,41 @@ const allPos = (c) => c.page.$$eval('.sg-piece--player', (ps) => ps
   check('C6 また動かせる', await waitFor(async () => (await L.gameOf(code)).S.rev > s.rev));
   H.offlineOk = false;
 
+  // ── C2. 自分の通信が切れている間の1歩は、つながったあとにも届かない（その間にホストが動かした分を消さない） ──
+  A.offlineOk = true;
+  await A.page.evaluate(() => window.firebase.database().goOffline());
+  check('C7 いなくなった人のコマを、ホストがえらべる', await waitFor(async () => (await H.page.$$('#pick .sg-pick__btn')).length === 2));
+  const p1 = JSON.stringify((await L.gameOf(code)).S.players[1]);
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) await A.page.keyboard.press(key);
+  check('C8 切れている間に押すと、動かせない理由が出る', await waitFor(async () => (await L.text(A, '#roomk-toast')).includes('通信が切れているよ')));
+  await A.page.evaluate(() => window.firebase.database().goOnline());
+  check('C9 つながると在室がもどる', !!(await L.roomWhen(code, (r) => r.players?.['あおい'])));
+  await sleep(600);
+  check('C10 切れている間に押した分は書かれない', JSON.stringify((await L.gameOf(code)).S.players[1]) === p1);
+  A.offlineOk = false;
+
+  // ── C3. あそびかたを開いている間は、矢印キーでコマが動かない ──
+  await A.page.click('.howto-fab');
+  const p2 = JSON.stringify((await L.gameOf(code)).S.players[1]);
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) await A.page.keyboard.press(key);
+  await sleep(500);
+  check('C11 あそびかたを開いている間は動かない', JSON.stringify((await L.gameOf(code)).S.players[1]) === p2);
+  await A.page.keyboard.press('Escape');
+
+  // ── C4. 小さい画面でも、クリアの札がわくの中に入る。クリアした時刻がないとき（同時のゴール）は、ホストが書く ──
+  await H.page.setViewportSize({ width: 320, height: 568 });
+  const G3 = await L.gameOf(code);
+  const T3 = L.E.staticOf(G3.spec);
+  const goals = T3.tiles.map((t, i) => (t === 'G' ? (i % T3.w) + '.' + Math.floor(i / T3.w) : '')).filter(Boolean);
+  await L.rest('PATCH', L.ROOMS + '/' + code + '/game', { limit: 5 });
+  await L.rest('PATCH', L.ROOMS + '/' + code + '/play/' + G3.id, { p: goals.slice(0, 3).map((c) => c + '.0.5') });
+  await L.waitVisible(H, '#clearBox');
+  const inside = await H.page.evaluate(() => { const b = document.getElementById('boardHost').getBoundingClientRect(); const k = document.querySelector('#clearBox .sg-clear__card'); return k.offsetHeight <= b.height; });
+  check('C12 小さい画面でも、クリアの札が切れない', inside);
+  await H.page.setViewportSize({ width: 1280, height: 800 });
+  check('C13 クリアした時刻がなければ、ホストが書く', !!(await L.roomWhen(code, (r) => r.play[G3.id].doneAt > 0)));
+  check('C14 どの画面にも「時間内にクリア」', await waitFor(async () => (await L.text(H, '#clearSub')).includes('時間内にクリア') && (await L.text(A, '#clearSub')).includes('時間内にクリア')));
+
   // ── D. 12人・13人目は入れない ──
   await H.page.click('#btnLobby');
   await L.waitScreen(H, 'waiting');

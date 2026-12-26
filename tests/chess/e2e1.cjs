@@ -181,6 +181,23 @@ const disabled = (c, i) => c.page.evaluate((s) => document.querySelector(s).disa
   await L.waitScreen(A, 'top');
   room = await L.roomWhen(code, (r) => !r.players['アリス']);
   check('guest left', !room.players['アリス']);
+  // 対局中に退出した・通信が切れた人の名前が、席にだけ残った形。端末なしで足すときは、直し方を出す
+  await L.rest('PATCH', L.ROOMS + '/' + code + '/seats', { w: 'アリス', b: 'カイ' });
+  await H.page.waitForFunction(() => document.querySelector('#seat0').selectedOptions[0]?.textContent.includes('アリス'));
+  await H.page.fill('#proxyName', 'アリス');
+  await H.page.click('#btnAddProxy');
+  await L.waitText(H, '#proxyError', '「アリス」は白の席に残っているよ');
+  check('proxy name left in seat', (await L.text(H, '#proxyError')).includes('白を選びなおしてから足してね'), await L.text(H, '#proxyError'));
+  // ホストが端末なしの人と対戦: その人の番に押した投了は、その人の投了になる
+  await H.page.selectOption('#seat0', 'ホスト');
+  await L.roomWhen(code, (r) => r.seats.w === 'ホスト' && r.seats.b === 'カイ');
+  await H.page.click('#btnStartGame');
+  await L.waitScreen(H, 'game');
+  await L.move(H, sq('e2'), sq('e4'));
+  await L.waitText(H, '#gameStatus', '代わりに指してね');
+  await H.page.click('#btnResign');
+  await L.waitText(B, '#gameStatus', '投了');
+  check('proxy resign', (await L.status(B)).includes('黒（カイ）が投了。白（ホスト）の勝ち！'), await L.status(B));
   await H.page.click('#btnLeave');
   await L.waitScreen(B, 'top');
   check('room closed', (await L.roomOf(code)) === null);

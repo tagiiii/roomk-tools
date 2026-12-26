@@ -5,7 +5,7 @@
 import { shuffle } from '../shared/js/utils.js';
 import { UNITS } from './data.js?v=20261022';
 import { KVG } from './kvg-data.js?v=20261022';
-import { AUTH_FAILED, applyPath, createRoom, openLink } from './link.js?v=20261106r5';
+import { AUTH_FAILED, applyPath, createRoom, openLink } from './link.js?v=20261225';
 
 const { RoomkRTDB } = window;
 
@@ -94,6 +94,11 @@ function build(node, attrs, children) {
 
 const el = (tag, attrs = {}, ...children) => build(document.createElement(tag), attrs, children);
 const svg = (tag, attrs = {}, ...children) => build(document.createElementNS(SVG_NS, tag), attrs, children);
+// 中身を入れかえる（標準の replaceChildren は null を「null」という文字にするので、出さないものがある所はこれを使う）
+const refill = (node, ...children) => {
+  node.replaceChildren();
+  return build(node, {}, children);
+};
 const icon = (name) => el('span', { class: 'material-symbols-rounded', 'aria-hidden': 'true' }, name);
 
 function button(label, variant, onClick, { iconName, iconAfter, ...attrs } = {}) {
@@ -136,6 +141,8 @@ function startCountdown(bar, endsAt, limitSec, onEnd) {
   return { stop };
 }
 
+let peekTimer = 0;        // 見本を消すまでの待ち（押すたびに、かけ直す）
+
 function stopTimer(timer) {
   if (timer) timer.stop();
   return null;
@@ -143,6 +150,7 @@ function stopTimer(timer) {
 
 function show(...nodes) {
   puzzleTimer = stopTimer(puzzleTimer); // 画面を切りかえたら、前のパズルの時間は止める
+  clearTimeout(peekTimer);
   const screen = el('section', { class: 'yk-screen' }, ...nodes);
   app.replaceChildren(screen);
   window.scrollTo(0, 0);
@@ -319,6 +327,7 @@ async function startShowing(code) {
     result.link.set('', copyOf(live)); // 今の画面を送る
     result.link.onOrder(onOrder);
     renderShareBar();
+    document.getElementById('btnCreateWatch')?.remove(); // 読み直しのときは、つなぐ前にトップを出している
     return true;
   } finally {
     share.busy = false;
@@ -504,7 +513,8 @@ function drawFinal(parts) {
 
 // ── パズル（遊ぶ側） ─────────────────────────────
 // fresh: 制限時間を新しく始める（「もう一度」のとき）。再読み込み・「ばらし直す」では、前と同じ終わりの時刻を使う
-function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
+// solved: もう組み立て終えた問題を、組み立てたところから出す（再読み込みのとき）
+function showPuzzle(unit, index, { inSet = false, fresh = false, solved = false } = {}) {
   const words = playable(unit);
   const word = words[index];
   setShown = inSet;
@@ -518,13 +528,14 @@ function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
   const status = el('p', { class: 'yk-puzzle-status', 'aria-live': 'polite' }, `あと${remaining}つ`);
   const result = el('div', { class: 'yk-puzzle-result', hidden: true });
   // メンターが制限時間を決めたときだけ、残り時間の帯を出す（一人で遊ぶときは時間制限なし）
-  const limitSec = inSet && set.t > 0 ? set.t : 0;
+  const limitSec = inSet && !solved && set.t > 0 ? set.t : 0;
   const bar = limitSec ? timerBar(limitSec) : null;
   const tools = el('div', { class: 'yk-puzzle-tools' },
     button('見本を見る', 'btn-ghost btn-sm', () => {
       ghost.classList.add('is-on');
       publish('puzzle/peek', true);
-      setTimeout(() => {
+      clearTimeout(peekTimer);
+      peekTimer = setTimeout(() => {
         ghost.classList.remove('is-on');
         if (!finished) publish('puzzle/peek', false);
       }, PEEK_MS);
@@ -630,6 +641,7 @@ function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
   });
 
   if (bar) puzzleTimer = startCountdown(bar, endsAt, limitSec, () => finish({ timeUp: true }));
+  if (solved) finish();
 
   function tryPlace(piece) {
     let best = null;
@@ -659,7 +671,7 @@ function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
     if (finished) return;
     finished = true;
     puzzleTimer = stopTimer(puzzleTimer);
-    if (!timeUp) {
+    if (!timeUp && !solved) {
       store.clear[wordKey(unit, word)] = 1;
       saveStore();
       window.RoomkStats?.count('puzzle-done');
@@ -688,12 +700,16 @@ function showPuzzle(unit, index, { inSet = false, fresh = false } = {}) {
     }
     const lastInSet = inSet && set.i >= set.words.length - 1;
     result.hidden = false;
-    result.replaceChildren(
+    refill(result,
       timeUp ? el('p', { class: 'yk-puzzle-result__timeup' }, '時間です。形をたしかめましょう。') : null,
       ...resultWord(word),
       inSet
         ? el('div', { class: 'yk-actions' },
-          button('もう一度', 'btn-ghost', () => showPuzzle(unit, index, { inSet, fresh: true }), { iconName: 'replay' }),
+          button('もう一度', 'btn-ghost', () => {
+            set.done = set.done.filter((k) => k !== index); // やり直しの途中で再読み込みしたら、その途中にもどす
+            saveSession();
+            showPuzzle(unit, index, { inSet, fresh: true });
+          }, { iconName: 'replay' }),
           lastInSet
             ? button('おわりへ', 'btn-primary', showSetDone, { iconName: 'arrow_forward', iconAfter: true })
             : button('つぎの問題へ', 'btn-primary', () => {
@@ -834,7 +850,8 @@ function showSetScreen() {
 
 function showSetPuzzle() {
   const unit = UNITS.find((u) => u.id === set.unit);
-  showPuzzle(unit, set.words[set.i], { inSet: true });
+  const index = set.words[set.i];
+  showPuzzle(unit, index, { inSet: true, solved: set.done.includes(index) && !set.late.includes(index) });
 }
 
 function showSetDone() {
@@ -1304,12 +1321,12 @@ function renderWatchBoard(unit, word, spec, setInfo) {
       drawFinal(parts);
       status.textContent = timeUp ? '時間です' : 'できました';
       result.hidden = false;
-      result.replaceChildren(
+      refill(result,
         timeUp ? el('p', { class: 'yk-puzzle-result__timeup' }, '時間です。') : null,
         ...resultWord(word));
     },
   };
-  watchBody.replaceChildren(
+  refill(watchBody,
     setInfo ? el('p', { class: 'yk-set-count' }, `問題 ${setInfo.i + 1} / ${setInfo.words.length}`) : null,
     el('div', { class: 'yk-puzzle-head' }, wordHead(word)),
     el('div', { class: 'yk-puzzle-guide' }, el('p', {}, unitTitle(unit)), status),

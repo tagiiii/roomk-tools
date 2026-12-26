@@ -49,7 +49,7 @@ import { shuffle } from '../shared/js/utils.js';
   let flow = [];              // 決まったもの
   let segs = [];              // いまのマス
   let omakase = [];           // だれもえらんでいないときのマス
-  let rot = 0, spinning = false, lastWon = null;
+  let rot = 0, spinning = false, spinRun = 0, lastWon = null;
   const colorOf = {}; let colorN = 0;
   function color(id){ if (!colorOf[id]) colorOf[id] = COLORS[colorN++ % COLORS.length]; return colorOf[id]; }
 
@@ -249,7 +249,7 @@ import { shuffle } from '../shared/js/utils.js';
   }
   function spin(){
     if (spinning || !segs.length) return;
-    if (segs.length === 1){ return finish(segs[0]); }
+    if (segs.length === 1) return finish(segs[0]);
     spinning = true; lastWon = null;
     $('hub').disabled = true; $('btnSpin').disabled = true; $('btnNext').disabled = true;
     buildLegend();
@@ -263,8 +263,9 @@ import { shuffle } from '../shared/js/utils.js';
     const dur = reduce ? 1200 : 4000;
     const t0 = performance.now();
     let lastIdx = segAt(r0);
-    const ptr = $('pointer');
+    const ptr = $('pointer'), run = ++spinRun;
     function frame(now){
+      if (run !== spinRun) return;   // 回っている途中で「もどる」を押した
       const p = Math.min(1, (now - t0) / dur);
       const e = 1 - Math.pow(1 - p, 4);
       rot = r0 + (r1 - r0) * e;
@@ -277,7 +278,15 @@ import { shuffle } from '../shared/js/utils.js';
     requestAnimationFrame(frame);
   }
 
+  // 候補が1つだと、回さずにすぐ決まる。続けて2回押したときの2回目では、出たばかりの「決まり」の窓を閉じず、同じ遊びも2つ並べない
+  function pressSpin(){
+    if (segs.length === 1 && performance.now() - finishedAt < DOUBLE_TAP_MS) return;
+    closeResult(); spin();
+  }
+
+  let finishedAt = -Infinity;
   function finish(s){
+    finishedAt = performance.now();
     lastWon = s.key;
     flow.push({ key:s.key, name:s.name });
     renderFlow();
@@ -295,7 +304,7 @@ import { shuffle } from '../shared/js/utils.js';
 
   // ───── 画面の切りかえ ─────
   function go(view){
-    closeResult();
+    closeResult(); spinRun++; spinning = false;
     document.body.dataset.view = view;
     const st = { intro:'1', sugoshi:'2', ask:'3', wheel:'3' }[view];
     document.querySelectorAll('.steps .st').forEach(el => el.classList.toggle('on', el.dataset.st === st));
@@ -473,14 +482,33 @@ import { shuffle } from '../shared/js/utils.js';
     } else if (e.key === 'Enter'){ e.preventDefault(); if (findHits[findOn]) pickFound(findHits[findOn].id); }
     else if (e.key === 'Escape'){ $('findInput').value = ''; renderFind(); $('findInput').blur(); }
   });
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「どう過ごしたい？へ」の2回目で、過ごし方をえらぶ段を飛ばさないように）。
+  // 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  document.addEventListener('click', (event) => {
+    if (event.detail === 0) return;
+    const button = event.target.closest?.('button');
+    const prev = lastTap;
+    const step = !!button?.closest('[data-step]');
+    const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+      && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+    // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+    if (!slipped) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+
   $('btnShuffle').addEventListener('click', reshuffle);
   $('pplMinus').addEventListener('click', () => setPeople(people - 1));
   $('pplPlus').addEventListener('click', () => setPeople(people + 1));
   $('btnClear').addEventListener('click', () => { manualVotes = {}; recount(); clearChoices('game'); renderTokens(); pushAll(); });
   $('btnToWheel').addEventListener('click', () => go('wheel'));
   $('btnBack').addEventListener('click', () => go('ask'));
-  $('btnSpin').addEventListener('click', () => { closeResult(); spin(); });
-  $('hub').addEventListener('click', () => { closeResult(); spin(); });
+  $('btnSpin').addEventListener('click', pressSpin);
+  $('hub').addEventListener('click', pressSpin);
   $('btnNext').addEventListener('click', nextRound);
   $('btnReset').addEventListener('click', resetAll);
   $('btnFull').addEventListener('click', toggleFull);
@@ -506,6 +534,7 @@ import { shuffle } from '../shared/js/utils.js';
     connectedRef: null, connectedCallback: null, roomCallback: null, isConnected: false,
     presenceDirty: false, presenceAt: 0, leaving: false, busy: false,
     pushT: null, find: '',
+    picks: {},   // 参加する人: 自分が選んだもの { sg, game, cleared }。切れて戻ったとき・読み直したときに在室と一緒にもどす
   };
   let fb = null;   // { authReady, db }。ルームを使うときだけつなぐ（ひらいただけでは通信しない）
   function firebaseOn(){ if (!fb) fb = RoomkRTDB.initFirebase(firebase); return fb; }
@@ -540,7 +569,7 @@ import { shuffle } from '../shared/js/utils.js';
     try { await firebaseOn().authReady; return true; }
     catch { toast('うまくつながらなかったよ。ページを読み直してね'); return false; }
   }
-  function saveSession(){ try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ role:R.role, nickname:R.nickname, roomCode:R.roomCode, uid:uidNow(), joinedAt:R.joinedAt })); } catch { /* 戻れないだけ */ } }
+  function saveSession(){ try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ role:R.role, nickname:R.nickname, roomCode:R.roomCode, uid:uidNow(), joinedAt:R.joinedAt, picks:R.picks })); } catch { /* 戻れないだけ */ } }
   function loadSession(){ try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { return null; } }
   function clearSession(){ try { sessionStorage.removeItem(SESSION_KEY); } catch { /* 何もしない */ } }
   const guestsOf = (room) => Object.entries(room?.players || {}).filter(([, p]) => p && !p.isHost).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
@@ -552,7 +581,7 @@ import { shuffle } from '../shared/js/utils.js';
     if (R.roomRef) RoomkRTDB.cancelRoomOnDisconnect(R.roomRef);
     const wasHost = R.role === 'host';
     Object.assign(R, { role:null, nickname:null, roomCode:null, roomRef:null, room:null, joinedAt:null, timerInterval:null, orphanTimer:null, orphanAt:null,
-      connectedRef:null, connectedCallback:null, roomCallback:null, isConnected:false, presenceDirty:false, presenceAt:0, leaving:false, pushT:null });
+      connectedRef:null, connectedCallback:null, roomCallback:null, isConnected:false, presenceDirty:false, presenceAt:0, leaving:false, pushT:null, picks:{} });
     clearSession();
     if (wasHost){ guestVotes = {}; guestSg = {}; recount(); renderTokens(); renderSugoshi(); renderRoomBits(); }
     $('hostOffOverlay').hidden = true;
@@ -564,11 +593,11 @@ import { shuffle } from '../shared/js/utils.js';
     if (message) toast(message, isError);
   }
 
-  function connectToRoom(role, nickname, code, ref, joinedAt){
+  function connectToRoom(role, nickname, code, ref, joinedAt, picks){
     if (R.roomRef) cleanupRoom();
-    Object.assign(R, { role, nickname, roomCode:code, roomRef:ref, joinedAt:Number(joinedAt) || RoomkRTDB.now() });
+    Object.assign(R, { role, nickname, roomCode:code, roomRef:ref, joinedAt:Number(joinedAt) || RoomkRTDB.now(), picks:picks || {} });
     saveSession();
-    if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname);
+    if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname + (role === 'guest' ? '?join' : ''));   // 退出したあとの読み直しでも、参加の画面のまま
     R.roomCallback = (snap) => {
       if (R.roomRef !== ref || R.leaving) return;
       if (!snap.exists()){ leaveLocally(role === 'host' ? 'ルームが閉じられました' : 'ルームが閉じられたよ', false); return; }
@@ -602,6 +631,7 @@ import { shuffle } from '../shared/js/utils.js';
       if (R.role === 'host'){
         await ref.onDisconnect().update({ hostConnected:false, hostDisconnectedAt:ts() });
         const room = R.room;
+        if (!room || R.roomRef !== ref) return; // 待つあいだに、ルームが閉じられて片づいた
         if (room.hostUid === uid && !isExpired(room) && !(room.hostConnected === true && room.hostDisconnectedAt == null)){
           await ref.update({ hostConnected:true, hostDisconnectedAt:null });
         }
@@ -609,11 +639,12 @@ import { shuffle } from '../shared/js/utils.js';
         const nick = R.nickname, joinedAt = R.joinedAt;
         await ref.child('players/' + nick).onDisconnect().remove();
         const room = R.room;
+        if (!room || R.roomRef !== ref) return; // ホストと同じ
         let full = false, taken = false;
         if (!isExpired(room) && !room.players?.[nick]){
           if (guestsOf(room).length >= MAX_GUESTS) full = true;
           else {
-            const result = await ref.child('players/' + nick).transaction((cur) => (cur ? undefined : { uid, joinedAt }));
+            const result = await ref.child('players/' + nick).transaction((cur) => (cur ? undefined : { uid, joinedAt, ...keptPicks(room) }));
             if (!result.committed && result.snapshot.val()?.uid !== uid) taken = true;
           }
         }
@@ -662,6 +693,7 @@ import { shuffle } from '../shared/js/utils.js';
       topic: TOPICS[topicIdx],
       cands: cands.filter(id => byId[id]).map(id => ({ id, n:byId[id].n, g:byId[id].g || '' })),
       result: lastShown || null,
+      people,
       manual: { sg: { ...manualSg }, game: { ...manualVotes } },
     };
   }
@@ -682,7 +714,10 @@ import { shuffle } from '../shared/js/utils.js';
       if (which !== 'game') up['players/' + nick + '/sg'] = null;
       if (which !== 'sg') up['players/' + nick + '/game'] = null;
     });
-    if (Object.keys(up).length) R.roomRef.update(up).catch((e) => console.warn('[hiroba-roulette] clear failed', e));
+    // 切れている人の分も、消したあとに戻さない（keptPicks が時刻を見くらべる）
+    if (which !== 'game') up['cleared/sg'] = ts();
+    if (which !== 'sg') up['cleared/game'] = ts();
+    R.roomRef.update(up).catch((e) => console.warn('[hiroba-roulette] clear failed', e));
   }
   async function closeRoom(){
     if (R.role !== 'host' || !R.roomRef || R.busy) return;
@@ -747,6 +782,7 @@ import { shuffle } from '../shared/js/utils.js';
       const ti = TOPICS.indexOf(room.topic); if (ti >= 0){ topicIdx = ti; showTopic(false); }
       const rc = Array.isArray(room.cands) ? room.cands.map(c => c && c.id).filter(id => byId[id]) : [];
       if (rc.length){ cands = rc; }
+      if (Number.isInteger(room.people)){ people = Math.max(1, Math.min(12, room.people)); $('pplText').textContent = `${people}人`; }
       lastShown = room.result || null;
       connectToRoom('host', HOST_NAME, saved.roomCode, ref, saved.joinedAt);
       if (['intro', 'sugoshi', 'ask', 'wheel'].includes(room.view)){ if (room.view !== 'intro') askVisited = true; go(room.view); }
@@ -758,6 +794,7 @@ import { shuffle } from '../shared/js/utils.js';
 
   // ───── 参加する人（自分の端末） ─────
   function showGuestJoin(){
+    guestKey = ''; R.find = '';   // 同じ段に入りなおしたときも、中身を描きなおす
     $('guJoin').hidden = false; $('guRoom').hidden = true; $('guRoom').textContent = '';
     $('guCode').hidden = true; $('guMe').textContent = ''; $('btnGuLeave').hidden = true;
     $('guestName').focus({ preventScroll:true });
@@ -813,7 +850,7 @@ import { shuffle } from '../shared/js/utils.js';
       if (isExpired(room)){ await removeExpired(ref, room); return false; }
       const p = room.players?.[saved.nickname];
       if (p && p.uid !== uid) return false;
-      connectToRoom('guest', saved.nickname, saved.roomCode, ref, p ? Number(p.joinedAt) || saved.joinedAt : saved.joinedAt);
+      connectToRoom('guest', saved.nickname, saved.roomCode, ref, p ? Number(p.joinedAt) || saved.joinedAt : saved.joinedAt, saved.picks);
       return true;
     } catch (e){ console.warn('[hiroba-roulette] reconnect failed', e); return false; }
     finally { release?.(); R.busy = false; }
@@ -824,7 +861,8 @@ import { shuffle } from '../shared/js/utils.js';
     R.busy = true; R.leaving = true;
     try {
       await RoomkRTDB.cancelRoomOnDisconnect(ref);
-      await ref.child('players/' + nick).transaction((cur) => (cur && cur.uid === uid ? null : undefined));
+      // 手元に席がないだけのときも、サーバーの値で確かめて消す
+      await ref.child('players/' + nick).transaction((cur) => (cur && cur.uid !== uid ? undefined : null));
     } catch (e){
       console.warn('[hiroba-roulette] leave failed', e);
       toast('退出できませんでした。もう一度ためしてね');
@@ -833,16 +871,33 @@ import { shuffle } from '../shared/js/utils.js';
     R.busy = false;
     leaveLocally('');
   }
+  const clearedAt = (room, field) => room.cleared?.[field] || 0;
+  const myPicks = (room) => room.players?.[R.nickname] || R.picks;
+  // 在室を書き直すときに戻す分。選んだあとに進行役が「えらんだ数を消す」「はじめから」を押していたら戻さない
+  function keptPicks(room){
+    const o = {};
+    ['sg', 'game'].forEach(f => { if (R.picks[f] && (R.picks.cleared?.[f] || 0) === clearedAt(room, f)) o[f] = R.picks[f]; });
+    return o;
+  }
   function choose(field, value){
     if (R.role !== 'guest' || !R.roomRef) return;
-    const me = R.room?.players?.[R.nickname];
-    const next = me && me[field] === value ? null : value;   // もう一度押すと取り消し
-    R.roomRef.child('players/' + R.nickname + '/' + field).set(next).catch((e) => { console.warn('[hiroba-roulette] choose failed', e); toast('送れませんでした。もう一度押してね'); });
+    const room = R.room, nick = R.nickname, uid = uidNow();
+    if (!room) return;
+    const next = myPicks(room)[field] === value ? null : value;   // もう一度押すと取り消し
+    R.picks = { ...R.picks, [field]:next, cleared:{ ...(R.picks.cleared || {}), [field]:clearedAt(room, field) } };
+    saveSession();
+    // 切れているあいだは在室が消えているので、ここでは書かない（つながったときに ensurePresence が在室と一緒に書く）
+    if (!R.isConnected || !room.players?.[nick]){ renderGuest(room); return; }
+    transactRetry(R.roomRef.child('players/' + nick), (cur) => (cur && cur.uid === uid ? { ...cur, [field]:next } : undefined)).catch((e) => { console.warn('[hiroba-roulette] choose failed', e); toast('送れませんでした。もう一度押してね'); });
   }
   function handleRoom(room){
     if (R.role === 'guest'){
       const me = room.players?.[R.nickname];
       if (me && me.uid !== uidNow()){ leaveLocally('同じ名前の人が参加したので、ルームから外れました'); return; }
+      if (me){
+        const now = { sg:me.sg || null, game:me.game || null, cleared:{ sg:clearedAt(room, 'sg'), game:clearedAt(room, 'game') } };
+        if (JSON.stringify(now) !== JSON.stringify(R.picks)){ R.picks = now; saveSession(); }
+      }
     }
     if (R.presenceDirty) ensurePresence(true);
     else if (needsPresence(room)) ensurePresence();
@@ -879,7 +934,7 @@ import { shuffle } from '../shared/js/utils.js';
   function renderGuest(room){
     $('guJoin').hidden = true; $('guRoom').hidden = false;
     $('guCode').hidden = false; $('guCodeText').textContent = R.roomCode; $('guMe').textContent = R.nickname; $('btnGuLeave').hidden = false;
-    const me = room.players?.[R.nickname] || {};
+    const me = myPicks(room);
     const view = room.view;
     // 検索の欄に打っている途中は、作りなおさない（同じ段・同じ選択のまま、候補が変わっただけのとき）
     const key = JSON.stringify([view, room.topic, me.sg, me.game, (room.cands || []).map(c => c && c.id), room.result && room.result.id]);
@@ -967,7 +1022,7 @@ import { shuffle } from '../shared/js/utils.js';
   addEventListener('keydown', (e) => {
     if (document.body.classList.contains('guest-mode')) return;
     if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (document.querySelector('.howto-overlay:not([hidden]), dialog[open]')) return;
+    if (document.querySelector('.howto-overlay:not([hidden]), dialog[open], .roomk-qr.show')) return;
     const view = document.body.dataset.view;
     if (view === 'intro' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ moveSlot(e.key === 'ArrowLeft' ? -1 : 1); e.preventDefault(); return; }
     if (view === 'intro' && e.key === 'Enter'){ go('sugoshi'); e.preventDefault(); return; }
@@ -978,7 +1033,8 @@ import { shuffle } from '../shared/js/utils.js';
     if (e.key === 'f' || e.key === 'F'){ toggleFull(); return; }
     if (view === 'ask' && (e.key === 't' || e.key === 'T')){ $('btnTopic').click(); return; }
     if (view === 'ask' && e.key === 'Enter'){ go('wheel'); e.preventDefault(); return; }
-    if (view === 'wheel' && e.key === ' '){ closeResult(); spin(); e.preventDefault(); return; }
+    if (view === 'wheel' && e.key === ' '){ if (!e.repeat) pressSpin(); e.preventDefault(); return; } // 押しっぱなしでは、くり返さない
+    if (view === 'wheel' && e.key === 'Enter' && e.repeat && e.target.closest('#btnSpin, #hub')){ e.preventDefault(); return; } // Enter も同じ
     if (view === 'wheel' && e.key === 'Escape'){ closeResult(); return; }
   });
 
@@ -995,7 +1051,7 @@ import { shuffle } from '../shared/js/utils.js';
     const code = roomParam !== null ? normalizeRoomCode(roomParam) : '';
     const openJoin = (c) => { showGuestJoin(); if (c){ $('joinCode').value = c; $('joinLinkHint').hidden = false; } };
     if (roomParam !== null && !ROOM_CODE_PATTERN.test(code)){
-      toast('ルームコードが正しくないよ'); history.replaceState(null, '', location.pathname);
+      toast('ルームコードが正しくないよ'); history.replaceState(null, '', location.pathname + '?join');
       if (saved?.role === 'guest') reconnectGuest(saved).then(ok => { if (!ok && !R.roomRef){ clearSession(); openJoin(''); } });
       else openJoin('');
     } else if (saved?.role === 'guest' && (!code || saved.roomCode === code)){

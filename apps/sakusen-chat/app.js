@@ -36,6 +36,7 @@ const ORPHAN_TTL_CHAT_MS = 10 * 60 * 1000;
 const HOST_OFF_GRACE_MS = 4000;
 const OFFLINE_NOTE_MS = 1500;
 const PRESENCE_RETRY_MS = 5000;
+const CANCEL_WAIT_MS = 3000;
 const TX_RETRY_MAX = 3;
 const TYPING_MS = 5000;
 const TYPING_SEND_GAP_MS = 2500;
@@ -457,7 +458,7 @@ async function claimSeat(key, name) {
       return { ok: false, reason: 'gone' };
     }
     // 席のキーは自分の id なので、先に切断時の予約を張っても他の人の在室は消えない
-    await seatRef.onDisconnect().remove();
+    await reply(seatRef.onDisconnect().remove());
     let reason = 'gone';
     const result = await transactRetry(metaRef, (meta) => {
       reason = 'gone';
@@ -486,15 +487,20 @@ async function claimSeat(key, name) {
   }
 }
 
+// 切断時の予約（と、その取り消し）を頼んだ返事は、届く前に通信が切れると、もう来ない。待ちつづけると先へ進めないので、3秒までにする
+// （予約は、つながり直すたびに張り直す）
+const reply = (asked) => Promise.race([asked, new Promise((done) => setTimeout(done, CANCEL_WAIT_MS))]);
+const cancelReservation = (ref) => reply(ref.onDisconnect().cancel());
+
 // 席を取れなかった・失敗したときは、切断時の予約を残さない
 async function enterAsGuest(key, name) {
   const seatRef = roomRefOf(key).child('meta/guests/' + state.mid);
   try {
     const result = await claimSeat(key, name);
-    if (!result.ok) await seatRef.onDisconnect().cancel().catch(() => {});
+    if (!result.ok) await cancelReservation(seatRef).catch(() => {});
     return result;
   } catch (error) {
-    await seatRef.onDisconnect().cancel().catch(() => {});
+    await cancelReservation(seatRef).catch(() => {});
     throw error;
   }
 }
@@ -788,9 +794,10 @@ function endLocally(expired) {
       console.warn('[sakusen-chat] leftover cleanup failed', error);
     });
   }
-  showEnd(expired
-    ? 'メンターがもどらなかったので、ルームをとじたよ。'
-    : 'おつかれさま。', host || state.isMentor);
+  const expiredText = host
+    ? '接続が長く切れていたので、ルームをとじたよ。'
+    : 'メンターがもどらなかったので、ルームをとじたよ。';
+  showEnd(expired ? expiredText : 'おつかれさま。', host || state.isMentor);
 }
 
 async function finishRoom() {
@@ -807,7 +814,7 @@ async function finishRoom() {
     // 削除の前に切断時の予約を取り消す（残っていると、消したあとの切断でルームのかけらが作り直される）。
     // 取り消しに失敗したら消さずにやめるので、失敗を握りつぶす共通の cancelRoomOnDisconnect は使わない。
     // 途中で打ち切らずに、消えるまで待つ（打ち切って会話にもどすと、あとから届いた削除で消える）
-    await roomRef.onDisconnect().cancel();
+    await cancelReservation(roomRef);
     await roomRef.remove();
   } catch (error) {
     console.warn('[sakusen-chat] finish failed', error);
@@ -881,6 +888,9 @@ async function ensurePresence(force = false) {
   const uid = currentUid();
   try {
     await roomRef.child('typing/' + mid).onDisconnect().remove();
+    // 待つあいだに「退出する」「終わる」を押していたら、予約を張り直さず、席も作り直さない
+    const left = () => state.roomRef !== roomRef || state.leaving;
+    if (left()) return;
     if (role === 'host') {
       await metaRef.onDisconnect().update({
         hostConnected: false,
@@ -896,7 +906,7 @@ async function ensurePresence(force = false) {
       let lost = null;
       await metaRef.transaction((meta) => {
         lost = null;
-        if (!meta || !meta.status || isExpired(meta)) return undefined;
+        if (left() || !meta || !meta.status || isExpired(meta)) return undefined;
         const guests = meta.guests || {};
         if (guests[mid]) return undefined;
         const others = Object.keys(guests);
@@ -920,8 +930,12 @@ async function ensurePresence(force = false) {
 }
 
 function tickRoom() {
+  if (state.leaving) { // 「終わる」の途中で切れたときも、切れていることは知らせる
+    renderConnection();
+    return;
+  }
   const meta = state.meta;
-  if (!meta || state.leaving) return;
+  if (!meta) return;
   if (isExpired(meta)) {
     handleMeta(meta);
     return;
@@ -1174,47 +1188,64 @@ function previewText(topic) {
   return who + (m.kind === 'image' ? ('画像' + (m.text ? ' ' + m.text : '')) : m.text);
 }
 
+// 話題のボタン。中身は renderTopics が書きかえる
+function topicItem(id) {
+  const li = document.createElement('li');
+  li.dataset.id = id;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'sc-topic';
+  const num = document.createElement('span');
+  num.className = 'sc-topic__num';
+  const body = document.createElement('span');
+  body.className = 'sc-topic__body';
+  const title = document.createElement('span');
+  title.className = 'sc-topic__title';
+  const preview = document.createElement('span');
+  preview.className = 'sc-topic__preview';
+  body.append(title, preview);
+  btn.append(num, body);
+  btn.addEventListener('click', () => openTopic(id));
+  li.append(btn);
+  return li;
+}
+
+// ボタンは作り直さずに使い回す（押している間やキーボードで選んでいる間に「入力中…」などが届いても、
+// 押したことや選択が消えないように）
 function renderTopics() {
   const list = $('topicList');
-  list.replaceChildren();
+  const items = new Map(Array.from(list.children, (li) => [li.dataset.id, li]));
   state.topics.forEach((t, i) => {
     const unread = state.msgsLoaded ? unreadOf(t.id).length : 0;
     const fresh = isFresh(t);
-    const li = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'sc-topic';
+    const li = items.get(t.id) || topicItem(t.id);
+    items.delete(t.id);
+    const btn = li.firstElementChild;
     if (t.id === state.current && talkShown()) btn.setAttribute('aria-current', 'true');
-    if (unread || fresh) btn.classList.add('sc-topic--unread');
+    else btn.removeAttribute('aria-current');
+    btn.classList.toggle('sc-topic--unread', !!(unread || fresh));
     let label = (i + 1) + '番の話題: ' + t.title;
     if (unread) label += '、未読' + unread + '件';
     else if (fresh) label += '、新しい話題';
     btn.setAttribute('aria-label', label);
+    btn.querySelector('.sc-topic__num').textContent = NUMBERS[i] || String(i + 1);
+    btn.querySelector('.sc-topic__title').textContent = t.title;
+    btn.querySelector('.sc-topic__preview').textContent = previewText(t);
 
-    const num = document.createElement('span');
-    num.className = 'sc-topic__num';
-    num.textContent = NUMBERS[i] || String(i + 1);
-    const body = document.createElement('span');
-    body.className = 'sc-topic__body';
-    const title = document.createElement('span');
-    title.className = 'sc-topic__title';
-    title.textContent = t.title;
-    const preview = document.createElement('span');
-    preview.className = 'sc-topic__preview';
-    preview.textContent = previewText(t);
-    body.append(title, preview);
-    btn.append(num, body);
-
+    let count = btn.querySelector('.sc-count');
     if (unread || fresh) {
-      const count = document.createElement('span');
-      count.className = 'sc-count';
+      if (!count) {
+        count = document.createElement('span');
+        count.className = 'sc-count';
+        btn.append(count);
+      }
       count.textContent = unread ? String(unread) : '新しい';
-      btn.append(count);
+    } else {
+      count?.remove();
     }
-    btn.addEventListener('click', () => openTopic(t.id));
-    li.append(btn);
-    list.append(li);
+    if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
   });
+  items.forEach((li) => li.remove());
   $('btnAddOpen').disabled = state.topics.length >= TOPIC_MAX;
 
   const total = totalUnread();
@@ -1267,6 +1298,7 @@ function renderTalk() {
     box.append(empty);
   }
   if (divider) box.scrollTop = Math.max(0, divider.offsetTop - 8);
+  else if (topic.kind === 'mood' && !list.length) box.scrollTop = 0; // まだだれも書いていないときは、質問から見せる
   else scrollBottom();
   renderTyping();
 }
@@ -1804,9 +1836,11 @@ function bindEvents() {
   });
   $('btnPick').addEventListener('click', () => $('fileInput').click());
   $('fileInput').addEventListener('change', () => {
+    const picked = $('fileInput').files.length;
     const file = firstImage($('fileInput').files);
+    $('fileInput').value = ''; // 残しておくと、同じ画像を選び直したときに change が出ない
     if (file) setPending(file);
-    else if ($('fileInput').files.length) toast('この画像は使えなかったよ。別の画像でためしてね');
+    else if (picked) toast('この画像は使えなかったよ。別の画像でためしてね');
   });
   $('btnPendingRemove').addEventListener('click', () => {
     showPending(null);

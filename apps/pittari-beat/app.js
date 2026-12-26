@@ -432,7 +432,7 @@ function startRun(opts) {
     endT: Math.max(last.t + win.good + 1.0, chart.musicEnd + 0.6),
     seg: null, timer: 0, raf: 0, source: null, buffer: null,
     songStart: 0, nextSlot: 0,
-    paused: true, resuming: true, pausedPos: 0, finished: false,
+    loaded: false, paused: true, resuming: true, pausedPos: 0, finished: false,
     effects: [], shownScore: -1, shownCombo: -1,
   };
   if (run) stopRun();
@@ -454,8 +454,10 @@ function startRun(opts) {
     .then((buffer) => {
       if (run !== me) return;
       me.buffer = buffer;
-      beginSegment(0, 0.4);
+      me.loaded = true;
       me.raf = requestAnimationFrame(frame);
+      // 読みこんでいる間に止めたときは始めない（「つづける」で始まる）
+      if (me.resuming) beginSegment(0, 0.4);
     })
     .catch(() => {
       if (run !== me) return;
@@ -673,11 +675,15 @@ function draw(t) {
 
 // ── 止める・おわる ──────────────────────────────
 function pause() {
-  if (!run || run.paused || run.finished) return;
-  updateClock();
-  run.pausedPos = songNow(performance.now());
-  run.paused = true;
-  endSegment();
+  if (!run || run.finished || (run.paused && !run.resuming)) return;
+  // 曲を読みこんでいる間・「つづける」の直後は、まだ鳴っていないので、始めるのをやめるだけ
+  if (run.resuming) run.resuming = false;
+  else {
+    updateClock();
+    run.pausedPos = songNow(performance.now());
+    run.paused = true;
+    endSegment();
+  }
   $('pb-pause-layer').hidden = false;
   $('pb-resume').focus();
 }
@@ -688,7 +694,10 @@ function resume() {
   me.resuming = true;
   $('pb-pause-layer').hidden = true;
   ensureAudio().then(() => {
-    if (run !== me || !me.paused) return;
+    // まだ読みこみ中なら、読みこみが終わったところで始まる
+    if (run !== me || !me.paused || !me.resuming || !me.loaded) return;
+    // もう流れたしるしは、少し前から始めても落とし直さない（たたいても当たらないため）
+    me.state.notes.forEach((n) => { if (n.result === 'miss') n.at = -Infinity; });
     beginSegment(Math.max(0, me.pausedPos - 2), 0.5);
   });
 }
@@ -1274,8 +1283,7 @@ async function hostClose() {
     return;
   }
   state.busy = false;
-  cleanupRoom();
-  show('pb-top');
+  leaveLocally(''); // 待つあいだに曲がはじまっていたら、その画面のままにする
 }
 
 async function guestLeave() {
@@ -1305,8 +1313,7 @@ async function guestLeave() {
     return;
   }
   state.busy = false;
-  cleanupRoom();
-  show('pb-top');
+  leaveLocally(''); // 待つあいだに曲がはじまっていたら、その画面のままにする
 }
 
 async function hostChangeSetting(course, track, marks) {
@@ -1317,7 +1324,8 @@ async function hostChangeSetting(course, track, marks) {
     await transactRetry(ref, (room) => {
       if (!room || room.hostUid !== uid || isExpired(room)) return;
       const m = marksOf(marks);
-      if (room.course === course && room.track === track && marksOf(room.marks) === m) return;
+      // 「やさしい」ではマークの数を使わない。見えないマークの数だけがちがうときは、同じ内容とみなして点を消さない
+      if (room.course === course && room.track === track && lanesOf(course, room.marks) === lanesOf(course, m)) return;
       return { ...room, course, track, marks: m, version: (Number(room.version) || 1) + 1 };
     });
   } catch (error) {
@@ -1384,14 +1392,20 @@ function guestReport(version, sc) {
   if (state.role === 'guest' && state.room && isExpired(state.room)) expireRoom(state.roomRef, state.room);
   if (state.role !== 'guest' || !state.room) return 'ルームは閉じられたので、この回はランキングにのらないよ';
   if (version !== state.room.version) return 'とちゅうでコースが変わったので、この回はランキングにのらないよ';
-  if (state.myBestVersion !== version || !Number.isFinite(state.myBest) || sc > state.myBest) {
+  // 入りなおしたときは手元にないので、ルームにある自分のいちばんとも比べる
+  const mine = state.room.players?.[state.nickname];
+  const best = Math.max(
+    state.myBestVersion === version && Number.isFinite(state.myBest) ? state.myBest : -1,
+    Number(mine?.v) === version && Number.isFinite(mine.best) ? mine.best : -1,
+  );
+  if (sc > best) {
     state.myBest = sc;
     state.myBestVersion = version;
     saveSession();
     sendBest(version, sc);
     return 'ランキングに送ったよ。あなたのいちばんは ' + sc + '点';
   }
-  return 'ランキングには、いちばんよい点数（' + state.myBest + '点）がのっているよ';
+  return 'ランキングには、いちばんよい点数（' + best + '点）がのっているよ';
 }
 
 function rankingItems(list, players, meId) {
@@ -1569,7 +1583,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if ($('pb-play').hidden || !run) return;
-  if (e.code === 'Escape') { if (run.paused) resume(); else pause(); return; }
+  if (e.code === 'Escape') { if (run.paused && !run.resuming) resume(); else pause(); return; }
   if (run.paused || !side) return;
   // 左のキーは左の列、右のキーは右の列、スペースは まんなか（マーク3つ）・やさしいは どれでも
   let lane = side === 'L' ? 0 : side === 'R' ? run.lanes - 1 : (run.lanes === 3 ? 1 : run.lanes === 1 ? 0 : null);

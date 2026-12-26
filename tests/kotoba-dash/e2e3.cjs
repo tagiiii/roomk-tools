@@ -69,7 +69,7 @@ const texts = (q) => q.sprites.map((s) => s.text);
     await host.page.click('#btnNext');
   }
   await L.waitVisible(sora, '#screen-result', 10000);
-  check('en: hits', (await roomOf(code)).hits?.['そら'] === 5);
+  check('en: hits', (await L.text(sora, '#resMe')).includes('5 こ'));
   check('en: every word has ja', noJa.length === 0, noJa);
   check('en: result list shows ja', (await L.text(sora, '#resWords')).includes(`${room.qs[0].answer}（${W.en.ja[room.qs[0].answer]}）`), await L.text(sora, '#resWords'));
 

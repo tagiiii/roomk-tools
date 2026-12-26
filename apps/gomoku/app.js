@@ -66,6 +66,7 @@ const $ = (id) => document.getElementById(id);
 
 /* ── 共通 ── */
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.gm-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -389,6 +390,8 @@ function resetBoxes() {
   state.pick = -1;
   state.pickKey = null;
   if ($('aidDialog').open) $('aidDialog').close();
+  // 出したままのQRコード（終わったルームのもの）も閉じる
+  RoomkQR.close();
 }
 
 function startClock() {
@@ -1388,6 +1391,8 @@ const hostOffInert = new Set();
 function setHostOff(show) {
   const o = $('hostOffOverlay');
   if (o.hidden === !show) return;
+  // 出したままのQRコードは、待つ画面の上に重なって閉じられなくなるので、先に閉じる
+  if (show) RoomkQR.close();
   o.hidden = !show;
   if (show) {
     for (const el of document.body.children) {
@@ -1623,6 +1628,8 @@ function renderGame() {
   // CPU と対戦するときの CPU の番は、補助の印を出さない（押せないのに、自分の手の印に見えるため）
   const ad = g.over || (V.cpu && g.turn === V.cpu) ? NO_AID : aidFor(V.aid, g.turn);
   const marks = aidMarks(g, ad);
+  // 選んでいる途中で「置く前にたしかめる」がオフになったら、薄い石を残さない
+  if (!ad.confirm) state.pick = -1;
   const autoNote = g.auto && g.last >= 0 ? '時間切れ。CPU が' + COLOR[g.auto] + 'の代わりに ' + E.coord(g.last) + ' に置いたよ。'
     : local && V.cpu && g.bot === V.cpu && g.last >= 0 ? 'CPU は ' + E.coord(g.last) + ' に置いたよ。' : '';
   let status = '';
@@ -1838,6 +1845,24 @@ function place(i) {
 }
 
 /* ── ボタン ── */
+// 二度押しの守り: 1回目で画面が変わったり盤がずれたりして、2回目が同じ場所に来た別のボタン・となりのマスに当たったときは捨てる
+// （結果が消える・トップへ戻る・相手の石まで置く、を防ぐ）。同じボタンの続けての押しと、キーボードの操作は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest('button');
+  const prev = lastTap;
+  const slipped = !!button && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 function submitOnEnter(input, handler) {
   input.addEventListener('keydown', (event) => {
     // 日本語入力の確定の Enter では送らない（Safari は確定の Enter を isComposing=false・keyCode 229 で届ける）

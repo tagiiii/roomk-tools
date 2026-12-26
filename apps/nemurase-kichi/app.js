@@ -155,6 +155,7 @@ const $ = (id) => document.getElementById(id);
 
 /* ── 共通 ── */
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.nk-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   const was = state.currentScreen;
@@ -208,7 +209,11 @@ function asList(value) {
   return [];
 }
 
-const objOf = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
+// キーが番号ばかり（名前が「1」など）だと、RTDB は配列にして返す。空でない所だけを、番号をキーにしたオブジェクトにもどす
+const objOf = (value) => {
+  if (!value || typeof value !== 'object') return {};
+  return Array.isArray(value) ? Object.fromEntries(Object.entries(value).filter(([, v]) => v != null)) : value;
+};
 const colorOf = (key) => E.COLORS.find((c) => c.key === key) || null;
 const colorHex = (key) => (colorOf(key) || { hex: '#C4D2D8' }).hex;
 const isBot = (id) => typeof id === 'string' && id.startsWith(BOT_PREFIX);
@@ -256,9 +261,28 @@ function playersOf(room) {
 }
 
 function freeColor(room) {
-  const used = new Set(humansOf(room).map((p) => p.color).concat(botsOf(room).map((b) => b.color)));
+  // ゲーム中は、抜けている人の色も使わない（同じ名前で戻ると、もとの色で続きから遊ぶため）
+  const g = room.status === STATUS.PLAY ? gameOf(room) : null;
+  const used = new Set(humansOf(room).map((p) => p.color).concat(botsOf(room).map((b) => b.color), g ? Object.values(g.colors) : []));
   const c = E.COLORS.find((x) => !used.has(x.key));
   return c ? c.key : null;
+}
+
+// 遊ぶ人の色を、重ならないように決める。もとの色はなるべくそのままで、色がない人と、前の人と重なった人にだけ空いている色を付ける
+function playColors(list) {
+  const used = new Set(list.map((p) => p.color));
+  const colors = {};
+  const taken = new Set();
+  list.forEach((p) => {
+    let color = p.color;
+    if (!color || taken.has(color)) {
+      color = (E.COLORS.find((c) => !used.has(c.key)) || { key: 'white' }).key;
+      used.add(color);
+    }
+    taken.add(color);
+    colors[p.id] = color;
+  });
+  return colors;
 }
 
 function gameOf(room) {
@@ -652,6 +676,7 @@ function connectToRoom(role, nickname, code, joinedAt) {
   state.connectedRef = db.ref('.info/connected');
   state.connectedCallback = (snap) => {
     state.isConnected = snap.val() === true;
+    if (!state.isConnected) state.drops = (state.drops || 0) + 1;
     showOffline(!state.isConnected);
     if (state.isConnected && state.roomRef === ref) {
       state.presenceDirty = true;
@@ -719,7 +744,9 @@ async function ensurePresence(force = false) {
   try {
     // 自分の位置は、切れたら消す（おきている人の画面に止まったまま残さない）
     await rootRef.child('p/' + nickname).onDisconnect().remove();
+    if (state.roomRef !== ref || state.leaving) return; // 返事を待つあいだに、ルームが片づいた・退出した（予約を張ると、中身のないルームができる）
     await rootRef.child('g/' + nickname).onDisconnect().remove();
+    if (state.roomRef !== ref || state.leaving) return; // 「退出する」が先に終わっていたら、席も書き戻さない
     // 切れていた間に位置が消されているので、止まったままでも送り直す（次のフレームで送る）
     ME.sentText = '';
     Object.values(BOTS).forEach((b) => { b.sentText = ''; });
@@ -740,6 +767,7 @@ async function ensurePresence(force = false) {
       await ref.transaction((room) => {
         full = false;
         taken = false;
+        if (state.roomRef !== ref || state.leaving) return;
         if (!room || isExpired(room)) return;
         const present = room.players?.[nickname];
         if (present) {
@@ -875,13 +903,12 @@ async function joinRoom() {
     const uid = currentUid();
     const joinedAt = RoomkRTDB.now();
     let reason = '';
-    let rejoinAt = null;
     const result = await transactRetry(ref, (room) => {
       reason = '';
-      rejoinAt = null;
       if (!room) { reason = '見つからない'; return; }
       if (isExpired(room)) { reason = '終了'; return; }
-      // 自分の在室が残っていたら（タブが落ちた直後・送信後の切断のやり直し）入りなおしとして上書きする
+      // 自分の在室が残っていたら（タブが落ちた直後・送信後の切断のやり直し）入りなおしとして上書きする。
+      // 参加の時刻は新しくする（引きつぐと、前のタブの「退出する」の続きが、入り直した席を自分の席と見て消す）
       const stale = room.players?.[nickname];
       const mine = !!stale && !stale.isHost && stale.uid === uid;
       if (nickname === room.host || botsOf(room).some((b) => b.name === nickname) || (stale && !mine) || reservedByOther(room, nickname, uid)) {
@@ -890,8 +917,7 @@ async function joinRoom() {
       }
       const g = gameOf(room);
       const inGame = room.status === STATUS.PLAY && g && g.players.includes(nickname);
-      if (mine) rejoinAt = Number(stale.joinedAt) || joinedAt;
-      else if (!inGame) {
+      if (!mine && !inGame) {
         if (humansOf(room).length >= MAX_HUMANS) { reason = '満員'; return; }
         // 待合室では、遊ぶ人が10人（ロボットを含む）までになるようにする
         if (room.status === STATUS.WAITING && playersOf(room).length >= E.MAX_PLAYERS) { reason = '満員'; return; }
@@ -901,7 +927,7 @@ async function joinRoom() {
         ...room,
         players: {
           ...(room.players || {}),
-          [nickname]: { isHost: false, uid, joinedAt: rejoinAt || joinedAt, color },
+          [nickname]: { isHost: false, uid, joinedAt, color },
         },
       };
     });
@@ -915,7 +941,7 @@ async function joinRoom() {
       setError('joinError', messages[reason] || '参加できませんでした。もう一度ためしてね');
       return;
     }
-    connectToRoom('guest', nickname, code, rejoinAt || joinedAt);
+    connectToRoom('guest', nickname, code, joinedAt);
   } catch (err) {
     console.warn('[nemurase] join failed', err);
     setError('joinError', '接続できませんでした。もう一度ためしてね');
@@ -958,7 +984,7 @@ async function tryReconnect() {
       const player = room.players?.[saved.nickname];
       if (player && (player.isHost || player.uid !== uid)) return false;
       if (reservedByOther(room, saved.nickname, uid)) return false;
-      if (player) joinedAt = Number(player.joinedAt) || joinedAt;
+      joinedAt = joinedAt || Number(player?.joinedAt) || null; // 控えを先に使う。席の時刻がちがえば、別のタブで入り直した席
     } else {
       return false;
     }
@@ -982,6 +1008,10 @@ async function leaveRoom() {
   const role = state.role;
   const nickname = state.nickname;
   const uid = currentUid();
+  const joinedAt = state.joinedAt;
+  // 押してから一度も切れていなければ、席がないのは、この画面がまだ書き戻していないだけ（つながった直後は、位置だけが先に書かれている）
+  const drops = state.isConnected ? state.drops || 0 : -1;
+  const steady = () => (state.drops || 0) === drops;
   if (role === 'host' && !window.confirm('ルームを閉じると、参加している人の画面もトップに戻ります。閉じますか？')) return;
   state.busy = true;
   state.leaving = true;
@@ -995,16 +1025,24 @@ async function leaveRoom() {
       await removeLeftovers(rootRef);
     } else {
       let endedHere = false;
+      let hadSeat = false;
+      let alreadyLeft = false;
       const result = await ref.transaction((room) => {
         endedHere = false;
         if (!room) return;
         const mine = room.players?.[nickname];
-        if (!mine || mine.uid !== uid) return;
+        hadSeat = !!mine;
+        // 前に押した「退出する」が届いていて、返事だけが来なかったとき（席がなく、抜けた印がある）。位置はまだ残っている
+        alreadyLeft = !mine && room.game?.uids?.[nickname] === uid && !!room.game.left?.[nickname];
+        // 手元に席がないだけのときも、サーバーの値で確かめて消す。同じ端末の別のタブで入り直した席は、参加の時刻がちがう
+        if (mine && (mine.uid !== uid || (mine.joinedAt ?? joinedAt) !== joinedAt)) return;
         const players = { ...(room.players || {}) };
         delete players[nickname];
         const next = { ...room, players };
         // ゲームの途中で退出したら、抜けた人として勝ち負けの判定と、のこりの仕事の数から外す
-        const g = room.status === STATUS.PLAY ? gameOf(room) : null;
+        // 切れたあとにつながって、サーバーに席がないときは、印をつけない（つながった瞬間に前の回線の予約が動き、別のタブで入り直した席が
+        // 一度消えて、すぐ書き戻されることがある）。本当に抜けた人なら、ホストが1分後に抜けた人にする（watchLeavers）
+        const g = (mine || steady()) && room.status === STATUS.PLAY ? gameOf(room) : null;
         if (g && g.uids[nickname] === uid && markLeft(g, [nickname], RoomkRTDB.now())) {
           if (g.stage === 'end' && !g.ended) { g.ended = true; endedHere = true; }
           next.game = plain(g);
@@ -1012,8 +1050,10 @@ async function leaveRoom() {
         return next;
       });
       if (result.committed && endedHere) window.RoomkStats?.count('finish');
-      await rootRef.child('p/' + nickname).remove();
-      await rootRef.child('g/' + nickname).remove();
+      if (result.committed && (hadSeat || alreadyLeft || steady())) { // 切れて席が消えたなら、位置も消えている。別の端末・別のタブの人の位置は消さない
+        await rootRef.child('p/' + nickname).remove();
+        await rootRef.child('g/' + nickname).remove();
+      }
     }
   } catch (error) {
     console.warn('[nemurase] leave failed', error);
@@ -1187,7 +1227,7 @@ async function startGame() {
       id: (Number(current.lastGameId) || 0) + 1,
       uids: {},
       names: {},
-      colors: {},
+      colors: playColors(list),
       bodies: {},
       stage: 'play',
       endsAt: now + E.GAME_LIMIT_S * 1000,
@@ -1195,14 +1235,18 @@ async function startGame() {
       buttonReadyAt: now + E.BUTTON_WAIT_S * 1000,
       ended: false,
     };
+    // 待合室にもどったときも同じ色になるように、決めた色は在室の人とロボットにも書く
+    const players = { ...objOf(current.players) };
+    const bots = { ...objOf(current.bots) };
     list.forEach((p) => {
       g.names[p.id] = p.name;
-      g.colors[p.id] = p.color || freeColor(current) || 'white';
+      const at = p.bot ? bots : players;
+      at[p.id] = { ...at[p.id], color: g.colors[p.id] };
       if (!p.bot) g.uids[p.id] = p.uid;
       if (g.roles[p.id] === 'sleeper') g.cooldown[p.id] = now + FIRST_COOLDOWN_S * 1000;
     });
     count = list.length;
-    return { ...current, status: STATUS.PLAY, lastGameId: g.id, game: plain(g) };
+    return { ...current, players, bots, status: STATUS.PLAY, lastGameId: g.id, game: plain(g) };
   }, 'はじめられませんでした。もう一度ためしてね');
   $('btnStart').disabled = false;
   if (ok) {
@@ -1999,10 +2043,10 @@ function sendPosFor(id, pos, awake, force) {
   if (id === state.nickname) savePos();
 }
 
-// 自分の位置を端末に残す（読み込み直しで、テーブルへ瞬間移動して逃げられないように。同じ回・同じ spawnSeq のときだけ使う）
+// 自分の位置を端末に残す（読み込み直しで、テーブルへ瞬間移動して逃げられないように。同じルーム・同じ回・同じ spawnSeq のときだけ使う）
 function savePos() {
   try {
-    sessionStorage.setItem(POS_KEY, JSON.stringify({ g: state.gameId, s: state.spawnKey, x: Math.round(ME.x * 10) / 10, y: Math.round(ME.y * 10) / 10, f: ME.face }));
+    sessionStorage.setItem(POS_KEY, JSON.stringify({ r: state.roomCode, g: state.gameId, s: state.spawnKey, x: Math.round(ME.x * 10) / 10, y: Math.round(ME.y * 10) / 10, f: ME.face }));
   } catch {
     // 保存できないときは、読み込み直しでテーブルのまわりから
   }
@@ -2010,7 +2054,7 @@ function savePos() {
 function loadPos(spawnKey) {
   try {
     const v = JSON.parse(sessionStorage.getItem(POS_KEY));
-    if (!v || v.s !== spawnKey || !Number.isFinite(v.x) || !Number.isFinite(v.y)) return null;
+    if (!v || v.r !== state.roomCode || v.s !== spawnKey || !Number.isFinite(v.x) || !Number.isFinite(v.y)) return null;
     if (v.x < 0 || v.y < 0 || v.x > E.W || v.y > E.H) return null;
     return { x: v.x, y: v.y, face: v.f < 0 ? -1 : 1 };
   } catch {
@@ -2223,6 +2267,9 @@ function closeOverlays() {
   if (state.camOpen) closeCam();
   if (state.mapOpen) closeMap();
   if (state.vitalsOpen) closeVitals();
+  // 近道・はしごの途中で回がおわっても、次の回に持ちこまない（位置は送らない）
+  leaveVent(false);
+  ME.climb = null;
   state.shiftOpen = false;
   $('shiftBox').hidden = true;
   ['ovRole', 'ovTask', 'ovCam', 'ovMap', 'ovVitals', 'ovMeeting', 'ovResult', 'ovEnd'].forEach((id) => { $(id).hidden = true; });
@@ -2329,6 +2376,7 @@ function renderGame(room) {
   }
   const playing = isPlaying(g, state.nickname);
   document.body.classList.toggle('is-watching', !playing);
+  if (!playing) $('btnMap').hidden = true;   // 遊んでいる間の地図は、遊ぶ人だけ
   const wake = playing && g.stage !== 'end';
   if (wake !== state.wakeWant) setWakeLock(wake);
   // テーブルのまわりへもどる（はじめ・会議のあと）
@@ -2955,7 +3003,7 @@ function resizeCanvas() {
 }
 
 const blocked = () => !$('ovRole').hidden || !$('ovTask').hidden || !$('ovCam').hidden || !$('ovMap').hidden || !$('ovVitals').hidden || !$('ovMeeting').hidden || !$('ovResult').hidden || !$('ovEnd').hidden
-  || !$('hostOffOverlay').hidden || $('menuDialog').open || !!ME.vent;
+  || !$('hostOffOverlay').hidden || $('menuDialog').open || !!ME.vent || !!document.querySelector('.howto-modal.show, .howto-slides.show');
 
 function inputDir() {
   let x = 0;
@@ -4439,8 +4487,10 @@ function renderSabBox(g, now) {
   door.setAttribute('aria-expanded', String(state.sabDoor));
   const rooms = $('sabRooms');
   rooms.hidden = !state.sabDoor || dcd > 0;
-  if (!rooms.hidden && rooms.childElementCount === 0) {
-    rooms.appendChild(makeElement('span', 'nk-words__lead', 'どの部屋？'));
+  // 部屋の一覧はマップごとにちがうので、マップが変わったら作りなおす
+  if (!rooms.hidden && rooms.dataset.map !== E.mapKey()) {
+    rooms.dataset.map = E.mapKey();
+    rooms.replaceChildren(makeElement('span', 'nk-words__lead', 'どの部屋？'));
     E.DOOR_ROOMS.forEach((key) => {
       const b = makeElement('button', 'nk-word', E.roomName(key));
       b.type = 'button';

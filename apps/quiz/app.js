@@ -348,6 +348,14 @@ function resolveTarget(want, countKey, useChallenge) {
   return buildTarget(want, MODE_WEIGHTS[mode]);
 }
 
+// 正解の位置が①などに偏らないよう、選択肢を並べかえた問題のコピーを返す（questions.js の並びは変えない）。
+// 問題文・解説が丸数字で選択肢を指す問題と、2択（問題文が「A？ それとも B？」の順）は、書いた順のまま
+function shuffleChoices(q) {
+  if (q.choices.length < 3 || /[①-④]/.test(q.question + (q.explanation || ''))) return q;
+  const order = shuffle(q.choices.map((_, index) => index));
+  return { ...q, choices: order.map((index) => q.choices[index]), answerIndex: order.indexOf(q.answerIndex) };
+}
+
 function makeDeck() {
   const pack = getSelectedPack();
   if (!pack) return [];
@@ -358,7 +366,7 @@ function makeDeck() {
   // 全問出す（配分を変えられない）ケース：難易度内はシャッフルし、やさしい→むずかしいの流れで返す
   if (want >= pack.questions.length) {
     const byDiff = (d) => shuffle(pack.questions.filter((q) => q.difficulty === d).map((q) => ({ ...q })));
-    return [...byDiff(1), ...byDiff(2), ...byDiff(3)];
+    return [...byDiff(1), ...byDiff(2), ...byDiff(3)].map(shuffleChoices);
   }
 
   const target = resolveTarget(want, state.countKey, useChallenge);
@@ -398,7 +406,7 @@ function makeDeck() {
     fillFromSource(pack.questions.filter((q) => state.usedIds.has(keyOf(q))));
   }
 
-  return shuffle(picked).slice(0, want);
+  return shuffle(picked).slice(0, want).map(shuffleChoices);
 }
 
 /* ── オプション（問題数・手ごたえ・制限時間）UI ── */
@@ -517,15 +525,16 @@ function renderPackCards() {
 
     const grid = document.createElement('div');
     grid.className = 'qz-pack-grid';
-    grid.setAttribute('role', 'list');
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', section.title);
 
     section.packs.forEach((pack) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'qz-pack-card';
+      button.dataset.step = ''; // えらぶと上に説明が出て一覧が下がるので、2回目が別のパックに当たる
       if (section.key === 'challenge') button.classList.add('qz-pack-card--challenge');
       if (pack.id === state.selectedPackId) button.classList.add('is-selected');
-      button.setAttribute('role', 'listitem');
       button.setAttribute('aria-pressed', pack.id === state.selectedPackId ? 'true' : 'false');
 
       const countLabel = `${pack.questions.length}問`;
@@ -951,7 +960,7 @@ async function removeExpired(ref, fallback) {
     await ref.transaction((data) => {
       const current = data || fallback;
       return current && isExpired(current) ? null : undefined;
-    });
+    }, undefined, false); // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「閉じられた」と見ないため）
   } catch (error) {
     console.warn('[quiz] expired room cleanup failed', error);
   }
@@ -1475,11 +1484,16 @@ async function leaveRoom() {
     if (role === 'host') {
       await ref.remove();
     } else {
+      const uid = currentUid();
       await ref.transaction((data) => {
         if (!data) return;
+        const seat = data.players?.[nickname];
+        if (seat && seat.uid !== uid) return; // 待つあいだに、同じ名前で別の端末が入った。席と得点は、その人のもの
         const next = { ...data, players: { ...(data.players || {}) }, scores: { ...(data.scores || {}) } };
         delete next.players[nickname];
-        delete next.scores[nickname];
+        // 結果発表のあいだは点数を残す（消すと、全員の画面の順位と表彰が書きかわる）。次の開始・パックのえらび直しで作り直す
+        const score = next.scores[nickname];
+        if (data.status !== ROOM_STATUS.FINAL && (!score?.uid || score.uid === uid)) delete next.scores[nickname];
         return next;
       });
     }
@@ -2000,8 +2014,11 @@ function renderReveal(data) {
   const plays = iPlay(data);
   const key = answerKey(game);
   const result = data.results?.[key] || {};
+  const member = data.scores?.[state.nickname];
+  // この問題に参加していない人（正解発表中に、抜けた人と同じ名前で入った人）には、前の人の答えを「あなた」と出さない
+  const inQuestion = Boolean(plays && member && joinedFrom(member) <= game.index);
   const pick = result.picks?.[state.nickname];
-  const myPick = plays && typeof pick === 'number' ? pick : null;
+  const myPick = inQuestion && typeof pick === 'number' ? pick : null;
   const ranked = rankedScores(data);
 
   revealPackName.textContent = game.packName || 'クイズパック';
@@ -2017,13 +2034,12 @@ function renderReveal(data) {
     revealResult.hidden = true;
     revealRank.hidden = true;
   } else {
-    const member = data.scores?.[state.nickname];
     const gain = Number(result.gains?.[state.nickname]) || 0;
     // 押したのに集計に入らなかった（締め切りと同時・通信の遅れ）
     const late = Boolean(answerOf(data, key, state.nickname)) || state.sentAnswerKey === key;
     let text;
     let tone;
-    if (!member || joinedFrom(member) > game.index) {
+    if (!inQuestion) {
       text = game.index + 1 >= game.total ? '次のゲームから参加できるよ' : '次の問題から参加できるよ';
       tone = 'muted';
     } else if (myPick === question.answerIndex) {
@@ -2292,6 +2308,7 @@ const watch = {
   tickTimer: null,
   countTimer: null,
   ttlTimer: null,
+  ttlAt: null,
   renderedKey: null,
   view: null,
   busy: false,
@@ -2438,8 +2455,11 @@ function handleWatch(data) {
   }
   watchHostOff.hidden = !hostGone;
   if (hostGone) {
+    const at = RoomkRTDB.getHostDisconnectedAt(data);
+    // 切れたままのあいだに切れた時刻だけが新しくなったら（ホストの通信が短く揺れたとき）、期限のタイマーを仕掛けなおす
+    if (watch.ttlTimer && watch.ttlAt !== at) { clearTimeout(watch.ttlTimer); watch.ttlTimer = null; }
     if (!watch.ttlTimer) {
-      const at = RoomkRTDB.getHostDisconnectedAt(data);
+      watch.ttlAt = at;
       const delay = at == null ? ORPHAN_TTL_MS : Math.max(0, at + ORPHAN_TTL_MS - RoomkRTDB.now());
       const ref = watch.ref;
       watch.ttlTimer = setTimeout(() => {
@@ -2639,6 +2659,24 @@ function submitOnEnter(input, handler) {
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) handler();
   });
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「結果を見る」の2回目で、トップへ戻って結果が消えないように）。
+// 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 btnStart.addEventListener('click', startQuiz);
 btnNext.addEventListener('click', goNext);

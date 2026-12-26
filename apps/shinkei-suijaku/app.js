@@ -608,6 +608,9 @@
     });
     clearSession();
     board.key = null;
+    // 次に作るルームの待合室に、入れかけの名前とまちがいの文を残さない
+    setError('proxyError', '');
+    $('proxyName').value = '';
     $('hostOffOverlay').hidden = true;
     $('roomBar').hidden = true;
   }
@@ -964,13 +967,14 @@
         // 自分の在室だけを消す（名前とペアの数はゲームが終わるまで残す。入りなおせるように）
         await ref.transaction((room) => {
           if (!room) return;
-          if (room.players?.[nickname]?.uid !== uid) return;
-          const players = { ...room.players };
+          const mine = room.players?.[nickname];
+          if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+          const players = { ...(room.players || {}) };
           delete players[nickname];
           const left = { ...room, players };
           // 自分の番だったら、めくりかけを裏にもどして次の人へ
           const g = L.gameOf(left);
-          if (g && left.status === S.PLAYING && L.actorOf(g) === nickname) return L.passTurn(left) || left;
+          if (g && left.status === S.PLAYING && L.actorOf(g) === nickname && L.ownsName(g, nickname, uid)) return L.passTurn(left) || left;
           return left;
         });
       }
@@ -994,6 +998,11 @@
       const me = room.players?.[net.nickname];
       if (me && me.uid !== currentUid()) {
         leaveLocally('同じ名前の人が参加したので、ルームから外れました');
+        return;
+      }
+      // 切れている間に、ホストが同じ名前の「端末のない人」を足していたとき（この画面からはめくれないので外れる）
+      if (!me && room.proxies?.[net.nickname]) {
+        leaveLocally('同じ名前の「端末のない人」が足されたので、ルームから外れました');
         return;
       }
     }
@@ -1396,7 +1405,11 @@
     else if (ok === false) setError('proxyError', reason || '足せませんでした。もう一度ためしてね');
   }
 
+  // 「外す」を続けて2回押すと、行がつまって、2回目が次の人に当たる。押してから0.5秒は受けつけない
+  let removedAt = -Infinity;
   async function removeProxy(name) {
+    if (performance.now() - removedAt < 500) return;
+    removedAt = performance.now();
     await hostTransaction((room) => {
       if (room.status === S.PLAYING || !room.proxies?.[name]) return;
       const proxies = { ...room.proxies };
@@ -1412,9 +1425,7 @@
     const ok = await hostTransaction((room) => {
       if (room.status !== (again ? S.OVER : S.WAITING)) return;
       const level = levelOf(room.level);
-      const prev = L.gameOf(room);
-      const first = again && prev ? (Number(prev.first) || 0) + 1 : 0;
-      const next = L.startGame(room, level, keysFor(level), seed, first);
+      const next = L.startGame(room, level, keysFor(level), seed, again ? L.nextFirst(room) : 0);
       players = next ? L.orderOf(next.game).length : 0;
       return next;
     }, 'はじめられませんでした。もう一度ためしてね');

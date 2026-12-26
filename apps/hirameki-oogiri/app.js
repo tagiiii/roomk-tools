@@ -94,6 +94,7 @@ const $ = (id) => document.getElementById(id);
 
 /* ── 共通 ── */
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.og-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -1039,6 +1040,7 @@ function renderProxyAdmin(room, phase) {
     if (phase === STATUS.WAITING) {
       const b = makeElement('button', 'btn btn-ghost btn-sm og-list__btn og-proxy-remove', '外す');
       b.type = 'button';
+      b.dataset.step = ''; // 「足す」の2回目が当たって、足したばかりの人を外さないように
       b.addEventListener('click', () => removeProxy(name));
       li.append(b);
     }
@@ -1100,6 +1102,7 @@ function renderPick(room, game) {
   $('pickCands').replaceChildren(...game.cands.map((t, i) => {
     const b = makeElement('button', 'og-cand');
     b.type = 'button';
+    b.dataset.step = '';
     b.append(makeElement('span', 'og-cand__num', NUMS[i] || ''), makeElement('span', 'og-cand__text', topicText(t)));
     b.addEventListener('click', () => chooseTopic(t));
     return b;
@@ -1167,15 +1170,21 @@ function renderPlay(room, game) {
   if (canAnswer) {
     const waiting = waitingOf(game, state.nickname);
     $('btnAnswer').disabled = waiting >= MAX_WAITING || state.sending;
+    const waitText = 'いまの答えの審査が終わったら、また出せるよ。次の答えは書いておけるよ';
     if (waiting >= MAX_WAITING && !state.sending) {
-      $('answerMsg').textContent = 'いまの答えの審査が終わったら、また出せるよ。次の答えは書いておけるよ';
+      $('answerMsg').textContent = waitText;
       $('answerMsg').classList.remove('is-error');
+    } else if (waiting < MAX_WAITING && $('answerMsg').textContent === waitText) {
+      $('answerMsg').textContent = '';
     }
   }
-  // お題がかわったら、前のお題の知らせは消す
-  if ($('answerMsg').dataset.round !== String(game.round)) {
+  // お題がかわったら、前のお題の知らせは消す（「もう一回あそぶ」のあとは番号が1に戻るので、ゲームの番号も見る）
+  const roundKey = game.id + ':' + game.round;
+  if ($('answerMsg').dataset.round !== roundKey) {
+    // 締め切りで出せなかった書きかけも、前のお題のものなので消す（開いてはじめて描くときは消さない）
+    if ($('answerMsg').dataset.round) $('answerInput').value = '';
     $('answerMsg').textContent = '';
-    $('answerMsg').dataset.round = String(game.round);
+    $('answerMsg').dataset.round = roundKey;
   }
 
   // 自分の答え（自分の画面にだけ）
@@ -1243,9 +1252,11 @@ function renderProxyBox(room, game) {
     if (px.includes(keep)) sel.value = keep;
   }
   $('proxyAnswer').hidden = game.closing;
-  if ($('proxyMsg').dataset.round !== String(game.round)) {
+  const roundKey = game.id + ':' + game.round;
+  if ($('proxyMsg').dataset.round !== roundKey) {
+    if ($('proxyMsg').dataset.round) $('proxyInput').value = '';
     $('proxyMsg').textContent = '';
-    $('proxyMsg').dataset.round = String(game.round);
+    $('proxyMsg').dataset.round = roundKey;
   }
 }
 
@@ -1678,6 +1689,8 @@ async function submitProxyAnswer() {
   msg.textContent = err || who + 'さんの答えを出したよ。順番に出るよ';
   msg.classList.toggle('is-error', !!err);
   if (!err && cleanAnswer($('proxyInput').value) === text) $('proxyInput').value = '';
+  // 送っている間に描くと、ホスト自身の「出す」も押せない形になるので、終わったら描きなおす
+  if (state.room) renderRoom(state.room);
 }
 
 // 「いいね！」。asName は、ホストが端末のない参加者の代わりに押すとき。
@@ -1832,6 +1845,24 @@ function submitOnEnter(input, handler) {
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) handler();
   });
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（お題を選ぶ画面が飛んで、1番目のお題で始まらないように）。
+// 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const slipped = !!button?.closest('[data-step]') && !!prev && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 $('btnGoCreate').addEventListener('click', () => {
   setError('createError', '');

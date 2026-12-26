@@ -29,6 +29,8 @@ t('readCustom kata', L.readCustom('サカナ', 'たから').start === 'さかな
 t('readCustom len', !!L.readCustom('さかな', 'いぬ').error);
 t('readCustom same', !!L.readCustom('いぬ', 'いぬ').error);
 t('readCustom kanji', !!L.readCustom('魚', 'いぬ').error);
+t('readCustom ヴ', L.readCustom('いぬ', 'イヴ').goal === 'いゔ');
+t('readCustom not on pad', ['ゐぬ', 'ゑぬ', 'ゎぬ', 'ヵヶ'].every((w) => !!L.readCustom('いぬ', w).error));
 t('readCustom 6', !!L.readCustom('ああああああ', 'いいいいいい').error);
 t('nickname', !L.validNickname('そら') && !!L.validNickname('') && !!L.validNickname('a.b') && !!L.validNickname('123456789'));
 
@@ -124,6 +126,12 @@ t('approve host only', L.approve(rj, 'そら') === null && L.approve(rj, 'みど
 t('reject by host or mover', L.canReject(rj, 'メンター') && L.canReject(rj, 'そら') && !L.canReject(rj, 'みどり'));
 const rjr = L.reject(rj, 'メンター');
 t('reject keeps turn', !L.pendingOf(rjr) && L.currentWord(rjr.game) === 'うま' && L.turnOf(rjr) === 'そら' && L.canMove(rjr, 'そら'));
+// 判定を待つ間に一度いなくなって戻った人: やりなおしで番がもどる。いないままなら、つぎの人の番のまま
+const rjGone = { ...rj, players: Object.fromEntries(Object.entries(rj.players).filter(([n]) => n !== 'そら')) };
+const rjBack = L.addPlayer(rjGone, 'そら', { isHost: false, uid: 'x', joinedAt: 99999 });
+t('reject: turn moved while away', L.turnOf(rjBack) !== 'そら' && L.pendingOf(rjBack).by === 'そら');
+t('reject: turn back to mover', L.turnOf(L.reject(rjBack, 'メンター')) === 'そら' && L.canMove(L.reject(rjBack, 'メンター'), 'そら'));
+t('reject: mover gone', L.turnOf(L.reject(rjGone, 'メンター')) === L.turnOf(rjGone));
 const rja = L.approve(rj, 'メンター');
 t('approve commits', !L.pendingOf(rja) && L.currentWord(rja.game) === 'ぬま' && rja.game.ladder.slice(-1)[0].by === 'そら' && L.turnOf(rja) === 'みどり');
 // 仮に置いたあとで、変えた人が抜けた → OK でも、つぎの人（みどり）を飛ばさない

@@ -105,6 +105,9 @@
 .ym-koma--mine .ym-koma__pic { border-right: 3px dashed var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
 .ym-koma--mine .ym-koma__mark { color: var(--color-accent); }
 .ym-koma.is-new { animation: ym-pop .4s ease-out both; }
+/* めくれたコマを見える所まで送るときの、下のすき間。せまい画面では、右下のボタンの上に収める */
+.ym-strip--big .ym-koma { scroll-margin-bottom: 12px; }
+@media (max-width: 1040px) { .ym-strip--big .ym-koma { scroll-margin-bottom: 84px; } }
 @keyframes ym-pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* 書く */

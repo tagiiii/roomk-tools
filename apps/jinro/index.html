@@ -11,7 +11,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-<script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+<script src="../shared/js/rtdb-utils.js?v=20261226"></script>
 <script src="../shared/js/room-qr.js?v=20261022"></script>
   <style>
     /* ── レイアウト基盤 ── */
@@ -389,10 +389,10 @@
           <option value="600">10分</option>
         </select>
       </div>
-      <button class="btn btn-primary btn-full mt-md" onclick="hostCreateRoom()">
+      <button class="btn btn-primary btn-full mt-md" data-step onclick="hostCreateRoom()">
         <span class="material-symbols-rounded">add_home</span>ルームを作成する
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
+      <button class="btn btn-ghost btn-full sep" data-step onclick="entryBack()">戻る</button>
     </div>
   </div>
 </div>
@@ -416,7 +416,7 @@
       <button class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
         <span class="material-symbols-rounded">login</span>参加する
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
+      <button class="btn btn-ghost btn-full sep" data-step onclick="entryBack()">戻る</button>
     </div>
   </div>
 </div>
@@ -438,7 +438,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">link</span>
           リンクをコピー
         </button>
-        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showJoinQr()">
+        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" data-step onclick="showJoinQr()">
           <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
           QRコードを出す
         </button>
@@ -470,12 +470,12 @@
     </div>
 
     <div id="host-start-area" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" id="btn-start" onclick="startGame()" disabled>
+      <button class="btn btn-primary btn-full" id="btn-start" data-step onclick="startGame()" disabled>
         <span class="material-symbols-rounded">play_arrow</span>ゲームスタート
       </button>
       <p id="start-hint" style="font-size:13px;color:var(--color-muted);text-align:center;margin-top:8px"></p>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -527,7 +527,7 @@
       <ul class="player-list" id="role-player-list"></ul>
       <p class="jn-note" id="role-host-wait" hidden style="margin-top:8px"></p>
       <div id="role-host-start-night" style="display:none;margin-top:12px">
-        <button class="btn btn-primary btn-full" onclick="startNight()">
+        <button class="btn btn-primary btn-full" data-step onclick="startNight()">
           <span class="material-symbols-rounded">dark_mode</span>夜フェーズへ
         </button>
       </div>
@@ -560,7 +560,7 @@
     <div id="gm-night-panel" class="night-panel" style="display:none">
       <h3>行動状況</h3>
       <ul class="player-list" id="night-action-status-list"></ul>
-      <button class="btn-night-action mt-md" id="btn-resolve-night" onclick="doResolveNight()" disabled>
+      <button class="btn-night-action mt-md" id="btn-resolve-night" data-step onclick="doResolveNight()" disabled>
         <span class="material-symbols-rounded">wb_sunny</span>朝を迎える
       </button>
     </div>
@@ -597,13 +597,13 @@
     <!-- GM 用: ハンターの選択を待っている間の一言（通信が切れているときだけ「待たずに進む」） -->
     <div id="morning-hunter-wait" class="card mt-md jn-wait-row" hidden>
       <p class="jn-wait" id="morning-hunter-wait-text"></p>
-      <button class="btn btn-secondary btn-sm" id="morning-hunter-skip" hidden onclick="skipHunterPending()">
+      <button class="btn btn-secondary btn-sm" id="morning-hunter-skip" data-step hidden onclick="skipHunterPending()">
         <span class="material-symbols-rounded">skip_next</span>待たずに進む
       </button>
     </div>
 
     <div id="morning-host-btn" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" onclick="startDay()">
+      <button class="btn btn-primary btn-full" data-step onclick="startDay()">
         <span class="material-symbols-rounded">record_voice_over</span>昼の討論へ
       </button>
     </div>
@@ -638,7 +638,7 @@
     </div>
 
     <div id="day-host-vote-btn" style="display:none;margin-top:16px">
-      <button class="btn btn-primary btn-full" onclick="moveToVote()">
+      <button class="btn btn-primary btn-full" data-step onclick="moveToVote()">
         <span class="material-symbols-rounded">how_to_vote</span>投票フェーズへ
       </button>
     </div>
@@ -670,7 +670,7 @@
 
     <!-- GM 強制進行（未投票者がいる場合） -->
     <div id="vote-force-btn" class="mt-md" style="display:none">
-      <button class="btn btn-secondary btn-full" onclick="forceVoteProceed()">
+      <button class="btn btn-secondary btn-full" data-step onclick="forceVoteProceed()">
         <span class="material-symbols-rounded">skip_next</span>まだ投票していない人を除いて決める
       </button>
       <p id="vote-force-hint" style="font-size:13px;color:var(--color-muted);text-align:center;margin-top:8px"></p>
@@ -680,7 +680,7 @@
     <div id="vote-skip-panel" class="card mt-md" style="display:none">
       <p class="section-lbl">初日の投票（GM）</p>
       <p style="font-size:13px;color:var(--color-muted);margin-bottom:12px">1日目は手がかりが少ないので、投票せずに誰も追放しないで次の夜へ進むこともできます</p>
-      <button class="btn btn-secondary btn-full" onclick="skipExecution()">
+      <button class="btn btn-secondary btn-full" data-step onclick="skipExecution()">
         <span class="material-symbols-rounded">do_not_disturb_on</span>今日は誰も追放しない
       </button>
     </div>
@@ -718,13 +718,13 @@
     <!-- GM 用: ハンターの選択を待っている間の一言（通信が切れているときだけ「待たずに進む」） -->
     <div id="exec-hunter-wait" class="card mt-md jn-wait-row" hidden>
       <p class="jn-wait" id="exec-hunter-wait-text"></p>
-      <button class="btn btn-secondary btn-sm" id="exec-hunter-skip" hidden onclick="skipHunterPending()">
+      <button class="btn btn-secondary btn-sm" id="exec-hunter-skip" data-step hidden onclick="skipHunterPending()">
         <span class="material-symbols-rounded">skip_next</span>待たずに進む
       </button>
     </div>
 
     <div id="exec-host-btn" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" id="btn-after-exec" onclick="afterExecution()">
+      <button class="btn btn-primary btn-full" id="btn-after-exec" data-step onclick="afterExecution()">
         <span class="material-symbols-rounded">arrow_forward</span>続ける
       </button>
     </div>
@@ -745,11 +745,11 @@
     </div>
 
     <div id="result-host-btn" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" onclick="playAgain()">
+      <button class="btn btn-primary btn-full" data-step onclick="playAgain()">
         <span class="material-symbols-rounded">replay</span>もう一度
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded">home</span>退出する
     </button>
   </div>
@@ -764,7 +764,7 @@
   <span class="material-symbols-rounded" style="font-size:48px">signal_disconnected</span>
   <p class="overlay-title" id="host-off-overlay-title">GMが一時的に切断されました</p>
   <p class="overlay-sub">再接続を待っています</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button class="btn btn-ghost" style="margin-top:16px" data-step onclick="leaveGame()">退出する</button>
 </div>
 
 <!-- 遊び方・役職 モーダル + 常設ボタン -->
@@ -797,7 +797,7 @@ const ORPHAN_TTL_MS = 2 * 60 * 1000;
 
 const ROLES = [
   { id: '村人',       faction: 'village', desc: '夜の行動はありません',                              nightAction: false },
-  { id: '占い師',     faction: 'village', desc: '毎晩1人を占って、人狼チームかどうか調べられます',     nightAction: true  },
+  { id: '占い師',     faction: 'village', desc: '毎晩1人を占って、人狼かどうか調べられます',           nightAction: true  },
   { id: '霊媒師',     faction: 'village', desc: '追放された人が人狼だったかわかります',                nightAction: true  },
   { id: '騎士',       faction: 'village', desc: '夜に1人を守って、人狼から守ります（自分も守れます／初日はお休み）', nightAction: true  },
   { id: 'パン屋',     faction: 'village', desc: '元気なあいだは毎朝パンが届きます',                   nightAction: false },
@@ -818,6 +818,23 @@ const DEFAULT_ROLE_COUNTS = {
   '村人': 2, '占い師': 1, '人狼': 1,
 };
 
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （夜や朝の画面を飛ばしたり、だれかに投票したりしないように）。相手をえらぶ操作と、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const prev = lastTap;
+  const step = !!event.target.closest?.('[data-step]');
+  const near = !!prev && event.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, step: step || (near && prev.step) };
+  if (near && (step || prev.step)) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
+
 // ══════════════════════════════════════════════════
 // 状態
 // ══════════════════════════════════════════════════
@@ -831,12 +848,13 @@ const state = {
   myRole:       null,
   myFaction:    null,
   isAlive:      true,
-  wolfPartners: [],
   sharerPartner: null,
   foxPlayer:    null,
   lastGuarded:  null,
   lastGuardedDay:  0,
   currentDay: 1,
+  shownDay: null,           // いまの画面を描いたときの日
+  shownGame: null,          // いまの画面を描いたときのゲームの番号（はじめるたびに増える）
   nightActionDone: false,
   myVote:       null,
   roleCounts:   { ...DEFAULT_ROLE_COUNTS },
@@ -851,6 +869,9 @@ const state = {
   // 待合室: 遊ぶ人数（進行だけのGMは数えない）と GM が遊ぶか
   playingCount: 0,
   hostPlays:    true,
+  entryBusy:    false,      // 作る・参加するの連打防止
+  entryGen:     0,          // 入口の処理の番号（enterRoom）
+  joinId:       null,       // この参加の番号（newJoinId）
 };
 
 // ══════════════════════════════════════════════════
@@ -861,20 +882,15 @@ const esc = RoomkRTDB.esc;
 const genCode = RoomkRTDB.generateRoomCode;
 
 const showMsg = RoomkRTDB.showToast;
-// 認証待ちの狭いガード。authReady は一度 reject すると固定されるため
-// 再試行は案内せず、ページ再読み込みへ誘導する（B-20）
-let _authWaitBusy = false;
+// 認証を待つ。authReady は一度 reject すると固定されるため
+// 再試行は案内せず、ページ再読み込みへ誘導する（B-20）。続けて押す分は enterRoom が止める
 async function waitAuthOrExplain() {
-  if (_authWaitBusy) return false;
-  _authWaitBusy = true;
   try {
     await authReady;
     return true;
   } catch {
     showMsg('うまくつながらなかったよ。ページを読み込み直してね');
     return false;
-  } finally {
-    _authWaitBusy = false;
   }
 }
 
@@ -953,7 +969,10 @@ function countFinish(room) {
 // ══════════════════════════════════════════════════
 // 画面管理
 // ══════════════════════════════════════════════════
+const ENTRY_SCREENS = ['top', 'host-setup', 'guest-join'];
 function showScreen(id) {
+  if (ENTRY_SCREENS.includes(id)) { state.entryGen += 1; state.entryBusy = false; } // 途中の作る・参加するは、取りやめる（enterRoom）
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -1033,9 +1052,8 @@ function buildRoleConfigGrid() {
 
 function changeRoleCount(roleId, delta) {
   const cur = state.roleCounts[roleId] || 0;
-  const next = Math.max(0, cur + delta);
-  // 共有者は0か2のみ許可
-  if (roleId === '共有者' && next !== 0 && next !== 2) return;
+  // 共有者は2人で1組なので、0か2だけ
+  const next = roleId === '共有者' ? (delta > 0 ? 2 : 0) : Math.max(0, cur + delta);
   state.roleCounts[roleId] = next;
   document.getElementById(`rc-${roleId}`).textContent = next;
   updateRoleTotalUI();
@@ -1073,7 +1091,8 @@ function updateStartButton(playerCount, total) {
     hint.textContent = `役職の合計(${total})と${state.hostPlays ? '参加者数' : '遊ぶ人数'}(${playerCount})を合わせてください`;
     return;
   }
-  if (wolfCount === 0) {
+  // 狂人・狂信者だけでは始められない（人狼が0人だと、最初の朝に村人チームの勝ちで終わる）
+  if (!(state.roleCounts['人狼'] > 0)) {
     btn.disabled = true; hint.textContent = '人狼を1人以上設定してください'; return;
   }
   if (wolfCount >= vilCount) {
@@ -1103,20 +1122,38 @@ function validNick(v, reportError = showMsg) {
   return true;
 }
 
-// 作成が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-async function hostCreateRoom() {
-  try { await hostCreateRoomInner(); }
-  catch (error) {
-    console.error('[jinro] create failed', error);
-    showMsg('ルーム作成に失敗しました。もう一度お試しください');
-  }
+// 入口の処理（作る・参加するなど）。入口の画面を出すたびに番号を進めて、また押せるようにする（showScreen）。
+// 途中で「戻る」を押したときは番号がちがうので、あとから通っても、できたルームや席を消して、中へは進まない。
+// 入れたあとは押せないままにする（待合室が出る前に通信が切れて、もう一度押しても、ルームを2つ作らない）。
+// 「戻る」のあとすぐに押したときは、前の回の片づけ（entryLast）を3秒まで待つ（まだ残っている自分の席とぶつかって、断られないように）
+let entryLast = null;
+function enterRoom(inner, onError) {
+  if (state.entryBusy) return;
+  state.entryBusy = true;
+  state.roomRef = null; // 前のルームに戻れなかったときの残り
+  const gen = state.entryGen;
+  const isCurrent = () => gen === state.entryGen;
+  const before = Promise.race([entryLast, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  entryLast = (async () => {
+    let entered = false;
+    try { await before; entered = isCurrent() && await inner(isCurrent); }
+    catch (error) { if (isCurrent()) onError(error); } // 例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+    finally { if (isCurrent() && !entered) state.entryBusy = false; }
+  })();
+  return entryLast;
 }
-async function hostCreateRoomInner() {
+// 参加ごとの番号。席に持たせて、やめるとき（dropSeat）に、その参加で作った席だけを消す（切れているあいだに、同じ名前で、別の端末や
+// 同じブラウザーの別のタブが入り直していることがある。uid では、別のタブを見分けられない）
+const newJoinId = () => db.ref().push().key;
+function hostCreateRoom() {
+  return enterRoom(hostCreateRoomInner, (error) => { console.error('[jinro] create failed', error); showMsg('ルーム作成に失敗しました。もう一度お試しください'); });
+}
+async function hostCreateRoomInner(isCurrent) {
   const nickname = document.getElementById('host-nickname').value.trim();
   if (!validNick(nickname)) return;
   const discussionSecs = parseInt(document.getElementById('discussion-time').value);
 
-  if (!await waitAuthOrExplain()) return;
+  if (!await waitAuthOrExplain() || !isCurrent()) return;
 
   let roomCode;
   let roomRef = null;
@@ -1148,6 +1185,7 @@ async function hostCreateRoomInner() {
       },
     };
     const { committed } = await ref.transaction((room) => room ? undefined : initialRoom);
+    if (!isCurrent()) { if (committed) await ref.remove().catch(() => {}); return; }
     if (committed) {
       roomCode = code;
       roomRef = ref;
@@ -1176,6 +1214,7 @@ async function hostCreateRoomInner() {
   buildRoleConfigGrid();
   updateRoleTotalUI(1);
   startRoomListener();
+  return true;
 }
 
 // ルームコード: 日本語入力のまま打った全角の英数字は半角に、小文字は大文字にそろえて読む。
@@ -1226,13 +1265,8 @@ function openJoinFromTop() {
   goTo('guest-join');
 }
 
-// 参加が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
-async function guestJoin() {
-  try { await guestJoinInner(); }
-  catch (error) {
-    console.error('[jinro] join failed', error);
-    RoomkRTDB.showFormError('join-form-error', '参加に失敗しました。もう一度お試しください');
-  }
+function guestJoin() {
+  return enterRoom(guestJoinInner, (error) => { console.error('[jinro] join failed', error); RoomkRTDB.showFormError('join-form-error', '参加に失敗しました。もう一度お試しください'); });
 }
 // transaction の最初の計算が空のキャッシュで走らないよう、先に値を購読しておく。
 // transaction の中で null なら「ルームがない」として扱う（前に読んだ値で代用すると、消えたルームを作り直してしまう）
@@ -1245,7 +1279,7 @@ function warmRoomCache(ref) {
   });
 }
 
-async function guestJoinInner() {
+async function guestJoinInner(isCurrent) {
   const reportJoinError = message => RoomkRTDB.showFormError('join-form-error', message);
   reportJoinError('');
   const nickname = document.getElementById('guest-nickname').value.trim();
@@ -1255,10 +1289,11 @@ async function guestJoinInner() {
   if (imeErr) { reportJoinError(imeErr); return; }
   if (!/^[A-Z0-9]{6}$/.test(roomCode)) { reportJoinError('ルームコードは6文字です'); return; }
 
-  if (!await waitAuthOrExplain()) return;
+  if (!await waitAuthOrExplain() || !isCurrent()) return;
 
   const roomRef = db.ref(`jinro_rooms/${roomCode}`);
   const warm = await warmRoomCache(roomRef);
+  if (!isCurrent()) { warm.release(); return; }
   const preSnap = warm.snap;
   if (!preSnap.exists()) { warm.release(); reportJoinError('ルームが見つかりません'); return; }
   const preRoom = preSnap.val();
@@ -1269,7 +1304,9 @@ async function guestJoinInner() {
     return;
   }
   let abortReason = null;
+  const joinId = newJoinId();
   const { committed, snapshot } = await roomRef.transaction((room) => {
+    if (!isCurrent()) return;
     const currentRoom = room; // null は「ルームがない」（先に購読しているので、空のキャッシュではない）
     if (!currentRoom) { abortReason = 'not_found'; return; }
     if (isRoomExpired(currentRoom)) {
@@ -1297,10 +1334,12 @@ async function guestJoinInner() {
           lastGuardedDay: 0,
           connected: true,
           uid: myUid(),
+          joinId,
         },
       },
     };
   }).finally(warm.release);
+  if (!isCurrent()) { if (committed) await dropSeat(roomRef, nickname, joinId); return; }
 
   if (!committed) {
     if (abortReason === 'not_found')   { reportJoinError('ルームが見つかりません'); return; }
@@ -1319,10 +1358,12 @@ async function guestJoinInner() {
   state.roomCode = roomCode;
   state.isHost   = false;
   state.roomRef  = roomRef;
+  state.joinId   = joinId;
 
   state.roomRef.child(`players/${nickname}/connected`).onDisconnect().set(false);
   saveSession();
   startRoomListener();
+  return true;
 }
 
 // ══════════════════════════════════════════════════
@@ -1460,6 +1501,7 @@ function startGuestWatch() {
     watch.connected = snap.val() === true;
     if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
     watch.connection += 1;
+    watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
     watch.needs = true;
     restore();
   };
@@ -1530,6 +1572,7 @@ function startHostWatch() {
     watch.connected = snap.val() === true;
     if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
     watch.connection += 1;
+    watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
     watch.needs = true;
     restore();
   };
@@ -1564,22 +1607,32 @@ function startRoomListener() {
   const ref = state.roomRef;
   const listener = snap => {
     if (state.roomRef !== ref) return;
-    if (!snap.exists()) {
-      if (!state.isHost) {
-        // ルームが消えた（GMの終了・2分たってゲストの端末が消した）。
-        // guest の connected onDisconnect(set false) を取り消し、タイマー・購読・GM切断のオーバーレイも片付けてから離脱する
-        //（オーバーレイが残るとトップのボタンが押せない。削除済み room の再生成も防ぐ）
-        RoomkRTDB.cancelRoomOnDisconnect(ref);
-        ref.off('value', listener);
-        resetLocalState();
-        showMsg('GMがルームを終了しました');
-      }
+    // GMの通信が切れているあいだに押した進行の書き込みは、ルームが消えたあとにも届き、中身のないルームができる。
+    // ルームには必ず host があるので、host のないものは消えたルームとみなして片付ける
+    const ghost = snap.exists() && !snap.val().host;
+    if (ghost) ref.transaction(room => (room === null || !room.host ? null : undefined), undefined, false).catch(() => {});
+    if (!snap.exists() || ghost) {
+      // ルームが消えた（GMの終了・GMの通信が2分切れてゲストの端末が消した）。GM自身の退出は leaveGame が先に購読を外す。
+      // 切断の予約を取り消し、タイマー・購読・GM切断のオーバーレイも片付けてから離脱する
+      //（オーバーレイが残るとトップのボタンが押せない。削除済み room の再生成も防ぐ）
+      const wasHost = state.isHost;
+      RoomkRTDB.cancelRoomOnDisconnect(ref);
+      ref.off('value', listener);
+      resetLocalState();
+      showMsg(wasHost ? 'ルームが終了しました' : 'GMがルームを終了しました');
       return;
     }
     handleRoom(snap.val());
   };
   state.roomListener = listener;
   ref.on('value', listener);
+}
+
+// 期限切れのルームを消す。通信が切れているあいだに頼んだ分は、つながったときに届くので、サーバーの値で期限を
+// 確かめなおす（そのあいだにGMが戻って続けているルームは消さない。2026-12-25）
+function removeIfExpired(ref) {
+  if (!ref) return;
+  ref.transaction(room => (room === null || isRoomExpired(room) ? null : undefined), undefined, false).catch(() => {});
 }
 
 function handleRoom(room) {
@@ -1590,22 +1643,39 @@ function handleRoom(room) {
     showOverlay('host-off-overlay', hostGone);
     if (hostGone) {
       const disconnectedAt = getHostDisconnectedAt(room);
+      // 切れたままのあいだに切れた時刻だけが新しくなったら、期限のタイマーを仕掛けなおす
+      if (state.orphanTimer && state.orphanAt !== disconnectedAt) { clearTimeout(state.orphanTimer); state.orphanTimer = null; }
       const delay = disconnectedAt == null ? ORPHAN_TTL_MS : Math.max(0, disconnectedAt + ORPHAN_TTL_MS - getEstimatedServerNow());
       if (expired) {
         clearTimeout(state.orphanTimer);
         state.orphanTimer = null;
-        if (state.roomRef) state.roomRef.remove().catch(() => {});
+        removeIfExpired(state.roomRef);
       } else if (!state.orphanTimer) {
+        state.orphanAt = disconnectedAt;
         state.orphanTimer = setTimeout(() => {
           state.orphanTimer = null;
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
-        }, delay);
+          removeIfExpired(state.roomRef);
+        }, delay + 50);
       }
     } else {
       clearTimeout(state.orphanTimer);
       state.orphanTimer = null;
     }
   }
+  // 次のゲームが始まったら、前のゲームの役や投票を捨てて、いまの役で描き直す。通信が切れているあいだに
+  // 始まって、待合室や役職の画面を見ていない人も、本当の役で遊べるようにする
+  const game = Number(room.gameNo) || 0;
+  if (state.shownGame !== null && state.shownGame !== game && room.status !== 'waiting') {
+    resetGameMemory();
+    const me = players[state.nickname];
+    if (me) { state.myRole = me.role; state.myFaction = me.faction; state.isAlive = me.isAlive; }
+    state.currentScreen = null;
+  }
+  state.shownGame = game;
+  // 通信が切れているあいだに、次の日の同じ場面まで進んでいたら、はじめから描き直す
+  // （場面の名前だけで見ると、前の日の夜や投票の画面が残って、その日の行動ができない）
+  if (state.shownDay !== room.day && state.currentScreen === room.status) state.currentScreen = null;
+  state.shownDay = room.day;
   switch (room.status) {
     case 'waiting':   handleWaiting(room, players);   break;
     case 'role':      handleRole(room, players);       break;
@@ -1621,20 +1691,23 @@ function handleRoom(room) {
 // ══════════════════════════════════════════════════
 // 待機画面
 // ══════════════════════════════════════════════════
+// 前ゲームのローカル状態を初期化（再戦に備えて各クライアントで実施）
+function resetGameMemory() {
+  clearInterval(state.timerInterval);
+  state.myRole = null; state.myFaction = null; state.myVote = null;
+  state.isAlive = true; state.roleFlipped = false;
+  state.sharerPartner = null; state.foxPlayer = null;
+  state.nightActionDone = false; state.currentDay = 1;
+  state.resolveTriggered = false;
+  state.renderedVoteRound = 0;
+  // 前ゲームの護衛メモリ（sessionStorage）を各クライアントで消す。
+  // playAgain は GM 端末でしか走らないため、ここで全員クリアして翌ゲームの連続護衛誤判定を防ぐ
+  state.lastGuarded = null; state.lastGuardedDay = 0;
+  clearGuardMemory();
+}
 function handleWaiting(room, players) {
   if (state.currentScreen !== 'waiting') {
-    clearInterval(state.timerInterval);
-    // 前ゲームのローカル状態を初期化（再戦に備えて各クライアントで実施）
-    state.myRole = null; state.myFaction = null; state.myVote = null;
-    state.isAlive = true; state.roleFlipped = false;
-    state.wolfPartners = []; state.sharerPartner = null; state.foxPlayer = null;
-    state.nightActionDone = false; state.currentDay = 1;
-    state.resolveTriggered = false;
-    state.renderedVoteRound = 0;
-    // 前ゲームの護衛メモリ（sessionStorage）を各クライアントで消す。
-    // playAgain は GM 端末でしか走らないため、ここで全員クリアして翌ゲームの連続護衛誤判定を防ぐ
-    state.lastGuarded = null; state.lastGuardedDay = 0;
-    clearGuardMemory();
+    resetGameMemory();
     showScreen('waiting');
     document.getElementById('gm-panel').style.display      = state.isHost ? 'block' : 'none';
     document.getElementById('host-start-area').style.display = state.isHost ? 'block' : 'none';
@@ -1662,7 +1735,7 @@ function handleWaiting(room, players) {
   renderPlayerList('w-player-list', players, (p, nick) => {
     if (p.connected === false && state.isHost) {
       return `<span style="font-size:12px;color:var(--color-muted)">切断中</span>
-              <button class="btn btn-danger btn-sm kick-btn" style="margin-left:8px" data-kick-nick="${esc(nick)}">退出</button>`;
+              <button class="btn btn-danger btn-sm kick-btn" style="margin-left:8px" data-step data-kick-nick="${esc(nick)}">退出</button>`;
     }
     if (p.connected === false) return '<span style="font-size:12px;color:var(--color-muted)">切断中</span>';
     return '';
@@ -1740,6 +1813,9 @@ function handleRole(room, players) {
     const playing = playingNames(room, players);
     const allReady = playing.length > 0 && playing.every(nick => players[nick].actionDone);
     document.getElementById('role-host-start-night').style.display = allReady ? 'block' : 'none';
+  } else {
+    // 前のルームでGMだった人が、同じページのまま参加者で入ったとき、GM用のボタンを残さない
+    document.getElementById('role-host-start-night').style.display = 'none';
   }
 }
 
@@ -1751,10 +1827,7 @@ function setupRoleExtraInfo(room, players, me) {
   if (!isPlaying(room, state.nickname)) return;
 
   if (state.myRole === '人狼') {
-    const partners = Object.entries(players)
-      .filter(([n, p]) => p.role === '人狼' && n !== state.nickname)
-      .map(([n]) => n);
-    state.wolfPartners = partners;
+    const partners = wolfPartnersOf(players);
     if (partners.length > 0) {
       extraArea.style.display = 'block';
       extraLabel.textContent = '仲間の人狼';
@@ -1797,6 +1870,13 @@ function setupRoleExtraInfo(room, players, me) {
   }
 }
 
+// 自分以外の人狼。読み込み直しても出せるよう、使うたびにルームから求める
+function wolfPartnersOf(players) {
+  return Object.entries(players)
+    .filter(([n, p]) => p.role === '人狼' && n !== state.nickname)
+    .map(([n]) => n);
+}
+
 function factionLabel(f) {
   return f === 'village' ? '村人チーム' : f === 'wolf' ? '人狼チーム' : '第三チーム';
 }
@@ -1835,9 +1915,11 @@ async function skipRoleCheck(nick) {
 }
 
 async function startNight() {
+  if (!state.isHost || !state.roomRef) return;
   // actionDone をリセットして夜フェーズへ
   const snap = await state.roomRef.get();
-  const room = snap.val() || {};
+  const room = snap.val();
+  if (!room) return; // 消えたルームを作り直さない
   const players = room.players || {};
   const isFirstNight = (room.day || 1) === 1;
   const update = { status: 'night' };
@@ -1877,8 +1959,8 @@ function handleNight(room, players) {
   }
 
   // GM パネル更新
+  document.getElementById('gm-night-panel').style.display = state.isHost ? 'block' : 'none';
   if (state.isHost) {
-    document.getElementById('gm-night-panel').style.display = 'block';
     updateNightStatusList(room, players);
     // 行動を待つのは遊ぶ人だけ（進行だけのGMは対象外）
     const allDone = playingNames(room, players).every(nick => players[nick].actionDone);
@@ -1900,10 +1982,13 @@ function setupNightActionUI(room, players) {
     return;
   }
 
+  // 待つ間の文は、退場した人と、行動を待つ人でちがう（「もう一度」で生きてはじまる人に、前の文を残さない）
+  waitPanel.querySelector('.night-waiting').innerHTML = state.isAlive
+    ? '<span class="material-symbols-rounded" style="font-size:32px;display:block;margin-bottom:8px">hourglass_top</span>ほかの人の行動を待っています...'
+    : '<span class="material-symbols-rounded" style="font-size:32px;display:block;margin-bottom:8px">bedtime</span>夜は静かに眠りましょう';
   if (!state.isAlive) {
+    document.getElementById('night-role-sub').textContent = '';
     waitPanel.style.display = 'block';
-    document.getElementById('night-wait-panel').querySelector('.night-waiting').innerHTML =
-      '<span class="material-symbols-rounded" style="font-size:32px;display:block;margin-bottom:8px">bedtime</span>夜は静かに眠りましょう';
     return;
   }
 
@@ -1942,12 +2027,14 @@ function setupNightActionUI(room, players) {
       waitPanel.style.display = 'none';
     }
   } else if (state.myRole === '人狼') {
-    const villageAlive = alivePlayers.filter(([, p]) => p.faction !== 'wolf');
+    const partners = wolfPartnersOf(players);
+    // 狂人・狂信者も並べる（人狼は、だれが狂信者かを知らない。並んでいない人がいると、味方だとわかってしまう）
+    const targets = alivePlayers.filter(([, p]) => p.role !== '人狼');
     if ((room.day || 1) === 1) {
       // 初日の夜は襲撃なし。仲間の確認だけ
       document.getElementById('night-role-sub').textContent = '初日の夜はおそいません';
-      const wolfList = state.wolfPartners.length > 0
-        ? `仲間：${state.wolfPartners.map(esc).join('、')}`
+      const wolfList = partners.length > 0
+        ? `仲間：${partners.map(esc).join('、')}`
         : 'ほかに人狼はいません';
       area.innerHTML = `<div class="night-panel">
         <p style="font-size:14px;color:#cbd5e1;margin-bottom:10px">${wolfList}</p>
@@ -1956,7 +2043,7 @@ function setupNightActionUI(room, players) {
       waitPanel.style.display = 'block';
     } else {
       document.getElementById('night-role-sub').textContent = '今夜、誰をねらいますか？';
-      area.innerHTML = buildWolfVotePanel(villageAlive);
+      area.innerHTML = buildWolfVotePanel(targets, partners);
       waitPanel.style.display = 'none';
     }
   } else if (state.myRole === '霊媒師') {
@@ -1980,7 +2067,7 @@ function setupNightActionUI(room, players) {
         area.innerHTML = `<div class="night-panel">
           <h3>霊視結果</h3>
           <p style="font-size:15px;color:#e2e8f0;margin-bottom:14px">${resultHtml}</p>
-          <button class="btn-night-action" id="btn-medium-done" onclick="markMediumDone()">
+          <button class="btn-night-action" id="btn-medium-done" data-step onclick="markMediumDone()">
             <span class="material-symbols-rounded">check_circle</span>確認した
           </button>
         </div>`;
@@ -2009,9 +2096,9 @@ function buildPlayerSelectPanel(players, selectId, btnLabel, onclickFn) {
   </div>`;
 }
 
-function buildWolfVotePanel(targets) {
-  const wolfList = state.wolfPartners.length > 0
-    ? `<p style="font-size:13px;color:#94a3b8;margin-bottom:12px">仲間：${state.wolfPartners.map(esc).join('、')}</p>` : '';
+function buildWolfVotePanel(targets, partners) {
+  const wolfList = partners.length > 0
+    ? `<p style="font-size:13px;color:#94a3b8;margin-bottom:12px">仲間：${partners.map(esc).join('、')}</p>` : '';
   const opts = targets.map(([n]) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   return `<div class="night-panel">
     ${wolfList}
@@ -2069,6 +2156,7 @@ async function submitNightAction(type) {
     actionDone:  true,
   });
   document.getElementById('night-action-area').innerHTML = '';
+  document.getElementById('night-role-sub').textContent = ''; // 「誰を占いますか？」を残さない
   document.getElementById('night-wait-panel').style.display = 'block';
 }
 
@@ -2091,26 +2179,29 @@ async function submitWolfVote() {
 }
 
 async function doResolveNight() {
+  if (!state.isHost || !state.roomRef) return;
   const snap = await state.roomRef.get();
   await resolveNight(state.roomRef, snap.val());
 }
 
 async function checkWolfVoteComplete(room, players) {
   const wolves = Object.entries(players).filter(([, p]) => p.role === '人狼' && p.isAlive);
-  if (wolves.length === 0) return;
-  if (!wolves.every(([, p]) => p.wolfVote)) return;
+  // GM が「スキップ」した人狼（actionDone で票なし）は待たず、残った人狼の票で決める。票が1つもなければ襲撃なし
+  if (!wolves.every(([, p]) => p.wolfVote || p.actionDone)) return;
+  const voters = wolves.filter(([, p]) => p.wolfVote);
+  if (voters.length === 0) return;
   // 最多票を集計して nightAction にセット
   const counts = {};
-  wolves.forEach(([, p]) => { counts[p.wolfVote] = (counts[p.wolfVote] || 0) + 1; });
+  voters.forEach(([, p]) => { counts[p.wolfVote] = (counts[p.wolfVote] || 0) + 1; });
   const maxV = Math.max(...Object.values(counts));
   const tops = Object.keys(counts).filter(k => counts[k] === maxV);
   // すでに決まった対象があればそれを使う（途中で GM が再読み込みしても対象を変えない）
-  const target = wolves.find(([, p]) => p.nightAction)?.[1].nightAction
+  const target = voters.find(([, p]) => p.nightAction)?.[1].nightAction
     || tops[Math.floor(Math.random() * tops.length)];
-  // 全人狼に nightAction と actionDone を1回の update でセットする。
+  // 票を出した人狼に nightAction と actionDone を1回の update でセットする。
   // 2回に分けると、間で GM が再読み込みしたとき nightAction だけ残って夜が進まなくなる
   const update = {};
-  for (const [nick, p] of wolves) {
+  for (const [nick, p] of voters) {
     if (!p.nightAction || !p.actionDone) {
       update[`players/${nick}/nightAction`] = p.nightAction || target;
       update[`players/${nick}/actionDone`] = true;
@@ -2123,7 +2214,7 @@ function renderHunterChoiceButtons(containerId, targets) {
   const container = document.getElementById(containerId);
   if (!container) return;
   container.innerHTML = targets.map(([n]) =>
-    `<button class="vote-btn" data-hunter-target="${esc(n)}">${esc(n)}</button>`
+    `<button class="vote-btn" data-step data-hunter-target="${esc(n)}">${esc(n)}</button>`
   ).join('');
   container.querySelectorAll('[data-hunter-target]').forEach(btn => {
     btn.onclick = () => submitHunterTarget(btn.dataset.hunterTarget);
@@ -2156,10 +2247,10 @@ function handleMorning(room, players) {
   if (seerPanel && seerText) {
     if (state.myRole === '占い師' && mySeerResult?.target) {
       const resultLabel = mySeerResult.result === 'black'
-        ? '人狼チームでした'
+        ? '人狼でした'
         : mySeerResult.result === 'dead'
           ? '妖狐でした（占いで退場）'
-          : '人狼チームではありませんでした';
+          : '人狼ではありませんでした';
       seerPanel.style.display = 'block';
       seerText.textContent = `昨夜占った${mySeerResult.target}は${resultLabel}`;
     } else {
@@ -2258,6 +2349,7 @@ function renderMorningLog(room) {
 async function startDay() {
   const snap = await state.roomRef.get();
   const room = snap.val();
+  if (!room) return; // 消えたルームを作り直さない
   // 朝のハンター道連れ後に勝敗が確定している場合は結果画面へ
   if (room.winner) {
     // 利用回数は朝の画面から進めたときだけ数える（二度押しの2回目は、もう結果の画面に移っている）
@@ -2309,7 +2401,8 @@ function startTimer(endsAt, onEnd) {
 async function moveToVote() {
   clearInterval(state.timerInterval);
   const snap = await state.roomRef.child('players').get();
-  const players = snap.val() || {};
+  if (!snap.exists()) return; // 消えたルームを作り直さない
+  const players = snap.val();
   const update = { status: 'vote', voteRound: 1, runoffCandidates: null };
   Object.keys(players).forEach(nick => { update[`players/${nick}/vote`] = null; });
   await state.roomRef.update(update);
@@ -2336,6 +2429,7 @@ function handleVote(room, players) {
       if (nick === state.nickname) return;
       const btn = document.createElement('button');
       btn.className = 'vote-btn';
+      btn.dataset.step = '';
       btn.innerHTML = `<span>${esc(nick)}</span>
         <span class="material-symbols-rounded" style="color:var(--color-muted)">arrow_forward_ios</span>`;
       btn.onclick = () => {
@@ -2383,6 +2477,9 @@ function handleVote(room, players) {
     }
     document.getElementById('tiebreak-panel').style.display = 'none';
     document.getElementById('vote-skip-panel').style.display = 'none';
+    // GM だけのボタン。前のルームで GM だった人の画面に残さない（出すのは、下の GM の処理）
+    document.getElementById('vote-force-btn').style.display = 'none';
+    document.getElementById('vote-force-hint').textContent = '';
     showScreen('vote');
   }
   // 投票状況（切断者は「接続中」カウントから除外）
@@ -2539,11 +2636,11 @@ function showTieBreak(candidates) {
   if (label) label.textContent = '同票です。どうしますか？（GM）';
   const names = candidates.map(esc).join('・');
   btns.innerHTML = `
-    <button class="btn btn-primary btn-full" id="tb-runoff">
+    <button class="btn btn-primary btn-full" id="tb-runoff" data-step>
       <span class="material-symbols-rounded">how_to_vote</span>決選投票をする
     </button>
     <p style="font-size:12px;color:var(--color-muted);margin:6px 0 14px">${names}の中からもう一度投票します</p>
-    <button class="btn btn-secondary btn-full" id="tb-skip">
+    <button class="btn btn-secondary btn-full" id="tb-skip" data-step>
       <span class="material-symbols-rounded">do_not_disturb_on</span>今日は誰も追放しない
     </button>`;
   document.getElementById('tb-runoff').onclick = () => startRunoff(candidates);
@@ -2656,8 +2753,8 @@ async function resolveHunterKill(room, hunterTarget) {
     nextPlayers[n] = { ...p };
     if (update[`players/${n}/isAlive`] === false) nextPlayers[n].isAlive = false;
   });
-  const winner = checkVictory({ ...room, players: nextPlayers });
-  if (winner) update.winner = winner;
+  // 一緒に退場した人を引くと決着でなくなることがあるので、追放・夜の解決で書いた勝敗も書き直す（null なら消える）
+  update.winner = checkVictory({ ...room, players: nextPlayers });
   await state.roomRef.update(update);
 }
 
@@ -2672,6 +2769,7 @@ async function afterExecution() {
   state.resolveTriggered = false;
   const snap = await state.roomRef.get();
   const room  = snap.val();
+  if (!room) return; // 消えたルームを作り直さない
   const winner = room.winner;
   if (winner) {
     // 利用回数は追放のあとの画面から進めたときだけ数える（二度押しの2回目は、もう結果の画面に移っている）
@@ -2818,21 +2916,40 @@ async function leaveGame() {
   clearInterval(state.timerInterval);
   clearTimeout(state.orphanTimer);
   clearSession();
-  if (state.roomRef) {
+  const { roomRef: ref, roomListener, isHost, nickname, joinId } = state;
+  if (ref) {
     // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
-    await RoomkRTDB.cancelRoomOnDisconnect(state.roomRef);
-    if (state.isHost) {
-      await state.roomRef.remove();
-    } else {
-      await state.roomRef.child(`players/${state.nickname}`).remove();
-    }
-    if (state.roomListener) state.roomRef.off('value', state.roomListener);
+    await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    if (state.roomRef !== ref) return; // 待つあいだに、ルームが消えて片づいた・続けて押した分が先に済んだ
+    // 購読も先に外す（自分で退出したのに「ルームが終了しました」と出さない）
+    if (roomListener) ref.off('value', roomListener);
+    if (isHost) await ref.remove();
+    else await dropSeat(ref, nickname, joinId); // 待つあいだに同じ名前で入った、別の端末の席は消さない
+    if (state.roomRef !== ref) return;
   }
   resetLocalState();
 }
 
+// 入れたあと、待合室が出る前に「戻る」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
+// 手元を先に片づけて、自分の席（GMはルーム）は、つながったら消えるように頼んでおく（つながったときに、待合室へ変わらないように）
+function entryBack() {
+  const { roomRef: ref, roomListener, isHost, nickname, joinId } = state;
+  if (!state.entryBusy || !ref) { goTo('top'); return; }
+  stopGuestWatch();
+  RoomkRTDB.cancelRoomOnDisconnect(ref).catch(() => {});
+  if (roomListener) ref.off('value', roomListener);
+  resetLocalState();
+  entryLast = isHost ? ref.remove().catch(() => {}) : dropSeat(ref, nickname, joinId);
+}
+// 自分の席を消す。その参加（joinId）で作った席だけ。読み込み直したあとは joinId がないので、uid で見分ける
+function dropSeat(roomRef, nickname, joinId = null) {
+  const others = (seat) => (joinId ? seat.joinId !== joinId : !!seat.uid && seat.uid !== myUid());
+  const drop = () => roomRef.child(`players/${nickname}`).transaction((seat) => (seat && others(seat) ? undefined : null));
+  return drop().catch(drop).catch(() => {}); // 送ったあとに切れると捨てられるので、もう一度だけ送る
+}
+
 // ルームから離れたあとの手元の片付け（タイマー・記録・GM切断のオーバーレイ）とトップへ。
-// 退出（leaveGame）とルームが消えたとき（ゲスト）の両方で使う
+// 退出（leaveGame）とルームが消えたときの両方で使う
 function resetLocalState() {
   clearInterval(state.timerInterval);
   clearTimeout(state.orphanTimer);
@@ -2840,11 +2957,11 @@ function resetLocalState() {
   Object.assign(state, {
     nickname: null, roomCode: null, roomRef: null, isHost: false,
     currentScreen: null, myRole: null, myFaction: null, isAlive: true,
-    wolfPartners: [], sharerPartner: null, foxPlayer: null,
+    sharerPartner: null, foxPlayer: null,
     lastGuarded: null, lastGuardedDay: 0, currentDay: 1, nightActionDone: false, myVote: null,
     timerInterval: null, orphanTimer: null, roomListener: null,
     roleFlipped: false, resolveTriggered: false, hunterResolved: false, hunterWaitNick: null,
-    renderedVoteRound: 0,
+    renderedVoteRound: 0, shownDay: null, shownGame: null,
   });
   showOverlay('host-off-overlay', false);
   showScreen('top');
@@ -2975,6 +3092,7 @@ function buildRoleAssignmentRoom(room, roleCounts) {
     ...room,
     roles: { ...(roleCounts || {}) },
     status: 'role',
+    gameNo: (Number(room.gameNo) || 0) + 1, // 切れていた人が、前のゲームの画面のままかを見分ける
     day: 1,
     totalPlayers: playing.length,
     winner: null,

@@ -57,6 +57,8 @@ const STUB = `(() => {
   let pushN = 0;
   const ref = (p) => ({
     key: parts(p).pop() || null,
+    get root() { return ref(''); },
+    toString: () => p,
     child: (c) => ref(p + '/' + c),
     on(ev, cb) { listeners.push({ path: p, cb }); setTimeout(() => cb(snap(p)), 0); return cb; },
     off(ev, cb) { for (let i = listeners.length - 1; i >= 0; i--) if (listeners[i].path === p && (!cb || listeners[i].cb === cb)) listeners.splice(i, 1); },

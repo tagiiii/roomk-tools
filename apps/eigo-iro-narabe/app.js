@@ -193,7 +193,7 @@
   }
 
   // キーボード: カードを選んでから、箱・席・置き場で Enter
-  let selected = null; // { scr, id }
+  let selected = null; // { scr, id, seq }
   function keyTarget(node, onEnter) {
     node.tabIndex = 0;
     node.addEventListener('keydown', (e) => {
@@ -229,6 +229,7 @@
       selected = null;
       closePicker();
     }
+    if (selected && selected.seq !== G[selected.scr].seq) selected = null; // 次の問題では、何も選んでいない
     $('optJa').checked = G.optJa;
     document.body.classList.toggle('is-hide-ja', !G.optJa);
     renderConnect();
@@ -302,7 +303,7 @@
       c.setAttribute('aria-pressed', String(!!isSel));
       attachPointer(c, {
         onTap: () => {
-          selected = isSel ? null : { scr: 'sort', id: w };
+          selected = isSel ? null : { scr: 'sort', id: w, seq: s.seq };
           renderSort();
         },
         onDrop: (d) => dispatch(Game.act.sortMove(G, w, d.dataset.drop === 'tray' ? '' : d.dataset.drop)),
@@ -407,7 +408,7 @@
       node.setAttribute('aria-pressed', String(!!isSel));
       attachPointer(node, {
         onTap: () => {
-          selected = isSel ? null : { scr: 'order', id: n };
+          selected = isSel ? null : { scr: 'order', id: n, seq: o.seq };
           drawn.order = '';
           renderOrder(null);
         },
@@ -498,8 +499,8 @@
   const FIND_NOTES = {
     easy: '日本語の文に色がつく。青と赤のふだを置く。かざりのことばは文の後ろ。',
     normal: '色なし。緑の「なにを」のふだも置く。かざりのことばは文の前か後ろ。',
-    normal3: '色なし。3つめのふだ（緑の「なにを」か黄の「どんな」）も置く。かざりのことばは文の前か後ろ。',
     hard: '日本語の文なし・ことばの日本語なし。かざりのことばが前と後ろに1つずつ。制限時間60秒。',
+    hard5: '日本語の文なし・ことばの日本語なし。かざりのことばが前と後ろに1つずつ（たずねる文では後ろに1つ）。制限時間60秒。',
   };
   function findChunkText(f, k) {
     let t = f.chunks[k].en;
@@ -523,7 +524,9 @@
     scr.classList.toggle('is-nocolor', !lv.color);
     scr.classList.toggle('is-noja', !lv.ja);
     paintLevel();
-    $('findLevelNote').textContent = (G.stage >= 3 && FIND_NOTES[G.level + '3']) || FIND_NOTES[G.level];
+    $('findLevelNote').textContent = G.level === 'normal' && f.cards[2].role !== 'what'
+      ? FIND_NOTES.normal.replace('緑の「なにを」', '「' + D.SEATS[f.cards[2].role].label + '」')
+      : FIND_NOTES[G.level + G.stage] || FIND_NOTES[G.level];
 
     $('findJaBlock').hidden = !lv.jaLine;
     paintChips($('findJa'), f.ja);
@@ -546,7 +549,7 @@
       t.setAttribute('aria-pressed', String(!!isSel));
       attachPointer(t, {
         onTap: () => {
-          selected = isSel ? null : { scr: 'find', id: n };
+          selected = isSel ? null : { scr: 'find', id: n, seq: f.seq };
           drawn.find = '';
           renderFind(null);
         },
@@ -624,6 +627,7 @@
   };
   const hkNeg = (h) => (h.frame === 'be' ? D.NEG_BE : D.NEG_DO);
   let pickerSeat = null;
+  let pickerSeq = null; // 一覧を開いたときの回
   let returnFocus = null;
 
   function renderHenteko() {
@@ -631,6 +635,8 @@
     const key = JSON.stringify([h, G.optJa]);
     if (key === drawn.henteko) return;
     drawn.henteko = key;
+    // 一覧を開いているあいだに次の回になった・めくられたら閉じる（前の回の一覧で選んだカードを、新しい回に置かないため）
+    if (pickerSeat && (h.seq !== pickerSeq || h.revealed)) closePicker();
 
     const lists = hkLists(h);
     $('hkHowto').textContent = '席ごとに「選ぶ」か「おまかせ」でカードを伏せて置く。' + h.seats.length + 'つそろったら「めくる」。';
@@ -706,6 +712,7 @@
 
   function openPicker(seat, from) {
     pickerSeat = seat;
+    pickerSeq = G.hk.seq;
     returnFocus = from;
     $('hkPickerTitle').textContent = '「' + D.SEATS[seat].label + '」の席に置くカード';
     const grid = $('hkPickerGrid');
@@ -797,6 +804,7 @@
       $('roomBarIcon').textContent = st.connected ? 'link' : 'link_off';
       bar.classList.toggle('is-lost', !st.connected);
     }
+    if (st.hostAway) closePicker(); // カードの一覧がお知らせの上に重ならないように
     $('hostGone').hidden = !st.hostAway;
   }
 
@@ -811,7 +819,12 @@
       renderConnect();
       save();
     },
-    onEnd: () => {                              // こども: ルームが終わった
+    onEnd: (was) => {                           // 自分でやめたのではなく、ルームが終わった
+      if (was === 'host') {                     // メンター: 遊びはそのまま続けられる
+        render(null);
+        toast('ルームが終わった。つなぐときは、もう一度ルームを作ってね');
+        return;
+      }
       const prev = G;
       G = Game.initial();
       save();
@@ -821,18 +834,21 @@
     onError: () => toast('うまく送れなかった。通信をたしかめてね'),
   });
 
+  const clearRoomQuery = () => { if (location.search.includes('room=')) history.replaceState(null, '', location.pathname); };
+
   let busy = false;
   $('btnCreateRoom').addEventListener('click', async () => {
     if (busy) return;
     busy = true;
     $('btnCreateRoom').disabled = true;
-    const r = await Net.host(G);
+    const r = await Net.host(() => G);
     busy = false;
     $('btnCreateRoom').disabled = false;
     if (!r.ok) {
       toast(r.reason);
       return;
     }
+    clearRoomQuery(); // 残っていると、読み直したときに自分のルームへ戻れない
     save();
     renderConnect();
   });
@@ -858,7 +874,7 @@
       return;
     }
     joinOpen = false;
-    if (location.search.includes('room=')) history.replaceState(null, '', location.pathname);
+    clearRoomQuery();
     save();
     renderConnect();
   }
@@ -891,7 +907,7 @@
     } catch (_) {
       G = Game.initial(); // 記録が読めなければ、はじめから
     }
-    Net.host(G, saved.code).then((r) => {
+    Net.host(() => G, saved.code).then((r) => {
       if (!r.ok) {
         save();
         toast('ルームにもどれなかった。もう一度ルームを作ってね');

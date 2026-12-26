@@ -61,6 +61,8 @@ function harness(room, opts = {}) {
   const db = {
     ref(p) {
       return {
+        get root() { return { child: (q) => db.ref(q) }; },
+        toString: () => p,
         child: (q) => db.ref(p + '/' + q),
         on(ev, cb) { if (!p.startsWith('.info')) Promise.resolve().then(() => cb(snap(getAt(p)))); },
         off() {},
@@ -345,6 +347,7 @@ test('操作: 途中で終える・ステージの表示は進行役だけ。終
   const again = h.room();
   assert.equal(again.status, 'playing');
   assert.equal(again.meta.gameNo, 2);
+  assert.equal(gameOf(again).settings.labels, 'age'); // 途中で切り替えた表示を引き継ぐ
   assert.deepEqual(gameOf(again).players.map((p) => p.name), ['ひと0', 'ひと1', 'だいり']);
 });
 

@@ -11,7 +11,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-<script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+<script src="../shared/js/rtdb-utils.js?v=20261226"></script>
 <script src="../shared/js/room-qr.js?v=20261022"></script>
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
   <style>
@@ -638,15 +638,15 @@
       <h1 class="uj-hero__title app-title">うそつき辞書</h1>
       <p class="uj-hero__sub app-catch">めずらしいことばに「それっぽい意味」をでっちあげて、<br>どれが本物かあてっこするゲーム</p>
       <div class="uj-hero__buttons app-entry__actions">
-        <button class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
+        <button data-step class="btn btn-primary btn-lg btn-full" onclick="goHostSetup()">
           <span class="material-symbols-rounded" aria-hidden="true">add_home</span>
           ルームをつくる（ホスト）
         </button>
-        <button class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
+        <button data-step class="btn btn-secondary btn-lg btn-full" onclick="goGuestJoin()">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>
           ルームに参加する
         </button>
-        <button class="btn btn-ghost btn-full" onclick="goSpectateJoin()">
+        <button data-step class="btn btn-ghost btn-full" onclick="goSpectateJoin()">
           <span class="material-symbols-rounded" aria-hidden="true">cast</span>
           みんなにみせる画面をひらく
         </button>
@@ -665,8 +665,8 @@
         <input class="form-input" id="host-nickname" type="text" maxlength="8" placeholder="例：たろう" autocomplete="off">
       </div>
       <div class="uj-error" id="host-nickname-error" role="alert"></div>
-      <button class="btn btn-primary btn-full" onclick="hostCreateRoom()">ルームをつくる</button>
-      <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
+      <button data-step class="btn btn-primary btn-full" onclick="hostCreateRoom()">ルームをつくる</button>
+      <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
     </div>
 
     <div id="host-step-room" style="display:none">
@@ -682,7 +682,7 @@
         <span class="material-symbols-rounded" aria-hidden="true">link</span>
         リンクをコピー
       </button>
-      <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
+      <button data-step type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="hostShowQr()">
         <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
         QRコードを出す
       </button>
@@ -701,11 +701,11 @@
       </div>
 
       <div class="mt-lg">
-        <button class="btn btn-secondary btn-full" id="btn-open-spectator" onclick="openSpectatorWindow()">
+        <button data-step class="btn btn-secondary btn-full" id="btn-open-spectator" onclick="openSpectatorWindow()">
           <span class="material-symbols-rounded" aria-hidden="true">cast</span>
           みんなにみせる画面をひらく
         </button>
-        <button class="btn btn-primary btn-lg btn-full" id="btn-start-game" disabled onclick="hostStartGame()">
+        <button data-step class="btn btn-primary btn-lg btn-full" id="btn-start-game" disabled onclick="hostStartGame()">
           <span class="material-symbols-rounded" aria-hidden="true">sports_esports</span>
           はじめる
         </button>
@@ -714,7 +714,7 @@
         <details class="uj-hostmenu" id="room-host-menu">
           <summary>そのほかの操作</summary>
           <div class="uj-hostmenu__row">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-close-room" onclick="hostCloseRoom()">
+            <button data-step type="button" class="btn btn-secondary btn-sm" id="btn-close-room" onclick="hostCloseRoom()">
               <span class="material-symbols-rounded" aria-hidden="true">close</span>ルームを閉じる
             </button>
             <span class="uj-hostmenu__note">参加している人もトップにもどります</span>
@@ -740,8 +740,8 @@
       <input class="form-input" id="guest-room-code" type="text" maxlength="6" autocapitalize="characters" autocorrect="off" spellcheck="false" style="text-transform:uppercase" placeholder="XXXXXX" autocomplete="off">
     </div>
     <div class="uj-error" id="guest-join-error" role="alert"></div>
-    <button class="btn btn-primary btn-full" onclick="guestJoin()">参加する</button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
+    <button data-step class="btn btn-primary btn-full" onclick="guestJoin()">参加する</button>
+    <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
   </div>
 </div>
 
@@ -755,11 +755,11 @@
       <input class="form-input" id="spectate-code" type="text" maxlength="6" autocapitalize="characters" autocorrect="off" spellcheck="false" style="text-transform:uppercase" placeholder="XXXXXX" autocomplete="off">
     </div>
     <div class="uj-error" id="spectate-error" role="alert"></div>
-    <button class="btn btn-primary btn-full" onclick="spectateJoin()">
+    <button data-step class="btn btn-primary btn-full" onclick="spectateJoin()">
       <span class="material-symbols-rounded" aria-hidden="true">cast</span>
       画面をひらく
     </button>
-    <button class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
+    <button data-step class="btn btn-ghost btn-full" onclick="showScreen('top')">← もどる</button>
   </div>
 </div>
 
@@ -773,7 +773,7 @@
     <div class="uj-section-label" style="margin-top:24px">参加者</div>
     <div class="uj-player-list" id="waiting-player-list"></div>
     <div class="mt-lg">
-      <button type="button" class="btn btn-ghost btn-full" id="btn-guest-leave" onclick="guestLeaveRoom()">
+      <button data-step type="button" class="btn btn-ghost btn-full" id="btn-guest-leave" onclick="guestLeaveRoom()">
         <span class="material-symbols-rounded" aria-hidden="true">logout</span>
         退出する
       </button>
@@ -794,7 +794,7 @@
     <div class="uj-know">
       <p class="uj-know__text" id="writing-know-text" hidden></p>
       <button class="btn btn-secondary btn-sm" id="btn-know" type="button" hidden onclick="toggleKnow()">意味を知ってる</button>
-      <button class="btn btn-secondary btn-sm" id="btn-change-word" type="button" hidden onclick="hostChangeWord()">ことばを変える</button>
+      <button data-step class="btn btn-secondary btn-sm" id="btn-change-word" type="button" hidden onclick="hostChangeWord()">ことばを変える</button>
     </div>
 
     <div class="uj-template">
@@ -821,7 +821,7 @@
         <div class="uj-preview__text" id="entry-preview"></div>
       </div>
       <div class="uj-error" id="entry-error" role="alert"></div>
-      <button class="btn btn-primary btn-full btn-lg" onclick="submitEntry()">だす</button>
+      <button data-step class="btn btn-primary btn-full btn-lg" onclick="submitEntry()">だす</button>
     </div>
 
     <div id="writing-submitted-area" style="display:none">
@@ -836,11 +836,11 @@
     <div class="uj-submit-chips" id="writing-chips"></div>
 
     <div id="writing-host-actions" style="display:none">
-      <button class="btn btn-primary btn-full btn-lg" id="btn-to-voting" disabled onclick="hostToVoting()">投票にすすむ</button>
-      <button class="btn btn-ghost btn-full" id="btn-force-voting" style="display:none" onclick="hostToVoting()">先にすすむ</button>
+      <button data-step class="btn btn-primary btn-full btn-lg" id="btn-to-voting" disabled onclick="hostToVoting()">投票にすすむ</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-force-voting" style="display:none" onclick="hostToVoting()">先にすすむ</button>
       <p class="uj-host-hint" id="writing-host-hint"></p>
-      <button type="button" class="btn btn-secondary btn-full" id="btn-writing-finish" style="display:none" onclick="hostFinishFromGame()">おわる</button>
-      <button class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
+      <button data-step type="button" class="btn btn-secondary btn-full" id="btn-writing-finish" style="display:none" onclick="hostFinishFromGame()">おわる</button>
+      <button data-step class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>
         みんなにみせる画面をひらく
       </button>
@@ -848,7 +848,7 @@
       <details class="uj-hostmenu" id="writing-host-menu">
         <summary>そのほかの操作</summary>
         <div class="uj-hostmenu__row">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="hostFinishFromGame()">
+          <button data-step type="button" class="btn btn-secondary btn-sm" onclick="hostFinishFromGame()">
             <span class="material-symbols-rounded" aria-hidden="true">flag</span>おわる
           </button>
           <span class="uj-hostmenu__note">ここでおしまいにして、みんなのポイントを出す</span>
@@ -872,10 +872,10 @@
     <div id="voting-list"></div>
 
     <div id="voting-host-actions" style="display:none">
-      <button class="btn btn-primary btn-full btn-lg" id="btn-to-reveal" disabled onclick="hostToReveal()">結果をみる</button>
-      <button class="btn btn-ghost btn-full" id="btn-force-reveal" style="display:none" onclick="hostToReveal()">先にすすむ</button>
+      <button data-step class="btn btn-primary btn-full btn-lg" id="btn-to-reveal" disabled onclick="hostToReveal()">結果をみる</button>
+      <button data-step class="btn btn-ghost btn-full" id="btn-force-reveal" style="display:none" onclick="hostToReveal()">先にすすむ</button>
       <p class="uj-host-hint" id="voting-host-hint"></p>
-      <button class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
+      <button data-step class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>
         みんなにみせる画面をひらく
       </button>
@@ -883,7 +883,7 @@
       <details class="uj-hostmenu" id="voting-host-menu">
         <summary>そのほかの操作</summary>
         <div class="uj-hostmenu__row">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="hostFinishFromGame()">
+          <button data-step type="button" class="btn btn-secondary btn-sm" onclick="hostFinishFromGame()">
             <span class="material-symbols-rounded" aria-hidden="true">flag</span>おわる
           </button>
           <span class="uj-hostmenu__note">ここでおしまいにして、みんなのポイントを出す</span>
@@ -913,10 +913,10 @@
     <div id="reveal-score-list"></div>
 
     <div id="reveal-host-actions" style="display:none; margin-top:24px">
-      <button class="btn btn-primary btn-full" onclick="hostNextRound()">つぎへ</button>
-      <button class="btn btn-ghost btn-full" onclick="hostFinish()">おわる</button>
+      <button data-step class="btn btn-primary btn-full" onclick="hostNextRound()">つぎへ</button>
+      <button data-step class="btn btn-ghost btn-full" onclick="hostFinish()">おわる</button>
       <p class="uj-host-hint" id="reveal-host-hint" hidden></p>
-      <button class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
+      <button data-step class="btn btn-ghost btn-full uj-spec-open" onclick="openSpectatorWindow()">
         <span class="material-symbols-rounded" aria-hidden="true">cast</span>
         みんなにみせる画面をひらく
       </button>
@@ -939,7 +939,7 @@
     <div id="done-score-list"></div>
 
     <div class="mt-lg">
-      <button class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
+      <button data-step class="btn btn-secondary btn-full btn-lg" onclick="goToTop()">
         <span class="material-symbols-rounded" aria-hidden="true">home</span>
         トップへ戻る
       </button>
@@ -955,7 +955,7 @@
       <span class="uj-spec__header-code" id="spec-header-code"></span>
     </div>
     <div id="spec-content"></div>
-    <button class="btn btn-ghost btn-full uj-spec__leave" onclick="spectatorLeave()">トップへ戻る</button>
+    <button data-step class="btn btn-ghost btn-full uj-spec__leave" onclick="spectatorLeave()">トップへ戻る</button>
   </div>
 </div>
 
@@ -970,14 +970,14 @@
   <p class="uj-overlay__sub">再接続を待っています</p>
   <div class="uj-overlay__countdown" id="host-disconnect-countdown">120</div>
   <p class="uj-overlay__sub">秒後に自動終了します</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="leaveGame()">退出する</button>
+  <button data-step class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="guestLeaveRoom()">退出する</button>
 </div>
 
 <div class="uj-overlay" id="spec-host-off-overlay" data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="spec-host-off-overlay-title">
   <div class="spinner"></div>
   <p class="uj-overlay__title" id="spec-host-off-overlay-title">ホストが一時的に接続を失いました</p>
   <p class="uj-overlay__sub">再接続を待っています</p>
-  <button class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="spectatorLeave()">トップへ戻る</button>
+  <button data-step class="btn btn-ghost btn-full" style="max-width:280px;margin-top:20px" onclick="spectatorLeave()">トップへ戻る</button>
 </div>
 
 <script>
@@ -1126,10 +1126,31 @@
     renderedWritingKey: '',   // 表示中の writingKeyOf()。変わったら入力欄をリセット
     changingWord: false,
     specTimer: null,          // みんなにみせる画面: ホスト切断の TTL を見るローカルタイマー（退出時に必ず clearTimeout）
+    specHostOffAt: null,      // specTimer を仕掛けたときの hostDisconnectedAt
     specDoneShown: false,     // みんなにみせる画面: おしまいの画面を出したか（ルームが消えても表示を残す）
+    specScene: '',            // みんなにみせる画面: 表示中の場面（変わったら画面の先頭に戻す）
     closingRoom: false,       // ホストが「ルームを閉じる」を押して消している間（自分の画面に「ホストが退出した」を出さない）
     leavingRoom: false,       // ゲストが「退出する」を押して抜けている間（連打で二重に送らない）
   };
+
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「参加する」の2回目が、待合室の「退出する」に当たって、入ってすぐ出てしまわないように）。
+  // どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  document.addEventListener('click', (event) => {
+    if (event.detail === 0) return;
+    const button = event.target.closest?.('button');
+    const prev = lastTap;
+    const step = !!button?.closest('[data-step]');
+    const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+      && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+    // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+    if (!slipped) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   const esc = RoomkRTDB.esc;
 
@@ -1327,6 +1348,13 @@
   let hostDisconnectTimer = null;
   let hostDisconnectDeadline = null;
 
+  // 期限切れのルームを消す。切れているあいだに頼んだ分は、つながったときに届く。そのあいだにホストが戻っていたら
+  // 消さないように、サーバーの値で期限を確かめなおす（戻って続けているルームを消さない）
+  function removeIfExpired(ref) {
+    if (!ref) return;
+    ref.transaction((room) => (room === null || isRoomExpired(room) ? null : undefined), undefined, false).catch(() => {});
+  }
+
   function showHostDisconnectOverlay(show, room = null) {
     const overlay = document.getElementById('host-disconnect-overlay');
     overlay.style.display = show ? 'flex' : 'none';
@@ -1344,7 +1372,7 @@
           clearInterval(hostDisconnectTimer);
           hostDisconnectTimer = null;
           hostDisconnectDeadline = null;
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
+          removeIfExpired(state.roomRef);
           leaveGame('ホストが再接続できなかったためゲームが終了しました');
         }
       }, 1000);
@@ -1384,6 +1412,7 @@
     if (!target) return;
     target.classList.add('active');
     state.currentScreen = name;
+    window.scrollTo(0, 0); // 前の画面で下まで送っていても、本物の意味・お題が見えるように
   }
 
   function validateNickname(value) {
@@ -1517,11 +1546,16 @@
   }
 
   // 作成が例外で終わったとき（送信後の切断・権限エラーなど）も無反応にしない
+  let creatingRoom = false; // 二度押しでルームが2つできないように
   async function hostCreateRoom() {
+    if (creatingRoom) return;
+    creatingRoom = true;
     try { await hostCreateRoomInner(); }
     catch (error) {
       console.error('[uso-jisho] create failed', error);
       showError('host-nickname-error', 'ルーム作成に失敗しました。もう一度お試しください');
+    } finally {
+      creatingRoom = false;
     }
   }
   async function hostCreateRoomInner() {
@@ -1982,27 +2016,30 @@
     RoomkRTDB.showToast('ルームを閉じられませんでした');
   }
 
-  // ゲストの待合室の「退出する」。自分を players から消してトップへ（同じ名前でまた参加できる）。
+  // ゲストの「退出する」（待合室と、ホストの通信が切れているときの画面）。自分を players から消してトップへ（同じ名前でまた参加できる）。
   // 購読中なので transaction の null は「ルームがない」（そのままトップへ）
   async function guestLeaveRoom() {
     if (state.role !== 'guest' || !state.roomRef || state.leavingRoom) return;
     const roomRef = state.roomRef;
     const me = state.nickname;
+    // 自分の通信も切れているときは待たない（席はサーバーが切断のときに片づける）
+    if (guestWatch && guestWatch.connected === false) { stopGuestWatch(); goToTop(); return; }
     state.leavingRoom = true;
     stopGuestWatch();
     const result = await roomRef.transaction((room) => {
       if (!room) return;
       const player = room.players && room.players[me];
-      if (!player || player.isHost || room.status === STATUS.DONE) return;
-      const players = { ...room.players };
+      // 手元に席がないだけのときも、サーバーの値で確かめて消す
+      if (room.status === STATUS.DONE || player?.isHost || seatTaken(room, me)) return;
+      const players = { ...(room.players || {}) };
       delete players[me];
       return { ...room, players };
     }).catch((error) => {
       console.error('[uso-jisho] leave failed', error);
       return null;
     });
-    // 送れなかったときは、自分の行だけ消す書き込みを残す（つながりしだい届く）
-    if (!result) roomRef.child(`players/${me}`).remove().catch(() => {});
+    // 送れなかったときは、自分の行だけ消す書き込みを残す（つながりしだい届く。そのあいだに同じ名前で入った、別の端末の行は消さない）
+    if (!result) roomRef.child(`players/${me}`).transaction((seat) => (seat && (seat.isHost || (seat.uid && seat.uid !== myUid())) ? undefined : null)).catch(() => {});
     goToTop();
   }
 
@@ -2070,7 +2107,11 @@
   }
   const guestRoundKey = room => `${room?.status}:${room ? writingKeyOf(room) : ''}`;
   const guestLost = (room, me) => room.players?.[me]?.isHost === undefined; // 席がない・答えだけの切れはし
-  const armGuest = (ref, me) => ref.child(`players/${me}`).onDisconnect().remove();
+  // おしまいの画面が出たら予約を取り消す（閉じた人が、ほかの人のポイント一覧から消えないように）
+  const armGuest = (ref, me, room) => {
+    const seat = ref.child(`players/${me}`).onDisconnect();
+    return room?.status === STATUS.DONE ? seat.cancel() : seat.remove();
+  };
   function guestBack(room, me, seen) {
     const seat = { isHost: false, score: seen?.score || 0, uid: myUid() };
     return { ...room, players: { ...room.players, [me]: seat } };
@@ -2125,6 +2166,7 @@
       watch.connected = snap.val() === true;
       if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
       watch.connection += 1;
+      watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
       watch.needs = true;
       restore();
     };
@@ -2145,11 +2187,12 @@
     connectedRef.on('value', onConnected);
     roomRef.on('value', onRoom);
   }
-  // 答え・票を送る。切れているあいだの書き込みは、つながったときに届く。そのとき次の回がはじまっていたら捨てる。
+  // 票を送る。場面とお題が押したときのままのときだけ入れる（結果が決まったあとに届いた票は、点に入らないので捨てる）。
+  // 切れているあいだの書き込みは、つながったときに届く。ホストは自分の端末で場面を進めるので、そのまま書く。
   // 戻り値: 送れたら true
   async function guestWrite(plain, change) {
     const watch = guestWatch;
-    if (!watch || watch.connected) { await plain(); return true; }
+    if (!watch) { await plain(); return true; }
     const me = state.nickname, key = guestRoundKey(state.roomRef && watch.room);
     const { committed } = await state.roomRef.transaction(room => {
       if (!room) return room;
@@ -2210,6 +2253,7 @@
       watch.connected = snap.val() === true;
       if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
       watch.connection += 1;
+      watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
       watch.needs = true;
       restore();
     };
@@ -2271,7 +2315,7 @@
 
       if (state.role === 'guest' && room.status !== STATUS.DONE) {
         if (isRoomExpired(room)) {
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
+          removeIfExpired(state.roomRef);
           leaveGame('ホストが再接続できなかったためゲームが終了しました');
           return;
         }
@@ -2501,9 +2545,13 @@
     const myVote = votes[state.nickname];
     const hasVoted = myVote != null;
 
+    // ほかの人の投票が届いただけのときは作り直さない（押している途中のボタンやキーボードの位置が消えないように）
     const list = document.getElementById('voting-list');
-    list.innerHTML = '';
-    choices.forEach((choice, index) => {
+    const listKey = JSON.stringify([state.roomCode, state.nickname, writingKeyOf(room), choices, myVote ?? null, canVote]);
+    const sameList = list.dataset.key === listKey;
+    if (!sameList) list.innerHTML = '';
+    list.dataset.key = listKey;
+    if (!sameList) choices.forEach((choice, index) => {
       const isMine = choice.author === state.nickname;
       const isMyVote = hasVoted && Number(myVote) === index;
       const card = document.createElement('div');
@@ -2620,7 +2668,10 @@
   }
 
   function handleDone(room) {
-    if (state.currentScreen !== 'done') showScreen('done');
+    if (state.currentScreen !== 'done') {
+      showScreen('done');
+      if (state.role === 'guest') armGuest(state.roomRef, state.nickname, room).catch(() => {});
+    }
     renderScoreList('done-score-list', room);
   }
 
@@ -2849,9 +2900,15 @@
         return;
       }
       showSpecHostOff(true);
+      const disconnectedAt = getHostDisconnectedAt(room);
+      // 切れた時刻だけが新しくなったら、期限のタイマーを仕掛けなおす（古い時刻のままだと、期限より早く終わりの表示になる）
+      if (state.specTimer && state.specHostOffAt !== disconnectedAt) {
+        clearTimeout(state.specTimer);
+        state.specTimer = null;
+      }
       if (!state.specTimer) {
         // ルームの更新が来なくても、TTL に届いたら終わりの表示にする
-        const disconnectedAt = getHostDisconnectedAt(room);
+        state.specHostOffAt = disconnectedAt;
         const delay = disconnectedAt == null
           ? ORPHAN_TTL_MS
           : Math.max(0, disconnectedAt + ORPHAN_TTL_MS - getEstimatedServerNow());
@@ -2872,6 +2929,9 @@
     }
 
     state.specDoneShown = false;
+    const scene = `${room.status}:${room.round || 0}`;
+    const sceneChanged = state.specScene !== scene;
+    state.specScene = scene;
     switch (room.status) {
       case STATUS.WAITING: renderSpecWaiting(room); break;
       case STATUS.WRITING: renderSpecWriting(room); break;
@@ -2880,6 +2940,7 @@
       case STATUS.DONE: renderSpecDone(room); state.specDoneShown = true; break;
       default: renderSpecPending(); break; // 知らない status は安全な待機表示
     }
+    if (sceneChanged) window.scrollTo(0, 0);
   }
 
   function setSpecContent(html) {

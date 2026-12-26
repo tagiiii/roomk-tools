@@ -11,7 +11,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-<script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+<script src="../shared/js/rtdb-utils.js?v=20261226"></script>
 <script src="../shared/js/room-qr.js?v=20261022"></script>
   <script src="themes.js"></script>
   <style>
@@ -321,7 +321,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">link</span>
           リンクをコピー
         </button>
-        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showRoomQr()">
+        <button data-step type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showRoomQr()">
           <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
           QRコードを出す
         </button>
@@ -362,14 +362,14 @@
           </select>
         </div>
         <div class="error-msg" id="w-error" role="alert"></div>
-        <button id="w-start" class="btn btn-primary btn-full mt-md" onclick="startRound()">
+        <button id="w-start" class="btn btn-primary btn-full mt-md" data-step onclick="startRound()">
           <span class="material-symbols-rounded">play_arrow</span>このお題で始める
         </button>
         <p class="ii-hint" id="w-start-hint" hidden></p>
       </div>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -409,7 +409,7 @@
     <p id="i-host-only" class="ii-answer-empty" hidden>みんなが答えを書いているよ。時間になると、みんなの答えがならぶよ</p>
 
     <div id="i-host-panel" style="display:none" class="mt-md">
-      <button class="btn btn-ghost btn-full" onclick="hostEndInput()">
+      <button class="btn btn-ghost btn-full" data-step onclick="hostEndInput()">
         <span class="material-symbols-rounded">stop</span>時間前に終了する
       </button>
     </div>
@@ -444,14 +444,14 @@
     </div>
 
     <div id="r-host-panel" style="display:none" class="mt-md">
-      <button class="btn btn-primary btn-full" onclick="hostNextRound()">
+      <button class="btn btn-primary btn-full" data-step onclick="hostNextRound()">
         <span class="material-symbols-rounded">navigate_next</span>次のお題
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="hostFinish()">
+      <button class="btn btn-ghost btn-full sep" data-step onclick="hostFinish()">
         <span class="material-symbols-rounded">flag</span>終了する
       </button>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-ghost btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded">logout</span>退出する
     </button>
   </div>
@@ -464,7 +464,7 @@
   <div class="page">
     <h2 style="text-align:center">ふりかえり</h2>
     <div id="f-rounds"></div>
-    <button class="btn btn-primary btn-full mt-md" onclick="leaveGame()">
+    <button class="btn btn-primary btn-full mt-md" data-step onclick="leaveGame()">
       <span class="material-symbols-rounded">home</span>退出する
     </button>
   </div>
@@ -544,6 +544,9 @@ function isRoomExpired(room) {
 // B-28: 参加者本体を残し、接続ごとの子だけを切断時に削除する。
 let guestPresence = null;
 let guestPresenceWork = Promise.resolve();
+// 前の処理が終わってから続ける。ただし待つのは3秒まで（切断の予約の返事は、届く前に通信が切れると、もう来ない。
+// 待ちつづけると、つながり直しても、読み込み直すまで「切断」のままになる）
+const afterGuestWork = () => Promise.race([guestPresenceWork, new Promise(done => setTimeout(done, 3000))]);
 const ROOM_PHASES = ['waiting', 'input', 'review', 'finished'];
 function validGuestRoom(room, nickname) {
   return room?.players?.[nickname]?.isHost === false && room.host !== nickname
@@ -572,9 +575,10 @@ function stopGuestPresence() {
   if (!presence) return guestPresenceWork;
   presence.generation++;
   presence.connectionRef.off('value', presence.listener);
-  guestPresenceWork = guestPresenceWork.then(async () => {
+  guestPresenceWork = afterGuestWork().then(async () => {
     for (const ref of presence.refs) {
-      await ref.onDisconnect().cancel();
+      // 取り消しの返事は待たない（返事が来る前に切れると、待ちつづけて「いる」の印が残る）。消すほうは、切れても送り直される
+      ref.onDisconnect().cancel().catch(() => {});
       await ref.remove();
     }
   }).catch(error => console.warn('[ikutsu-ieru] presence cleanup failed', error));
@@ -595,7 +599,7 @@ function startGuestPresence() {
     const current = () => guestPresence === presence && presence.connected && presence.generation === generation
       && state.roomRef === presence.roomRef && state.nickname === presence.nickname
       && state.role === 'guest' && !state.expectedRoomRemoval;
-    guestPresenceWork = guestPresenceWork.then(async () => {
+    guestPresenceWork = afterGuestWork().then(async () => {
       if (!current()) return;
       const ref = presence.roomRef.child(`players/${presence.nickname}/connections`).push();
       presence.refs.push(ref);
@@ -701,6 +705,7 @@ async function waitAuthOrExplain() {
 
 // ── 画面管理 ──
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -734,6 +739,21 @@ function openRejoin(code, nickname) {
   document.getElementById('rejoinHint').hidden = false;
   showScreen('guest-join');
 }
+// 進行のボタン（data-step）は、前のクリックから間をおかずに同じ場所を押したときは受けつけない。
+// 二度押しの2回目が、切り替わった次の画面の「終了する」「退出する」などに当たるのを防ぐ。キーボードの操作（detail が 0）は対象にしない
+const DOUBLE_PRESS_MS = 500;
+const DOUBLE_PRESS_PX = 12;
+let lastPress = null;
+document.addEventListener('click', event => {
+  if (event.detail === 0) return;
+  const before = lastPress;
+  lastPress = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+  if (!before || !event.target.closest?.('[data-step]')) return;
+  if (event.timeStamp - before.at < DOUBLE_PRESS_MS
+    && Math.hypot(event.clientX - before.x, event.clientY - before.y) <= DOUBLE_PRESS_PX) {
+    event.preventDefault(); event.stopImmediatePropagation();
+  }
+}, true);
 let pendingRejoin = null; // tryReconnect が「ルームはあるが自分がいない」と分かったときの { code, nickname }
 function showOverlay(id, show) {
   document.getElementById(id).classList.toggle('show', show);
@@ -864,7 +884,7 @@ async function guestJoinInner() {
       ...cur,
       players: {
         ...players,
-        [nickname]: { isHost: false, joinedAt: firebase.database.ServerValue.TIMESTAMP, answers: [], presenceVersion: 1 },
+        [nickname]: { isHost: false, joinedAt: firebase.database.ServerValue.TIMESTAMP, answers: [], presenceVersion: 1, uid: firebase.auth().currentUser?.uid ?? null },
       },
     };
   });
@@ -1023,6 +1043,10 @@ async function changeAnswers(value, index = null) {
   const expected = state.myAnswers.slice();
   state.answerAction = action;
   updateAnswerControls();
+  // 入力欄は送るときに空にする（確定を待つと、すぐ打ち始めた次の答えとくっつく）。送れなかったら、欄が空のときだけ戻す
+  const input = document.getElementById('i-answer');
+  if (index === null) input.value = '';
+  const putBack = () => { if (index === null && !input.value) input.value = value; };
   try {
     const { committed } = await action.ref.transaction(room => {
       if (!canApplyAnswerAction(action, room)) return;
@@ -1034,13 +1058,16 @@ async function changeAnswers(value, index = null) {
       return { ...room, players: { ...room.players, [action.nickname]: { ...player, answers: next } } };
     });
     if (!ownsAnswerAction(action)) return;
-    if (committed && index === null && document.getElementById('i-answer').value.trim() === value) {
-      document.getElementById('i-answer').value = '';
-    }
     // リストは value リスナーに同期する。古い完了 snapshot で新しい表示を戻さない。
-    if (!committed && state.currentStatus === 'input') showError('i-error', '回答が更新されました。接続を確認してもう一度操作してください');
+    if (!committed && state.currentStatus === 'input') {
+      putBack();
+      showError('i-error', '回答が更新されました。接続を確認してもう一度操作してください');
+    }
   } catch {
-    if (ownsAnswerAction(action)) showError('i-error', index === null ? '送信に失敗しました' : '削除に失敗しました');
+    if (ownsAnswerAction(action)) {
+      putBack();
+      showError('i-error', index === null ? '送信に失敗しました' : '削除に失敗しました');
+    }
   } finally {
     if (ownsAnswerAction(action)) {
       state.answerAction = null;
@@ -1066,9 +1093,14 @@ async function removeAnswer(index) {
 }
 
 // ── 入力画面の描画 ──
+// 一覧は中身が変わったときだけ作り直す（ほかの人の答えが届くたびに作り直すと、押している途中の「×」が入れ替わって効かない）
+let drawnAnswers = null;
 function renderMyAnswers() {
   document.getElementById('i-count').textContent = state.myAnswers.length;
   const list = document.getElementById('i-answer-list');
+  const drawing = JSON.stringify(state.myAnswers);
+  if (drawing === drawnAnswers) { updateAnswerControls(); return; }
+  drawnAnswers = drawing;
   if (state.myAnswers.length === 0) {
     list.innerHTML = '<li class="ii-answer-empty">思いついた答えを書いてみよう</li>';
     updateAnswerControls();
@@ -1077,7 +1109,7 @@ function renderMyAnswers() {
   list.innerHTML = state.myAnswers.map((a, i) => `
     <li class="ii-answer-item">
       <span class="ii-answer-item__text">${esc(a)}</span>
-      <button class="ii-answer-item__del" aria-label="削除" onclick="removeAnswer(${i})">
+      <button class="ii-answer-item__del" aria-label="削除" data-step onclick="removeAnswer(${i})">
         <span class="material-symbols-rounded">close</span>
       </button>
     </li>
@@ -1147,27 +1179,44 @@ async function moveToReview() {
 
 // ── ホスト: 次のお題 / 終了 ──
 async function hostNextRound() {
-  if (state.role !== 'host') return;
-  // 利用回数はみんなの答えの画面から進めたときだけ数える（二度押しの2回目は、もう待合室に移っている）
-  const fromReview = state.currentStatus === 'review';
+  if (state.role !== 'host' || state.currentStatus !== 'review') return;
   document.getElementById('w-theme-input').value = '';
   showError('w-error', '');
-  await state.roomRef.update({ status: 'waiting', theme: null, endAt: null });
-  if (fromReview) window.RoomkStats?.count('again');
+  // 利用回数: みんなの答えの画面から次のお題へ進んだ
+  if (await leaveReview({ status: 'waiting', theme: null, endAt: null })) window.RoomkStats?.count('again');
 }
 async function hostFinish() {
-  if (state.role !== 'host') return;
-  await state.roomRef.update({ status: 'finished' });
+  await leaveReview({ status: 'finished' });
+}
+// みんなの答えの画面から進める。通信が切れているあいだに消えたルームへ書くと中身のないルームができるので、
+// ルームがあり、押したときと同じ回のみんなの答えのときだけ書く
+async function leaveReview(changes) {
+  if (state.role !== 'host' || !state.roomRef || state.expectedRoomRemoval) return false;
+  const ref = state.roomRef, me = state.nickname, round = state.round;
+  try {
+    const { committed } = await ref.transaction(room => {
+      if (state.roomRef !== ref || state.role !== 'host' || state.expectedRoomRemoval) return;
+      if (!room || room.host !== me || room.status !== 'review' || (room.round || 0) !== round) return;
+      return { ...room, ...changes };
+    });
+    return committed;
+  } catch (error) {
+    console.warn('[ikutsu-ieru] leave review failed', error);
+    return false;
+  }
 }
 
 // ── review: 名前表示トグル(ホストのみ、ローカル state) ──
 function toggleShowNames() {
   state.showNames = !state.showNames;
+  renderNamesToggle();
+  renderReviewTiles();
+}
+function renderNamesToggle() {
   const icon = document.getElementById('r-toggle-icon');
   const label = document.getElementById('r-toggle-label');
   icon.textContent = state.showNames ? 'visibility' : 'visibility_off';
   label.textContent = state.showNames ? '名前を隠す' : '名前を表示';
-  renderReviewTiles();
 }
 
 // ── 退出 ──
@@ -1183,13 +1232,17 @@ async function leaveGame() {
   await stopGuestPresence();
   if (ref) {
     // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
-    await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    await Promise.race([RoomkRTDB.cancelRoomOnDisconnect(ref), new Promise(done => setTimeout(done, 3000))]); // 返事が来なくても、退出は続ける
+    if (state.roomRef !== ref) return; // 待っているあいだに、2回目の「退出」で先にトップへもどったとき。入り直した席を消さない
     ref.off();
     try {
       if (role === 'host') {
         await ref.remove();
       } else {
-        await ref.child(`players/${nickname}`).remove();
+        // 切れているあいだにホストが外し、同じ名前で別の端末が入っていることがある。自分の席だけを消す
+        const seat = ref.child(`players/${nickname}`);
+        const uid = (await seat.child('uid').get()).val();
+        if (!uid || uid === firebase.auth().currentUser?.uid) await seat.remove();
       }
     } catch {}
   }
@@ -1207,6 +1260,9 @@ function resetRoomState() {
     expectedRoomRemoval: false, answerAction: null, currentStatus: null,
     hostPlays: true, hostPlaysBusy: false,
   });
+  // 次に作るルームに、前のルームの「名前を隠す」とお題を残さない
+  renderNamesToggle();
+  document.getElementById('w-theme-input').value = '';
   showOverlay('host-off-overlay', false);
   showOverlay('reconnect-overlay', false);
   showOverlay('guest-off-overlay', false);
@@ -1262,6 +1318,7 @@ function startHostWatch() {
     watch.connected = snap.val() === true;
     if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
     watch.connection += 1;
+    watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
     watch.needs = true;
     restore();
   };
@@ -1446,23 +1503,26 @@ function handleReview(room, players) {
   renderReviewTiles();
 }
 
+// 同じ答えを書いた人の数。1人が同じ答えを2回書いただけでは、かぶりにしない
+const answerKey = (answer) => String(answer).trim().toLowerCase();
+function countWriters(answersByNick) {
+  const writers = new Map();
+  Object.values(answersByNick).forEach(arr => {
+    new Set((Array.isArray(arr) ? arr : []).map(answerKey)).forEach(key => writers.set(key, (writers.get(key) || 0) + 1));
+  });
+  return writers;
+}
+
 function renderReviewTiles() {
   if (!_reviewCache) return;
   const { answersByNick } = _reviewCache;
   const tiles = [];
-  const counts = {};
+  const writers = countWriters(answersByNick);
   Object.entries(answersByNick).forEach(([nick, arr]) => {
     (Array.isArray(arr) ? arr : []).forEach(a => {
-      const key = String(a).trim().toLowerCase();
+      const key = answerKey(a);
       if (!key) return;
-      counts[key] = (counts[key] || 0) + 1;
-    });
-  });
-  Object.entries(answersByNick).forEach(([nick, arr]) => {
-    (Array.isArray(arr) ? arr : []).forEach(a => {
-      const key = String(a).trim().toLowerCase();
-      if (!key) return;
-      tiles.push({ nick, text: a, dup: (counts[key] || 0) >= 2 });
+      tiles.push({ nick, text: a, dup: writers.get(key) >= 2 });
     });
   });
 
@@ -1501,19 +1561,12 @@ function handleFinished(room) {
       const theme = h.theme || '';
       const answersByNick = h.answers || {};
       const all = [];
-      const counts = {};
+      const writers = countWriters(answersByNick);
       Object.values(answersByNick).forEach(arr => {
         (Array.isArray(arr) ? arr : []).forEach(a => {
-          const key = String(a).trim().toLowerCase();
+          const key = answerKey(a);
           if (!key) return;
-          counts[key] = (counts[key] || 0) + 1;
-        });
-      });
-      Object.values(answersByNick).forEach(arr => {
-        (Array.isArray(arr) ? arr : []).forEach(a => {
-          const key = String(a).trim().toLowerCase();
-          if (!key) return;
-          all.push({ text: a, dup: (counts[key] || 0) >= 2 });
+          all.push({ text: a, dup: writers.get(key) >= 2 });
         });
       });
       const tileHtml = all.length === 0

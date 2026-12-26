@@ -30,13 +30,13 @@ const { E, check, sleep, roomWhen, gameOf, waitScreen, waitText, text, rest, sho
   await waitText(C, '#stage', 'あなたのほしい物');
   await C.page.click(`#stage .ak-chip-btn:has-text("${E.item(want).tags[0]}")`);
   await C.page.click('#stage button:has-text("これください！")');
-  await roomWhen(code, (r) => r.play[r.game.id].r.h);
+  await roomWhen(code, (r) => L.turnOf(r).h);
   await waitText(O, '#stage', 'どうする？');
   check('shop sees no limit', (await text(O, '#stage')).includes('みんな決めるまで待つよ'));
   check('shop no countdown', !/のこり \d+秒/.test(await text(O, '#stage')));
 
   // ヒントを送ってから2分たったことにしても、お店はまだ決められる
-  await rest('PUT', `${L.ROOMS}/${code}/play/${g.id}/r/at`, Date.now() - 120000);
+  await rest('PUT', `${L.ROOMS}/${code}/play/${g.id}/r/b1/at`, Date.now() - 120000);
   await sleep(1500);
   check('still offer (shop)', (await text(O, '#stage')).includes('どうする？'));
   check('still offer (customer)', (await text(C, '#stage')).includes('お店の人が考えているよ'));

@@ -6,14 +6,14 @@
 //
 //   node tests/oekaki-dengon/shapes.test.cjs [Playwright の場所] [スクリーンショットを置くフォルダ]
 //
-// Playwright の場所の既定は ~/.npm/_npx/31e32ef8478fbf80/node_modules/playwright（docs の E2E 手順と同じ）
+// Playwright の場所は、引数・環境変数 PLAYWRIGHT（ほかの E2E と同じ）・~/.npm/_npx/31e32ef8478fbf80/node_modules/playwright の順に探す
 'use strict';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const PW = process.argv[2] || path.join(os.homedir(), '.npm/_npx/31e32ef8478fbf80/node_modules/playwright');
+const PW = process.argv[2] || process.env.PLAYWRIGHT || path.join(os.homedir(), '.npm/_npx/31e32ef8478fbf80/node_modules/playwright');
 const SHOT_DIR = process.argv[3] || null;
 const { chromium } = require(PW);
 const APPS = path.resolve(__dirname, '../../apps');

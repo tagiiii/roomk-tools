@@ -93,9 +93,12 @@ async function current(code) {
   const w0 = p.answers[0];
   const ch0 = Array.from(w0)[0];
   await yu.page.locator('#pTiles button', { hasText: ch0 }).first().click();
+  // 押している間は描き直しを待つので、画面が変わるのは離したあと
+  await yu.page.waitForFunction(() => document.querySelectorAll('#pTiles button.is-used').length > 0, null, { timeout: 3000 }).catch(() => {});
   check('tile: used tile disabled', await yu.page.locator('#pTiles button.is-used').count() === 1);
   check('tile: submit disabled until full', await yu.page.isDisabled('#btnSubmit'));
   await yu.page.click('#btnBack');
+  await yu.page.waitForFunction(() => document.querySelectorAll('#pTiles button.is-used').length === 0, null, { timeout: 3000 }).catch(() => {});
   check('tile: back clears', (await yu.page.locator('#pTiles button.is-used').count()) === 0);
   await yu.page.click('#btnMix');
   check('tile: mix keeps tiles', (await yu.page.locator('#pTiles button').count()) === p.tiles.length);
@@ -163,6 +166,7 @@ async function current(code) {
 
   // ホストが端末なしの参加者の言葉を出す
   await host.page.locator('#pWho button', { hasText: 'はな' }).click();
+  await L.waitText(host, '#pAsk', 'はなの言葉', 3000).catch(() => {});
   check('who: ask names proxy', (await text(host, '#pAsk')).includes('はなの言葉'));
   const w1 = p.answers[1];
   await make(host, w1);

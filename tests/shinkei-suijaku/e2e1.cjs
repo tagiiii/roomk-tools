@@ -76,8 +76,11 @@ const { check, sleep } = H;
 
     /* ── 順番をシャッフル ── */
     console.log('# 順番をシャッフル');
-    const ORDER0 = 'めくる順番：ホスト → あお → きいろ';
-    check('めくる順番: 参加した順', (await H.text(guest, '#waitingOrder')) === ORDER0, await H.text(guest, '#waitingOrder'));
+    // 入った時刻は、それぞれの端末がサーバーとの時計の差を見つもって書く。混んでいるときは見つもりがずれて前後するので、DB の時刻の順とくらべる
+    const inRoom = await H.roomOf(code);
+    const joined = { ...inRoom.players, ...inRoom.proxies };
+    const ORDER0 = 'めくる順番：' + Object.keys(joined).sort((a, b) => joined[a].joinedAt - joined[b].joinedAt).join(' → ');
+    check('めくる順番: 参加した順', Object.keys(joined).length === 3 && (await H.text(guest, '#waitingOrder')) === ORDER0, [await H.text(guest, '#waitingOrder'), joined]);
     check('ゲストにシャッフルのボタンは出ない', !(await H.visible(guest, '#btnShuffleOrder')));
     await host.page.click('#btnShuffleOrder');
     await guest.page.waitForFunction((o) => (document.querySelector('#waitingOrder')?.textContent || '') !== o, ORDER0, { timeout: 8000 });
@@ -159,6 +162,7 @@ const { check, sleep } = H;
     check('そろうとペアが増える（DB）', room.game.pairs[1] === 1 && room.game.got[q1] && room.game.got[q2]);
     await H.waitText(guest, '#status', 'あなたの番', 3000);
     check('そろったら同じ人がもう1回', (await H.players(guest))[1].turn);
+    await H.waitText(host, '#status', 'あおの番', 3000);   // ホストの画面は少しおくれて変わることがある
     check('取ったカードは薄く表のまま', (await H.cards(host))[q1].got && (await H.cards(host))[q1].up);
     check('札のペアの数 1', (await H.players(host))[1].pairs === 1);
 

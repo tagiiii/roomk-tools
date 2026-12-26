@@ -66,11 +66,15 @@
 
     /* Naming choice */
     .choice-card {
+      width: 100%; background: none; color: inherit; font: inherit; text-align: left;
       border: 2px solid var(--color-border); border-radius: 10px;
       padding: 16px; cursor: pointer; transition: border-color .15s, background .15s;
       display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px;
     }
-    .choice-card:hover { border-color: var(--color-accent); }
+    .choice-card:hover:not(:disabled) { border-color: var(--color-accent); }
+    .choice-card:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+    .choice-card:disabled { opacity: .45; cursor: not-allowed; }
+    .choice-label, .choice-desc { display: block; }
     .choice-icon { font-size: 28px; color: var(--color-accent); flex-shrink: 0; margin-top: 2px; }
     .choice-label { font-weight: 700; font-size: 0.95rem; margin-bottom: 2px; }
     .choice-desc  { font-size: 0.8rem; color: var(--color-muted); }
@@ -93,6 +97,8 @@
     .vote-opt:hover:not(:disabled) { border-color: var(--color-accent); }
     .vote-opt.selected { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
     .vote-opt:disabled { opacity: .35; cursor: not-allowed; }
+    /* ほかの名前で選んでいる人（押すと、こちらへ移る） */
+    .vote-opt.used { color: var(--color-muted); border-style: dashed; }
 
     /* Result list */
     .result-item {
@@ -102,11 +108,16 @@
     .result-item:last-child { border-bottom: none; }
     .result-changed {
       font-size: 1rem; font-weight: 700; color: #7C3AED;
-      flex: 1; min-width: 0; word-break: break-all;
+      flex: 1 1 auto; min-width: 0; word-break: break-all;
     }
     .result-arrow { color: var(--color-muted); font-size: 1rem; flex-shrink: 0; }
-    .result-original { font-size: 1rem; font-weight: 700; color: var(--color-primary); flex-shrink: 0; }
+    .result-original { font-size: 1rem; font-weight: 700; color: var(--color-primary); min-width: 0; word-break: break-all; }
     .result-count    { font-size: 0.75rem; font-weight: 700; color: var(--color-muted); background: var(--color-bg); border-radius: 99px; padding: 2px 8px; flex-shrink: 0; }
+    /* スマホでは、名前を左右半分ずつにして、正解人数を次の行へ送る */
+    @media (max-width: 480px) {
+      .result-item { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 10px; }
+      .result-count { grid-column: 1 / -1; justify-self: end; }
+    }
 
     /* Done */
     .done-circle { width: 80px; height: 80px; border-radius: 50%; background: var(--color-accent); display: flex; align-items: center; justify-content: center; margin: 32px auto 16px; }
@@ -157,7 +168,7 @@
     .nc-more__note { font-size: 0.8rem; color: var(--color-muted); margin-top: 6px; text-align: center; }
 
     /* Toast */
-    #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 12px 20px; border-radius: 8px; font-size: 0.9rem; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 1000; white-space: nowrap; }
+    #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 12px 20px; border-radius: 8px; font-size: 0.9rem; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 1000; width: max-content; max-width: calc(100vw - 32px); text-align: center; }
     #toast.show { opacity: 1; }
   </style>
 </head>
@@ -170,10 +181,10 @@
     <h1 class="app-title">名前変えゲーム</h1>
     <p class="app-catch">変わった名前は誰のもの？</p>
     <div class="app-entry__actions">
-      <button class="btn btn-primary btn-lg" onclick="goHostSetup()">
+      <button data-step class="btn btn-primary btn-lg" onclick="goHostSetup()">
         <span class="material-symbols-rounded" aria-hidden="true">add_home</span>ルームを作る（GM）
       </button>
-      <button class="btn btn-secondary" onclick="goGuestJoin()">
+      <button data-step class="btn btn-secondary" onclick="goGuestJoin()">
         <span class="material-symbols-rounded" aria-hidden="true">login</span>ルームに参加する
       </button>
     </div>
@@ -191,10 +202,10 @@
       <label class="form-label" for="host-nickname">ニックネーム（1〜8文字）</label>
       <input id="host-nickname" class="form-input" type="text" maxlength="8" placeholder="例：GM">
     </div>
-    <button id="host-create-btn" class="btn btn-primary" onclick="hostCreateRoom()">
+    <button data-step id="host-create-btn" class="btn btn-primary" onclick="hostCreateRoom()">
       <span class="material-symbols-rounded" aria-hidden="true">add_circle</span>ルームを作成する
     </button>
-    <button class="btn btn-ghost" onclick="showScreen('top')">
+    <button data-step class="btn btn-ghost" onclick="showScreen('top')">
       <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>戻る
     </button>
   </div>
@@ -219,10 +230,10 @@
         style="text-transform:uppercase;letter-spacing:.15em;font-size:1.2rem;text-align:center;">
     </div>
     <p id="join-form-error" class="alert alert-error" role="alert" hidden></p>
-    <button id="guest-join-btn" class="btn btn-primary" onclick="guestJoin()">
+    <button data-step id="guest-join-btn" class="btn btn-primary" onclick="guestJoin()">
       <span class="material-symbols-rounded" aria-hidden="true">login</span>参加する
     </button>
-    <button class="btn btn-ghost" onclick="showScreen('top')">
+    <button data-step class="btn btn-ghost" onclick="showScreen('top')">
       <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>戻る
     </button>
   </div>
@@ -239,7 +250,7 @@
     <div class="rc-code" id="waiting-code">----</div>
     <button type="button" class="btn btn-ghost btn-full" onclick="RoomkRTDB.copyRoomCode(state.roomCode, this)"><span class="material-symbols-rounded" aria-hidden="true">content_copy</span>コードをコピー</button>
     <button type="button" class="btn btn-ghost btn-full" id="btnCopyLink" onclick="copyJoinLink(this)"><span class="material-symbols-rounded" aria-hidden="true">link</span>リンクをコピー</button>
-    <button type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="showJoinQr()"><span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>QRコードを出す</button>
+    <button data-step type="button" class="btn btn-ghost btn-full" id="btnShowQr" onclick="showJoinQr()"><span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>QRコードを出す</button>
   </div>
   <div class="card">
     <div class="section-title">参加者</div>
@@ -254,17 +265,17 @@
     <p class="nc-note">チェックすると、GMも名前を変える側か投票する側を選んで遊びます</p>
   </div>
   <div id="waiting-host-ctrl" style="display:none">
-    <button class="btn btn-primary btn-lg" id="waiting-start-btn" onclick="hostStartNaming()" disabled>
+    <button data-step class="btn btn-primary btn-lg" id="waiting-start-btn" onclick="hostStartNaming()" disabled>
       <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>ゲームを始める
     </button>
     <p class="status-text" id="waiting-count-msg">2人以上で開始できます</p>
-    <button type="button" class="btn btn-ghost" id="waiting-close-btn" onclick="hostCloseRoom()">
+    <button data-step type="button" class="btn btn-ghost" id="waiting-close-btn" onclick="hostCloseRoom()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>ルームを閉じる
     </button>
   </div>
   <div id="waiting-guest-msg" style="display:none">
     <p class="status-text">GMがゲームを始めるまで待ってね<span class="dots"></span></p>
-    <button type="button" class="btn btn-ghost" id="waiting-leave-btn" onclick="goToTop()">
+    <button data-step type="button" class="btn btn-ghost" id="waiting-leave-btn" onclick="goToTop()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>退出する
     </button>
   </div>
@@ -279,28 +290,28 @@
       <p>Metalife で名前を変えた人は上を選んでね</p>
     </div>
     <div class="card">
-      <div class="choice-card" onclick="focusChangedName()">
+      <button type="button" class="choice-card" onclick="focusChangedName()">
         <span class="material-symbols-rounded choice-icon" aria-hidden="true">edit</span>
-        <div>
-          <div class="choice-label">名前を変えた</div>
-          <div class="choice-desc">変更後の名前を入力して参加</div>
-        </div>
-      </div>
+        <span>
+          <span class="choice-label">名前を変えた</span>
+          <span class="choice-desc">変更後の名前を入力して参加</span>
+        </span>
+      </button>
       <div class="form-group" style="padding: 0 4px;">
         <input id="changed-name-input" class="form-input" type="text" maxlength="16"
           placeholder="変更後の名前を入力" aria-label="変更後の名前" style="margin-bottom:8px;">
-        <button class="btn btn-primary" onclick="submitChangedName()">
+        <button data-step class="btn btn-primary" onclick="submitChangedName()">
           <span class="material-symbols-rounded" aria-hidden="true">check</span>この名前で参加
         </button>
       </div>
       <hr class="divider">
-      <div class="choice-card" onclick="submitAsVoter()" style="margin-bottom:0">
+      <button data-step type="button" class="choice-card" onclick="submitAsVoter()" style="margin-bottom:0">
         <span class="material-symbols-rounded choice-icon" aria-hidden="true">how_to_vote</span>
-        <div>
-          <div class="choice-label">名前を変えていない</div>
-          <div class="choice-desc">投票役として参加</div>
-        </div>
-      </div>
+        <span>
+          <span class="choice-label">名前を変えていない</span>
+          <span class="choice-desc">投票役として参加</span>
+        </span>
+      </button>
     </div>
   </div>
 
@@ -315,7 +326,7 @@
       <div id="naming-progress-list" class="player-list"></div>
     </div>
     <div id="naming-host-ctrl" class="mt-md" style="display:none">
-      <button class="btn btn-primary" onclick="hostStartVoting()">
+      <button data-step class="btn btn-primary" onclick="hostStartVoting()">
         <span class="material-symbols-rounded" aria-hidden="true">how_to_vote</span>投票フェーズへ進む
       </button>
       <p class="status-text" id="naming-host-status"></p>
@@ -341,26 +352,26 @@
       <div class="section-title">みんなの入力状況</div>
       <div id="naming-gm-list" class="player-list"></div>
     </div>
-    <button class="btn btn-primary mt-md" onclick="hostStartVoting()">
+    <button data-step class="btn btn-primary mt-md" onclick="hostStartVoting()">
       <span class="material-symbols-rounded" aria-hidden="true">how_to_vote</span>投票フェーズへ進む
     </button>
     <p class="status-text" id="naming-gm-status"></p>
     <div class="nc-wait" id="naming-gm-wait" hidden>
       <p class="nc-wait-note" id="naming-gm-wait-text"></p>
-      <button type="button" class="btn btn-secondary" id="naming-skip-btn" onclick="hostSkipOffline('naming')">
+      <button data-step type="button" class="btn btn-secondary" id="naming-skip-btn" onclick="hostSkipOffline('naming')">
         <span class="material-symbols-rounded" aria-hidden="true">fast_forward</span>待たずに投票へ進む
       </button>
     </div>
     <div class="nc-wait" id="naming-gm-short" hidden>
       <p class="nc-wait-note">遊ぶ人が足りないので、ここで終わりにできるよ</p>
-      <button type="button" class="btn btn-secondary" id="naming-short-end-btn" onclick="hostEndEarly('naming')">
+      <button data-step type="button" class="btn btn-secondary" id="naming-short-end-btn" onclick="hostEndEarly('naming')">
         <span class="material-symbols-rounded" aria-hidden="true">stop_circle</span>ここでおわる
       </button>
     </div>
     <details class="nc-more" id="naming-gm-more">
       <summary>そのほかの操作</summary>
       <div class="nc-more__body">
-        <button type="button" class="btn btn-secondary btn-sm" id="naming-end-btn" onclick="hostEndEarly('naming')">ここでおわる</button>
+        <button data-step type="button" class="btn btn-secondary btn-sm" id="naming-end-btn" onclick="hostEndEarly('naming')">ここでおわる</button>
         <p class="nc-more__note">結果発表をせずに、ゲームを終わりにします</p>
       </div>
     </details>
@@ -377,10 +388,10 @@
     </div>
     <div class="alert alert-info">
       <span class="material-symbols-rounded" aria-hidden="true" style="font-size:1rem;vertical-align:middle;">info</span>
-      同じ人を複数の名前に選ぶことはできません
+      同じ人を複数の名前に選ぶことはできません。ほかの名前で選んだ人を押すと、こちらに移ります
     </div>
     <div id="voting-cards"></div>
-    <button class="btn btn-primary btn-lg" id="voting-submit-btn" onclick="submitVotes()" disabled>
+    <button data-step class="btn btn-primary btn-lg" id="voting-submit-btn" onclick="submitVotes()" disabled>
       <span class="material-symbols-rounded" aria-hidden="true">send</span>投票する
     </button>
     <p id="voting-done-msg" class="status-text" style="display:none">
@@ -427,25 +438,25 @@
     <div class="card">
       <p id="voting-gm-status" class="status-text" style="margin:0"></p>
     </div>
-    <button class="btn btn-primary btn-lg" onclick="hostStartRevealing()">
+    <button data-step class="btn btn-primary btn-lg" onclick="hostStartRevealing()">
       <span class="material-symbols-rounded" aria-hidden="true">celebration</span>結果発表へ進む
     </button>
     <div class="nc-wait" id="voting-gm-wait" hidden>
       <p class="nc-wait-note" id="voting-gm-wait-text"></p>
-      <button type="button" class="btn btn-secondary" id="voting-skip-btn" onclick="hostSkipOffline('voting')">
+      <button data-step type="button" class="btn btn-secondary" id="voting-skip-btn" onclick="hostSkipOffline('voting')">
         <span class="material-symbols-rounded" aria-hidden="true">fast_forward</span>待たずに結果発表へ進む
       </button>
     </div>
     <div class="nc-wait" id="voting-gm-short" hidden>
       <p class="nc-wait-note">遊ぶ人が足りないので、ここで終わりにできるよ</p>
-      <button type="button" class="btn btn-secondary" id="voting-short-end-btn" onclick="hostEndEarly('voting')">
+      <button data-step type="button" class="btn btn-secondary" id="voting-short-end-btn" onclick="hostEndEarly('voting')">
         <span class="material-symbols-rounded" aria-hidden="true">stop_circle</span>ここでおわる
       </button>
     </div>
     <details class="nc-more" id="voting-gm-more">
       <summary>そのほかの操作</summary>
       <div class="nc-more__body">
-        <button type="button" class="btn btn-secondary btn-sm" id="voting-end-btn" onclick="hostEndEarly('voting')">ここでおわる</button>
+        <button data-step type="button" class="btn btn-secondary btn-sm" id="voting-end-btn" onclick="hostEndEarly('voting')">ここでおわる</button>
         <p class="nc-more__note">結果発表をせずに、ゲームを終わりにします</p>
       </div>
     </details>
@@ -470,7 +481,7 @@
 
   <!-- GM操作 -->
   <div id="revealing-gm-ctrl" class="mt-md" style="display:none;">
-    <button class="btn btn-primary btn-lg" onclick="hostFinish()">
+    <button data-step class="btn btn-primary btn-lg" onclick="hostFinish()">
       <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>ゲーム終了
     </button>
   </div>
@@ -485,7 +496,7 @@
   <div class="done-circle"><span class="material-symbols-rounded" aria-hidden="true">celebration</span></div>
   <h2 style="font-size:1.4rem;font-weight:700;color:var(--color-primary);margin-bottom:8px;">ゲーム終了！</h2>
   <p style="color:var(--color-muted);margin-bottom:32px;">お疲れ様でした！</p>
-  <button class="btn btn-primary" style="max-width:480px;margin:0 auto;" onclick="goToTop()">
+  <button data-step class="btn btn-primary" style="max-width:480px;margin:0 auto;" onclick="goToTop()">
     <span class="material-symbols-rounded" aria-hidden="true">home</span>トップへ戻る
   </button>
 </div>
@@ -495,7 +506,7 @@
   <div class="overlay-box">
     <h3>GMが一時的に切断されました</h3>
     <p>再接続を待っています</p>
-    <button class="btn btn-primary" onclick="goToTop()">トップへ戻る</button>
+    <button data-step class="btn btn-primary" onclick="goToTop()">トップへ戻る</button>
   </div>
 </div>
 
@@ -504,7 +515,7 @@
   <div class="overlay-box">
     <h3 id="guest-off-overlay-title">接続を確認しています</h3>
     <p>参加情報と送信済みの内容は残っています。接続が戻るまでお待ちください。未送信の投票は選び直してください。</p>
-    <button class="btn btn-secondary" onclick="goToTop()">退出してトップへ戻る</button>
+    <button data-step class="btn btn-secondary" onclick="goToTop()">退出してトップへ戻る</button>
   </div>
 </div>
 
@@ -512,7 +523,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-<script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+<script src="../shared/js/rtdb-utils.js?v=20261226"></script>
 <script src="../shared/js/room-qr.js?v=20261022"></script>
 <script>
 // ===== Firebase =====
@@ -528,18 +539,40 @@ const state = {
   orphanTimer: null,
   myVotes: {},         // { changerNick: guessedNick }
   votingRendered: false,
-  lastRoom: null, expectedRoomRemoval: false, namingAction: null, voteAction: null,
+  lastRoom: null, expectedRoomRemoval: false, namingAction: null, voteAction: null, advanceAction: null,
   votingRoster: '', votingSaved: '', orphanDeadline: null,
   expiryAction: null, settingAction: null, kickAction: null,
 };
 let guestPresence = null;
 let guestPresenceWork = Promise.resolve();
+// 前の処理が終わってから続ける。ただし待つのは3秒まで（切断の予約の返事は、届く前に通信が切れると、もう来ない。
+// 待ちつづけると、つながり直しても、読み込み直すまで「切断」のままになる）
+const afterGuestWork = () => Promise.race([guestPresenceWork, new Promise(done => setTimeout(done, 3000))]);
 const scheduledDone = new WeakMap();
 const ORPHAN_TTL_MS = 2 * 60 * 1000;
 const ORPHAN_TTL_INGAME_MS = 30 * 60 * 1000;
 const SESSION_KEY = 'nc_session';
 
 // ===== Utils =====
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「参加する」の2回目が、接続を確認している間の「退出してトップへ戻る」に当たって、入ってすぐ出てしまわないように）。
+// どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 const esc = RoomkRTDB.esc;
 function toast(msg, d = 2500) {
   const t = document.getElementById('toast');
@@ -640,9 +673,11 @@ function stopGuestPresence() {
   if (!presence) return guestPresenceWork;
   presence.generation++;
   presence.connectionRef.off('value', presence.listener);
-  guestPresenceWork = guestPresenceWork.then(async () => {
+  guestPresenceWork = afterGuestWork().then(async () => {
     for (const ref of presence.refs) {
-      await ref.onDisconnect().cancel(); await ref.remove();
+      // 取り消しの返事は待たない（返事が来る前に切れると、待ちつづけて「いる」の印が残る）。消すほうは、切れても送り直される
+      ref.onDisconnect().cancel().catch(() => {});
+      await ref.remove();
     }
   }).catch(error => console.warn('[name-change] presence cleanup failed', error));
   return guestPresenceWork;
@@ -662,7 +697,7 @@ function startGuestPresence() {
     const current = () => guestPresence === presence && presence.connected && presence.generation === generation
       && state.roomRef === presence.roomRef && state.nickname === presence.nickname
       && !state.isHost && !state.expectedRoomRemoval;
-    guestPresenceWork = guestPresenceWork.then(async () => {
+    guestPresenceWork = afterGuestWork().then(async () => {
       if (!current()) return;
       const ref = presence.roomRef.child(`players/${presence.nickname}/connections`).push();
       presence.refs.push(ref);
@@ -729,10 +764,11 @@ function resetRoomState() {
   clearTimeout(state.orphanTimer);
   document.getElementById('host-gone-overlay').classList.remove('show');
   document.getElementById('guest-off-overlay').classList.remove('show');
+  document.getElementById('changed-name-input').value = '';
   Object.assign(state, {
     roomCode:null, nickname:null, isHost:false, gameRole:null, roomRef:null,
     orphanTimer:null, myVotes:{}, votingRendered:false, lastRoom:null, expectedRoomRemoval:false,
-    namingAction:null, voteAction:null, votingRoster:'', votingSaved:'', orphanDeadline:null, expiryAction:null, settingAction:null, kickAction:null
+    namingAction:null, voteAction:null, advanceAction:null, votingRoster:'', votingSaved:'', orphanDeadline:null, expiryAction:null, settingAction:null, kickAction:null
   });
   showScreen('top');
 }
@@ -760,8 +796,13 @@ async function goToTop() {
   showGuestConnection();
   try {
     await stopGuestPresence();
-    await RoomkRTDB.cancelRoomOnDisconnect(ref);
-    if (!isHost) await ref.child(`players/${nickname}`).remove();
+    await Promise.race([RoomkRTDB.cancelRoomOnDisconnect(ref), new Promise(done => setTimeout(done, 3000))]); // 返事が来なくても、退出は続ける
+    if (!isHost) {
+      // 切れているあいだにGMが外し、同じ名前で別の端末が入っていることがある。自分の席だけを消す
+      const seat = ref.child(`players/${nickname}`);
+      const uid = (await seat.child('uid').get()).val();
+      if (!uid || uid === firebase.auth().currentUser?.uid) await seat.remove();
+    }
     ref.off();
     if (state.roomRef === ref) resetRoomState();
     // GMのdone削除タイマーは旧ref/deleteAtを保持し、TOP後も継続する。
@@ -979,7 +1020,7 @@ async function guestJoinInner(isCurrent) {
         ...roomForJoin,
         players: {
           ...players,
-          [nick]: { isHost: false, gameRole: null, changedName: null, votes: null, ready: false, presenceVersion: 1 }
+          [nick]: { isHost: false, gameRole: null, changedName: null, votes: null, ready: false, presenceVersion: 1, uid: firebase.auth().currentUser?.uid ?? null }
         }
       };
     });
@@ -1079,6 +1120,7 @@ function startHostWatch() {
     watch.connected = snap.val() === true;
     if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
     watch.connection += 1;
+    watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
     watch.needs = true;
     restore();
   };
@@ -1120,7 +1162,8 @@ function startListener() {
     if (state.isHost && room.status === 'done') scheduleDoneCleanup(ref, room.deleteAt);
     if (!state.isHost) {
       const hostGone = room.hostConnected === false;
-      document.getElementById('host-gone-overlay').classList.toggle('show', hostGone);
+      // 終了の画面では、待つものがないので出さない
+      document.getElementById('host-gone-overlay').classList.toggle('show', hostGone && room.status !== 'done');
       const disconnectedAt = getHostDisconnectedAt(room);
       const deadline = hostGone && disconnectedAt != null ? disconnectedAt + ttlFor(room) : null;
       if (state.orphanDeadline !== deadline || isRoomExpired(room)) {
@@ -1253,8 +1296,8 @@ async function hostRemoveOffline(nick) {
 }
 
 async function hostStartNaming() {
-  if (!state.isHost || !state.roomRef) return;
-  const action = captureAction('waiting');
+  if (!state.isHost || !state.roomRef || state.advanceAction) return; // 進んでいる途中の二度押しは無視する
+  const action = state.advanceAction = captureAction('waiting');
   let abortReason = null;
   let playerCount = 0;
   const { committed } = await action.ref.transaction((room) => {
@@ -1282,6 +1325,7 @@ async function hostStartNaming() {
       revealOrder: null,
     };
   }, undefined, false).catch(() => ({ committed: false }));
+  if (state.advanceAction === action) state.advanceAction = null;
   if (committed) {
     // 利用回数（回数だけ。stats.js）: ゲームの始まりと、そのときの遊ぶ人の人数
     window.RoomkStats?.count('start');
@@ -1430,8 +1474,8 @@ async function submitNaming(gameRole, changedName) {
 // skipOffline: 「待たずに投票へ進む」。通信が切れていて入力していない人だけを、この先の名前変え・投票から外して進む
 //（その人の player は残す。gameRole は null のまま＝結果発表まで見る側）。接続中で入力していない人がいれば進まない
 async function hostStartVoting(skipOffline = false) {
-  if (!state.isHost || !state.roomRef) return;
-  const action = captureAction('naming');
+  if (!state.isHost || !state.roomRef || state.advanceAction) return; // 進んでいる途中の二度押しは無視する
+  const action = state.advanceAction = captureAction('naming');
   let abortReason = null;
   const { committed } = await action.ref.transaction((room) => {
     if (!canApplyAction(action, room)) return;
@@ -1456,6 +1500,7 @@ async function hostStartVoting(skipOffline = false) {
     abortReason = null;
     return { ...room, status: 'voting', players: nextPlayers };
   }, undefined, false).catch(() => ({ committed: false }));
+  if (state.advanceAction === action) state.advanceAction = null;
   if (!committed) {
     const messages = {
       bad_status: '今は投票フェーズへ進めません',
@@ -1608,22 +1653,18 @@ function pickVote(card, changerNick, guessedNick, clickedBtn) {
   if (!selfPlays(room) || state.voteAction || !canApplyAction(captureAction('voting'), room)
     || room.players[state.nickname].gameRole !== 'voter' || room.players[state.nickname].votes != null
     || clickedBtn.disabled || !card.isConnected) return;
-  // 同カード内の前選択を解除
-  const prev = card.querySelector('.vote-opt.selected');
-  if (prev) {
-    const prevGuess = prev.dataset.original;
-    delete state.myVotes[changerNick];
-    prev.classList.remove('selected');
-    document.querySelectorAll(`.vote-opt[data-original="${CSS.escape(prevGuess)}"]`)
-      .forEach(b => { if (b !== prev) b.disabled = false; });
-  }
+  // 同カード内の前選択と、ほかのカードでの同じ人の選択を外す（「投票する」を押すまでは選び直せる。同じ人は1枚だけ）
+  card.querySelector('.vote-opt.selected')?.classList.remove('selected');
+  document.querySelectorAll('.vote-card').forEach(other => {
+    if (other === card || state.myVotes[other.dataset.changer] !== guessedNick) return;
+    delete state.myVotes[other.dataset.changer];
+    other.classList.remove('answered');
+    other.querySelector('.vote-opt.selected')?.classList.remove('selected');
+  });
   // 新しい選択
   clickedBtn.classList.add('selected');
   state.myVotes[changerNick] = guessedNick;
   card.classList.add('answered');
-  // 他カードで同じ人を選べないようにする
-  document.querySelectorAll(`.vote-opt[data-original="${CSS.escape(guessedNick)}"]`)
-    .forEach(b => { if (b !== clickedBtn) b.disabled = true; });
   updateSubmitBtn();
 }
 
@@ -1633,8 +1674,9 @@ function updateSubmitBtn() {
     || room?.status !== 'voting' || me?.gameRole !== 'voter' || me?.votes != null;
   document.querySelectorAll('.vote-card').forEach(card => {
     card.querySelectorAll('.vote-opt').forEach(btn => {
-      btn.disabled = blocked || Object.entries(state.myVotes).some(([nick, guess]) =>
-        nick !== card.dataset.changer && guess === btn.dataset.original);
+      btn.disabled = blocked;
+      btn.classList.toggle('used', !blocked && Object.entries(state.myVotes).some(([nick, guess]) =>
+        nick !== card.dataset.changer && guess === btn.dataset.original));
     });
   });
   document.getElementById('voting-submit-btn').disabled = blocked || !validVotes(room, state.myVotes);
@@ -1677,8 +1719,8 @@ async function submitVotes() {
 // skipOffline: 「待たずに結果発表へ進む」。通信が切れていて投票していない投票役の票を待たずに進む
 //（その人の票は数えない。正解人数の分母は投票した人だけ）。接続中で投票していない人がいれば進まない
 async function hostStartRevealing(skipOffline = false) {
-  if (!state.isHost || !state.roomRef) return;
-  const action = captureAction('voting');
+  if (!state.isHost || !state.roomRef || state.advanceAction) return; // 進んでいる途中の二度押しは無視する
+  const action = state.advanceAction = captureAction('voting');
   let abortReason = null;
   const { committed } = await action.ref.transaction((room) => {
     if (!canApplyAction(action, room)) return;
@@ -1700,6 +1742,7 @@ async function hostStartRevealing(skipOffline = false) {
       revealOrder: changers.sort(() => Math.random() - 0.5),
     };
   }, undefined, false).catch(() => ({ committed: false }));
+  if (state.advanceAction === action) state.advanceAction = null;
   // 利用回数: 結果発表の画面まで進んだ
   if (committed) window.RoomkStats?.count('finish');
   if (!committed) {

@@ -71,6 +71,7 @@ const state = {
   connectedCallback: null,
   roomCallback: null,
   isConnected: false,
+  isFresh: false,      // つながっていて、手元の盤が最新か（つなぎ直した直後は、まだ古い）
   presenceDirty: false,
   presenceAt: 0,
   leaving: false,
@@ -408,6 +409,7 @@ function cleanupRoom() {
     connectedCallback: null,
     roomCallback: null,
     isConnected: false,
+    isFresh: false,
     presenceDirty: false,
     presenceAt: 0,
     leaving: false,
@@ -468,6 +470,7 @@ function connectToRoom(role, nickname, code, ref, joinedAt) {
   state.connectedRef = db.ref('.info/connected');
   state.connectedCallback = (snap) => {
     state.isConnected = snap.val() === true;
+    state.isFresh = false;
     if (state.isConnected && state.roomRef === ref) {
       state.presenceDirty = true;
       ensurePresence(true);
@@ -490,6 +493,11 @@ function needsPresence(room) {
   return false;
 }
 
+// つなぎ直すと、SDK はルームの読み直しを先に頼むので、切断時の予約の返事が来た時点で、手元の盤は最新になっている
+function markFresh(ref) {
+  if (state.roomRef === ref && state.isConnected) state.isFresh = true;
+}
+
 // 接続のたびに切断時の予約を張り直し、自分の在室を確かめる。
 // 古い接続の切断予約が遅れて発火した場合も、ここで在室に戻す
 async function ensurePresence(force = false) {
@@ -508,6 +516,8 @@ async function ensurePresence(force = false) {
         hostConnected: false,
         hostDisconnectedAt: serverTimestamp(),
       });
+      if (state.roomRef !== ref) return; // 待つあいだに、ルームが閉じられて片づいた
+      markFresh(ref);
       // 手元の値で確かめてから、2つの欄だけを書く（ルーム全体の transaction は、みんなが動いている間は通りにくい）
       const room = state.room;
       if (room.hostUid === uid && !isExpired(room) && !(room.hostConnected === true && room.hostDisconnectedAt == null)) {
@@ -520,6 +530,8 @@ async function ensurePresence(force = false) {
       }
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
+      if (state.roomRef !== ref) return; // ホストと同じ
+      markFresh(ref);
       let full = false;
       let taken = false;
       // ルームの様子は手元の値で確かめ、書くのは自分の在室だけ（ほかの人が入っていたら書かない）
@@ -761,7 +773,8 @@ async function leaveRoom() {
     } else {
       // 自分の在室だけを消す（ステージの途中のコマは残り、ホストが代わりに動かせる）。
       // ほかの匿名IDの人がその名前で在室しているときは触らない
-      await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid === uid ? null : undefined));
+      // 手元に席がないだけのときも、サーバーの値で確かめて消す
+      await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid !== uid ? undefined : null));
     }
   } catch (error) {
     console.warn('[sorotte-goal] leave failed', error);
@@ -952,6 +965,22 @@ async function addProxy() {
   else if (ok === false) setError('proxyError', reason || '足せませんでした。もう一度ためしてね');
 }
 
+// 「外す」を続けて2回押すと、行がつまって、2回目が次の人の「外す」や、下の「ホストも遊ぶ」に当たる。押してから0.5秒は、
+// 次の「外す」（キーボードで続けて押した分も）と、同じ場所（12px以内）のクリックを受けつけない。ほかのキーボードの操作は止めない
+let removed = null;
+document.addEventListener('click', (event) => {
+  const del = event.target.closest?.('.sg-person__del');
+  if (removed && performance.now() - removed.at < 500 && (del || (event.detail && Math.hypot(event.clientX - removed.x, event.clientY - removed.y) <= 12))) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  removed = del ? { at: performance.now(), x: event.clientX, y: event.clientY } : null;
+}, true);
+// Enter を押しっぱなしにすると、くり返しの分で、次の人の「外す」まで押される
+document.addEventListener('keydown', (event) => {
+  if (event.repeat && event.key === 'Enter' && event.target.closest?.('.sg-person__del')) event.preventDefault();
+}, true);
 async function removeProxy(name) {
   await hostTransaction((room) => {
     if (room.status !== STATUS.WAITING || !room.proxies?.[name]) return;
@@ -999,9 +1028,12 @@ async function startGame() {
 
 // ステージを作りなおす。mode: 'next'（クリアのあと、次の番号へ）・'again'（同じ番号をもう一回）・'skip'（途中で、次の番号へ）
 // 遊ぶ人は、いま参加している人で決めなおす（途中から入った人が入り、いなくなった人は外れる）
+// だれも動いていないステージは確かめずに作りなおすので、押してから0.6秒は、続けて押した2回目とみなして捨てる
+const RESTART_GUARD_MS = 600;
+let restartedAt = -Infinity;
 async function restartGame(mode) {
   const cur = gameOf(state.room);
-  if (!cur) return;
+  if (!cur || performance.now() - restartedAt < RESTART_GUARD_MS) return;
   const gid = cur.id;
   const moving = cur.S.rev > 0 && !cur.S.cleared;
   if (mode === 'again' && moving && !window.confirm('このステージを、はじめからやりなおす？ みんなのコマが、はじめの場所にもどるよ。')) return;
@@ -1021,6 +1053,7 @@ async function restartGame(mode) {
   }
   const left = cur.seats.filter((name) => !seats.includes(name));
   state.busy = true;
+  restartedAt = performance.now();
   try {
     // play は、新しい番号のものだけにする（前のステージの分を消す）
     await state.roomRef.update({ lastGameId: made.game.id, 'set/stage': seed, game: made.game, play: { [made.game.id]: made.play } });
@@ -1067,18 +1100,27 @@ function sendStep(game, who, next) {
   }
   ref.child('play/' + game.id).update(write).catch((error) => {
     console.warn('[sorotte-goal] step failed', error);
-    // 続けて失敗しても、知らせるのは5秒に1回まで
-    if (Date.now() - state.stepFailAt > 5000) {
-      state.stepFailAt = Date.now();
-      toast('動かせなかったよ。通信を確かめてね');
-    }
+    stepFailToast('動かせなかったよ。通信を確かめてね');
   });
+}
+
+// 書けなかったときの知らせ。続けて起きても、5秒に1回まで
+function stepFailToast(message) {
+  if (Date.now() - state.stepFailAt <= 5000) return;
+  state.stepFailAt = Date.now();
+  toast(message);
 }
 
 function step(dir) {
   const room = state.room;
   const game = gameOf(room);
-  if (!room || !game || state.currentScreen !== 'game' || room.hostConnected === false || game.S.cleared) return;
+  if (!room || !game || state.currentScreen !== 'game' || game.S.cleared) return;
+  // 切れている間の1歩は書かない。つながったあとにまとめて届くと、その間にホストが動かした分（とったカギなど）を古い値で消してしまう
+  if (!state.isFresh) {
+    if (!state.isConnected && movableSeats(room, game).length) stepFailToast('通信が切れているよ。つながるまで動かせないよ');
+    return;
+  }
+  if (room.hostConnected === false) return;
   // 「時間だよ」が出ている間は動かせない（ホストがえらぶまで）
   if (timeUp(room, game)) return;
   const who = state.picked;
@@ -1124,7 +1166,16 @@ function handleRoom(room) {
   if (state.presenceDirty) ensurePresence(true);
   else if (needsPresence(room)) ensurePresence();
   updateHostOverlay(room);
+  fillDoneAt(room);
   renderRoom(room);
+}
+
+// さいごの2人が同時にゴールに入ると、どちらの端末も「クリアにした1歩」と気づかず、クリアした時刻が残らない。そのときはホストが書く
+function fillDoneAt(room) {
+  if (state.role !== 'host' || !state.isFresh || room.status !== STATUS.PLAY) return;
+  const game = gameOf(room);
+  if (!game || !game.limit || !game.S.cleared || game.doneAt) return;
+  state.roomRef.child('play/' + game.id + '/doneAt').set(RoomkRTDB.now()).catch((error) => console.warn('[sorotte-goal] doneAt failed', error));
 }
 
 function renderRoom(room) {
@@ -1750,7 +1801,9 @@ function camera() {
   const scale = near ? Math.min(5, NEAR_CELL / cell) : fit;
   const bw = W * scale;
   const bh = boardH * scale;
-  const H = near ? Math.min(avail, bh) : bh;
+  // 「クリア！」「時間だよ」の札を出している間は、札が切れない高さにする
+  const card = [$('clearBox'), $('timeBox')].find((box) => !box.hidden)?.firstElementChild;
+  const H = Math.max(near ? Math.min(avail, bh) : bh, card ? card.offsetHeight + 16 : 0);
   host.style.height = H.toFixed(1) + 'px';
   // わくより小さい向きはまん中に。大きい向きは、動かすコマがまん中に来るように（はしは、はみ出さない）
   const p = near ? game.S.players[who] : null;
@@ -1894,7 +1947,8 @@ function whyBlocked(game, who, dx, dy) {
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 const WASD = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 document.addEventListener('keydown', (event) => {
-  if (state.currentScreen !== 'game' || !$('hostOffOverlay').hidden) return;
+  // あそびかた・QRコードなどを開いている間（うしろの画面は inert）は、コマを動かさない
+  if (state.currentScreen !== 'game' || !$('hostOffOverlay').hidden || $('screen-game').inert) return;
   if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey) return;
   // 文字を打つ欄・ボタンの上では、矢印キーをコマに使わない（ボタンは Enter・スペースで押せるように残す）
   const tag = event.target?.tagName;

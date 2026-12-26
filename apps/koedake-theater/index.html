@@ -11,7 +11,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-<script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+<script src="../shared/js/rtdb-utils.js?v=20261226"></script>
 <script src="../shared/js/room-qr.js?v=20261022"></script>
   <style>
     /* ── 画面管理 ── */
@@ -259,10 +259,10 @@
       <h1 class="kdt-header__title app-title">こえだけシアター</h1>
       <div class="kdt-header__sub app-catch">短いセリフを声だけで演じて、<br>どのシチュエーションか当ててもらおう</div>
       <div class="app-entry__actions">
-        <button class="btn btn-primary btn-full" onclick="goTo('host-setup')">
+        <button data-step class="btn btn-primary btn-full" onclick="goTo('host-setup')">
           <span class="material-symbols-rounded" aria-hidden="true">add_circle</span>ルームを作る
         </button>
-        <button class="btn btn-secondary btn-full" onclick="openJoinFromTop()">
+        <button data-step class="btn btn-secondary btn-full" onclick="openJoinFromTop()">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>ルームに参加する
         </button>
       </div>
@@ -281,10 +281,10 @@
         <label class="form-label" for="host-nickname">ニックネーム（8文字以内）</label>
         <input class="form-input" id="host-nickname" type="text" maxlength="8" placeholder="例: たろう">
       </div>
-      <button class="btn btn-primary btn-full mt-md" onclick="hostCreateRoom()">
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="hostCreateRoom()">
         <span class="material-symbols-rounded" aria-hidden="true">add_home</span>ルームを作成する
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
+      <button data-step class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -307,10 +307,10 @@
                style="text-transform:uppercase;letter-spacing:.2em;font-size:24px;text-align:center">
       </div>
       <p id="join-form-error" class="alert alert-error" role="alert" hidden></p>
-      <button class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
+      <button data-step class="btn btn-primary btn-full mt-md" onclick="guestJoin()">
         <span class="material-symbols-rounded" aria-hidden="true">login</span>参加する
       </button>
-      <button class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
+      <button data-step class="btn btn-ghost btn-full sep" onclick="goTo('top')">戻る</button>
     </div>
   </div>
 </div>
@@ -332,7 +332,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">link</span>
           リンクをコピー
         </button>
-        <button type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showJoinQr()">
+        <button data-step type="button" class="btn btn-ghost btn-full mt-sm" id="btnShowQr" onclick="showJoinQr()">
           <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
           QRコードを出す
         </button>
@@ -357,12 +357,12 @@
         </label>
         <p class="kdt-note" style="text-align:left;margin-top:2px">チェックすると、演じる人の候補にも当てる側にも入ります</p>
       </div>
-      <button class="btn btn-primary btn-full" id="btn-start" onclick="startGame()" disabled>
+      <button data-step class="btn btn-primary btn-full" id="btn-start" onclick="startGame()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>ゲームスタート
       </button>
       <p class="kdt-note" id="w-start-note">ホストのほかに2人以上でスタートできます（8人まで）</p>
     </div>
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">logout</span>退出する
     </button>
   </div>
@@ -401,7 +401,7 @@
           <span class="material-symbols-rounded" aria-hidden="true">casino</span>ランダムに選ぶ
         </button>
       </div>
-      <button class="btn btn-primary btn-full mt-md" id="btn-cast-confirm" onclick="confirmActor()" disabled>
+      <button data-step class="btn btn-primary btn-full mt-md" id="btn-cast-confirm" onclick="confirmActor()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>きめた
       </button>
       <!-- 遊ぶ人が足りないとき（全員が抜けたなど）の案内 -->
@@ -410,7 +410,7 @@
       <details id="cast-host-menu" class="kdt-hostmenu">
         <summary>そのほかの操作</summary>
         <div class="kdt-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-finish-cast" onclick="finishGame()">終わる</button>
+          <button data-step class="btn btn-secondary btn-sm" id="btn-finish-cast" onclick="finishGame()">終わる</button>
           <span class="kdt-hostmenu__note">ここでおしまいにして、これまでのポイントを出す</span>
         </div>
       </details>
@@ -459,18 +459,18 @@
     <div id="act-host-area" class="mt-md" style="display:none">
       <!-- 演じる人の通信が切れているとき（ホストだけ） -->
       <p id="act-host-note" class="kdt-note kdt-few-note" hidden></p>
-      <button class="btn btn-primary btn-full" onclick="moveToVoting()">
+      <button data-step class="btn btn-primary btn-full" onclick="moveToVoting()">
         <span class="material-symbols-rounded" aria-hidden="true">how_to_vote</span>投票へ
       </button>
       <!-- たまに使う操作（開くと出る） -->
       <details id="act-host-menu" class="kdt-hostmenu">
         <summary>そのほかの操作</summary>
         <div class="kdt-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-reselect" onclick="reselectActor()">演じる人を選び直す</button>
+          <button data-step class="btn btn-secondary btn-sm" id="btn-reselect" onclick="reselectActor()">演じる人を選び直す</button>
           <span class="kdt-hostmenu__note">同じカードのまま、演じる人を選ぶところにもどる</span>
         </div>
         <div class="kdt-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-finish-act" onclick="finishGame()">終わる</button>
+          <button data-step class="btn btn-secondary btn-sm" id="btn-finish-act" onclick="finishGame()">終わる</button>
           <span class="kdt-hostmenu__note">ここでおしまいにして、これまでのポイントを出す</span>
         </div>
       </details>
@@ -520,7 +520,7 @@
         どのシチュエーションだったと思う？
       </p>
       <div id="vote-btns"></div>
-      <button class="btn btn-primary btn-full sep" id="btn-vote-confirm" onclick="submitVote()" disabled>
+      <button data-step class="btn btn-primary btn-full sep" id="btn-vote-confirm" onclick="submitVote()" disabled>
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>きめた
       </button>
     </div>
@@ -538,14 +538,14 @@
         <p id="vote-host-count" style="font-size:15px"></p>
         <p id="vote-host-hint" class="kdt-note" style="text-align:left"></p>
       </div>
-      <button class="btn btn-primary btn-full mt-md" id="btn-open-votes" onclick="openVotes()">
+      <button data-step class="btn btn-primary btn-full mt-md" id="btn-open-votes" onclick="openVotes()">
         <span class="material-symbols-rounded" aria-hidden="true">celebration</span>結果を見る
       </button>
       <!-- たまに使う操作（開くと出る） -->
       <details id="vote-host-menu" class="kdt-hostmenu">
         <summary>そのほかの操作</summary>
         <div class="kdt-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-finish-vote" onclick="finishGame()">終わる</button>
+          <button data-step class="btn btn-secondary btn-sm" id="btn-finish-vote" onclick="finishGame()">終わる</button>
           <span class="kdt-hostmenu__note">ここでおしまいにして、これまでのポイントを出す</span>
         </div>
       </details>
@@ -578,7 +578,7 @@
     </div>
 
     <div id="rev-host-area" class="mt-md" style="display:none">
-      <button class="btn btn-primary btn-full" onclick="nextRound()">
+      <button data-step class="btn btn-primary btn-full" onclick="nextRound()">
         <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>次のラウンドへ
       </button>
       <!-- 遊ぶ人が足りないとき（全員が抜けたなど）の案内 -->
@@ -587,7 +587,7 @@
       <details id="rev-host-menu" class="kdt-hostmenu">
         <summary>そのほかの操作</summary>
         <div class="kdt-hostmenu__row">
-          <button class="btn btn-secondary btn-sm" id="btn-finish" onclick="finishGame()">終わる</button>
+          <button data-step class="btn btn-secondary btn-sm" id="btn-finish" onclick="finishGame()">終わる</button>
           <span class="kdt-hostmenu__note">ここでおしまいにして、ポイントを出す</span>
         </div>
       </details>
@@ -613,7 +613,7 @@
       <div class="kdt-score" id="done-score"></div>
     </div>
 
-    <button class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
+    <button data-step class="btn btn-ghost btn-full mt-md" onclick="leaveGame()">
       <span class="material-symbols-rounded" aria-hidden="true">home</span>退出する
     </button>
   </div>
@@ -628,7 +628,7 @@
   <span class="material-symbols-rounded" aria-hidden="true" style="font-size:48px">signal_disconnected</span>
   <p class="kdt-overlay__title" id="host-off-overlay-title">ホストが一時的に切断されました</p>
   <p class="kdt-overlay__sub">再接続を待っています</p>
-  <button class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
+  <button data-step class="btn btn-ghost" style="margin-top:16px" onclick="leaveGame()">退出する</button>
 </div>
 
 <script>
@@ -734,6 +734,7 @@ const state = {
   currentScreen: null,
   castSelection: null,   // ホストが選択中の演者候補
   voteSelection: null,   // ゲストが選択中の投票先 index
+  voteKey: null,         // 投票画面を、どのラウンド・カード・演じる人で作ったか
   orphanTimer: null,
   doneTimer: null,
   doneToken: null,       // おしまい後の削除予約の識別（新しい予約・退出で古い予約を無効にする）
@@ -766,10 +767,31 @@ function isRoomExpired(room) {
 
 const genCode = RoomkRTDB.generateRoomCode;
 
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（「きめた」の2回目が「投票へ」に当たると、演じる前に投票になる）。
+// どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 // ── 画面管理 ──
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
+  // 前の画面で下まで読んでいても、新しい画面は先頭から見せる（演じる人の「きみのシチュエーション」が上に隠れないように）
+  if (state.currentScreen !== id) window.scrollTo(0, 0);
   state.currentScreen = id;
 }
 function goTo(id) { showScreen(id); }
@@ -1154,10 +1176,17 @@ async function openVotes() {
       nextPlayers[round.actor].score =
         (nextPlayers[round.actor].score || 0) + correctNicks.length;
     }
+    // 得点の控え。通信が切れて席がない・受け取れていない人にも、戻ったときにこの点を戻す（settledScore）
+    const scores = { ...(room.scores || {}) };
+    Object.entries(nextPlayers).forEach(([nick, player]) => { scores[nick] = player.score || 0; });
+    if (round.actor && !nextPlayers[round.actor]) {
+      scores[round.actor] = (scores[round.actor] || 0) + correctNicks.length;
+    }
     return {
       ...room,
       status: STATUS.REVEAL,
       players: nextPlayers,
+      scores,
       round: { ...round, votes, correctNicks, correctCount: correctNicks.length },
     };
   }).catch((error) => {
@@ -1264,17 +1293,21 @@ async function leaveGame() {
   clearTimeout(state.doneTimer);
   state.doneToken = null;
   clearSession();
-  if (state.roomRef) {
+  const { roomRef: ref, role, nickname } = state;
+  if (ref) {
+    ref.off(); // 先に購読を外す（自分で消したルームを「終了しました」と知らせないため）
     // remove の前に予約済み onDisconnect を取り消す（削除後の実切断でゴースト room が再生成されるのを防ぐ）
-    await RoomkRTDB.cancelRoomOnDisconnect(state.roomRef);
-    if (state.role === 'host') {
-      await state.roomRef.remove().catch(() => {});
-    } else {
-      await state.roomRef.child(`players/${state.nickname}`).remove().catch(() => {});
-    }
-    state.roomRef.off();
+    await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    if (role === 'host') await ref.remove().catch(() => {});
+    else await dropSeat(ref, nickname);
+    if (state.roomRef !== ref) return; // 続けて2回押したとき。先に終わったほうが、もうトップにもどしている（次に入ったルームから外さない）
   }
   resetLocalRoom();
+}
+// 自分の席だけを消す。待つあいだに同じ名前で入った、別の端末の席は残す。送ったあとに切れると捨てられるので、もう一度だけ送る
+function dropSeat(ref, nickname) {
+  const drop = () => ref.child(`players/${nickname}`).transaction((seat) => (!seat?.uid || seat.uid === myUid() ? null : undefined));
+  return drop().catch(drop).catch(() => {});
 }
 // ルームから離れたあとの手元の片づけとトップへ
 function resetLocalRoom() {
@@ -1306,10 +1339,12 @@ function seatTaken(room, name) {
 const guestRoundKey = room => `${room?.status}:${room?.round?.number}`;
 const guestLost = (room, me) => room.players?.[me]?.isHost === undefined; // 席がない・答えだけの切れはし
 const armGuest = (ref, me) => ref.child(`players/${me}`).onDisconnect().remove();
+// 席を戻すときの得点。切れているあいだに開票があったら、手元の値より開票のときの控えのほうが新しい（得点は減らない）
+const settledScore = (room, me, mine) => Math.max(mine || 0, room.scores?.[me] || 0);
 function guestBack(room, me, seen) {
   // 票は、同じラウンドの投票中のときだけ戻す
   const same = room.status === STATUS.VOTING && seen?.key === guestRoundKey(room);
-  const seat = { isHost: false, score: seen?.score || 0, vote: same ? seen.vote ?? null : null, uid: myUid() };
+  const seat = { isHost: false, score: settledScore(room, me, seen?.score), vote: same ? seen.vote ?? null : null, uid: myUid() };
   return { ...room, players: { ...room.players, [me]: seat } };
 }
 const GUEST_OUT = { taken: '同じ名前の人が参加したので、ルームから外れました' };
@@ -1365,6 +1400,7 @@ function startGuestWatch() {
     watch.connected = snap.val() === true;
     if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
     watch.connection += 1;
+    watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
     watch.needs = true;
     restore();
   };
@@ -1450,6 +1486,7 @@ function startHostWatch() {
     watch.connected = snap.val() === true;
     if (!watch.connected || before === null) return; // 入ったときの予約は、呼ぶ側がもう張っている
     watch.connection += 1;
+    watch.busy = false; // 前の接続で頼んだ予約の返事は、もう来ない（待ちつづけると、二度と「いる」に戻らない）
     watch.needs = true;
     restore();
   };
@@ -1481,7 +1518,16 @@ function startRoomListener() {
   if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname);
   state.roomRef.on('value', snap => {
     if (!snap.exists()) {
-      if (state.role !== 'host') {
+      if (state.role === 'host') {
+        // 切れているあいだに、期限切れでルームが消えていた。おしまい画面はそのまま残す
+        //（自分で「退出する」を押したときは、leaveGame が先に購読を外すのでここへ来ない）
+        if (state.currentScreen !== 'done') {
+          clearSession();
+          state.roomRef.off();
+          resetLocalRoom();
+          showMsg('通信が切れていたため、ルームは終了しました');
+        }
+      } else {
         clearTimeout(state.orphanTimer);
         state.orphanTimer = null;
         clearSession();
@@ -1498,6 +1544,13 @@ function startRoomListener() {
   });
 }
 
+// 期限切れのルームを消す。通信が切れているあいだに頼んだ分は、つながったときに届くので、サーバーの値で期限を
+// 確かめなおす（そのあいだにホストが戻って続けているルームは消さない。2026-12-25）
+function removeIfExpired(ref) {
+  if (!ref) return;
+  ref.transaction(room => (room === null || isRoomExpired(room) ? null : undefined), undefined, false).catch(() => {});
+}
+
 function handleRoom(room) {
   const players = room.players || {};
   state.lastRoom = room;
@@ -1511,21 +1564,25 @@ function handleRoom(room) {
   if (state.role === 'guest') {
     const hostGone = room.hostConnected === false;
     const expired = isRoomExpired(room);
-    showOverlay('host-off-overlay', hostGone);
+    // おしまいの画面では、ホストを待つ必要がないので覆いを出さない（期限切れの片づけは続ける）
+    showOverlay('host-off-overlay', hostGone && room.status !== STATUS.DONE);
     if (hostGone) {
       const disconnectedAt = getHostDisconnectedAt(room);
+      // 切れたままのあいだに切れた時刻だけが新しくなったら、期限のタイマーを仕掛けなおす
+      if (state.orphanTimer && state.orphanAt !== disconnectedAt) { clearTimeout(state.orphanTimer); state.orphanTimer = null; }
       const delay = disconnectedAt == null
         ? ORPHAN_TTL_MS
         : Math.max(0, disconnectedAt + ORPHAN_TTL_MS - getEstimatedServerNow());
       if (expired) {
         clearTimeout(state.orphanTimer);
         state.orphanTimer = null;
-        if (state.roomRef) state.roomRef.remove().catch(() => {});
+        removeIfExpired(state.roomRef);
       } else if (!state.orphanTimer) {
+        state.orphanAt = disconnectedAt;
         state.orphanTimer = setTimeout(() => {
           state.orphanTimer = null;
-          if (state.roomRef) state.roomRef.remove().catch(() => {});
-        }, delay);
+          removeIfExpired(state.roomRef);
+        }, delay + 50);
       }
     } else {
       clearTimeout(state.orphanTimer);
@@ -1715,7 +1772,11 @@ function handleVoting(room, players) {
   // 当てる側＝遊ぶ人のうち演じる人以外（ホストも遊ぶならホストも投票する）
   const isVoter = isPlaying(room, state.nickname) && !isActor;
 
-  if (state.currentScreen !== 'voting') {
+  // 画面が変わったときのほか、切れているあいだに次のラウンドの投票へ進んでいたときも作り直す。
+  // 選択肢は自分の席がまだ戻っていなくても作っておく（席が戻ったときに、そのまま投票できるように）
+  const voteKey = `${round.number}:${round.cardIndex}:${round.actor}`;
+  if (state.currentScreen !== 'voting' || state.voteKey !== voteKey) {
+    state.voteKey = voteKey;
     state.voteSelection = null;
     document.querySelectorAll('details.kdt-fold').forEach(d => d.removeAttribute('open'));
     showScreen('voting');
@@ -1723,19 +1784,17 @@ function handleVoting(room, players) {
     document.getElementById('vote-round-lbl').textContent = `ラウンド ${round.number || 1}`;
     document.getElementById('vote-serifu').textContent = `「${card?.serifu || ''}」`;
 
-    if (isVoter) {
-      const html = (card?.situations || []).map((text, i) => `
-        <button class="kdt-choice" data-index="${i}">
-          <span class="kdt-choice__num">${NUMBERS[i]}</span>
-          <span class="kdt-choice__text">${esc(text)}</span>
-        </button>`).join('');
-      const wrap = document.getElementById('vote-btns');
-      wrap.innerHTML = html;
-      wrap.querySelectorAll('.kdt-choice').forEach(btn => {
-        btn.onclick = () => selectVote(Number(btn.dataset.index));
-      });
-      document.getElementById('btn-vote-confirm').disabled = true;
-    }
+    const html = (card?.situations || []).map((text, i) => `
+      <button class="kdt-choice" data-index="${i}">
+        <span class="kdt-choice__num">${NUMBERS[i]}</span>
+        <span class="kdt-choice__text">${esc(text)}</span>
+      </button>`).join('');
+    const wrap = document.getElementById('vote-btns');
+    wrap.innerHTML = html;
+    wrap.querySelectorAll('.kdt-choice').forEach(btn => {
+      btn.onclick = () => selectVote(Number(btn.dataset.index));
+    });
+    document.getElementById('btn-vote-confirm').disabled = true;
     if (isActor && Number.isInteger(round.answerIndex)) {
       const text = `${NUMBERS[round.answerIndex]} ${card?.situations?.[round.answerIndex] || ''}`;
       document.getElementById(isHost ? 'vote-host-secret-situ' : 'vote-actor-situ').textContent = text;
@@ -1875,7 +1934,7 @@ async function tryReconnect() {
           && Number.isInteger(room.round?.number) && session.voteRound === room.round.number;
         await playerRef.set({
           isHost: false,
-          score: session.score || 0,
+          score: settledScore(room, nickname, session.score),
           vote: sameVotingRound && Number.isInteger(session.vote) ? session.vote : null,
           uid: myUid(),
         });

@@ -63,9 +63,8 @@ function renderLevels() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'ks-level-card';
-    if (lv.id === state.levelId) btn.classList.add('is-selected');
+    btn.dataset.level = lv.id;
     btn.setAttribute('role', 'radio');
-    btn.setAttribute('aria-checked', lv.id === state.levelId ? 'true' : 'false');
     btn.innerHTML = `
       <span class="material-symbols-rounded ks-level-card__icon">${lv.icon}</span>
       <span class="ks-level-card__label">${lv.label}</span>
@@ -74,9 +73,19 @@ function renderLevels() {
     btn.addEventListener('click', () => {
       state.levelId = lv.id;
       btnStart.disabled = false;
-      renderLevels();
+      markSelectedLevel();
     });
     levelGrid.appendChild(btn);
+  });
+  markSelectedLevel();
+}
+
+// 選んだ印だけを付け替える（カードを作り直すと、キーボードで選んでいた位置が外れる）
+function markSelectedLevel() {
+  levelGrid.querySelectorAll('.ks-level-card').forEach((btn) => {
+    const on = btn.dataset.level === String(state.levelId);
+    btn.classList.toggle('is-selected', on);
+    btn.setAttribute('aria-checked', String(on));
   });
 }
 

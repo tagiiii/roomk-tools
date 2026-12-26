@@ -63,6 +63,7 @@ const $ = (id) => document.getElementById(id);
 
 /* ── 共通 ── */
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.kag-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -810,8 +811,9 @@ async function leaveRoom() {
       // 自分の在室だけを消す（カギはゲームが終わるまで残す。入りなおせるように）
       await ref.transaction((room) => {
         if (!room) return;
-        if (room.players?.[nickname]?.uid !== uid) return;
-        const players = { ...room.players };
+        const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        const players = { ...(room.players || {}) };
         delete players[nickname];
         return { ...room, players };
       });
@@ -1025,6 +1027,8 @@ function titleFor(room, game) {
 
 function renderGame(room, game) {
   showScreen('game');
+  // 準備・あそび・終わりは同じ画面。変わったときだけ、見出しから見せる（番が変わるだけでは動かさない）
+  if (state.drawnStatus !== room.status) { state.drawnStatus = room.status; window.scrollTo(0, 0); }
   const [title, lead] = titleFor(room, game);
   $('gameTitle').textContent = title;
   $('gameLead').textContent = lead;
@@ -1641,7 +1645,8 @@ async function quitGame() {
   if (gameId == null) return;
   if (!window.confirm('ゲームをやめて、待合室に戻りますか？ 配ったカギは消えます。')) return;
   const ok = await hostTransaction((room) => {
-    if (room.status === STATUS.WAITING || gameOf(room)?.id !== gameId) return;
+    // 確認を出している間に終わっていたら、おしまいの画面を消さない
+    if (room.status === STATUS.WAITING || room.status === STATUS.END || gameOf(room)?.id !== gameId) return;
     return { ...room, status: STATUS.WAITING, game: null };
   }, '戻れませんでした。もう一度ためしてね');
   if (ok === false) toast('戻れませんでした。画面を確かめてね');

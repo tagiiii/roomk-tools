@@ -208,7 +208,10 @@ function render() {
       pick(i, card, topic);
     };
 
-    card.addEventListener('click', activate);
+    card.addEventListener('click', (e) => {
+      if (chosen === null) noteMove(e);
+      activate();
+    });
     card.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -264,13 +267,31 @@ function updatePoolInfo() {
     `残り ${pool.length} / ${total} 問`;
 }
 
+// ── 二度押しの2回目を捨てる ──
+// カードや「別のカードを引く」を押すと並びが変わる。すぐ（500ミリ秒以内）同じ場所（12px以内）を
+// もう一度押したクリックが、そこに来た別のカードやボタンに当たらないようにする
+let lastMove = null;
+function noteMove(e) {
+  lastMove = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+}
+document.querySelector('.wrapper').addEventListener('click', (e) => {
+  if (lastMove === null || e.detail === 0) return; // キーボードの操作は対象にしない
+  if (e.timeStamp - lastMove.t < 500
+    && Math.abs(e.clientX - lastMove.x) <= 12 && Math.abs(e.clientY - lastMove.y) <= 12) {
+    e.stopPropagation();
+  }
+}, true);
+
 // ── イベント ──
 document.querySelector('#btnCopy').addEventListener('click', function () {
   // M-2: ボタンフィードバック付きコピー
   copyToClipboard(document.querySelector('#topicText').textContent, this);
 });
 
-document.querySelector('#btnNext').addEventListener('click', startNew);
+document.querySelector('#btnNext').addEventListener('click', (e) => {
+  noteMove(e);
+  startNew();
+});
 document.querySelector('#btnRedraw').addEventListener('click', drawNew);
 
 // ── 初期化 ──

@@ -77,7 +77,7 @@ apps/kagi-awase/
 
 - 構成はスタンプあてゲーム（`apps/stamp-ate/`）と同じ分割型。接続・切断・再接続・みんなにみせる画面の作りもスタンプあてゲームのものを使っている。index.html・app.js・style.css を変えたら `?v=` をそろえて上げる
 - Firebase compat SDK **13.3.0**（app / auth / database）+ 匿名認証
-- `../shared/js/rtdb-utils.js?v=20261005`（`initFirebase` / `now` / `isRoomExpired` / `getHostDisconnectedAt` / `generateRoomCode` / `cancelRoomOnDisconnect` / `copyRoomCode` / `showToast`）
+- `../shared/js/rtdb-utils.js?v=20261226`（`initFirebase` / `now` / `isRoomExpired` / `getHostDisconnectedAt` / `generateRoomCode` / `cancelRoomOnDisconnect` / `copyRoomCode` / `showToast`）
 - CSS 接頭辞: **`kag-`**（BEM。`ka-` は気持ち当てゲーム、`kg-` はキャパグラフが使用）。画面切替は `.kag-screen` / `.active`
 - 描画はすべて DOM API（textContent）。innerHTML は使わない
 - RTDB パス: `kagiawase_rooms/{roomCode}`、sessionStorage キー: `kagiawase_session`（`{role, nickname, roomCode, uid, joinedAt}` だけ。カギの数字は入れない）
@@ -112,6 +112,7 @@ TOP（screen-top）
 ```
 
 - ルームバー: ルームコード・「コードをコピー」・「リンクをコピー」・「QRコードを出す」・「みんなにみせる画面」（ホストだけ）・「退出する」（ホストは「ルームを閉じる」）
+- **段階が変わったら先頭から**（2026-12-25）: 準備・あそび・終わりは同じ画面（`screen-game`）の中で切り替わる。`status` が変わったときだけ、いちばん上から見せる（`state.drawnStatus`）。番が変わる・カギがあくなどの描き直しでは動かさない
 
 ### 参加用のリンク（`?room=CODE`。2026-10-05、ルーム型アプリでの先行導入）
 
@@ -130,7 +131,7 @@ TOP（screen-top）
 - トップの「ルームに参加する」から開いたときは、リンク用のヒントを隠す
 - 参加の手順そのもの（名前 → コード → 参加する）・ニックネームの制約・参加の transaction は変えていない
 - ボタン階層: 塗りつぶしの主ボタンは各場面で1つ（待合室「はじめる」、さいしょ「このカギを見せる」、番「あわせる」、おしまい「もう一回あそぶ」）。「ひとりであける」「しめきる」「この番をとばす」は条件つきで出る枠線の副ボタン
-- 操作（「このカギを見せる」「あわせる」）は画面の下に固定する（カギの列が長く、スマホでスクロールしても押せるように）。幅 960px 以下では右下の「？」ボタンに重ならないよう右をあける
+- 操作（「このカギを見せる」「あわせる」）は画面の下に固定する（カギの列が長く、スマホでスクロールしても押せるように）。幅 1040px 以下では右下の丸ボタン2つ（「？」とフィードバック）に重ならないよう下をあける（高さ 600px 以下では、かわりに右をあける）
 - 番の人の列は枠を太くし、列の見出しに「この人の番」（自分なら「あなたの番」）
 
 ## status 遷移
@@ -197,7 +198,7 @@ kagiawase_rooms/{roomCode}/
 | ひとりであける | 番の人 | 同上・のこりの同じ数字を全部自分が持っている → 全部 `o: true`・次の番／`end` |
 | この番をとばす | ホスト | `play`・id 一致・`turn` が確認したときと同じ・その人が在室していない → 次の番・`log` に skip |
 | もう一回あそぶ | ホスト | `end`・id 一致 → `waiting`・`game: null` |
-| ゲームをやめる | ホスト | `waiting` 以外・id 一致 → `waiting`・`game: null` |
+| ゲームをやめる | ホスト | `setup` / `play`・id 一致（確認の間に終わっていたら中止）→ `waiting`・`game: null` |
 
 - 遊ぶ人の操作は `state.busy` で二度押しを止める（同じ手を2回送らない）
 - 参加・再接続は `warmRoomCache`（先に値を購読）してから transaction する（空のキャッシュで中止されないため）
@@ -274,6 +275,6 @@ kagiawase_rooms/{roomCode}/
 | モジュール | 使用箇所 |
 |-----------|----------|
 | design-system.css | 色・角丸・余白のトークン、`.btn` 系のボタン |
-| rtdb-utils.js（`?v=20261005`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
+| rtdb-utils.js（`?v=20261226`） | `initFirebase`・`generateRoomCode`・`now`・`isRoomExpired`・`getHostDisconnectedAt`・`cancelRoomOnDisconnect`・`copyRoomCode`・`copyRoomLink`・`showToast` |
 | stats.js（`?v=1`） | 起動回数（`open`）と、共通の項目名（docs/development/shared-modules.md「ルーム型で共通に使う項目名」）。「1回」は待合室からおしまいの画面までの1ゲーム。transaction の確定のあとに、確定させた1台だけが数える: `room-create`（ルームができた。ホスト）・`start` と `players-{N}`（「はじめる」。N は遊ぶ人の人数。ホスト）・`finish`（おしまいの画面 `end` へ進んだ。クリア・ワナ・警報のどれでも。最後の手を打った番の人の端末で、ゲストのこともある）・`again`（「もう一回あそぶ」。ホスト）。「ゲームをやめる」「この番をとばす」「しめきる」は数えない（2026-10-12） |
 | howto.js | 「あそびかた」モーダル |

@@ -184,6 +184,16 @@ async function play(code, path, clientOf) {
   await H.page.reload();
   await L.waitScreen(H, 'game');
   check('F4 ホストが読み込み直しても、ホストとして戻る', await waitFor(async () => await L.visible(H, '#hostMenu') && (await L.roomOf(code)).hostConnected === true));
+  // だれも動いていないステージは確かめずに変わるので、続けて押した2回目は捨てる
+  await H.page.click('#btnSkip');
+  await L.roomWhen(code, (r) => r.game.id === 4);
+  await sleep(250);
+  await H.page.click('#btnSkip');
+  await sleep(1000);
+  G = await L.gameOf(code);
+  check('F5 「ほかのステージにする」を続けて押しても、進むのは1つ', G.spec.seed === 3 && (await L.roomOf(code)).game.id === 4, G.spec);
+  await H.page.click('#btnSkip');
+  check('F6 少し待って押すと、次の番号へ進む', !!(await L.roomWhen(code, (r) => r.game.id === 5)) && (await L.gameOf(code)).spec.seed === 4);
 
   // ── G. 待合室へ・端末なしの参加者 ──
   await H.page.click('#btnLobby');

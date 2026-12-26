@@ -33,6 +33,7 @@ const mySlots = (c) => c.page.$$eval('#guessSlots .hbw-peg', (xs) => xs.map((x) 
   await H.page.click('#lobbyModeSeg .hbw-seg__btn:nth-child(2)');
   await L.roomWhen(code, (r) => r.mode === 'party');
   await L.joinRoom(A, 'あおい', code);
+  await sleep(1200);   // 参加した順は時刻で決まる。機械が混んでいると端末ごとの時計のずれで入れかわるので、間をあける
   await H.page.fill('#proxyName', 'はると');
   await H.page.click('#btnAddProxy');
   await L.roomWhen(code, (r) => r.proxies?.['はると']);
@@ -92,6 +93,26 @@ const mySlots = (c) => c.page.$$eval('#guessSlots .hbw-peg', (xs) => xs.map((x) 
   await sleep(400);
   check('P19 送ったあとに、古い色を書きなおさない', (await L.roomOf(code)).draft == null, (await L.roomOf(code)).draft);
 
+  // 続けて押しても（1つめがルームに届いて描きなおす間に2つめを押しはじめても）、両方置ける
+  const centerOf = async (sel) => { const r = await A.page.locator(sel).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const placed = [];
+  for (let k = 0; k < 3; k += 1) {
+    await A.page.locator(palSel('red')).scrollIntoViewIfNeeded();
+    const [red, blue] = [await centerOf(palSel('red')), await centerOf(palSel('blue'))];
+    for (const [px, py] of [red, blue]) {
+      await A.page.mouse.move(px, py);
+      await A.page.mouse.down();
+      await sleep(90);
+      await A.page.mouse.up();
+      await sleep(80);
+    }
+    await sleep(400);
+    placed.push((await mySlots(A)).filter(Boolean).length);
+    await A.page.click('#btnGuessClear');
+    await sleep(300);
+  }
+  check('P32 続けて押した2つの色が、どちらも置ける', eq(placed, [2, 2, 2]), placed);
+
   // 参加者がならべる → ホストとみんなにみせる画面に出る
   await A.page.click(palSel('green'));
   await A.page.click(palSel('yellow'));
@@ -99,6 +120,41 @@ const mySlots = (c) => c.page.$$eval('#guessSlots .hbw-peg', (xs) => xs.map((x) 
   check('P21 みんなにみせる画面にも出る', await liveIs(W, ['green', 'yellow', null]), await live(W));
   check('P22 増えた色に動きが付く', popped[2] === true && popped[0] === false, popped);
   await L.shot(H, 'e5-live-host');
+
+  // 番の参加者が読み込み直しても、代わりに押せるホストの端末が空で上書きしない
+  await A.page.reload();
+  await L.waitScreen(A, 'game');
+  await waitFor(() => L.visible(A, '#guessBox'));
+  await sleep(600);
+  check('P27 番の参加者が読み込み直しても、ならべかけが残る', eq(await mySlots(A), ['green', 'yellow', null]) && (await L.roomOf(code)).draft?.p === 'green,yellow,', [await mySlots(A), (await L.roomOf(code)).draft]);
+
+  // 参加者がいない間は、ホストが続きからならべる
+  await A.page.goto('about:blank');
+  await waitFor(() => L.visible(H, '#guessBox'));
+  await sleep(400);
+  check('P28 代わりに押すホストに、ならべかけが引き継がれる', eq(await mySlots(H), ['green', 'yellow', null]), await mySlots(H));
+  await H.page.click(slotSel(1));
+  await L.roomWhen(code, (r) => r.draft?.p === 'green,,');
+  await L.open(A, '?room=' + code);
+  await waitFor(() => L.visible(A, '#guessBox'));
+  check('P29 戻った参加者は、ホストがならべた続きから', await waitFor(async () => eq(await mySlots(A), ['green', null, null]), 4000), await mySlots(A));
+
+  // 同じ人が2つのタブで入っていても、書き合いにならない
+  const A2tab = await L.newPage(A.context, 'aoi-tab2');
+  await L.open(A2tab, '?room=' + code);
+  await A2tab.page.fill('#guestName', 'あおい');
+  await A2tab.page.click('#btnJoinRoom');
+  await waitFor(() => L.visible(A2tab, '#guessBox'));
+  await sleep(600);
+  await W.page.evaluate(() => { window.__live = 0; new MutationObserver(() => { window.__live += 1; }).observe(document.querySelector('#liveRow'), { childList: true }); });
+  await A2tab.page.click(palSel('blue'));
+  await sleep(1500);
+  const drawn = await W.page.evaluate(() => window.__live);
+  check('P30 2つのタブで書き合わない', drawn <= 3 && eq((await live(W))?.pegs, ['green', 'blue', null]), [drawn, await live(W)]);
+  check('P31 もう1つのタブにも同じならべかけが出る', eq(await mySlots(A), ['green', 'blue', null]) && eq(await mySlots(A2tab), ['green', 'blue', null]), [await mySlots(A), await mySlots(A2tab)]);
+  await A2tab.page.close();
+  await waitFor(async () => !!(await L.roomOf(code)).players?.['あおい']);
+  await waitFor(() => L.visible(A, '#guessBox'));
   await A.page.click('#btnGuessClear');
   await L.guess(A, miss);
   await waitFor(async () => (await L.gameOf(code)).S.log.length === 2);
@@ -157,6 +213,41 @@ const mySlots = (c) => c.page.$$eval('#guessSlots .hbw-peg', (xs) => xs.map((x) 
   await waitFor(async () => (await live(P)) !== null);
   check('D5 番が変わると、出す側と見る側が入れかわる', (await live(Q)) === null && eq((await live(P))?.pegs, [null, null, null]), await live(P));
   await L.shot(P, 'e5-live-duel');
+
+  // ── L. 待合室でタブを閉じた子 ──
+  const H3 = await L.newClient('host3');
+  const A3 = await L.newClient('riku');
+  const B3 = await L.newClient('yui');
+  const code3 = await L.createRoom(H3, 'メンター');
+  await L.joinRoom(A3, 'りく', code3);
+  await A3.page.goto('about:blank');
+  await L.roomWhen(code3, (r) => !r.players?.['りく']);
+  await H3.page.fill('#proxyName', 'りく');
+  await H3.page.click('#btnAddProxy');
+  room = await L.roomWhen(code3, (r) => r.proxies?.['りく']);
+  check('L1 一覧から消えた子を、端末なしの参加者として足せる', !!room.proxies?.['りく'] && room.seated?.['りく'] === true && !(await L.visible(H3, '#proxyError')), room);
+  await H3.page.click('#lobbyPeople .hbw-person:last-child .hbw-quiet:last-child');
+  await L.roomWhen(code3, (r) => !r.proxies?.['りく']);
+  // 新しいタブで入る（同じタブだと、自動で前のルームに戻る）
+  const A3b = await L.newPage(A3.context, 'riku-tab2');
+  await L.joinRoom(A3b, 'りく', code3);
+  await A3b.page.close();
+  await L.roomWhen(code3, (r) => !r.players?.['りく']);
+  await L.joinRoom(B3, 'ゆい', code3);
+  const A3c = await L.newPage(A3.context, 'riku-tab3');
+  await L.joinRoom(A3c, 'りく', code3);
+  await sleep(300);
+  room = await L.roomOf(code3);
+  check('L2 空きがなくなっていたら、戻った子は「見るだけ」で入り、「はじめる」を押せる', !room.seated?.['りく'] && room.seated?.['ゆい'] === true && !(await H3.page.isDisabled('#btnStartGame')), room.seated);
+
+  await H3.page.fill('#proxyName', 'ゆい');
+  await H3.page.click('#btnAddProxy');
+  await waitFor(() => L.visible(H3, '#proxyError'));
+  const shownBefore = await L.visible(H3, '#proxyError');
+  await H3.page.click('#btnLeave');
+  await L.waitScreen(H3, 'top');
+  await L.createRoom(H3, 'メンター');
+  check('L3 次のルームに、前の「端末なしの参加者を足す」の名前と案内が残らない', shownBefore && !(await L.visible(H3, '#proxyError')) && (await H3.page.inputValue('#proxyName')) === '', [shownBefore, await H3.page.inputValue('#proxyName')]);
 
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });

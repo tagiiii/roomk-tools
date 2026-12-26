@@ -54,6 +54,7 @@ const state = {
   statusKey: null,
   mineShownFor: null,  // ホストが「見る」で自分の答えを出しているゲーム（ゲームが変わると折りたたむ）
   draftTimer: null,    // ならべている途中の色をルームに送るまでの待ち
+  draftDirty: false,   // この端末でならべかけを変えて、まだルームに送っていない
   presenceBusy: false, // 在室を書き戻している途中（その間は、ならべている途中の色を送らない）
   liveSeen: null,      // ほかの人の画面に出した、番の人のならべかけ（増えた色に動きを付ける）
 };
@@ -188,6 +189,15 @@ function proxyNames(room) {
 // 待合室にいる人（在室の人と端末なしの参加者を、入った順に）
 function peopleOf(room) {
   return byJoined(Object.entries({ ...(room?.players || {}), ...(room?.proxies || {}) }));
+}
+
+// 待合室に新しく入る人をふくめた「遊ぶ」。空きがあれば「遊ぶ」、なければ「見るだけ」
+// （タブを閉じた人の「遊ぶ」は残っているので、空きがないときは消す。残すと遊ぶ人が上限をこえる）
+function seatedWith(room, name) {
+  const seated = { ...(room.seated || {}) };
+  if (seatedNames(room).length < E.MODES[modeOf(room.mode)].max) seated[name] = true;
+  else delete seated[name];
+  return seated;
 }
 
 function present(room, name) {
@@ -358,6 +368,7 @@ function resetBoxes() {
   state.liveSeen = null;
   clearTimeout(state.draftTimer);
   state.draftTimer = null;
+  state.draftDirty = false;
   cancelDrag();
   $('boards').replaceChildren();
   $('seats').replaceChildren();
@@ -393,6 +404,9 @@ function cleanupRoom() {
   });
   clearSession();
   resetBoxes();
+  // 次のルームの待合室に、前のルームで入れた名前と案内を残さない
+  $('proxyName').value = '';
+  setError('proxyError', '');
   $('hostOffOverlay').hidden = true;
   $('btnOpenWatch').hidden = true;
   $('barMe').hidden = true;
@@ -667,9 +681,7 @@ async function joinRoom() {
         },
       };
       // 待合室では、遊ぶ人の数に空きがあれば「遊ぶ」で入る（ゲームの途中に入った人は見るだけ）
-      if (room.status === STATUS.WAITING && !mine && seatedNames(room).length < E.MODES[modeOf(room.mode)].max) {
-        next.seated = { ...(room.seated || {}), [nickname]: true };
-      }
+      if (room.status === STATUS.WAITING && !mine) next.seated = seatedWith(room, nickname);
       return next;
     });
     if (!result.committed) {
@@ -975,16 +987,30 @@ async function addProxy() {
   const ok = await hostTransaction((room) => {
     reason = '';
     if (room.status !== STATUS.WAITING) { reason = 'はじめる前だけ足せるよ'; return; }
-    if (room.players?.[name] || room.proxies?.[name] || name === room.host || room.seated?.[name]) { reason = '「' + name + '」はもういるよ'; return; }
+    if (room.players?.[name] || room.proxies?.[name] || name === room.host) { reason = '「' + name + '」はもういるよ'; return; }
     if (proxyNames(room).length >= MAX_PROXIES) { reason = '端末なしの参加者は' + MAX_PROXIES + '人までだよ'; return; }
-    const next = { ...room, proxies: { ...(room.proxies || {}), [name]: { joinedAt: RoomkRTDB.now() } } };
-    if (seatedNames(room).length < E.MODES[modeOf(room.mode)].max) next.seated = { ...(room.seated || {}), [name]: true };
-    return next;
+    return { ...room, proxies: { ...(room.proxies || {}), [name]: { joinedAt: RoomkRTDB.now() } }, seated: seatedWith(room, name) };
   }, '足せませんでした。もう一度ためしてね');
   if (ok) $('proxyName').value = '';
   else if (ok === false) setError('proxyError', reason || '足せませんでした。もう一度ためしてね');
 }
 
+// 「外す」を続けて2回押すと、行がつまって、2回目が次の人の「外す」や、「見るだけにする」に当たる。押してから0.5秒は、
+// 次の「外す」（キーボードで続けて押した分も）と、同じ場所（12px以内）のクリックを受けつけない。ほかのキーボードの操作は止めない
+let removed = null;
+document.addEventListener('click', (event) => {
+  const del = event.target.closest?.('.hbw-person__del');
+  if (removed && performance.now() - removed.at < 500 && (del || (event.detail && Math.hypot(event.clientX - removed.x, event.clientY - removed.y) <= 12))) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  removed = del ? { at: performance.now(), x: event.clientX, y: event.clientY } : null;
+}, true);
+// Enter を押しっぱなしにすると、くり返しの分で、次の人の「外す」まで押される
+document.addEventListener('keydown', (event) => {
+  if (event.repeat && event.key === 'Enter' && event.target.closest?.('.hbw-person__del')) event.preventDefault();
+}, true);
 async function removeProxy(name) {
   await hostTransaction((room) => {
     if (room.status !== STATUS.WAITING || !room.proxies?.[name]) return;
@@ -1167,7 +1193,14 @@ function liveDraft(room, game) {
   return p.length === E.levelOf(S.level).slots ? p : null;
 }
 
-// 自分がならべている色と、ルームにあるものがちがえば、少し待ってから送る
+// この端末で予想の色を置いた・けした・入れかえたときに呼ぶ。少し待ってから送る。
+// 描きなおしのたびに差を見て送ると、同じ人の2つのタブや、代わりに押すホストの端末が、何も触っていないのに書きかえてしまう
+function pickChanged(key) {
+  if (key !== 'pick' || (state.role !== 'host' && state.role !== 'guest')) return;
+  state.draftDirty = true;
+  queueDraft();
+}
+
 function queueDraft() {
   if (state.draftTimer || (state.role !== 'host' && state.role !== 'guest')) return;
   state.draftTimer = setTimeout(flushDraft, DRAFT_SEND_MS);
@@ -1175,6 +1208,8 @@ function queueDraft() {
 
 function flushDraft() {
   state.draftTimer = null;
+  if (!state.draftDirty) return;
+  state.draftDirty = false;
   const ref = state.roomRef;
   const room = state.room;
   if (!ref || !room || state.leaving || (state.role !== 'host' && state.role !== 'guest')) return;
@@ -1187,6 +1222,7 @@ function flushDraft() {
   if (text === draftText(shown || emptySlots(game.S))) return;
   // ルーム全体の transaction の途中に配下へ set すると、その transaction が止まるので、おわるまで待つ
   if (state.sending || state.busy || state.presenceBusy) {
+    state.draftDirty = true;
     queueDraft();
     return;
   }
@@ -1386,7 +1422,7 @@ function renderWaiting(room) {
       toggle.addEventListener('click', () => setSeated(name, !on));
       acts.append(toggle);
       if (proxy) {
-        const del = makeElement('button', 'hbw-quiet', '外す');
+        const del = makeElement('button', 'hbw-quiet hbw-person__del', '外す');
         del.type = 'button';
         del.addEventListener('click', () => removeProxy(name));
         acts.append(del);
@@ -1462,11 +1498,14 @@ function renderGame() {
       state.secretPick = [];
       state.cursor.secretPick = null;
     }
-    // 読み込み直したときは、ルームにある自分のならべかけから続ける（番が変わったときは、ルームにないので空になる）
-    state.pick = (!local && V.can(S.turn) && liveDraft(state.room, V.game)) || [];
+    state.pick = [];
     state.cursor.pick = null;
     state.pickKey = pickKey;
+    state.draftDirty = false;
   }
+  // ルームにあるならべかけから続ける（読み込み直した・同じ人の別のタブでならべた・切れた人の代わりにホストが押すとき）。
+  // この端末で変えて、まだ送っていない間は、自分のほうを残す
+  if (!local && !state.draftDirty && V.can(S.turn)) state.pick = liveDraft(state.room, V.game) || state.pick;
 
   // 結果の動きは、このタブでゲームがおわるのを見たときに1回だけ（読み込み直し・途中から入ったときは動かさない）。
   // 描きなおしても途中から続くよう、はじまった時刻からのずれ（--t0）を渡す
@@ -1533,7 +1572,6 @@ function renderGame() {
     else if (V.me === S.turn) title = 'あなたの予想をならべよう';
     $('guessTitle').textContent = title;
     buildInput($('guessSlots'), $('guessPalette'), $('btnGuessOk'), 'pick', S, !state.sending);
-    if (!local && draftText(slotsOf('pick', S)) !== draftText(liveDraft(state.room, V.game) || emptySlots(S))) queueDraft();
   }
 
   // 待つ表示
@@ -1717,6 +1755,7 @@ function placeColor(key, S, at, id) {
   p[at] = id;
   state[key] = p;
   state.cursor[key] = null;
+  pickChanged(key);
   return true;
 }
 
@@ -1737,10 +1776,17 @@ function slideFrom(node, from) {
   );
 }
 
+// 前に作った入力の中身。同じなら作りなおさない（自分がならべた色がルームに届いた・だれかが入ったなどの更新のたびに
+// ボタンを作りなおすと、押している途中のボタンが消えて「押した」が届かない）
+const inputDrawn = {};
+
 function buildInput(slotsBox, palBox, okBtn, key, S, enabled) {
   const L = E.levelOf(S.level);
   const pick = slotsOf(key, S);
   const target = targetSlot(key, pick);
+  const drawn = [S.level, S.dup, enabled, target, draftText(pick)].join('|');
+  if (inputDrawn[key] === drawn) return;
+  inputDrawn[key] = drawn;
   slotsBox.replaceChildren(...pick.map((id, i) => {
     const b = peg(id, 'button');
     b.type = 'button';
@@ -1755,6 +1801,7 @@ function buildInput(slotsBox, palBox, okBtn, key, S, enabled) {
         p[i] = null;
         state[key] = p;
         state.cursor[key] = i;
+        pickChanged(key);
         rerender();
       });
     } else {
@@ -1813,6 +1860,7 @@ function cancelDrag() {
   const d = drag;
   drag = null;
   d.ghost?.remove();
+  if (d.active) delete inputDrawn[d.key];   // ドラッグ中の印を消すため、次は作りなおす
   document.body.classList.remove('is-dragging-peg');
   return d.active;
 }
@@ -1888,6 +1936,7 @@ function dropPeg(d, x, y) {
     p[to] = d.color;
     state[d.key] = p;
     state.cursor[d.key] = null;
+    pickChanged(d.key);
     rerender();
     // 入れかわった色は、元の場所からすべってくる
     if (moved) slideFrom(box.children[d.from], toRect);
@@ -2015,7 +2064,7 @@ $('btnSetupOk').addEventListener('click', async () => {
   if (!code || V.me < 0) return;
   await sendRoom('secret', V.me, code);
 });
-$('btnGuessClear').addEventListener('click', () => { state.pick = []; state.cursor.pick = null; rerender(); });
+$('btnGuessClear').addEventListener('click', () => { state.pick = []; state.cursor.pick = null; pickChanged('pick'); rerender(); });
 $('btnGuessOk').addEventListener('click', async () => {
   const V = viewModel();
   const code = fullPick(state.pick, V.S);

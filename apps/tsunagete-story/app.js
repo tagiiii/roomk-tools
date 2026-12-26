@@ -60,7 +60,8 @@ function poolOf(room, key) {
   const t = themeOf(room);
   return t ? t[src] : WORDS[src];
 }
-const settingsOf = (room) => ({ ...DEFAULT_SETTINGS, ...(room?.settings || {}) });
+// 足す項目をぜんぶ外すと、空の配列は RTDB に残らない。設定があるのに extra がないときは「足さない」と読む
+const settingsOf = (room) => (room?.settings ? { ...DEFAULT_SETTINGS, extra: [], ...room.settings } : { ...DEFAULT_SETTINGS });
 const extraOf = (room) => (Array.isArray(settingsOf(room).extra) ? settingsOf(room).extra.filter((k) => OPT_KEYS.includes(k)) : []);
 const slotsOf = (room) => (Array.isArray(room?.slots) && room.slots.length ? room.slots : slotKeysOf(extraOf(room)));
 const arr = (v) => (Array.isArray(v) ? v : (v ? Object.values(v) : []));
@@ -88,10 +89,11 @@ const state = {
   // 書く画面の下書き（この画面だけ）
   draft: { key: null, picks: {}, free: {}, cands: {}, sent: false, sentText: '' },
   // 「そのあと…」の下書き（この画面だけ）
-  line: { key: null, cands: [] },
+  line: { key: null, cands: [], sending: false },
 };
 
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.ts-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -142,7 +144,7 @@ async function removeExpired(ref, fallback) {
     await ref.transaction((room) => {
       const current = room || fallback;
       return current && isExpired(current) ? null : undefined;
-    });
+    }, undefined, false); // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「閉じられた」と見ないため）
   } catch (error) {
     console.warn('[tsunagete-story] expired room cleanup failed', error);
   }
@@ -206,6 +208,7 @@ function cleanupRoom() {
   });
   resetDrafts();
   drawnRead = '';
+  readSeen = { key: '', shown: 0 };
   sessionStorage.removeItem(SESSION_KEY);
   $('hostOffOverlay').hidden = true;
   $('roomBar').hidden = true;
@@ -489,7 +492,8 @@ async function leaveRoom() {
       await ref.remove();
     } else {
       // うけもちは残す（来なかった所は、読むときにおまかせで埋まる）
-      await ref.child('players/' + nickname).remove();
+      // 待つあいだに片づいていたら、いまある席は、同じ名前で入った別の端末のもの
+      if (state.roomRef === ref) await ref.child('players/' + nickname).remove();
     }
   } catch (error) {
     console.warn('[tsunagete-story] leave failed', error);
@@ -875,6 +879,7 @@ function buildLine(room) {
   const L = state.line;
   L.key = `${room.game}-${room.round}-${room.read.idx}`;
   L.cands = pickSome(WORDS.next, 3);
+  L.sending = false;
   $('rFree').hidden = false; // はじめは自分で書く
   $('rFreeInput').value = '';
   $('rFreeOpen').firstChild.textContent = 'list';
@@ -897,7 +902,8 @@ async function sendLine(text) {
   const room = state.room;
   if (!room || room.status !== STATUS.READ) return;
   const t = clean(text, LINE_MAX);
-  if (!t) return;
+  if (!t || state.line.sending) return; // 送っている間の2回目（Enter を続けて押したときなど）は足さない
+  state.line.sending = true;
   const idx = room.read.idx;
   const at = room.read.at;
   try {
@@ -916,6 +922,8 @@ async function sendLine(text) {
   } catch (error) {
     console.warn('[tsunagete-story] line failed', error);
     toast('足せませんでした。もう一度ためしてね');
+  } finally {
+    state.line.sending = false;
   }
 }
 
@@ -1007,6 +1015,16 @@ function renderLobby(room) {
   $('startNote').textContent = !enough ? '2人からはじめられるよ。参加用のリンクを送ってね' : `書く人は${count}人`;
 }
 
+// お題のカードは、見た目が変わるときだけ作り直す。ほかの人の票が届くたびに作り直すと、押しているカードが消えて押したことにならない
+function choicesChanged(box, look) {
+  const sig = JSON.stringify(look);
+  if (box.dataset.sig === sig) return false;
+  box.dataset.sig = sig;
+  box.textContent = '';
+  return true;
+}
+// 進行役のホストだけになったとき（だれかが入ると書きはじめられる）
+const NO_WRITER = '書く人がいないよ。だれかが入るのを待ってね';
 function renderTheme(room) {
   if (state.currentScreen !== 'theme') showScreen('theme');
   if (isVote(room)) return renderVote(room);
@@ -1017,8 +1035,7 @@ function renderTheme(room) {
   $('tRound').textContent = roundLabel(room);
   // 3つのお題。ホストは押して選ぶ。参加する人は見るだけ（ホストが選んだカードに色がつく）
   const box = $('tChoices');
-  box.textContent = '';
-  arr(room.themeChoices).forEach((id) => {
+  if (choicesChanged(box, ['on', host, room.theme || null, room.themeChoices])) arr(room.themeChoices).forEach((id) => {
     const t = themeById(id);
     if (!t) return;
     const c = el(host ? 'button' : 'div', 'ts-choice');
@@ -1031,9 +1048,9 @@ function renderTheme(room) {
     c.append(el('span', 'ts-choice__title', t.title), el('span', 'ts-choice__ex', `例: ${t.who.slice(0, 3).join('・')}`));
     box.appendChild(c);
   });
-  $('tLead').textContent = host ? '3つのお題から1つ選んでね' : (room.theme ? 'お題が決まりそう！' : 'ホストがお題を選んでいるよ');
+  $('tLead').textContent = !playerNames(room).length ? NO_WRITER : host ? '3つのお題から1つ選んでね' : (room.theme ? 'お題が決まりそう！' : 'ホストがお題を選んでいるよ');
   $('tHost').hidden = !host;
-  $('btnBegin').disabled = !room.theme;
+  $('btnBegin').disabled = !room.theme || !playerNames(room).length;
   $('tWait').hidden = host;
 }
 
@@ -1047,8 +1064,7 @@ function renderVote(room) {
   const n = Object.keys(votes).length;
   $('tRound').textContent = roundLabel(room);
   const box = $('tChoices');
-  box.textContent = '';
-  arr(room.themeChoices).forEach((id) => {
+  if (choicesChanged(box, ['vote', canVote, mine, room.themeChoices])) arr(room.themeChoices).forEach((id) => {
     const t = themeById(id);
     if (!t) return;
     const c = el(canVote ? 'button' : 'div', 'ts-choice');
@@ -1062,7 +1078,7 @@ function renderVote(room) {
     if (mine === id) c.append(el('span', 'ts-choice__mine', '投票した'));
     box.appendChild(c);
   });
-  $('tLead').textContent = !canVote ? 'みんながお題に投票しているよ'
+  $('tLead').textContent = !voters.length ? NO_WRITER : !canVote ? 'みんながお題に投票しているよ'
     : mine ? 'ほかのお題にかえたいときは、そのカードを押してね' : '書きたいお題を1つ選んで投票してね';
   $('tVotes').hidden = false;
   $('tVotes').textContent = `投票した人 ${n} / ${voters.length}人` + (voters.length && n >= voters.length ? '（みんな投票したよ）' : '');
@@ -1120,6 +1136,7 @@ function renderRead(room) {
 
 // 読む画面。1片ずつ出るので、250ミリ秒ごとにも呼ぶ
 let drawnRead = '';
+let readSeen = { key: '', shown: 0 }; // 見せている文と、出ている片の数。だれかが文を足したときの描き直しでは、画面を動かさない
 function drawRead() {
   const room = state.room;
   if (!room || room.status !== STATUS.READ || !room.read) return;
@@ -1147,6 +1164,11 @@ function drawRead() {
     }
     box.appendChild(c);
   });
+  // つぎの文は先頭から。出てきた片が画面の外のときは、見える所まで送る（見えていれば動かない）
+  const key = `${room.game}-${room.round}-${room.read.idx}`;
+  if (readSeen.key !== key) window.scrollTo(0, 0);
+  else if (shown > readSeen.shown) box.querySelector('.is-new')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  readSeen = { key, shown };
   const ul = $('rLines');
   ul.textContent = '';
   if (!s.hidden) lines.forEach((l) => ul.appendChild(el('li', 'ts-line', l)));
@@ -1206,6 +1228,22 @@ $('btnNext').addEventListener('click', nextSent);
 $('btnRound').addEventListener('click', nextRound);
 $('btnEnd').addEventListener('click', endGame);
 $('btnAgain').addEventListener('click', backToLobby);
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （読んでいない文を飛ばして次の回へ進まないように）。キーボードの操作は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  if (lastTap && e.target.closest('[data-step]') && e.timeStamp - lastTap.at < DOUBLE_TAP_MS
+    && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
+    e.preventDefault();
+    e.stopPropagation();
+    return; // 捨てたクリックは数えない（続けて押していても、500ミリ秒ごとには進める）
+  }
+  lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+}, true);
 
 // 日本語の変換中に Enter を押しても、変換の確定だけにする
 let composing = false;

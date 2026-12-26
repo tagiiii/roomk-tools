@@ -180,8 +180,8 @@ html.kd-playing .howto-fab, html.kd-playing .howto-feedback-fab { display: none;
   .kd-stage__answer.is-long { font-size: 2rem; }
   .kd-stage__gloss { bottom: 16px; font-size: 1.2rem; }
   .kd-input__box { font-size: 1.6rem; }
-  .kd-choices { grid-template-columns: 1fr 1fr; }
-  .kd-choice { font-size: 1.4rem; min-height: 64px; }
+  .kd-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kd-choice { font-size: 1.4rem; min-height: 64px; padding-left: 8px; padding-right: 8px; }
   .kd-cell { width: 48px; height: 48px; font-size: 1.8rem; }
   .kd-score__me { font-size: 1.35rem; }
   .kd-score__me b { font-size: 2rem; }

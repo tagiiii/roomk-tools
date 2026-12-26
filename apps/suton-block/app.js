@@ -699,6 +699,8 @@ function cleanupRoom() {
   state.jamaSeen.clear();
   clearSession();
   $('hostOffOverlay').hidden = true;
+  $('playHostOff').hidden = true;
+  $('watchHostOff').hidden = true;
   $('btnOpenWatch').hidden = true;
   $('barMe').hidden = true;
   $('barMe').textContent = '';
@@ -1050,6 +1052,7 @@ async function leaveRoom() {
   const role = state.role;
   const nickname = state.nickname;
   const uid = currentUid();
+  const joinedAt = state.joinedAt;
   if (role === 'host' && !window.confirm('ルームを閉じると、参加している人の画面もトップに戻ります。閉じますか？')) return;
   if (role === 'guest' && state.run && !state.run.done && !window.confirm('ルームから出ますか？')) return;
   state.busy = true;
@@ -1065,17 +1068,18 @@ async function leaveRoom() {
       await ref.transaction((room) => {
         if (!room) return;
         const mine = room.players?.[nickname];
+        // 手元に席がないだけのときも、サーバーの値で確かめて消す。同じ端末の別のタブで入り直した席は、参加の時刻がちがう
+        if (mine && (mine.uid !== uid || (mine.joinedAt ?? joinedAt) !== joinedAt)) return;
         // 切れて在室から消えていても、その回の人なら「ここまで」は書く
-        if (mine ? mine.uid !== uid : room.roundUids?.[nickname] !== uid) return;
+        const inRound = !!mine || room.roundUids?.[nickname] === uid;
         const players = { ...(room.players || {}) };
         delete players[nickname];
         // 対戦の「ここまで」で回の途中に出たら、その人はここまでにする（のこりの人だけで決着がつくように）
         const R = room.status === STATUS.PLAY ? roundOf(room) : null;
-        if (R && isOutMode(R) && R.players.includes(nickname) && !isOut(room, R, nickname)) {
+        if (inRound && R && isOutMode(R) && R.players.includes(nickname) && !isOut(room, R, nickname)) {
           const b = boardOf(room, R, nickname) || { round: R.id, lines: 0 };
           return { ...room, players, boards: { ...(room.boards || {}), [nickname]: { ...b, out: true, outAt: RoomkRTDB.now() } } };
         }
-        if (!mine) return;
         return { ...room, players };
       });
     }
@@ -1191,6 +1195,8 @@ function stopWatch() {
   if (state.roomRef && state.roomCallback) state.roomRef.off('value', state.roomCallback);
   Object.assign(state, { role: null, roomCode: null, roomRef: null, room: null, roomCallback: null, watchTimer: null, timerInterval: null });
   $('hostOffOverlay').hidden = true;
+  $('playHostOff').hidden = true;
+  $('watchHostOff').hidden = true;
   document.title = DEFAULT_TITLE;
   document.body.classList.remove('is-watch');
   $('watchBadge').hidden = true;
@@ -1414,6 +1420,7 @@ function updateHostOverlay(room) {
   const playing = room.status === STATUS.PLAY && !!state.run;
   $('hostOffOverlay').hidden = !off || playing;
   $('playHostOff').hidden = !off || !playing;
+  $('watchHostOff').hidden = !off || !playing; // 「みんなの盤を見る」で観戦している間のバー
   if (off) {
     // 回が進むと期限が変わるので、そのたびに張りなおす
     clearTimeout(state.orphanTimer);
@@ -1579,10 +1586,10 @@ function showRanking(rows, mode = 'lines', full = 'out') {
   $('resultBody').replaceChildren(ol);
 }
 
-// 40段タイムの時間（とめていた間は入れない。tick がはじめた時刻をずらす）
+// 40段タイムの時間（とめていた間は入れない。つづけたら tick がはじめた時刻をずらす。とめたまま終えたら、とめた時刻まで）
 function sprintElapsed(R) {
   if (!R || !R.sprint) return 0;
-  return R.sprintMs || Math.max(0, nowOf() - R.sprintFrom);
+  return R.sprintMs || Math.max(0, (R.pausedAt || nowOf()) - R.sprintFrom);
 }
 
 function showSoloResult(g, sprintMs = null) {
@@ -1957,6 +1964,7 @@ function chooseTarget(name) {
     state.roomRef.update({ ['boards/' + state.nickname + '/to']: state.jamaTo || null, ['boards/' + state.nickname + '/round']: R.id })
       .catch((error) => console.warn('[suton-block] target send failed', error));
   }
+  othersPressing = false; // 押し終わったので、すぐ印を付けかえる
   renderOthers();
 }
 
@@ -2969,9 +2977,33 @@ function statText(R, b, short = false) {
   return (short ? '' : '送った') + (b ? Number(b.sent) || 0 : 0) + '段';
 }
 
+// 送る相手のボタンを押している間は、ほかの人の欄を作りなおさない（離すまでにボタンが作りなおされると、押したことにならない）。
+// 離したあとにまとめて作りなおす。離したのを取りこぼしても、2秒でもどす
+let othersPressing = false, othersWaiting = false, othersPressTimer = null;
+function endOthersPress() {
+  if (!othersPressing) return;
+  othersPressing = false;
+  clearTimeout(othersPressTimer);
+  if (othersWaiting) { othersWaiting = false; renderOthers(); }
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest?.('.sb-target, .sb-counter')) return;
+  othersPressing = true;
+  clearTimeout(othersPressTimer);
+  othersPressTimer = setTimeout(endOthersPress, 2000);
+}, true);
+// click は pointerup のあとに来る。先に作りなおさないよう、少し待つ
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => {
+  if (!othersPressing) return;
+  clearTimeout(othersPressTimer);
+  othersPressTimer = setTimeout(endOthersPress, 50);
+}, true));
+window.addEventListener('blur', endOthersPress);
+
 // ほかの人: 広い画面は小さな盤を右の列に、スマホは名前と段の数だけを横の欄に
 function renderOthers() {
   if (state.currentScreen !== 'play') return;
+  if (othersPressing) { othersWaiting = true; return; }
   const wrap = $('others');
   const list = $('othersList');
   wrap.replaceChildren();
@@ -2980,6 +3012,7 @@ function renderOthers() {
   const names = otherPlayers();
   const narrow = (document.documentElement.clientWidth || window.innerWidth) <= 480;
   wrap.classList.toggle('sb-others--one', cpuOn());
+  list.parentElement.classList.toggle('sb-side--choose', narrow && canChooseTarget(roundOf(state.room))); // スマホで選べるときは、一覧が高くなるぶん横の列の余白をつめる
   if (cpuOn()) { renderCpu(narrow); return; }
   wrap.hidden = narrow || !names.length;
   list.hidden = !narrow || !names.length;

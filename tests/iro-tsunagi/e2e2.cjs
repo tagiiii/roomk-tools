@@ -5,6 +5,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadRules } = require('../load-rules.cjs');
 const E = require('../../apps/iro-tsunagi/engine.js');
 
 const REPO = path.join(__dirname, '../..');
@@ -130,6 +131,7 @@ function boardRows(rows) {
 (async () => {
   syncSite();
   const server = await startServer();
+  await loadRules(DB, NS);
   browser = await chromium.launch({ channel: 'chrome' });
 
   // ---- 1. 作成・参加・待合室 ----

@@ -234,6 +234,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ── 進行役の戻りを待つ画面（しるしでヒントのオーバーレイと同じ形） ── */
 .km-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(63, 54, 45, 0.8); }
+.is-connecting > :not(.km-phase, #connection), .is-connecting #phase-note { display: none; }
 .km-overlay[hidden] { display: none; }
 .km-overlay__panel { background: var(--color-surface); border-radius: 14px; padding: 28px; max-width: 420px; text-align: center; }
 .km-overlay__title { color: var(--color-primary); font-size: 1.3rem; margin: 14px 0 8px; }
@@ -510,10 +511,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
           <div id="proxy-row" hidden>
             <div class="km-proxyadd">
               <label class="km-label" for="proxy-name">端末なしの参加者を足す（8文字まで）</label>
-              <div class="km-proxyadd__row">
+              <form id="proxy-form" class="km-proxyadd__row">
                 <input class="km-input" id="proxy-name" maxlength="8" autocomplete="off">
-                <button id="proxy-add" class="btn btn-secondary" type="button">足す</button>
-              </div>
+                <button id="proxy-add" class="btn btn-secondary" type="submit">足す</button>
+              </form>
               <p class="km-note km-note--left">チャットや声で答える子の分を、進行役が代わりに入力します。その子が出題者の番は、進行役が代わりにヒントを出します。</p>
             </div>
           </div>
@@ -537,7 +538,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-<script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+<script src="../shared/js/rtdb-utils.js?v=20261226"></script>
 <script src="../shared/js/room-qr.js?v=20261022"></script>
 <script>
 /* Firebase transport for the permanent edition. UI state is filtered here;
@@ -605,6 +606,7 @@ window.MeterCloud = (() => {
     online = snap.val() === true;
     if (current) {
       current.ready = false;
+      current.giveUp?.();
       if (online) void ensurePresence(current).catch(() => {});
     }
   });
@@ -660,13 +662,11 @@ window.MeterCloud = (() => {
     old.leaving = true;
     old.ref.off('value', old.listener);
     if (online) {
-      await old.pending?.catch(() => {});
+      old.giveUp?.(); // 進んでいる登録は、続きの所で自分の予約と印を片づける
       await RoomkRTDB.cancelRoomOnDisconnect(old.ref);
     }
-    if (online && old.connectionRef) {
-      await old.connectionRef.onDisconnect().cancel();
-      await old.connectionRef.remove();
-    }
+    // 自分の印の予約は、上のルームごとの取り消しで消えている
+    if (online && old.connectionRef) await old.connectionRef.remove();
   }
   async function attach(code, session, watch) {
     if (current && current.code === code && current.session?.id === session?.id && current.watch === watch) return current;
@@ -688,13 +688,14 @@ window.MeterCloud = (() => {
     if (ctx !== current || !online || ctx.leaving) throw new Error('offline');
     if (ctx.watch) { ctx.ready = true; return; }
     if (ctx.pending) return ctx.pending;
-    ctx.pending = (async () => {
+    const turn = ctx.turn = (ctx.turn || 0) + 1;
+    const work = (async () => {
       const session = ctx.session;
       if (!own(ctx.data || {}, session)) throw fail('参加の情報が見つかりません。もう一度参加してね。', 401);
       const connectionRef = ctx.ref.child(`players/${session.id}/connections`).push();
       // Reserve only a new unique connection node. Existing player data is retained for reconnects.
       await connectionRef.onDisconnect().remove();
-      if (ctx !== current || ctx.leaving || !online) {
+      if (ctx !== current || ctx.leaving || !online || ctx.turn !== turn) {
         await connectionRef.onDisconnect().cancel();
         throw new Error('offline');
       }
@@ -703,19 +704,25 @@ window.MeterCloud = (() => {
       }
       const previous = ctx.connectionRef;
       const result = await transactRetry(ctx.ref, room => {
-        if (ctx !== current || ctx.leaving || !online || !room || expired(room) || !own(room, session)) return;
+        if (ctx !== current || ctx.leaving || !online || ctx.turn !== turn || !room || expired(room) || !own(room, session)) return;
         const player = room.players[session.id];
         player.connections = { ...(player.connections || {}), [connectionRef.key]: true };
         if (session.role === 'host') { room.hostConnected = true; delete room.hostDisconnectedAt; }
         return room;
       });
       if (!result.committed) { await connectionRef.onDisconnect().cancel(); throw fail('ルームに戻れませんでした。終了した可能性があります。', 410); }
+      if (ctx.turn !== turn) { await connectionRef.remove(); throw new Error('offline'); } // 待つあいだに通信が切れた。つながり直した回が書きなおす
       ctx.connectionRef = connectionRef;
       ctx.data = result.snapshot.val();
       if (previous && previous.key !== connectionRef.key) { await previous.onDisconnect().cancel(); await previous.remove(); }
       ctx.ready = online && ctx === current;
     })();
-    try { await ctx.pending; } finally { ctx.pending = null; }
+    // 切断の予約の返事は、届く前に通信が切れると、もう来ない。切れたら待つのをやめる（待ちつづけると、つながり直しても
+    // 「切断」のまま戻らず、画面も更新されない。進行役なら2分後にルームが終わる）
+    const pending = ctx.pending = Promise.race([work, new Promise((_, reject) => {
+      ctx.giveUp = () => { if (ctx.pending !== pending) return; ctx.turn += 1; ctx.pending = null; reject(new Error('offline')); };
+    })]);
+    try { await pending; } finally { if (ctx.pending === pending) ctx.pending = null; }
   }
   function view(ctx) {
     const room = ctx.data, me = ctx.watch ? null : ctx.session.id;
@@ -734,6 +741,9 @@ window.MeterCloud = (() => {
       // 個人戦の点（2026-10-21 オーナー判断）。合計はいまいる人の分だけ、今回の点は公開した時に確定した分
       scores: Object.fromEntries(players.map(p => [p.id, room.scores?.[p.id] || 0])),
       roundPoints: result ? (room.roundPoints || {}) : null,
+      unanswered: result ? (room.unanswered || {}) : {},
+      // おしまいにした時の名前と点。あとでだれかが退出しても、1位の発表と最後の順位を変えない
+      finalResult: room.status === 'finished' && Array.isArray(room.finalResult) ? room.finalResult : null,
       proxyAnswers: me === room.host && !result ? Object.fromEntries(players.filter(p => p.proxy && p.answered)
         .map(p => [p.id, answers[p.id] === 0 ? null : answers[p.id]])) : {},
       mine: answers[me] === 0 ? null : answers[me] ?? null,
@@ -755,6 +765,11 @@ window.MeterCloud = (() => {
     }
     return { state: view(ctx) };
   }
+  // 席を取った直後に通信が切れたときは、入口にもどさない（押し直すと「その名前は使われている」になる）。
+  // 画面の側は、読み込み直したときと同じ「ルームにつないでいます」で待ち、つながり直したらそのまま入る
+  async function enter(code, session) {
+    try { return view(await attach(code, session, false)); } catch (error) { if (error.status) throw error; return null; }
+  }
   async function create(name) {
     name = validateName(name);
     const uid = firebase.auth().currentUser.uid, id = crypto.randomUUID(), createdAt = now();
@@ -768,9 +783,9 @@ window.MeterCloud = (() => {
       const session = { code, id, token: uid, role: 'host' };
       // Persist before presence so an ambiguous disconnect can resume this exact identity.
       sessionStorage.setItem('roomk-kotoba-meter-cloud-session', JSON.stringify(session));
-      const ctx = await attach(code, session, false);
+      const state = await enter(code, session);
       window.RoomkStats?.count('room-create');
-      return { session, state: view(ctx) };
+      return { session, state };
     }
     throw fail('ルームを作れませんでした。もう一度ためしてね。');
   }
@@ -797,8 +812,7 @@ window.MeterCloud = (() => {
       if (!result.committed) throw fail(reason || '参加できませんでした。もう一度ためしてね。');
       const session = { code, id, token: uid, role: 'guest' };
       sessionStorage.setItem('roomk-kotoba-meter-cloud-session', JSON.stringify(session));
-      const ctx = await attach(code, session, false);
-      return { session, state: view(ctx) };
+      return { session, state: await enter(code, session) };
     } finally { warm.release(); }
   }
   async function mutate(data, session) {
@@ -809,7 +823,7 @@ window.MeterCloud = (() => {
     if (action === 'leave') {
       ctx.leaving = true;
       await ctx.pending?.catch(() => {});
-      await RoomkRTDB.cancelRoomOnDisconnect(ctx.ref);
+      await RoomkRTDB.cancelRoomOnDisconnect(ctx.ref); // 切れているあいだは待つ（つながると、続きが動いて出られる）
       try {
         const result = await ctx.ref.transaction(room => {
           if (!room) return room;
@@ -848,7 +862,7 @@ window.MeterCloud = (() => {
         if (!reachable(room, data.presenter)) { reason = '出題者の接続を待ってね。'; return; }
         room.status = 'hint'; room.round++; room.theme = randomTheme(room.round > 1 ? room.theme : null, themeDraw); room.presenter = data.presenter;
         room.hintSeconds = data.hintSeconds; room.hintStartedAt = stamp(); delete room.timedOut; delete room.pendingPresenter;
-        room.secret = secret; delete room.hint; delete room.answers; delete room.roundPoints;
+        room.secret = secret; delete room.hint; delete room.answers; delete room.roundPoints; delete room.unanswered;
       } else if (action === 'timeout') {
         if (!hintExpired(room)) { reason = 'まだ制限時間内だよ。'; return; }
         room.rotationAfter = room.presenter;
@@ -901,18 +915,23 @@ window.MeterCloud = (() => {
         room.scores = { ...(room.scores || {}) };
         Object.entries(points).forEach(([id, pt]) => { room.scores[id] = (room.scores[id] || 0) + pt; });
         room.roundPoints = points;
+        // 未回答の人は公開した時に決める（結果の画面で入ってきた人や、予想しない進行役を数えない）
+        const proxyPresenting = isProxy(room, room.presenter);
+        room.unanswered = Object.fromEntries(Object.keys(room.players)
+          .filter(id => id !== room.presenter && !(proxyPresenting && id === room.host) && !Object.hasOwn(room.answers || {}, id)).map(id => [id, true]));
         room.rotationAfter = room.presenter; room.status = 'result'; delete room.pendingPresenter;
       } else if (action === 'finish') {
         // おしまい: 最後の順位を出す。点（scores）は残し、ルームは消さない
         if (!['lobby', 'result'].includes(room.status)) { reason = 'ラウンドの前か結果の画面で、おしまいにしてね。'; return; }
         room.status = 'finished'; room.round++;
+        room.finalResult = presenterOrder(room).filter(id => room.players[id]).map(id => ({ id, name: room.players[id].name, score: room.scores?.[id] || 0 }));
         delete room.pendingPresenter; delete room.presenter; delete room.secret; delete room.hint; delete room.answers;
-        delete room.hintStartedAt; delete room.timedOut; delete room.roundPoints;
+        delete room.hintStartedAt; delete room.timedOut; delete room.roundPoints; delete room.unanswered;
       } else if (action === 'replay') {
         // もう一回あそぶ: 点を0にして、参加した順の最初から
         if (room.status !== 'finished') { reason = 'おしまいの画面から始めてね。'; return; }
         room.status = 'lobby'; room.round++;
-        delete room.scores; delete room.roundPoints; delete room.rotationAfter;
+        delete room.scores; delete room.roundPoints; delete room.rotationAfter; delete room.finalResult;
       } else if (action === 'scores-reset') {
         if (!['lobby', 'result'].includes(room.status)) { reason = '点は、ラウンドの前か結果の画面で0にもどしてね。'; return; }
         delete room.scores; delete room.roundPoints;
@@ -1058,6 +1077,12 @@ async function request(path, payload) {
     return result;
   } finally { clearTimeout(timeout); }
 }
+function connecting() {
+  // 前のルームで遊んだあとは、画面に前のコードやお題・点が入ったまま。中身が届くまで出さない（出すと、つながらないコードを読み上げてしまう）
+  $('game').classList.add('is-connecting');
+  show('front', false); show('game', true);
+  $('phase-title').textContent = 'ルームにつないでいます';
+}
 function disconnected() {
   online = false;
   $('connection').textContent = '接続を確認しています。つながると自動で戻ります。';
@@ -1109,6 +1134,7 @@ async function act(action, extra = {}) {
     }
     if (result.left) { stopPolling(); saveSession(null); state = null; code = ''; fromLink = false; lastPhase = ''; lastRoster = ''; lastPeople = ''; lastProxy = ''; hostAway(false); entry('top'); }
     if (result.state) render(result.state);
+    else if (result.session) { connecting(); disconnected(); }
   } catch (error) {
     if ([401, 410].includes(error.status) && session) ended(error.message);
     else {
@@ -1145,10 +1171,12 @@ function render(next) {
   const lobby = state.phase === 'lobby', hint = state.phase === 'hint', vote = state.phase === 'vote', result = state.phase === 'result';
   const finished = state.phase === 'finished';
   // おしまいの見出し: 1位の人（同点なら並べる）。全員同点なら「みんな同点！」
-  const top = Math.max(0, ...state.players.map(p => state.scores[p.id]));
-  const winners = state.players.filter(p => state.scores[p.id] === top);
-  const finishedTitle = top === 0 || winners.length === state.players.length ? 'みんな同点！' : `1位は ${winners.map(p => p.name).join('さん・')}さん！`;
+  const board = state.finalResult || state.players.map(p => ({ id: p.id, name: p.name, score: state.scores[p.id] }));
+  const top = Math.max(0, ...board.map(p => p.score));
+  const winners = board.filter(p => p.score === top);
+  const finishedTitle = top === 0 || winners.length === board.length ? 'みんな同点！' : `1位は ${winners.map(p => p.name).join('さん・')}さん！`;
   show('front', false); show('watch-end', false); show('game', true);
+  $('game').classList.remove('is-connecting');
   // みんなにみせる画面は進行役が開いて共有する（しるしでヒント・スタンプあてゲームと同じ）
   show('room-actions', !watch); show('watch-link', host); show('show-qr', host); show('leave', !watch); show('my-role', host); show('watch-badge', watch);
   $('room-code').textContent = state.code;
@@ -1159,9 +1187,10 @@ function render(next) {
   $('phase-title').textContent = lobby ? 'みんながそろったら始めよう' : finished ? finishedTitle : hint ? 'どんなことばにしよう？' : vote ? 'このヒント、どれくらい？' : 'みんなには、こう感じた！';
   $('phase-title').classList.toggle('km-phase__title--final', finished);
   $('phase-note').textContent = finished ? 'あそんでくれてありがとう。' : lobby ? (host ? '制限時間と出題者を選んで始めてね。' : watch ? 'スマホやパソコンで、ルームに入ってね。' : '進行役が始めるまで待ってね。') : hint ? (acting ? '' : `${playerName(state.presenter)}さんがヒントを考えているよ。`) : '';
+  // 「ヒントを考えよう」は出す人にだけ。準備の画面での操作の案内は進行役にだけ出す
   if (state.timedOut && (hint || lobby)) $('phase-note').textContent = hint
-    ? '前のラウンドは時間切れ。新しいお題でヒントを考えよう。'
-    : '時間切れになったよ。出題者の接続を確認して、次のラウンドを始めてね。';
+    ? '前のラウンドは時間切れ。' + (acting ? '新しいお題でヒントを考えよう。' : `${playerName(state.presenter)}さんがヒントを考えているよ。`)
+    : '時間切れになったよ。' + (host ? '出題者の接続を確認して、次のラウンドを始めてね。' : '次のラウンドが始まるまで待ってね。');
   show('hint-timer', hint);
   const secondsLeft = state.hintSeconds && typeof state.hintStartedAt === 'number'
     ? Math.max(0, Math.ceil((state.hintStartedAt + state.hintSeconds * 1000 - RoomkRTDB.now()) / 1000)) : null;
@@ -1260,7 +1289,7 @@ function render(next) {
       return col;
     }));
     const skipped = voters.filter(p => state.answers[p.id] === null).map(p => p.name);
-    const pending = voters.filter(p => !Object.hasOwn(state.answers, p.id)).map(p => p.name);
+    const pending = state.players.filter(p => state.unanswered[p.id]).map(p => p.name);
     $('other-answers').textContent = [skipped.length ? `パス：${skipped.join('、')}` : '', pending.length ? `未回答：${pending.join('、')}` : ''].filter(Boolean).join(' ／ ');
   }
   // 点数の順位表（同点は同じ順位で次をとばす 1,1,3 方式。ピッタリメーターと同じ）
@@ -1274,17 +1303,17 @@ function render(next) {
   show('finished-area', finished);
   show('replay', host && finished);
   show('finished-wait', !host && !watch && finished);
-  const ranked = [...state.players].sort((a, b) => state.scores[b.id] - state.scores[a.id]);
+  const ranked = [...board].sort((a, b) => b.score - a.score);
   // みんなにみせる画面の結果では上位8人まで（結果と並べて1画面に入れる。全員の順位はそれぞれの画面に出る）
   const shown = watch && result ? ranked.slice(0, 8) : ranked;
   show('ranking-more', shown.length < ranked.length);
   $('ranking-more').textContent = `ほか${ranked.length - shown.length}人は、それぞれの画面で見られるよ。`;
   $('ranking-list').replaceChildren(...shown.map((p, i) => {
-    const pos = ranked.findIndex(q => state.scores[q.id] === state.scores[p.id]) + 1;
-    const li = el('li', `km-rank${pos === 1 && state.scores[p.id] > 0 ? ' is-top' : ''}`);
+    const pos = ranked.findIndex(q => q.score === p.score) + 1;
+    const li = el('li', `km-rank${pos === 1 && p.score > 0 ? ' is-top' : ''}`);
     const pt = state.roundPoints?.[p.id];
     const delta = !result ? '' : p.id === state.presenter ? `出題 +${pt ?? 0}` : pt === undefined ? '—' : `+${pt}`;
-    li.append(el('span', 'km-rank__pos', `${pos}位`), el('span', 'km-rank__name', p.name), el('span', 'km-rank__delta', delta), el('span', 'km-rank__total', `${state.scores[p.id]}点`));
+    li.append(el('span', 'km-rank__pos', `${pos}位`), el('span', 'km-rank__name', p.name), el('span', 'km-rank__delta', delta), el('span', 'km-rank__total', `${p.score}点`));
     return li;
   }));
   $('people-title').textContent = `参加している人（${state.players.length}人）`;
@@ -1378,11 +1407,15 @@ $('proxy-rows').addEventListener('click', event => {
   if (!button) return;
   act('answer', { as: button.dataset.proxy, value: button.dataset.value === 'pass' ? null : Number(button.dataset.value) });
 });
-$('proxy-add').addEventListener('click', async () => {
+$('proxy-form').addEventListener('submit', async event => {
+  event.preventDefault();
   const name = $('proxy-name').value;
   const before = state?.players.length;
+  const typing = document.activeElement === $('proxy-name');
   await act('proxy-add', { name });
   if (state && state.players.length !== before) $('proxy-name').value = '';
+  // 送っているあいだは欄を止めるので、フォーカスが外れる。Enter で足したときだけ欄に戻し、続けて打てるようにする
+  if (typing && document.activeElement === document.body) $('proxy-name').focus();
 });
 $('leave').addEventListener('click', () => {
   if (confirm(state.me === state.host ? '全員のルームを閉じますか？' : 'ルームから退出する？')) act('leave');
@@ -1409,8 +1442,7 @@ if (watch) {
   $('host-away-leave').textContent = 'トップへ戻る';
 }
 if (session || (watch && code)) {
-  show('front', false); show('game', true);
-  $('phase-title').textContent = 'ルームにつないでいます';
+  connecting();
   poll();
   startPolling();
 } else {

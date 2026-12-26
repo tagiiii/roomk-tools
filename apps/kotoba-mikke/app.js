@@ -80,6 +80,7 @@ function showScreen(name) {
   if (name !== 'odai') stopTimer();
   Object.values(elScreens).forEach((s) => s.classList.remove('active'));
   elScreens[name].classList.add('active');
+  window.scrollTo(0, 0); // 前の画面で下まで送っていても、お題が見えるところから始める
 }
 
 // ── 制限時間の選択 ─────────────────────────────────────
@@ -140,8 +141,11 @@ function startTimer() {
   state.timer = setInterval(tick, TIMER_TICK_MS);
 }
 
-// 止まっていればスタート、動いている・時間になったあとはリセット
+// 止まっていればスタート、動いている・時間になったあとはリセット。続けて2回押したときの2回目では、動かしたばかりの時間を戻さない
+let timerPressedAt = -Infinity;
 function toggleTimer() {
+  if (performance.now() - timerPressedAt < DOUBLE_TAP_MS) return;
+  timerPressedAt = performance.now();
   const idle = !state.timer && !$('odaiTimer').classList.contains('is-done');
   if (idle) startTimer();
   else resetTimer();
@@ -164,6 +168,7 @@ function rollOdai(mode = 'both') {
     state.theme = pickDifferent(THEMES, state.theme);
   }
   renderOdai();
+  resetCopyButton();
   resetTimer(); // お題が変わったら、時間はもとにもどして「スタート」を待つ
 }
 
@@ -180,11 +185,53 @@ function buildCopyText() {
   ].join('\n');
 }
 
+// 「コピーしました!」の表示はここで持つ（共通の copyToClipboard にボタンを渡すと 2.5 秒は押し直せず、
+// その間にお題を変えたとき、前のお題のまま貼ってしまうため）
+const COPIED_MS = 2500;
+const elCopy = $('btnCopy');
+const COPY_LABEL = elCopy.innerHTML;
+let copiedTimer = null;
+
+function resetCopyButton() {
+  clearTimeout(copiedTimer);
+  elCopy.innerHTML = COPY_LABEL;
+  elCopy.classList.remove('done');
+}
+
+async function copyOdai() {
+  const text = buildCopyText();
+  const ok = await copyToClipboard(text);
+  if (!ok || text !== buildCopyText()) return; // コピーが終わる前にお題が変わったら、できたとは出さない
+  resetCopyButton();
+  elCopy.textContent = 'コピーしました!';
+  elCopy.classList.add('done');
+  copiedTimer = setTimeout(resetCopyButton, COPIED_MS);
+}
+
 // ── 開始 ─────────────────────────────────────
 function startGame() {
   rollOdai('both');
   showScreen('odai');
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「はじめる」の2回目で、トップへ戻らないように）。
+// 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 // ── イベント ─────────────────────────────────────
 elLimitOptions.forEach((b) => b.addEventListener('click', () => selectLimit(Number(b.dataset.sec))));
@@ -194,4 +241,4 @@ $('btnReroll').addEventListener('click', () => rollOdai('both'));
 $('btnRerollInitial').addEventListener('click', () => rollOdai('initial'));
 $('btnRerollTheme').addEventListener('click', () => rollOdai('theme'));
 $('btnBackTop').addEventListener('click', () => showScreen('top'));
-$('btnCopy').addEventListener('click', () => copyToClipboard(buildCopyText(), $('btnCopy'), { successText: 'コピーしました!' }));
+elCopy.addEventListener('click', copyOdai);

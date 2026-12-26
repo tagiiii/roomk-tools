@@ -149,13 +149,23 @@ const sorted = (xs) => xs.slice().sort((a, b) => a - b);
   await host.page.click('#btnStartPlaying');
   await waitScreen(host, 'playing');
   for (let i = 0; i < 15; i++) {
-    await host.page.waitForSelector('#btnDraw:not([disabled])');
-    await host.page.click('#btnDraw');
+    await host.page.waitForSelector('#btnDraw:not([aria-disabled])');
+    // はじめの2回はキーボードで: 演出が終わってもボタンにフォーカスが残り、つづけて Enter でひける
+    if (i === 0) await host.page.focus('#btnDraw');
+    if (i === 0) await host.page.keyboard.press('Enter');
+    else if (i === 1) {
+      // 押しっぱなしにしても、1回しかひかない（自動のくり返しで結果まで進まない）
+      const from = Date.now();
+      while (Date.now() - from < 3000) { await host.page.keyboard.down('Enter'); await host.page.waitForTimeout(40); }
+      await host.page.keyboard.up('Enter');
+      const held = ((await roomOf(code)).drawn || []).length;
+      check('holding Enter draws once', held === 2, held);
+    } else await host.page.click('#btnDraw');
     await roomWhen(code, (r) => (r.drawn || []).length === i + 1);
   }
   room = await roomOf(code);
   check('15 drawn, all in range', room.drawn.length === 15 && new Set(room.drawn).size === 15 && room.drawn.every((x) => x >= 0 && x < 24), room.drawn);
-  await host.page.waitForSelector('#btnDraw:not([disabled])');
+  await host.page.waitForSelector('#btnDraw:not([aria-disabled])');
   check('button becomes result', (await text(host, '#btnDraw')).includes('結果を見る'), await text(host, '#btnDraw'));
   check('progress shows 15', (await text(host, '#playingProgress')).includes('15'), await text(host, '#playingProgress'));
   await shot(g1, 'a5-playing-24');

@@ -191,6 +191,27 @@ const pack = (m) => (m.from < 0 ? { f: -1, t: m.to, d: m.drop, p: false } : { f:
   await L.shot(N, 'e2e1-narrow');
   await L.shot(H, 'e2e1-host-hon');
 
+  // ── ホストと端末なしの人の対戦: 代わりに指している番の投了は、その人の投了 ──
+  await H.page.click('#btnReset');
+  await L.waitScreen(H, 'waiting');
+  const hostName = (await L.roomOf(code)).host;
+  await H.page.selectOption('#seat1', hostName);
+  await L.roomWhen(code, (r) => r.seats.s === 'てつ' && r.seats.g === hostName);
+  const asked = [];
+  H.page.on('dialog', (d) => asked.push(d.message()));
+  await H.page.click('#btnStartGame');
+  await waitFor(async () => (await L.status(H)).includes('▲先手（てつ）の番。代わりに指してね'));
+  await H.page.click('#btnResign');
+  room = await L.roomWhen(code, (r) => r.game && r.game.resign != null);
+  check('F9 代わりに指している番の投了は、その人の投了', room.game.resign === 's' && asked.some((t) => t.startsWith('▲先手（てつ）が投了する？')), [room.game.resign, asked]);
+  await H.page.click('#btnUndo');
+  await L.roomWhen(code, (r) => r.game && r.game.resign == null);
+  await L.move(H, 56, 47);
+  await waitFor(async () => (await L.status(H)).startsWith('あなたの番（△後手）'));
+  await H.page.click('#btnResign');
+  room = await L.roomWhen(code, (r) => r.game && r.game.resign != null);
+  check('F10 自分の番の投了は、ホストの投了', room.game.resign === 'g' && asked.some((t) => t.startsWith('△後手（' + hostName + '）が投了する？')), [room.game.resign, asked]);
+
   // ── 退出・ルームを閉じる ──
   await N.page.click('#btnLeave');
   await L.waitScreen(N, 'top');

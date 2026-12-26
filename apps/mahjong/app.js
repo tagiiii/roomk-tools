@@ -22,6 +22,8 @@ const DEFAULT_TITLE = document.title;
 const SEATS = 4;
 const MAX_GUESTS = 12;
 const TICK_MS = 250;
+const AWAY_TEXT = 'の通信が切れた。もどるまでCPUが代わりに打つよ';
+const BACK_TEXT = 'がもどってきた';
 const LEAVE_GRACE_MS = 3000;   // 通信が切れてから、CPU が代わりに打つまで待つ時間（読み込み直しならその間にもどれる）
 const CPU_DELAY_MS = 900;
 // 右下の丸ボタン（意見・？。共通の howto.js）が画面の下にかぶる高さ（ボタン 48px＋下のあき 16px＋少しの余り）
@@ -401,7 +403,7 @@ async function gameTx(mutate, failMessage, round) {
       if (!wasOver && G.s.phase === 'end') {
         finished = true;
         const R = G.s.result;
-        if (R && R.type !== 'draw') {
+        if (R && (R.type === 'tsumo' || R.type === 'ron')) {
           const wins = winsOf(room);
           const id = G.seats[R.winner].id;
           wins[id] = (Number(wins[id]) || 0) + 1;
@@ -498,6 +500,18 @@ function hostTick() {
     state.cpuKey = null;
   }
 
+  // 読み込み直したあとは、できごとの最後の行から「もう切れている人」を思い出す（同じ「通信が切れた」を2回書かない）
+  if (!state.seenAway) {
+    state.seenAway = {};
+    G.seats.forEach((seat) => {
+      if (seat.cpu) return;
+      const last = G.log.map((l) => l.text).filter((t) => t === seat.name + AWAY_TEXT || t === seat.name + BACK_TEXT).pop();
+      if (last !== seat.name + AWAY_TEXT) return;
+      state.seenAway[seat.id] = true;
+      state.awaySince[seat.id] = now - LEAVE_GRACE_MS;
+    });
+  }
+
   // 席の人の通信が切れた・もどったら、できごとに書く（自分の番にもどったら、考える時間をはじめから）
   const awayNow = {};
   G.seats.forEach((seat, i) => {
@@ -508,7 +522,6 @@ function hostTick() {
     // 読み込み直しですぐもどる人は書かない（切れてから LEAVE_GRACE_MS たったら「通信が切れた」）
     awayNow[seat.id] = st.away && now - state.awaySince[seat.id] >= LEAVE_GRACE_MS;
   });
-  if (!state.seenAway) state.seenAway = awayNow;
   const changed = Object.keys(awayNow).filter((id) => !!state.seenAway[id] !== awayNow[id]);
   if (changed.length) {
     const snapshot = awayNow;
@@ -516,9 +529,9 @@ function hostTick() {
       changed.forEach((id) => {
         const i = GG.seats.findIndex((x) => x.id === id);
         if (i < 0) return;
-        if (snapshot[id]) pushLog(GG, GG.seats[i].name + 'の通信が切れた。もどるまでCPUが代わりに打つよ');
+        if (snapshot[id]) pushLog(GG, GG.seats[i].name + AWAY_TEXT);
         else {
-          pushLog(GG, GG.seats[i].name + 'がもどってきた');
+          pushLog(GG, GG.seats[i].name + BACK_TEXT);
           if (!GG.auto[id] && E.waitingFor(GG.s).includes(i)) resetClock(GG, settings);
         }
       });
@@ -1010,8 +1023,9 @@ async function leaveRoom() {
       // 自分の在室だけを消す（席と手牌は局が終わるまで残す。入りなおせるように）
       await ref.transaction((room) => {
         if (!room) return;
-        if (room.players?.[nickname]?.uid !== uid) return;
-        const next = { ...room.players };
+        const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        const next = { ...(room.players || {}) };
         delete next[nickname];
         return { ...room, players: next };
       });
@@ -1053,8 +1067,9 @@ function renderRoom(room) {
     renderLobby(R);
     showScreen('lobby');
   } else {
-    renderGame(R);
+    // 先に画面を切りかえる（はじめの番の人・読み込み直した人も、手牌が見える所まで動かせるように）
     showScreen('game');
+    renderGame(R);
   }
 }
 
@@ -1756,8 +1771,10 @@ function renderGame(R) {
   // 自分の番になったのに、手牌・ヒント・操作のボタンが画面の外か、右下の丸ボタン（意見・？）の下なら、見える所まで動かす
   // （せまい画面で、相手の席の下や丸ボタンの下に隠れないように。丸ボタンの分は 2026-11-15）
   if (becameDue && state.currentScreen === 'game') revealMyArea(true);
+  // 局が終わったとき、手牌のあたりを見ていて結果が上に隠れていたら、結果が見える所まで動かす
+  if (over && prev && !prev.over && state.currentScreen === 'game') revealResult();
   if (!watch) playSounds(prev, R, g, myDue, over);
-  state.shown = { round: R.round, rev: g.rev, disc: g.disc, drawn: drawnNow, logLen: g.log.length, doraN: g.doraN || 0, myDue };
+  state.shown = { round: R.round, rev: g.rev, disc: g.disc, drawn: drawnNow, logLen: g.log.length, doraN: g.doraN || 0, myDue, over };
 }
 
 // 手牌・ヒント・操作のボタンが画面の外か、右下の丸ボタン・下から出したルールの板の下なら、見える所まで動かす。
@@ -1774,6 +1791,14 @@ function revealMyArea(smooth) {
   if (sheetOpen && bottom - delta > limit) delta = Math.min(bottom - limit + 8, box.top);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.scrollBy({ top: delta, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+}
+
+// 結果のカードの上のはしが画面より上なら、見える所まで動かす
+function revealResult() {
+  const top = $('result').getBoundingClientRect().top;
+  if (top >= 0) return;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollBy({ top: top - 12, behavior: reduce ? 'auto' : 'smooth' });
 }
 
 // 局の終わりの1行（結果の文と同じ言い方）
@@ -1835,7 +1860,8 @@ function renderHint(g, myIdx, myTurn, advice, show) {
     const info = E.waitInfo(g, myIdx);
     if (info.waits.length) {
       box.append(el('span', 'mj-hint__label', '待ち'), ...info.waits.map((k) => tileEl(k, { size: 'sm' })), el('span', 'mj-hint__label', 'が来たらあがり'));
-      if (yaku && !info.yaku) box.append(el('span', 'mj-hint__warn', info.riichiYaku ? '役がない。リーチすれば役がつく' : '役がないので、このままではあがれない'));
+      // 鳴いていない手は、ツモなら「門前清自摸和」がつくので、役がなくてもツモではあがれる
+      if (yaku && !info.ronYaku) box.append(el('span', 'mj-hint__warn', (info.yaku ? '役がないのでロンはできない（ツモはできる）' : '役がないので、このままではあがれない') + (info.riichiYaku ? '。リーチすれば役がつく' : '')));
       if (yaku && info.furiten) box.append(el('span', 'mj-hint__warn', 'フリテン：ロンはできない（ツモはできる）'));
       return;
     }

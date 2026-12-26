@@ -84,6 +84,11 @@ async function solve(c, code, slot) {
   await roomWhen(code, (r) => r.players['あおい'] && r.players['あおい'].ro === true, 10000);
   await sleep(1500);
   check('ro kept after guest reload', (await L.roomOf(code)).players['あおい'].ro === true && await a.page.evaluate(() => document.getElementById('roSelf').checked));
+  await a.page.reload();
+  await waitScreen(a, 'waiting');
+  await roomWhen(code, (r) => r.players['あおい'] && r.players['あおい'].ro === true, 10000);
+  await sleep(1500);
+  check('ro kept after 2nd guest reload', (await L.roomOf(code)).players['あおい'].ro === true && await a.page.evaluate(() => document.getElementById('roSelf').checked));
   await a.page.uncheck('#roSelf');
   await roomWhen(code, (r) => !r.players['あおい'].ro);
   // 読むだけの印は、読み込み直しても残る
@@ -229,11 +234,21 @@ async function solve(c, code, slot) {
   check('backup counted on host only', await L.waitStats(host, 'boom-time', 1));
   await waitText(watch, '#resultBox', 'ドカーン');
 
+  // 結果の間に、解除した人が抜けて新しい人が入る: つぎに解除する人は、まだ解除していない新しい人
+  const join2 = await L.newClient('join2'); join2.name = 'ゆき';
+  await L.open(join2, '?room=' + code);
+  await waitScreen(join2, 'join');
+  await join2.page.fill('#guestName', 'ゆき');
+  await join2.page.click('#btnJoinRoom');
+  await waitScreen(join2, 'game');
+  check('next defuser label follows the players', await waitFor(async () => (await text(host, '#resultBox')).includes('つぎに解除する人: ゆき')), await text(host, '#resultBox'));
+
   // もう一回: いなくなった人は入らない。この回をやめて待合室へ
   await host.page.click('#resultBox .tk-result__actions .btn-primary');
   await roomWhen(code, (r) => r.game && r.game.out == null && r.game.id >= 3);
   g = await gameOf(code);
   check('left player not seated', !g.seats.includes(D.name), g.seats);
+  check('new player defuses next', g.seats[g.def] === 'ゆき', { seats: g.seats, def: g.def });
   await host.page.click('#btnLobby');
   for (const c of [host, watch]) await waitScreen(c, 'waiting');
   check('abort does not count finish', (await L.stats(host, 'finish')) === 1, await L.stats(host, 'finish'));

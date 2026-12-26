@@ -119,6 +119,13 @@ const fig = (c, i) => c.page.$eval('#ruleBody [data-tab="piece"] .ch-mv >> nth='
   await L.open(W, '?watch=' + code);
   await L.waitScreen(W, 'waiting');
   check('R33 みんなにみせる画面には出さない', !(await L.visible(W, '#btnRules')));
+  await H.page.click('#btnLeave');
+  await L.waitScreen(W, 'watch-end');
+  await W.page.click('#btnWatchEndTop');
+  await W.page.click('#btnGoLocal');
+  await W.page.click('#btnLocalStart');
+  await L.waitScreen(W, 'game');
+  check('R34 みんなにみせる画面のあと、1台の画面では「ルール」が出る', await L.visible(W, '#btnRules'));
 
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });

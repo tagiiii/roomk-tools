@@ -81,7 +81,9 @@ body { color: var(--color-text); margin: 0; }
 
 .ss-players { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .ss-player { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 16px; border-radius: 999px; background: var(--color-surface); border: 2px solid var(--color-border); box-sizing: border-box; }
-.ss-player__name { font-weight: 700; overflow-wrap: anywhere; }
+.ss-player__name { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+/* せまい画面で長い名前のとき、折り返すのは名前だけ（「あなた」「0ペア」を途中で折らない） */
+.ss-player > :not(.ss-player__name) { flex: none; white-space: nowrap; }
 .ss-player__turn { font-size: .8rem; font-weight: 700; color: #fff; background: var(--color-accent); border-radius: 999px; padding: 2px 10px; }
 .ss-player__pairs { font-family: 'Zen Maru Gothic', var(--font-base); font-weight: 700; font-size: 1.3rem; color: var(--color-primary); }
 .ss-player__unit { font-size: .85rem; color: var(--color-muted); margin-left: 2px; }

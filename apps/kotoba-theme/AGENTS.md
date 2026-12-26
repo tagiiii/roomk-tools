@@ -97,7 +97,7 @@ TOP（screen-top / 入口は2つ）
 ```
 
 - 画面切替は `showScreen('top'|'game'|'quiz'|'summary')`。`hidden` 属性の付け外しで行い、
-  切り替えのたびに `window.scrollTo({ top: 0 })` する（画面共有中に前の画面のスクロール位置を残さない）
+  切り替えのたびに `window.scrollTo({ top: 0 })` する（画面共有中に前の画面のスクロール位置を残さない）。「次へ」で次の問題に進むときも同じ
 - 選択肢は `<li>`（`.kw-choice`）で**クリックできない**。押して正誤判定が出る作りにしない
 - 答えを出したときは正解だけを緑で強調し、ほかは薄くするだけ（赤＝まちがいの色は使わない）
 - `state` は `{ wazaId, gameApp, questions, index, revealed }`。

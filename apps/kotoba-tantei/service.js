@@ -654,9 +654,10 @@ export async function endTurn(roomId, expectedTurnTeam, actorPlayerId) {
  * ホストが現在のターンを強制終了する。
  * @param {string} roomId
  * @param {string} hostPlayerId
+ * @param {string} expectedTurnTeam  押したときに番だったチーム（確認を出している間に番が変わっていたら進めない）
  * @returns {Promise<void>}
  */
-export async function forceEndTurn(roomId, hostPlayerId) {
+export async function forceEndTurn(roomId, hostPlayerId, expectedTurnTeam) {
   await ensureAuthenticated();
 
   const roomRef = doc(db, ROOMS_COLLECTION, normalizeRoomId(roomId));
@@ -678,6 +679,9 @@ export async function forceEndTurn(roomId, hostPlayerId) {
       throw new Error("ホストだけがターンを進められます");
     }
     assertActorMatchesSession(hostPlayer);
+    if (room.turnTeam !== expectedTurnTeam) {
+      throw new Error("ターンが切り替わりました");
+    }
 
     transaction.update(roomRef, nextTurnUpdates(room.turnTeam));
   });
@@ -829,6 +833,8 @@ export async function getRoom(roomId) {
 
 /**
  * ルームを購読する。
+ * サーバーにつながる前の「ない」（手元の控えにないだけ）は、ルームがない扱いにせず、つながるのを待つ。
+ * サーバーで本当にないと決まった知らせは includeMetadataChanges でだけ届く。中身が同じ知らせは渡さない。
  * @param {string} roomId
  * @param {(room: object | null) => void} callback
  * @param {(error: Error) => void} onError
@@ -836,8 +842,14 @@ export async function getRoom(roomId) {
  */
 export function subscribeToRoom(roomId, callback, onError = console.error) {
   const roomRef = doc(db, ROOMS_COLLECTION, normalizeRoomId(roomId));
-  return subscribeAfterAuth(() => onSnapshot(roomRef, (snapshot) => {
-    callback(snapshot.exists() ? snapshot.data() : null);
+  let lastKey = "";
+  return subscribeAfterAuth(() => onSnapshot(roomRef, { includeMetadataChanges: true }, (snapshot) => {
+    if (!snapshot.exists() && snapshot.metadata.fromCache) return;
+    const room = snapshot.exists() ? snapshot.data() : null;
+    const key = JSON.stringify(room);
+    if (key === lastKey) return;
+    lastKey = key;
+    callback(room);
   }, onError), onError);
 }
 
@@ -853,6 +865,8 @@ export function subscribeToRoom(roomId, callback, onError = console.error) {
 export function subscribeToRoomForSpectator(roomId, callback, onError = console.error) {
   const roomRef = doc(db, ROOMS_COLLECTION, normalizeRoomId(roomId));
   return subscribeAfterAuth(() => onSnapshot(roomRef, { includeMetadataChanges: true }, (snapshot) => {
+    // つながる前の「ない」は、ルームがない扱いにしない（subscribeToRoom と同じ）
+    if (!snapshot.exists() && snapshot.metadata.fromCache) return;
     callback({
       exists: snapshot.exists(),
       room: snapshot.exists() ? snapshot.data() : null,

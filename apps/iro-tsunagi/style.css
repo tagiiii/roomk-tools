@@ -172,7 +172,7 @@ html.it-playing .howto-fab, html.it-playing .howto-feedback-fab { display: none;
 .it-other__name { margin: 0; font-size: 13px; font-weight: 700; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .it-other__info { margin: 0; font-size: 11px; color: var(--color-muted); max-width: 100px; text-align: center; line-height: 1.3; }
 .it-other.is-dim { opacity: 0.6; }
-.it-otherlist { list-style: none; margin: 8px auto 0; padding: 0; max-width: 420px; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.it-otherlist { list-style: none; margin: 8px auto 0; padding: 0; max-width: 420px; display: flex; flex-wrap: wrap; gap: 4px 6px; overflow-y: auto; overscroll-behavior: contain; }
 .it-otherlist[hidden] { display: none; }
 .it-otherlist li { display: flex; gap: 6px; align-items: baseline; padding: 4px 10px; border-radius: 999px; background: var(--color-surface); font-size: 13px; }
 .it-otherlist__name { font-weight: 700; }

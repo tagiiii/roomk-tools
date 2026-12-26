@@ -91,7 +91,7 @@ TOP（screen-top）
 | （未知） | 「準備しています…」 | — |
 
 ### 切断・終了
-- `hostConnected === false`（done 以外）: 共有画面用のオーバーレイ `#spec-host-off-overlay`（ボタンは「トップへ戻る」）。TTL 超過は `remove()` せず「このルームは終了しました」に切り替え。更新が来なくてもローカルタイマー（`state.specTimer`）で TTL を判定し直す
+- `hostConnected === false`（done 以外）: 共有画面用のオーバーレイ `#spec-host-off-overlay`（ボタンは「トップへ戻る」）。TTL 超過は `remove()` せず「このルームは終了しました」に切り替え。更新が来なくてもローカルタイマー（`state.specTimer`）で TTL を判定し直す。切れた時刻が変わったら仕掛けなおす（`state.specTimerAt`。2026-12-25。直す前は、ホストの通信が短く揺れると、続いているのに終わりの表示になった）
 - ルームが消えた（snapshot null）: おしまいを表示済みならその画面を残し、それ以外は「このルームは終了しました」。どちらも `stopSpectatorWatch()` で購読とタイマーを止める（同じコードが将来使われたときに別のゲームを映さないため）
 
 ## status 遷移
@@ -108,7 +108,7 @@ waiting → thinking → reveal → thinking（次ラウンド）…
 | `waiting` | ロビー。このフェーズのみ新規入室可。遊ぶ人3〜8人（ホストが遊ぶならホストも数える）。ホストの参加はこのあいだだけ変更可 |
 | `thinking` | 数字を配布済み。ゲストが合計を予想して提出する時間（＝声での探り合いタイム） |
 | `reveal` | 全数字・本当の合計・予想・得点を一斉公開 |
-| `done` | 終了。累計ポイント表示。ホストが30秒後に `roomRef.remove()` |
+| `done` | 終了。累計ポイント表示。30秒後（`deleteAt`）にホストとゲストの端末がルームを消す（同じ終了状態かを確かめる `transaction()` なので、重なってもよい） |
 
 - `status` の更新はホストのみ（UIで制御）。
 - `waiting → thinking` と `reveal → thinking` は同じ `hostStartRound()` の `transaction()` で行い、その時点の遊ぶ人（ゲスト＋遊ぶならホスト）に 1〜10 のランダムな数字（重複あり）を配る。あわせて場の隠しカード（1〜10）も1枚引く。
@@ -143,6 +143,8 @@ kakure_rooms/{roomCode}/
   │    └── {nickname}/
   │         ├── isHost: boolean
   │         └── score:  number             # 累計ポイント（進行だけのホストは常に0で加点対象外）
+  ├── scores/
+  │    └── {nickname}: number              # 累計ポイントの控え。加点と同時に書き、切断で席が消えても残る（加点がない人のキーはない）
   └── round/                               # 現在のラウンド（配り直しで丸ごと上書き）
        ├── number:      number             # 1始まり
        ├── numbers:     { [nickname]: 1〜10 }  # 配った数字。配布時点で固定
@@ -158,21 +160,21 @@ kakure_rooms/{roomCode}/
 
 - **ルーム作成・参加・ラウンド開始**はすべてルームルートへの `transaction()`。参加時は `status === 'waiting'`・ニックネーム重複・ゲスト上限8人のチェックと `players` 追加を同一 transaction 内で行う
 - **数字の配布**も `hostStartRound()` の transaction 内で行う（その時点の `players` から遊ぶ人を列挙して `numbers` / `fieldNumber` / `total` / `minSum` / `maxSum` を確定）
-- **予想の提出**は各ゲスト（と遊ぶホスト）が `round/guesses/{nickname}` に `set()` するだけ（キーが分かれるので競合なし）
-- **reveal への遷移と加点**はホスト端末が `update()` で一括書き込み（`status` + `round/scoreDeltas` + `players/*/score`）。二重集計はホストローカルの `revealTriggered` フラグで防止
+- **予想の提出**は、ゲストは `guestWrite()` の `transaction()` で、押したときと同じ回の予想タイムのあいだだけ `round/guesses/{nickname}` に書く（締め切りのあとに届いた予想は載せない。2026-12-24）。遊ぶホストは締め切るのと同じ端末なので `set()` のまま
+- **reveal への遷移と加点**はホスト端末が `triggerReveal()` の `transaction()` で一括書き込み（`status` + `round/scoreDeltas` + `players/*/score` + `scores/*`。2026-12-24）。その時点でサーバーに届いている予想から計算し、同じ回の `thinking` でなければ何もしない（二重集計しない）。`revealTriggered` は同じ端末での重ね押しよけ
 
 ## 切断時の挙動
 
 | 役割 | 挙動 |
 |------|------|
-| ホスト切断 | `onDisconnect().update({ hostConnected: false, hostDisconnectedAt: ServerValue.TIMESTAMP })`。ゲストにはカウントダウン付きオーバーレイを表示し、TTL（`ORPHAN_TTL_MS = 2分`）超過で期限切れ扱い→ルーム削除を試みて退出。画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す |
+| ホスト切断 | `onDisconnect().update({ hostConnected: false, hostDisconnectedAt: ServerValue.TIMESTAMP })`。ゲストにはカウントダウン付きオーバーレイを表示し、TTL（`ORPHAN_TTL_MS = 2分`）超過で期限切れ扱い→自分の席を片づけてから、ルーム削除を試みて退出（`removeIfExpired()` がサーバーの値で期限を確かめなおしてから消す。2026-12-25。直す前は、切れているあいだに時間になった端末が戻ると、ホストが続けているルームまで消えた）。おしまい（`done`）のあとは、オーバーレイも退出もせず結果の画面を残す（2026-12-24）。画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す |
 | ゲスト切断 | `onDisconnect().remove()` で `players/{nickname}` のみ削除 |
-| ゲストの「退出する」（ホスト切断中のオーバーレイ） | `guestLeaveRoom()`: 切断の予約を取り消してから `players/{nickname}` を `remove()`（2026-11-06 修正。消さないと、ホストが戻ったときに一覧・人数の上限・配る相手・自動 reveal の待ちに残った）。`round/` の数字・予想は下の方針どおり残す。自分の通信も切れているときに止まらないよう、待つのは3秒まで |
+| ゲストの「退出する」（ホスト切断中のオーバーレイ） | `guestLeaveRoom()`: 切断の予約を取り消してから `players/{nickname}` を `remove()`（2026-11-06 修正。消さないと、ホストが戻ったときに一覧・人数の上限・配る相手・自動 reveal の待ちに残った）。`round/` の数字・予想は下の方針どおり残す。自分の通信も切れているときに止まらないよう、待つのは3秒まで。残りはつながったあとに動くので、`uid` を見て自分の席だけを消す（2026-12-26。切れているあいだに同じ名前で入った、別の端末の席は残す） |
 
 - TTL 判定は `RoomkRTDB.initServerTime(db)` + `RoomkRTDB.now()` / `RoomkRTDB.isRoomExpired()` でサーバー時刻寄りに補正。
 - `joinRoom` / `tryReconnect` / ルーム監視の各タイミングで期限切れルームを検知したら `remove()` を試みる。
-- 再接続: sessionStorage キー **`kakure_session`**（nickname / roomCode / role / score）。リロード時に `tryReconnect()` で復帰。ホストは `hostConnected: true` / `hostDisconnectedAt: null` を書き戻す。ゲストは `players/{nickname}` が消えていれば保存済みスコアで再追加する。
-- **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。得点は手元の最後の値を戻す（数字・予想は `round/` に残っている）。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない。切れているあいだに送った予想は `guestWrite()` が、つながったときに同じ回なら届け、次の回がはじまっていたら捨てる
+- 再接続: sessionStorage キー **`kakure_session`**（nickname / roomCode / role / score）。リロード時に `tryReconnect()` で復帰。ホストは `hostConnected: true` / `hostDisconnectedAt: null` を書き戻す。ゲストは `players/{nickname}` が消えていれば `scores/{nickname}`（なければ保存済みスコア）で再追加する。
+- **ゲストの在室**（2026-12-22）: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startGuestWatch()` が席を戻して切断の予約を張り直す（直す前は、読み込み直すまで一覧から消えたままだった）。得点は `scores/{nickname}`（なければ手元の最後の値）を戻す（数字・予想は `round/` に残っている）。切れているあいだに答え合わせで入った加点も戻る（2026-12-24）。待合室での新しい参加では `scores/{nickname}` を消し、前の人の得点を引き継がない。席には `uid`（匿名認証）を持たせ、同じ名前で別の端末が入っていたら、こちらが「同じ名前の人が参加したので、ルームから外れました」と出してトップへ戻る（相手の席は消さない）。`uid` のない席（古い画面の人）は別人とみなさない。切れているあいだに送った予想は `guestWrite()` が、つながったときに同じ回の予想タイムなら届け、答え合わせや次の回に進んでいたら捨てる（切れたことに端末がまだ気づいていないときに押したものも同じ。2026-12-24）
 
 ### ラウンド途中でゲストが抜けた場合の方針（明文化）
 
@@ -180,7 +182,7 @@ kakure_rooms/{roomCode}/
 - 退出者の `players/{nickname}` は消えるが、`round/numbers/{nickname}` は残るため、他のゲストの画面には退出者の数字が引き続き表示される（reveal では「（退出）」表示）。
 - **自動 reveal の判定**は「配布済みかつ在室中のゲスト」だけを対象にする（退出者の提出は待たない）。
 - **得点計算**からは、reveal 確定時点で `players` にいないゲストの予想を除外する。
-- 同じタブの保存済みsessionから復帰する場合、配られていた数字・提出済みの予想はそのまま有効。名前だけを入力する再入室では復帰できない。
+- 同じタブの保存済みsessionから復帰する場合、配られていた数字・提出済みの予想はそのまま有効。抜けているあいだに次の回がはじまっていた人（その回の数字が配られていない人）には、みんなの数字と「次のラウンドから参加するよ」だけを出し、予想の入力は出さない（2026-12-24）。名前だけを入力する再入室では復帰できない。
 
 ## ホストの参加（hostPlays）
 
@@ -224,7 +226,7 @@ kakure_rooms/{roomCode}/
 | `again` | 答え合わせから「つぎへ」（`start`・`players-{N}` と同時） |
 
 - 「おわる」（`done`）は数えない
-- 答え合わせへの遷移は transaction ではなく update なので、`triggerReveal()` の中で、予想タイムの画面から進めたときだけ、書き込みが届いたあとに数える（二度押しの2回目は、もう答え合わせの画面に移っている）。自動の遷移はルーム監視から呼ばれるが、`revealTriggered` と status で1回に限られる
+- 答え合わせへの遷移は、`triggerReveal()` の `transaction()` が確定したときだけ数える（同じ回の `thinking` からしか確定しないので、1ラウンドに1回）
 - みんなにみせる画面は何も数えない
 
 ## メンター向け進行のコツ

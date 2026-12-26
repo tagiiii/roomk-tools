@@ -8,11 +8,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
   <link rel="stylesheet" href="../shared/css/design-system.css?v=20261106c">
-  <link rel="stylesheet" href="style.css?v=20261217">
+  <link rel="stylesheet" href="style.css?v=20261225">
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-database-compat.js"></script>
-  <script src="../shared/js/rtdb-utils.js?v=20261005"></script>
+  <script src="../shared/js/rtdb-utils.js?v=20261226"></script>
   <script src="../shared/js/room-qr.js?v=20261022"></script>
 </head>
 <body data-genre="kotoba">
@@ -137,13 +137,13 @@
           <p class="ym-sent__lead"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span>送ったよ</p>
           <div id="wSentKoma" class="ym-strip"></div>
           <p id="wSentRest" class="ym-wait"></p>
-          <button id="wRedo" type="button" class="ym-btn-text">書きなおす</button>
+          <button id="wRedo" type="button" data-step class="ym-btn-text">書きなおす</button>
         </div>
         <p id="wWatch" class="ym-wait" hidden>みんなが書いているよ。つぎの回から参加できるよ</p>
         <div id="wHost" class="ym-hostbox" hidden>
           <p id="wProgress" class="ym-note"></p>
           <div class="ym-hostbox__btns">
-            <button id="btnAdvance" type="button" class="btn btn-secondary ym-btn-sub">待たずに進む</button>
+            <button id="btnAdvance" type="button" data-step class="btn btn-secondary ym-btn-sub">待たずに進む</button>
           </div>
           <p class="ym-note">まだのコマは、候補からおまかせで入るよ</p>
         </div>
@@ -161,9 +161,9 @@
         </div>
         <div id="sHost" class="ym-hostbox" hidden>
           <div class="ym-hostbox__btns">
-            <button id="btnKoma" type="button" class="btn btn-primary ym-btn-main">つぎのコマをめくる</button>
-            <button id="btnNextStory" type="button" class="btn btn-primary ym-btn-main" hidden>つぎの4コマへ</button>
-            <button id="btnRound" type="button" class="btn btn-primary ym-btn-main" hidden>もう1回書く</button>
+            <button id="btnKoma" type="button" data-step class="btn btn-primary ym-btn-main">つぎのコマをめくる</button>
+            <button id="btnNextStory" type="button" data-step class="btn btn-primary ym-btn-main" hidden>つぎの4コマへ</button>
+            <button id="btnRound" type="button" data-step class="btn btn-primary ym-btn-main" hidden>もう1回書く</button>
             <button id="btnNames" type="button" class="btn btn-ghost ym-btn-sub" hidden><span class="material-symbols-rounded" aria-hidden="true">badge</span><span>書いた人を見る</span></button>
             <button id="btnHide" type="button" class="btn btn-secondary ym-btn-sub"><span class="material-symbols-rounded" aria-hidden="true">visibility_off</span><span>この4コマをとばす</span></button>
             <button id="btnEnd" type="button" class="btn btn-secondary ym-btn-sub">おしまい</button>
@@ -200,7 +200,7 @@
   </div>
   <div class="ym-overlay" id="hostOffOverlay" hidden data-roomk-blocking role="dialog" aria-modal="true" aria-labelledby="hostOffOverlay-title"><div class="ym-overlay__panel"><h2 id="hostOffOverlay-title">ホストの戻りを待っています</h2><p>しばらく待っても戻らないときは退出してね。</p><button type="button" class="btn btn-secondary" id="btnOverlayLeave">退出する</button></div></div>
   <script src="data.js?v=20261209"></script>
-  <script type="module" src="app.js?v=20261221"></script>
+  <script type="module" src="app.js?v=20261226"></script>
   <script src="../shared/js/overlay-a11y.js?v=1" defer></script>
   <script src="../shared/js/stats.js?v=1" defer></script>
   <script src="../shared/js/howto.js"></script>

@@ -330,6 +330,7 @@
     const b = room && room.boards && room.boards[name];
     return b && Number(b.round) === R.id ? b : null;
   }
+  const isPresent = (room, name) => (name === room.host ? room.hostConnected !== false : !!(room.players && room.players[name]));
   const isOut = (room, R, name) => !!(boardOf(room, R, name) || {}).out;
   // 対戦の「ここまで」で、のこりが1人（ひとりであそぶ回は0人）になった時刻。まだなら null
   function battleOverAt(room, R) {
@@ -417,6 +418,8 @@
     state.jamaSeen.clear();
     clearSession();
     $('hostOffOverlay').hidden = true;
+    $('playHostOff').hidden = true;
+    $('watchHostOff').hidden = true;
     $('btnOpenWatch').hidden = true;
     $('barMe').hidden = true;
     $('barMe').textContent = '';
@@ -689,6 +692,7 @@
     const role = state.role;
     const nickname = state.nickname;
     const uid = currentUid();
+    const joinedAt = state.joinedAt;
     if (role === 'host' && !window.confirm('ルームを閉じると、参加している人の画面もトップに戻ります。閉じますか？')) return;
     if (role === 'guest' && run && !run.done && !window.confirm('ルームから出ますか？')) return;
     state.busy = true;
@@ -704,16 +708,17 @@
         await ref.transaction((room) => {
           if (!room) return;
           const mine = room.players && room.players[nickname];
-          if (mine ? mine.uid !== uid : !(room.roundUids && room.roundUids[nickname] === uid)) return;
+          // 手元に席がないだけのときも、サーバーの値で確かめて消す。同じ端末の別のタブで入り直した席は、参加の時刻がちがう
+          if (mine && (mine.uid !== uid || (mine.joinedAt ?? joinedAt) !== joinedAt)) return;
+          const inRound = !!mine || !!(room.roundUids && room.roundUids[nickname] === uid);
           const players = Object.assign({}, room.players || {});
           delete players[nickname];
           // 対戦の「ここまで」で回の途中に出たら、その人はここまでにする（のこりの人だけで決着がつくように）
           const R = room.status === STATUS.PLAY ? roundOf(room) : null;
-          if (R && isOutMode(R) && R.players.includes(nickname) && !isOut(room, R, nickname)) {
+          if (inRound && R && isOutMode(R) && R.players.includes(nickname) && !isOut(room, R, nickname)) {
             const b = boardOf(room, R, nickname) || { round: R.id, score: 0 };
             return Object.assign({}, room, { players, boards: Object.assign({}, room.boards || {}, { [nickname]: Object.assign({}, b, { out: true, outAt: RoomkRTDB.now() }) }) });
           }
-          if (!mine) return;
           return Object.assign({}, room, { players });
         });
       }
@@ -804,6 +809,7 @@
     if (state.roomRef && state.roomCallback) state.roomRef.off('value', state.roomCallback);
     Object.assign(state, { role: null, roomCode: null, roomRef: null, room: null, roomCallback: null, watchTimer: null, timerInterval: null });
     $('hostOffOverlay').hidden = true;
+    $('watchHostOff').hidden = true;
     document.title = DEFAULT_TITLE;
     document.body.classList.remove('is-watch');
     $('watchBadge').hidden = true;
@@ -1041,6 +1047,7 @@
     const host = state.role === 'host';
     const spectator = state.role === 'spectator';
     const s = settingsOf(room);
+    if (roundPlayers(room).length) setError('startError', '');   // 「あそぶ人がいないよ」は、あそぶ人がいるようになったら消す
     $('lobbyJoin').hidden = !spectator;
     $('lobbySound').hidden = spectator;
     $('lobbyJoinCode').textContent = state.roomCode || '';
@@ -1141,7 +1148,7 @@
   }
   function otherInfo(room, R, name) {
     const b = boardOf(room, R, name) || {};
-    const present = name === room.host ? room.hostConnected !== false : !!(room.players && room.players[name]);
+    const present = isPresent(room, name);
     const bits = [];
     if (isBattle(R)) {
       if (b.out) bits.push('ここまで');
@@ -1188,6 +1195,7 @@
         li.append(makeElement('span', 'it-otherlist__name', name), makeElement('span', 'it-otherlist__info', info.text));
         return li;
       }));
+      if (list.offsetHeight > fittedListH) fit();   // 文が長くなって行がふえた
     }
   }
   function renderWatch() {
@@ -1225,6 +1233,7 @@
   const ctx = boardC.getContext('2d');
   let cell = 40;
   let topPx = 20;
+  let fittedListH = 0;   // 大きさを決めたときの、ほかの人の一覧の高さ
   function fit() {
     const narrow = window.innerWidth <= 700;
     const pad = document.querySelector('.it-pad');
@@ -1233,7 +1242,10 @@
     const keys = document.querySelector('.it-keys');
     const padH = pad.offsetHeight + 14 + (narrow ? 80 : 0) + (keys.offsetHeight ? keys.offsetHeight + 12 : 0);
     const barH = document.querySelector('.it-bar').offsetHeight;
-    const listH = !$('othersList').hidden ? $('othersList').offsetHeight + 8 : 0;
+    // ほかの人の一覧は、人数が多いと操作ボタンを画面の外へ押し出すので、高さの上限をつけて中で送る
+    $('othersList').style.maxHeight = Math.max(42, Math.min(108, Math.round(window.innerHeight * 0.32 - 140))) + 'px';
+    fittedListH = $('othersList').offsetHeight;
+    const listH = !$('othersList').hidden ? fittedListH + 8 : 0;
     const msgH = narrow ? 30 : 0;
     const availH = window.innerHeight - barH - padH - listH - msgH - (narrow ? 16 : 32);
     const availW = narrow ? window.innerWidth - 24 - document.querySelector('.it-side').offsetWidth - 8 : 600;
@@ -1617,27 +1629,28 @@
     const words = [];
     if (to) words.push(to + 'に' + n + 'こおくったよ');
     else if (cancel > 0) words.push('来るじゃまを' + cancel + 'こへらしたよ');
-    if (words.length) setTimeout(() => { if (run) message(words.join(' ')); }, 450);
+    run.sentMsg = words.join(' ');   // 消える動きがおわってから出す（endStep）
     sendBoard(outgoing);
     hud();
   }
   // 並びで自分のつぎの、のこっている人（対戦で「ここまで」になった人はとばす）
-  function nextAlive(room, R, name) {
+  function nextAlive(room, R, name, presentOnly = false) {
     const i = R.players.indexOf(name);
     if (i < 0) return null;
     for (let k = 1; k < R.players.length; k++) {
       const to = R.players[(i + k) % R.players.length];
-      if (!isOut(room, R, to)) return to;
+      if (!isOut(room, R, to) && (!presentOnly || isPresent(room, to))) return to;
     }
     return null;
   }
   // 送る相手: この回で最後にじゃまを送ってきた人（のこっていれば）。まだだれからも来ていなければ、並びのつぎの、のこっている人
+  // どちらも、退出した人・切れている人はとばす（だれもいないときだけ、とばさない）
   function jamaTarget() {
     const R = roundOf(state.room);
     if (!R || !state.roomRef || R.players.length < 2) return null;
     const back = state.backFrom;
-    if (back && back !== state.nickname && R.players.includes(back) && !isOut(state.room, R, back)) return back;
-    return nextAlive(state.room, R, state.nickname);
+    if (back && back !== state.nickname && R.players.includes(back) && !isOut(state.room, R, back) && isPresent(state.room, back)) return back;
+    return nextAlive(state.room, R, state.nickname, true) || nextAlive(state.room, R, state.nickname);
   }
   function receiveJama(room, R) {
     if (!run || !run.battle || run.done) return;
@@ -1722,6 +1735,13 @@
     if (anim.i < anim.steps.length) { beginStep(); return; }
     run.anim = null;
     if (anim.allClear) { message('全部消えた！'); play('allclear', 1, 0.15); }
+    if (run.sentMsg) {
+      // 「◯れんさ！」「全部消えた！」と同じ欄なので、それを見せてから出す
+      const r0 = run;
+      const text = run.sentMsg;
+      run.sentMsg = '';
+      setTimeout(() => { if (run === r0) message(text); }, anim.allClear || run.lastChain >= 2 ? 700 : 0);
+    }
     afterSettle(!!anim.jamaDrop);
   }
 
@@ -1882,6 +1902,8 @@
   }
 
   function stepGame(dt) {
+    // 盤がいっぱいの途中で読み込み直すと、つぎの組を出せない盤から始まる。いっぱいの続きをする
+    if (run.mode === 'play' && !g.piece) { full(); return; }
     if (run.mode === 'play' && g.piece) {
       run.fallAcc += dt;
       const interval = softHeld ? SOFT_MS : run.speed;
@@ -1975,6 +1997,25 @@
   function submitOnEnter(input, fn) {
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); fn(); } });
   }
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（「ひとりであそぶ」の2回目で、速さをえらぶ前に始まらないように）。
+  // 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  document.addEventListener('click', (event) => {
+    if (event.detail === 0) return;
+    const button = event.target.closest?.('button');
+    const prev = lastTap;
+    const step = !!button?.closest('[data-step]');
+    const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+      && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+    // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+    if (!slipped) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+
   document.querySelectorAll('[data-go-top]').forEach((b) => b.addEventListener('click', () => {
     if (state.role === 'solo') state.role = null;
     showScreen('top');

@@ -70,6 +70,7 @@ const state = {
   order: [],       // 並べている文字の番号（「文字をまぜる」で変わる）
   compose: [],     // 押した文字の番号
   who: null,       // ホストが代わりに押すときの名前
+  board: null,     // いま描いてあるボード（{ pkey, sig: 中身, words: 見つかった言葉 }）
   fb: '',          // 出した言葉への返事
   fbKind: '',
   sending: false,
@@ -78,6 +79,8 @@ const state = {
 function showScreen(id) {
   document.querySelectorAll('.khi-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
+  // 前の画面で下まで動かしていたら、いちばん上から見せる（「はじめる」のあとに、ボードが画面の外にならないように）
+  if (state.currentScreen !== id) window.scrollTo(0, 0);
   state.currentScreen = id;
   $('roomBar').hidden = !state.roomRef;
   document.querySelector('.khi-wrap').classList.toggle('is-top', id === 'top');
@@ -123,7 +126,7 @@ async function removeExpired(ref, fallback) {
     await ref.transaction((room) => {
       const current = room || fallback;
       return current && isExpired(current) ? null : undefined;
-    });
+    }, undefined, false); // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「閉じられた」と見ないため）
   } catch (error) {
     console.warn('[kotoba-hiroi] expired room cleanup failed', error);
   }
@@ -179,11 +182,14 @@ function cleanupRoom() {
     role: null, nickname: null, roomCode: null, roomRef: null, room: null,
     connectedRef: null, connectedCallback: null, roomCallback: null,
     presenceTimer: null, isConnected: false, presenceAt: 0, leaving: false,
-    pkey: null, order: [], compose: [], who: null, fb: '', fbKind: '', sending: false,
+    pkey: null, order: [], compose: [], who: null, board: null, fb: '', fbKind: '', sending: false,
   });
   sessionStorage.removeItem(SESSION_KEY);
   $('hostOffOverlay').hidden = true;
   $('roomBar').hidden = true;
+  // 端末なしの参加者の欄に、前のルームで入れた名前とエラーを残さない
+  $('proxyName').value = '';
+  setError('proxyError', '');
 }
 
 function connectToRoom(role, nickname, code, ref) {
@@ -274,7 +280,10 @@ async function ensurePresence(notify = false) {
         const uid = firebase.auth().currentUser?.uid;
         if (current) return;
         // 通信が切れて在室が消えたあとに戻ったとき。遊んでいる途中でも、同じ名前のまま戻る
-        return { ...room, players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt: now() } } };
+        // そのあいだにホストが同じ名前を端末なしで足していたら、本人と入れかえる（同じ名前が2人にならないように）
+        const proxies = { ...(room.proxies || {}) };
+        delete proxies[nickname];
+        return { ...room, proxies, players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt: now() } } };
       });
     }
   } catch (error) {
@@ -676,6 +685,8 @@ function saveWord(game, kind, idx, word, value) {
 async function submitWord() {
   const room = state.room;
   if (!room || room.status !== STATUS.PLAY || room.q.ended || state.sending) return;
+  // 押しているあいだに次の問題になっていたら、前の問題でえらんだ文字は出さない
+  if (state.pkey !== `${room.game}:${room.q.idx}`) return;
   const p = puzzleOf(room);
   if (!p || state.compose.length !== p.len) return;
   const who = state.who;
@@ -700,8 +711,8 @@ async function submitWord() {
   const kind = answer ? 'found' : (gray ? 'extra' : 'pending');
   try {
     const result = await saveWord(room.game, kind, idx, word, { by: who, at: now() });
-    if (state.room?.game !== room.game) {
-      // 次の回がはじまっていた。前の回の言葉の知らせは出さない
+    if (state.room?.game !== room.game || state.room?.q?.idx !== idx) {
+      // 次の回・次の問題がはじまっていた。前の言葉の知らせは出さない
     } else if (gray) {
       if (result.committed) setFeedback(`見つけた！「${word}」（ボードのほかの言葉）`, 'hit');
       else setFeedback(race ? `「${word}」は、ひと足先にだれかが見つけたよ` : `「${word}」は、もう見つかっている言葉だよ`);
@@ -752,9 +763,27 @@ function ruleText(room) {
   const s = settingsOf(room);
   return `遊び方: ${MODES[s.mode].label}／むずかしさ: ${LEVELS[s.level].label}／${countOf(s)}問／制限時間: ${limitLabel(s.limit)}／ほかの言葉: ${s.countExtra ? '数に入れる' : '数に入れない'}`;
 }
+// 押している間は描きなおさない。押してから離すまでの間にほかの人の言葉が届くと、押していたボタンが作り直されて
+// 「押した」が届かない。離したあとに、まとめて描きなおす
+let pressing = false;
+let renderWaiting = false;
+let pressTimer = null;
+function endPress() {
+  if (!pressing) return;
+  pressing = false;
+  clearTimeout(pressTimer);
+  if (renderWaiting) { renderWaiting = false; render(); }
+}
+document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
+// 押したボタンの処理が終わったら描く。「押した」が出ない離し方のときは、離したあとに描く
+// click の途中で描くと、チェック欄の切り替え（change は click のあとに届く）が、描いた古い値にもどってしまう
+document.addEventListener('click', () => setTimeout(endPress, 0));
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
+window.addEventListener('blur', endPress);
 function render() {
   const room = state.room;
   if (!room || !state.roomRef) return;
+  if (pressing) { renderWaiting = true; return; }
   if (room.status === STATUS.WAITING) return renderLobby(room);
   if (room.status === STATUS.PLAY) return renderPlay(room);
   if (room.status === STATUS.RESULT) return renderResult(room);
@@ -781,6 +810,7 @@ function renderLobby(room) {
       li.append(el('small', null, '端末なし'));
       const b = el('button', 'khi-players__remove', '外す');
       b.type = 'button';
+      b.dataset.step = '';
       b.setAttribute('aria-label', `${n}を外す`);
       b.addEventListener('click', () => removeProxy(n));
       li.append(b);
@@ -862,14 +892,21 @@ function renderPlay(room) {
   // ボード
   const nFound = p.answers.filter((w) => found[w]).length;
   $('pBoardHead').textContent = `${p.len}文字の言葉　${nFound} / ${p.answers.length} こ見つかった`;
-  const slots = $('pSlots');
-  slots.textContent = '';
-  p.answers.slice().sort(byKana).forEach((w) => {
+  const items = p.answers.slice().sort(byKana).map((w) => {
     const f = found[w];
-    if (f) slots.append(slotItem(w, race && f.by === state.nickname ? 'is-found is-mine' : 'is-found', true));
-    else if (Q.ended) slots.append(slotItem(w, 'is-open', true));
-    else slots.append(slotItem(w, '', false, !!hints[w]));
+    if (f) return [w, race && f.by === state.nickname ? 'is-found is-mine' : 'is-found', true, false];
+    if (Q.ended) return [w, 'is-open', true, false];
+    return [w, '', false, !!hints[w]];
   });
+  // 中身が同じなら作りなおさない。出てくる動きは、新しく見つかった言葉にだけ付ける（作りなおすたびに全部がちらつかないように）
+  const sig = JSON.stringify([pkey, items]);
+  if (state.board?.sig !== sig) {
+    const before = state.board?.pkey === pkey ? state.board.words : [];
+    const slots = $('pSlots');
+    slots.textContent = '';
+    items.forEach(([w, cls, shown, hint]) => slots.append(slotItem(w, found[w] && !before.includes(w) ? cls + ' is-new' : cls, shown, hint)));
+    state.board = { pkey, sig, words: Object.keys(found) };
+  }
   const extras = Object.keys(extra).sort(byKana);
   $('pExtraBox').hidden = !extras.length;
   const ex = $('pExtra');
@@ -1038,6 +1075,22 @@ $('btnHint').addEventListener('click', giveHint);
 $('btnOpen').addEventListener('click', () => endQ('host'));
 $('btnNext').addEventListener('click', nextQ);
 $('btnAgain').addEventListener('click', backToLobby);
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た進行・退出のボタン（data-step）に当たったときは捨てる
+// （問題やこたえを飛ばさないように）。文字のボタンと、キーボードの操作は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  const prev = lastTap;
+  lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+  if (!prev || !e.target.closest('[data-step]')) return;
+  if (e.timeStamp - prev.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= DOUBLE_TAP_PX) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
 
 // 参加用のリンクでひらいたとき: コードを入れた状態で参加画面を開き、名前だけ入れてもらう
 function openJoinFromLink(code) {

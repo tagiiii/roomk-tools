@@ -86,6 +86,7 @@
   let room = null; // 最新のルーム
   let roomGameNo = null;
   let pendingGame = null; // 動きを見せているあいだに届いた新しい状態
+  let revealFinish = null; // イベントの「○マス進む・もどる」の OK 待ちを終わらせる（待っていないときは null）
   let sending = false;
   let online = true;
   let tick = null; // ホストの切断の残り時間（1秒ごと）
@@ -237,6 +238,9 @@
     miniPicks = {};
     miniRefresh = null;
     busy = false;
+    // 前のゲームの OK 待ちと、ためていた状態を捨てる（残すと、新しいゲームの途中で前のゲームの画面にもどる）
+    if (revealFinish) revealFinish();
+    pendingGame = null;
   }
 
   // ── 保存（このタブの中だけ。1台の画面のとき） ───────────────
@@ -994,7 +998,10 @@
     if (myPid() === S.cur) return true;
     return amHost() && (RM.isProxySeat(room, S.cur) || !RM.seatOnline(room, S.cur));
   }
+  // 待っているあいだに結果か新しい表示が届いたら、OK を待たずに進む（ホストが終えた・ステージの表示を変えた）
+  const skipsReveal = (g) => !!g && (g.phase === 'results' || g.settings.labels !== S.settings.labels);
   function eventReveal() {
+    if (skipsReveal(pendingGame)) return Promise.resolve();
     return new Promise((resolve) => {
       const c = D.DECKS[S.last.card.deck][S.last.card.i];
       const m = S.last.msgs.find((x) => x.k === 'move');
@@ -1002,10 +1009,13 @@
       const text = n > 0 ? `${n}マス進む` : `${-n}マスもどる`;
       let done = false;
       let timer = null;
-      const finish = () => { if (done) return; done = true; if (timer) clearTimeout(timer); hideCard(); resolve(); };
+      const finish = () => { if (done) return; done = true; if (timer) clearTimeout(timer); revealFinish = null; hideCard(); resolve(); };
+      revealFinish = finish;
+      const ok = primary('OK', finish, 'check');
+      ok.querySelector('button').setAttribute('data-free', '1'); // ほかの操作を送っているあいだも止めない（sendRoom）
       openCard([...head('イベント', 'style', c.text),
         h('ul', { class: 'cs-card__lines' }, h('li', { class: 'cs-line cs-line--' + (n > 0 ? 'good' : 'oops') }, icon(n > 0 ? 'fast_forward' : 'fast_rewind'), h('span', {}, text + (m && m.blocked ? '（節目より前にはもどらない）' : '')))),
-        primary('OK', finish, 'check'),
+        ok,
       ]);
       if (!revealNeedsClick()) timer = setTimeout(finish, reduceMotion() ? 600 : REVEAL_AUTO_MS);
     });
@@ -1371,7 +1381,8 @@
     S = r.state;
     save();
     mountBoard();
-    renderAll();
+    // イベントの OK 待ちのあいだは、カードを残す（消すと OK が押せなくなって進まない。OK のあとに全部描きなおす）
+    if (revealFinish) { renderTurn(); renderPlayers(); } else renderAll();
     closeModal();
   }
 
@@ -1639,7 +1650,7 @@
   }
   // 届いた状態を見せる（動いている途中なら、終わってから）
   function receiveGame(g) {
-    if (busy) { pendingGame = g; return; }
+    if (busy) { pendingGame = g; if (revealFinish && skipsReveal(g)) revealFinish(); return; }
     const prev = S;
     if (RM.stamp(g) === RM.stamp(prev)) {
       const relabel = g.settings.labels !== prev.settings.labels;
@@ -1689,7 +1700,7 @@
       // 外す: 端末のない人はそのまま。通信が切れた人（端末があり在室していない。ホスト自身の席は除く）は確認してから（2026-11-07）
       const offline = !!st.dev && st.dev !== room.meta.hostId && !(room.presence && room.presence[st.dev]);
       let remove = null;
-      if (host && !st.dev) remove = h('button', { class: 'cs-quiet', type: 'button', 'aria-label': `${st.name}さんを外す`, onclick: () => NET.removeSeat(sess.code, st.sid).catch(() => toast('外せませんでした')) }, '外す');
+      if (host && !st.dev) remove = h('button', { class: 'cs-quiet', type: 'button', 'aria-label': `${st.name}さんを外す`, onclick: () => removeProxySeat(st.sid) }, '外す');
       else if (host && offline) remove = h('button', { class: 'cs-quiet', type: 'button', 'aria-label': `${st.name}さんを外す`, onclick: (ev) => confirmRemoveOffline(st, ev.currentTarget) }, '外す');
       return h('li', { class: 'cs-seat' }, dotIdx(i), h('span', { class: 'cs-seat__name' }, st.name), tags, remove);
     }) : [h('li', { class: 'cs-seat cs-seat--empty' }, 'まだだれもいません。ルームコードを伝えてね')]));
@@ -1700,6 +1711,13 @@
     $('cs-lobby-leave').hidden = host;
     $('cs-lobby-settings').textContent = `サイコロ: ${room.meta.dice === 1 ? '1つだけ振る（運まかせ）' : '2つ振って、進む目を選ぶ（作戦あり）'}／ステージの表示: ${room.meta.labels === 'age' ? '年齢だけ' : '学校名'}／${list.length}人（${RM.MAX_SEATS}人まで）`;
     renderLobbyWait();
+  }
+  // 端末のない人の席を外す。続けて2回押すと、行がつまって、2回目が次の人に当たるので、押してから0.5秒は受けつけない
+  let removedAt = -Infinity;
+  function removeProxySeat(sid) {
+    if (performance.now() - removedAt < 500) return;
+    removedAt = performance.now();
+    NET.removeSeat(sess.code, sid).catch(() => toast('外せませんでした'));
   }
   // 待合室で通信が切れた人の席を外す（ホストが押したときだけ）。押すまでにつながりなおしていたら外さない（net.js が確かめる）
   function confirmRemoveOffline(st, opener) {
@@ -1962,11 +1980,13 @@
 
   // ── はじめる ─────────────────────────────────
   $('cs-go-local').addEventListener('click', () => { renderSetup(); show('setup'); });
-  $('cs-go-create').addEventListener('click', () => { formError('cs-create-error', ''); show('create'); $('cs-host-name').focus(); });
+  // トップの「ルームを作る」を続けて2回押すと、2回目が、作る画面の同じ場所の「ルームを作る」に当たる。設定を飛ばさないよう、開いた直後の押しは捨てる
+  let createShownAt = -Infinity;
+  $('cs-go-create').addEventListener('click', () => { createShownAt = performance.now(); formError('cs-create-error', ''); show('create'); $('cs-host-name').focus(); });
   // トップの「ルームに参加する」では、参加用のリンクの案内を隠す
   $('cs-go-join').addEventListener('click', () => { formError('cs-join-error', ''); if ($('joinLinkHint')) $('joinLinkHint').hidden = true; show('join'); $('cs-join-name').focus(); });
   document.querySelectorAll('[data-go-top]').forEach((b) => b.addEventListener('click', () => show('top')));
-  $('cs-create-room').addEventListener('click', onCreate);
+  $('cs-create-room').addEventListener('click', (e) => { if (e.detail === 0 || performance.now() - createShownAt >= 500) onCreate(); });
   $('cs-join-room').addEventListener('click', onJoin);
   // 日本語入力の確定の Enter では送らない（Safari は確定の Enter を isComposing=false・keyCode 229 で届ける）
   ['cs-join-name', 'cs-join-code'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $('cs-join-room').click(); } }));

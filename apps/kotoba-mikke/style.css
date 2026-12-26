@@ -243,7 +243,7 @@ body .app-entry > .kmk-note-list { padding-left: 16px; }
   outline-offset: 2px;
   border-radius: var(--radius-card);
 }
-/* コピーできたとき（copyToClipboard が done を付ける） */
+/* コピーできたとき（app.js の copyOdai が done を付ける） */
 .kmk-quiet-btn.done { color: var(--color-success); }
 
 /* ── コピー（お題カードのすぐ下） ── */

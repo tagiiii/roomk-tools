@@ -40,8 +40,8 @@ const { E, check, roomWhen, gameOf, waitScreen, waitText, visible, text, rest, s
   // 1つもえらばずに時間が来たら、ほしい物に合うヒントが1つ送られる
   let want = g.S.players[g.S.turn].order;
   await rest('PUT', `${L.ROOMS}/${code}/play/${g.id}/r/s`, Date.now() - 19500);
-  let r = await roomWhen(code, (room) => !!room.play?.[g.id]?.r?.h, 8000);
-  let h = r.play[g.id].r.h.split(',');
+  let r = await roomWhen(code, (room) => !!L.turnOf(room).h, 8000);
+  let h = L.turnOf(r).h.split(',');
   check('auto one hint', h.length === 1 && E.item(want).tags.includes(h[0]), h);
   await waitText(O, '#stage', 'どうする？');
 
@@ -67,8 +67,8 @@ const { E, check, roomWhen, gameOf, waitScreen, waitText, visible, text, rest, s
   check('customer ask restarts after card', leftC >= 18, leftC);
   const pick = E.item(want).tags[1];
   await C.page.click(`#stage .ak-chip-btn:has-text("${pick}")`);
-  r = await roomWhen(code, (room) => !!room.play?.[g.id]?.r?.h, 25000);
-  h = r.play[g.id].r.h.split(',');
+  r = await roomWhen(code, (room) => !!L.turnOf(room).h, 25000);
+  h = L.turnOf(r).h.split(',');
   check('auto sends picked', h.length === 1 && h[0] === pick, h);
 
   await L.finishAll(server);

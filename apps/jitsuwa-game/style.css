@@ -224,8 +224,37 @@
     font-size: 11px;
   }
 
+  /* 開いたカードの文が枠に収まる大きさ（全文は上のお題のエリアに大きく出る） */
+  .card-face-front {
+    padding: 8px 5px;
+  }
+
+  .card-front-number {
+    font-size: 18px;
+  }
+
   .card-prompt {
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+}
+
+@media (max-width: 360px) {
+  .card-grid {
+    gap: 8px;
+  }
+
+  .card-face-front {
+    padding: 4px;
+  }
+
+  .card-front-number {
+    font-size: 14px;
+  }
+
+  .card-prompt {
+    font-size: 11px;
+    line-height: 1.35;
   }
 }
 

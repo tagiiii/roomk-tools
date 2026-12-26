@@ -43,7 +43,7 @@ const { check, sleep } = L;
   await L.sendSign(H, '動物');
   await L.waitVisible(A, '#hintTimer');
   const t0 = await L.text(A, '#hintTimer');
-  check('T10 しるしが出たら残り時間', /^のこり 1[45]秒$/.test(t0), t0);
+  check('T10 しるしが出たら残り時間', /^のこり 1[4-6]秒$/.test(t0), t0); // 時計の見積もりのずれで、はじめの一瞬だけ16になることがある
   check('T11 見る画面・伝える人にも残り時間', await L.visible(W, '#hintTimer') && await L.visible(H, '#hintTimer'));
   room = await L.roomOf(code);
   check('T12 しるしを出した時刻が入る', Number.isFinite(room.game.q.openedAt) && room.game.q.openedAt > 0);

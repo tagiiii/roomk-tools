@@ -112,6 +112,12 @@ S = fromFen('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0');
 const cm = E.cpuMove(S, 'normal', () => 0.5);
 check('cpu finds mate', cm && cm.from === sq('a1') && cm.to === sq('a8'), cm);
 check('hint finds mate', (() => { const h = E.cpuMove(S, 'hint'); return h && h.to === sq('a8'); })());
+// 11b. 相手がキングだけの終盤で、おすすめどおりに指すとメイトになる（同じ手をくり返して引き分けにしない）
+for (const fen of ['8/8/8/3k4/8/8/1Q6/K7 w - - 0', '8/8/8/3k4/8/8/1R6/K7 w - - 0']) {
+  let C = fromFen(fen);
+  for (let i = 0; i < 100 && !C.over; i += 1) C = E.apply(C, C.turn === 0 ? E.cpuMove(C, 'hint', null, 150) : E.cpuMove(C, 'normal', () => 0.5, 100));
+  check('hint mates bare king ' + fen, C.over && C.over.winner === 0, { over: C.over, ply: C.ply });
+}
 let rnd = 1;
 const R = () => { rnd = (rnd * 16807) % 2147483647; return rnd / 2147483647; };
 let games = 0; let bad = 0;

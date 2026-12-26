@@ -1,7 +1,7 @@
 // しるしでヒント：伝える人がアイコン（しるし）を1つずつ出してお題を伝え、ほかの人が12個の候補から当てる個人戦。
 // ルーム（Realtime Database）で進める。ルームの出入り・切断・再接続・みんなにみせる画面の作りはスタンプあてゲームにそろえている。
 // お題とだれが何を選んだかはゲームの間だけルームに置き、「もう一回あそぶ」とルームを閉じたときに消える。
-import { ICON_GROUPS, TOPICS, TOPIC_KINDS, BLOCKED } from './data.js?v=20261019b';
+import { ICON_GROUPS, TOPICS, TOPIC_KINDS, BLOCKED } from './data.js?v=20261225';
 
 const CANDS = 3;           // 伝える人が選ぶお題の候補の数
 const BOARD = 12;          // 当てる人に並べる候補の数（お題をふくむ）
@@ -79,6 +79,7 @@ const $ = (id) => document.getElementById(id);
 
 /* ── 共通 ── */
 function showScreen(id) {
+  if (state.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
   document.querySelectorAll('.sh-screen').forEach((node) => node.classList.remove('active'));
   $('screen-' + id).classList.add('active');
   state.currentScreen = id;
@@ -911,11 +912,12 @@ async function leaveRoom() {
       // 自分の在室だけを消す（点と名前はゲームが終わるまで残す。入りなおせるように）
       await ref.transaction((room) => {
         if (!room) return;
-        if (room.players?.[nickname]?.uid !== uid) return;
-        const players = { ...room.players };
+        const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        const players = { ...(room.players || {}) };
         delete players[nickname];
-        // 抜けた人を待たずに答え合わせできるなら、ここで進める
-        const next = judgeIfReady({ ...room, players }, true);
+        // 抜けた人を待たずに答え合わせできるなら、ここで進める（席がもうなかったときは進めない。ほかの人が一瞬切れているだけのことがある）
+        const next = mine ? judgeIfReady({ ...room, players }, true) : null;
         finished = !!next && room.status === STATUS.HINT && next.status === STATUS.REVEAL;
         return next || { ...room, players };
       });
@@ -942,6 +944,11 @@ function handleRoom(room) {
     const me = room.players?.[state.nickname];
     if (me && me.uid !== currentUid()) {
       leaveLocally('同じ名前の人が参加したので、ルームから外れました');
+      return;
+    }
+    // 切れている間に、ホストが同じ名前の端末なしの参加者を足していたとき（この画面からは押せないので外れる）
+    if (!me && room.proxies?.[state.nickname]) {
+      leaveLocally('同じ名前の「端末なしの参加者」が足されたので、ルームから外れました');
       return;
     }
   }
@@ -1052,6 +1059,7 @@ function renderWaiting(room) {
     if (!host || !room.proxies?.[name]) return null;
     const del = makeElement('button', 'sh-quiet-btn sh-people__del', '外す');
     del.type = 'button';
+    del.dataset.step = '';
     del.setAttribute('aria-label', name + 'さんを外す');
     del.addEventListener('click', () => removeProxy(name));
     return del;
@@ -1100,6 +1108,18 @@ function renderOrder(room, game) {
   }));
 }
 
+// 伝える人が切れている・抜けたときの案内（お題を選ぶ画面・しるしの画面）
+function renderTellerAway(id, room, game, q) {
+  const away = !present(room, game, q.teller);
+  $(id).hidden = !away;
+  $(id).textContent = away
+    ? (state.role === 'host'
+      ? q.teller + 'さんの接続が切れています。戻るのを待つか、下の「この問を終えて次の人へ」で交代できます。'
+      : q.teller + 'さんの接続が切れています。戻るのを待ってね。')
+    : '';
+  return away;
+}
+
 /* ── お題を選ぶ ── */
 function renderPick(room) {
   showScreen('pick');
@@ -1108,6 +1128,7 @@ function renderPick(room) {
   $('pickRound').textContent = roundLabel(game);
   const me = actsAsTeller(room);
   const forProxy = me && q.teller !== state.nickname;
+  const away = renderTellerAway('pickAwayNote', room, game, q);
   $('pickPanel').hidden = !me;
   if (me) {
     $('pickTitle').textContent = forProxy ? q.teller + 'さんが伝える番（代わりに選ぶ）' : 'あなたが伝える番だよ';
@@ -1120,8 +1141,8 @@ function renderPick(room) {
       return button;
     }));
   } else {
-    $('pickTitle').textContent = q.teller + 'さんがお題を選んでいるよ';
-    $('pickLead').textContent = '選んだら、しるしが出てくるよ。';
+    $('pickTitle').textContent = q.teller + (away ? 'さんが伝える番だよ' : 'さんがお題を選んでいるよ');
+    $('pickLead').textContent = away ? '' : '選んだら、しるしが出てくるよ。';
     $('pickCands').replaceChildren();
   }
 }
@@ -1168,13 +1189,7 @@ function renderHint(room) {
   const canTap = guesser && !solved && !picked && open && !timeUpNow;
   $('hintRound').textContent = roundLabel(game);
 
-  const away = !present(room, game, q.teller);
-  $('tellerAwayNote').hidden = !away;
-  $('tellerAwayNote').textContent = away
-    ? (state.role === 'host'
-      ? q.teller + 'さんの接続が切れています。戻るのを待つか、下の「この問を終えて次の人へ」で交代できます。'
-      : q.teller + 'さんの接続が切れています。戻るのを待ってね。')
-    : '';
+  renderTellerAway('tellerAwayNote', room, game, q);
 
   $('hintTopicBox').hidden = !me;
   if (me) {
@@ -1285,6 +1300,7 @@ function renderProxyPanel(room, game, q, open, step) {
       q.board.forEach((t, b) => {
         const key = makeElement('button', 'sh-proxy__key', KEYS[b]);
         key.type = 'button';
+        key.dataset.step = ''; // 押すとこの人の行がなくなり、2回目が次の人の候補に当たる
         key.disabled = q.crossed.includes(b);
         key.setAttribute('aria-label', name + 'さんの代わりに ' + KEYS[b] + '（' + TOPICS[t] + '）を選ぶ');
         key.addEventListener('click', () => guess(name, step, b));
@@ -1292,6 +1308,7 @@ function renderProxyPanel(room, game, q, open, step) {
       });
       const none = makeElement('button', 'btn btn-ghost btn-sm', '選ばない');
       none.type = 'button';
+      none.dataset.step = '';
       none.addEventListener('click', () => guess(name, step, -1));
       keys.append(none);
       row.append(keys);
@@ -2008,6 +2025,25 @@ function submitOnEnter(input, handler) {
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) handler();
   });
 }
+
+// 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別の物に当たったときは捨てる（お題を選んだ2回目が「退出する」に当たると、ルームから抜ける）。
+// どちらかが印（data-step）の物のときだけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 12;
+let lastTap = null;
+document.addEventListener('click', (event) => {
+  if (event.detail === 0) return;
+  const button = event.target.closest?.('button');
+  const prev = lastTap;
+  const step = !!button?.closest('[data-step]');
+  const slipped = !!prev && (step || prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+    && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+  // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+  lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+  if (!slipped) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 $('btnGoCreate').addEventListener('click', () => {
   setError('createError', '');

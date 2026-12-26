@@ -644,6 +644,10 @@ function clearSession() {
 function resetBoxes() {
   ['tray', 'answerBox', 'resultBox', 'tools', 'cards', 'lobbyPeople', 'lobbyCommon'].forEach((id) => $(id).replaceChildren());
   $('lobbyCommon')._key = null;
+  // 端末なしの参加者を足す欄（次に作ったルームに、前の名前やエラーの文を残さない）
+  $('proxyName').value = '';
+  setError('proxyError', '');
+  $('proxyMenu').open = false;
   state.input = '';
   state.ngUntil = 0;
   state.renderSig = null;
@@ -1298,6 +1302,7 @@ async function startGame() {
 }
 
 // 次の回の先に答える人: 前の回の先に答えた人の次の人（前の回の順で、いまもいる人）。人が入れかわっても同じ人から始めない
+// （前の回の人が、先に答えた人しか残っていなければ、いまの順でその次の人）
 function nextFirst(game, seats) {
   const prev = game.seats;
   const start = game.duel.settings.first;
@@ -1305,7 +1310,7 @@ function nextFirst(game, seats) {
     const i = seats.indexOf(prev[(start + k) % prev.length]);
     if (i >= 0 && prev[(start + k) % prev.length] !== prev[start]) return i;
   }
-  return 0;
+  return (seats.indexOf(prev[start]) + 1) % seats.length;
 }
 
 // もう一回（いま参加している人みんなで。先に答える人を、次の人にかえる）
@@ -1520,6 +1525,7 @@ function renderLocalSeats() {
     if (list.length > MIN_SEATS) {
       const del = makeElement('button', 'cb-quiet cb-seat__del', 'この人を外す');
       del.type = 'button';
+      del.dataset.once = '';
       del.addEventListener('click', () => { list.splice(i, 1); renderLocalSeats(); });
       card.append(del);
     }
@@ -1599,6 +1605,31 @@ function quitLocal() {
 }
 
 /* ── 画面の更新 ── */
+// 押している間は描きなおさない。ボタンを押してから離すまでの間に、ほかの人の「まぜる」や退出が届いて描きなおすと、
+// 押していたボタンが作り直されて「押した」が届かない。離したあとに、まとめて描きなおす
+let pressing = false;
+let redrawWaiting = false;
+let pressTimer = null;
+function endPress() {
+  if (!pressing) return;
+  pressing = false;
+  clearTimeout(pressTimer);
+  if (!redrawWaiting) return;
+  redrawWaiting = false;
+  if (state.role === 'local') renderGame();
+  else if (state.room) renderRoom(state.room);
+}
+document.addEventListener('pointerdown', () => {
+  pressing = true;
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(endPress, 2000);
+}, true);
+// 離したあとの「押した」（click）が届いてから、描きなおす
+// click の途中で描くと、チェック欄の切り替え（change は click のあとに届く）が、描いた古い値にもどってしまう
+document.addEventListener('click', () => setTimeout(endPress, 0));
+['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => setTimeout(endPress, 0), true));
+window.addEventListener('blur', endPress);
+
 function handleRoom(room) {
   if (state.role === 'guest') {
     const me = room.players?.[state.nickname];
@@ -1614,6 +1645,7 @@ function handleRoom(room) {
 }
 
 function renderRoom(room) {
+  if (pressing) { redrawWaiting = true; return; }
   const playing = room.status === STATUS.PLAY && !!gameOf(room);
   const next = playing ? 'game' : 'waiting';
   if (state.currentScreen !== next) {
@@ -1698,6 +1730,7 @@ function renderWaiting(room) {
     if (host && proxy) {
       const del = makeElement('button', 'cb-quiet cb-person__del', '外す');
       del.type = 'button';
+      del.dataset.once = '';
       del.addEventListener('click', () => removeProxy(name));
       li.append(del);
     }
@@ -1770,6 +1803,7 @@ function viewModel() {
 const canInput = () => { const V = viewModel(); return !!V && V.canAnswer(); };
 
 function renderGame() {
+  if (pressing) { redrawWaiting = true; return; }
   const V = viewModel();
   if (!V) return;
   const D = V.duel;
@@ -2069,12 +2103,14 @@ function renderResult(V) {
   if (V.local || state.role === 'host') {
     const again = makeElement('button', 'btn btn-primary btn-full', D.settings.players.length === 1 ? 'もう一回' : 'もう一回（先に答える人をかえる）');
     again.type = 'button';
+    again.dataset.once = '';
     again.addEventListener('click', () => {
       if (V.local) startLocal((D.settings.first + 1) % D.settings.players.length);
       else playAgain();
     });
     const change = makeElement('button', 'btn btn-secondary btn-full', V.local ? '名前や設定を変える' : '待合室へ');
     change.type = 'button';
+    change.dataset.once = '';
     change.addEventListener('click', () => {
       if (V.local) {
         clearLocal();
@@ -2116,11 +2152,13 @@ function renderTools(V) {
   if (V.local) {
     const b = makeElement('button', 'cb-quiet', V.duel.phase === 'over' ? 'トップへ戻る' : 'この対決をやめる');
     b.type = 'button';
+    b.dataset.once = '';
     b.addEventListener('click', quitLocal);
     box.append(b);
   } else if (state.role === 'host' && V.duel.phase !== 'over') {
     const b = makeElement('button', 'cb-quiet', 'この対決をやめる（待合室へ）');
     b.type = 'button';
+    b.dataset.once = '';
     b.addEventListener('click', backToLobby);
     box.append(b);
   }
@@ -2241,6 +2279,8 @@ function keyDigit(event) {
 
 document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || $('zoom').open || !$('hostOffOverlay').hidden) return;
+  // あそびかた・説明スライド・QRコードを開いているときは、後ろの対決に数字や Enter を入れない
+  if (document.querySelector('[aria-modal="true"].show')) return;
   const t = event.target;
   if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && t.closest('.cb-screen.active')) return;
   if (state.currentScreen === 'game') {
@@ -2256,6 +2296,28 @@ document.addEventListener('keydown', (event) => {
 });
 
 /* ── ボタン ── */
+// 進行のボタン（data-once）を押すと画面が切り替わる。二度押しの2回目が、切り替わった画面の同じ場所のボタンに当たって、
+// 答えを見ないまま次へ進んだり、対戦する人がふえたりしないよう、すぐあとの同じ場所の1回は捨てる
+// 「外す」も同じ（行がつまって、次の人の「外す」や、下の「ホストも対戦する」が同じ場所に来る）。「外す」は、すぐあとの次の「外す」も捨てる
+// （キーボードでは、選ばれているボタンが次の人の「外す」に移るので）
+// （数字ボタン・「まぜる」のように続けて押すボタンと、ほかのキーボードの操作は対象にしない）
+const ONCE_MS = 500;
+const ONCE_PX = 12;
+let onceAt = null;
+document.addEventListener('click', (event) => {
+  const del = !!event.target.closest?.('.cb-person__del, .cb-seat__del');
+  if (event.detail === 0 && !del) return;
+  if (onceAt && Date.now() - onceAt.t < ONCE_MS && ((del && onceAt.del) || (Math.abs(event.clientX - onceAt.x) <= ONCE_PX && Math.abs(event.clientY - onceAt.y) <= ONCE_PX))) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  onceAt = event.target.closest?.('[data-once]') ? { t: Date.now(), x: event.clientX, y: event.clientY, del } : null;
+}, true);
+// Enter を押しっぱなしにすると、くり返しの分で、次の人の「外す」まで押される
+document.addEventListener('keydown', (event) => {
+  if (event.repeat && event.key === 'Enter' && event.target.closest?.('.cb-person__del, .cb-seat__del')) event.preventDefault();
+}, true);
 function submitOnEnter(input, handler) {
   input.addEventListener('keydown', (event) => {
     // 日本語入力の確定の Enter では送らない（Safari は確定の Enter を isComposing=false・keyCode 229 で届ける）

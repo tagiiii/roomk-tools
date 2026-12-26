@@ -210,7 +210,10 @@ async function playOut(code, people, limit = 400) {
   const items = await host.page.$$eval('#resultList li', (xs) => xs.length);
   check('result lists 2 finishers', items === 2, items);
   check('result last joker', (await text(watch, '#resultLast')).includes('ジョーカー'));
-  check('stats finish', await waitStats(host, 'finish', 1));
+  // 数えるのは、最後のカードを引いた端末（ホストのことも、ゲストのこともある）
+  const finishes = async () => (await stats(host, 'finish')) + (await stats(guest, 'finish'));
+  for (let k = 0; k < 60 && (await finishes()) < 1; k++) await sleep(50);
+  check('stats finish', (await finishes()) === 1, await finishes());
   check('guest waits', await visible(guest, '#resultWait'));
 
   // ── もう一回（席をまぜる・はじめに引く人は前の回の次の人）──

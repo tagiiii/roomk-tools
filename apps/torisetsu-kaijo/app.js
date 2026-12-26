@@ -22,7 +22,8 @@ const SAY_SHOW_MS = 10000;   // 出しておく時間
 const PIC_SHOW_MS = 20000;   // 解除する人が見せた、しかけ・手がかりの絵を出しておく時間
 const PIC_KEY = /^(s[0-5]|left|right|top|bottom)$/;
 const BOOM_MS = 2400;
-const STRIKE_GUARD_MS = 800;
+const STRIKE_GUARD_MS = 800; // まちがいになった操作を、またまちがいになるなら受けない間
+const DOUBLE_TAP_MS = 300;   // まちがいになった操作を、正しくても受けない間（指の二度打ち）
 const CALM = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const { authReady, db } = RoomkRTDB.initFirebase(firebase);
@@ -200,6 +201,11 @@ function seatList(room) {
   const hostPlays = normSet(room?.set).hostPlays;
   return memberNames(room).filter((name) => hostPlays || name !== room.host).slice(0, MAX_SEATS);
 }
+// つぎに解除する人の席（seats: 遊ぶ人。いなければ -1）
+const joinedAtOf = (room, name) => Number(room?.players?.[name]?.joinedAt) || 0;
+// 前の回に解除した人が入りなおすと参加した時刻が新しくなるので、その人は前の時刻のまま数える（続けて選ばない）
+const nextDefuser = (room, seats) => E.pickDefuser(seats.map((name) => isRo(room, name)), Number(room.turn) || 0,
+  seats.map((name) => (name === room.lastDefName ? Math.min(joinedAtOf(room, name), Number(room.lastDef) || 0) : joinedAtOf(room, name))), room.lastDef);
 // 遊ぶ人の名前（いる人。あそんでいる間は、通信が切れている人も数える）
 function playerNames(room) {
   const hostPlays = normSet(room?.set).hostPlays;
@@ -358,7 +364,8 @@ function clearSession() {
 function resetView() {
   ['cube', 'zoomBody', 'tabs', 'page', 'says', 'sayList', 'askList', 'shownBody', 'lobbyPeople', 'resultBox'].forEach((id) => $(id).replaceChildren());
   $('shown').hidden = true;
-  $('shown').dataset.key = '';
+  // 中身を消したら「同じ内容なので描かない」の印も消す（入りなおしたとき、空のままにならないように）
+  ['shown', 'resultBox', 'says'].forEach((id) => { $(id).dataset.key = ''; });
   clearTimeout(state.flashTimer);
   clearTimeout(state.boomTimer);
   clearTimeout(state.zoomTimer);
@@ -493,6 +500,7 @@ async function ensurePresence(force = false) {
         hostConnected: false,
         hostDisconnectedAt: serverTimestamp(),
       });
+      if (state.roomRef !== ref) return; // 待つあいだに、ルームが閉じられて片づいた
       // 手元の値で確かめてから、要る欄だけを書く（ルーム全体の transaction は、解除する人が書いている間は通りにくい）
       const room = state.room;
       if (room.hostUid === uid && !isExpired(room) && !(room.hostConnected === true && room.hostDisconnectedAt == null)) {
@@ -509,6 +517,7 @@ async function ensurePresence(force = false) {
       }
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
+      if (state.roomRef !== ref) return; // ホストと同じ
       let full = false;
       let taken = false;
       // ルームの様子は手元の値で確かめ、書くのは自分の在室だけ（ほかの人が入っていたら書かない）
@@ -724,6 +733,8 @@ async function tryReconnect() {
     if (state.roomRef) return false;
     connectToRoom(saved.role, saved.nickname, saved.roomCode, ref, joinedAt);
     if (saved.role === 'guest') state.ro = room.players?.[saved.nickname] ? room.players[saved.nickname].ro === true : saved.ro === true;
+    // 「読むだけ」の印を、つなぐときに書いた記録にも入れなおす（つぎの再読み込みで消えないように）
+    saveSession();
     return true;
   } catch (error) {
     console.warn('[torisetsu-kaijo] reconnect failed', error);
@@ -754,7 +765,8 @@ async function leaveRoom() {
       await ref.remove();
     } else {
       // 自分の在室だけを消す。ほかの匿名IDの人がその名前で在室しているときは触らない
-      await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid === uid ? null : undefined));
+      // 手元に席がないだけのときも、サーバーの値で確かめて消す
+      await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid !== uid ? undefined : null));
     }
   } catch (error) {
     console.warn('[torisetsu-kaijo] leave failed', error);
@@ -947,7 +959,7 @@ function newGameFor(room, seats) {
   if (seats.length < MIN_SEATS || seats.length > MAX_SEATS || new Set(seats).size !== seats.length) return null;
   if (!seats.every((name) => seatable(room, name))) return null;
   const turn = Number(room.turn) || 0;
-  const def = E.pickDefuser(seats.map((name) => isRo(room, name)), turn);
+  const def = nextDefuser(room, seats);
   if (def < 0) return null;
   const id = (Number(room.lastGameId) || 0) + 1;
   const set = normSet(room.set);
@@ -957,7 +969,7 @@ function newGameFor(room, seats) {
     seats: seats.slice(), uids: seats.map((name) => room.players[name].uid), def,
     ...E.toRoom(E.newState(set.level, set.slow, now, set.sec)),
   };
-  return { game, turn: turn + 1 };
+  return { game, turn: turn + 1, lastDef: joinedAtOf(room, seats[def]), lastDefName: seats[def] };
 }
 function countStart(game) {
   window.RoomkStats?.count('start');
@@ -976,7 +988,7 @@ async function startGame() {
     if (room.status !== STATUS.WAITING && !(room.status === STATUS.PLAY && !gameOf(room))) return;
     made = newGameFor(room, seatList(room));
     if (!made) return;
-    return { ...room, status: STATUS.PLAY, lastGameId: made.game.id, turn: made.turn, game: made.game, say: null };
+    return { ...room, status: STATUS.PLAY, lastGameId: made.game.id, turn: made.turn, lastDef: made.lastDef, lastDefName: made.lastDefName, game: made.game, say: null };
   }, 'はじめられませんでした。もう一度ためしてね');
   if (ok && made) countStart(made.game);
   else if (ok === false) toast(START_FAIL);
@@ -996,7 +1008,7 @@ async function againGame() {
   state.busy = true;
   try {
     // ほかの人と取り合いにならない（回を作りなおせるのはホストだけ）ので、要る欄だけをまとめて書く
-    await state.roomRef.update({ lastGameId: made.game.id, turn: made.turn, game: made.game, say: null });
+    await state.roomRef.update({ lastGameId: made.game.id, turn: made.turn, lastDef: made.lastDef, lastDefName: made.lastDefName, game: made.game, say: null });
     window.RoomkStats?.count('again');
     countStart(made.game);
   } catch (error) {
@@ -1068,12 +1080,15 @@ async function commitGame(game, change) {
 function act(a) {
   const live = liveGame();
   if (!live || selfSeat(live.game) !== live.game.def) return;
-  // まちがいになった操作を、すぐにもう一度押しても受けない（二度押しで、まちがいが2回つかないように）
+  // まちがいになった操作を、すぐにもう一度押しても受けない（二度押しで、まちがいが2回つかないように）。
+  // 0.3秒をすぎたら、正しい操作は受ける（やじるしを、はじめから押しなおしたとき）
   const key = a.s + ':' + a.k + ':' + (a.v ?? '');
-  if (key === state.strikeKey && Date.now() - state.strikeAt < STRIKE_GUARD_MS) return;
+  const now = roomNow(live.room);
+  const since = key === state.strikeKey ? Date.now() - state.strikeAt : Infinity;
+  if (since < DOUBLE_TAP_MS) return;
+  if (since < STRIKE_GUARD_MS && E.act(live.game.bomb, live.game.G, a, now)?.ev === 'strike') return;
   state.lastAct = key;
   playSfx(a.k === 'cut' ? 'cut' : 'press');
-  const now = roomNow(live.room);
   commitGame(live.game, (G) => E.act(live.game.bomb, G, a, now))
     .catch((error) => writeFailed(error, '押せなかったよ。もう一度ためしてね'));
 }
@@ -1295,7 +1310,7 @@ function renderWaiting(room) {
   $('lobbyJoinCode').textContent = state.roomCode || '';
 
   const others = memberNames(room).filter((name) => !seats.includes(name));
-  const next = E.pickDefuser(seats.map((name) => isRo(room, name)), Number(room.turn) || 0);
+  const next = nextDefuser(room, seats);
   const ready = seats.length >= MIN_SEATS && next >= 0 && seats.every((name) => seatable(room, name));
   let note = '';
   if (host && seats.length < MIN_SEATS) note = '2人からはじめられるよ。だれかが入るのを待つか、2人で遊ぶときは「ホストも遊ぶ」をオンにしてね';
@@ -1412,7 +1427,8 @@ function renderGame() {
     playSfx(game.G.out === 'boom' ? 'boom' : 'safe');
   } else if (game.G.x > seen.x) {
     state.strikeAt = Date.now();
-    state.strikeKey = state.lastAct;
+    // 導火線がまにあわなかったまちがいは、押した操作のせいではない
+    state.strikeKey = game.G.fz > seen.fz ? '' : state.lastAct;
     flash('まちがい！', false);
     playSfx('strike');
     if (!CALM.matches) {
@@ -1490,10 +1506,11 @@ function tickClock() {
     // 火がついた・消えたときは、導火線の絵を描きなおす
     const fk = f ? f.k + ':' + f.flame : '';
     if (state.fuseKey !== fk) { state.fuseKey = fk; updateDef(game); }
-    document.querySelectorAll('[data-fuse-fill]').forEach((node) => { node.style.width = (f ? Math.max(0, f.left / E.FUSE_WINDOW) * 100 : 0) + '%'; });
   }
   renderSays(room, game);
   renderShown(room, game, f);
+  // のこりの棒は、近くで見る欄・箱の面・見せた絵のどれも動かす
+  document.querySelectorAll('[data-fuse-fill]').forEach((node) => { node.style.width = (f ? Math.max(0, f.left / E.FUSE_WINDOW) * 100 : 0) + '%'; });
   tickGame(room, game);
 }
 
@@ -1501,7 +1518,10 @@ function renderResult(room, game, solved, total) {
   const box = $('resultBox');
   const G = game.G;
   box.hidden = !G.out;
-  const key = game.id + ':' + G.out + ':' + isHostHere(room);
+  // つぎに解除する人は、結果の画面の間の出入りで変わる（変わったら描きなおす）
+  const next = isHostHere(room) ? nextDefuser(room, seatList(room)) : -1;
+  const who = next >= 0 ? seatList(room)[next] : '';
+  const key = game.id + ':' + G.out + ':' + isHostHere(room) + ':' + who;
   if (!G.out) { box.dataset.key = ''; return; }
   if (box.dataset.key === key) return;
   box.dataset.key = key;
@@ -1516,8 +1536,6 @@ function renderResult(room, game, solved, total) {
     box.append(el('p', 'tk-result__text', (G.why === 'time' ? '時間が0になった。' : 'まちがいが3回になった。') + 'しかけは ' + solved + ' / ' + total + ' まで解除できていた。もう一回やってみよう。'));
   }
   if (isHostHere(room)) {
-    const next = E.pickDefuser(seatList(room).map((name) => isRo(room, name)), Number(room.turn) || 0);
-    const who = next >= 0 ? seatList(room)[next] : '';
     if (who) box.append(el('p', 'tk-result__next', 'つぎに解除する人: ' + who));
     const actions = el('div', 'tk-result__actions');
     actions.append(btn('btn btn-primary btn-lg btn-full', 'もう一回（解除する人を交代）', againGame));
@@ -1599,12 +1617,17 @@ function renderSays(room, game) {
     const seat = game.seats.indexOf(v.f);
     if (seat < 0 || now - at > SAY_SHOW_MS) return;
     let text = '';
+    let glyph = null;
     if (Number.isInteger(v.k) && SAY_TEXT[v.k]) text = SAY_TEXT[v.k];
     else if (typeof v.c === 'string' && Number.isInteger(v.l) && seat !== game.def) {
       const line = E.lineText(v.c, v.l);
-      if (line) text = '説明書「' + E.manual(v.c).title + '」 ' + line;
+      if (line) {
+        const man = E.manual(v.c);
+        text = '説明書「' + man.title + '」 ' + line;
+        glyph = man.lines[v.l].g ?? null;   // 記号スイッチの行は、記号がないとどの行かわからない
+      }
     }
-    if (text) items.push({ id, at, from: v.f, text });
+    if (text) items.push({ id, at, from: v.f, text, glyph });
   });
   items.sort((a, b) => a.at - b.at);
   const show = items.slice(-3);
@@ -1614,7 +1637,9 @@ function renderSays(room, game) {
   box.dataset.key = key;
   box.replaceChildren(...show.map((x) => {
     const li = el('li', 'tk-say');
-    li.append(el('span', 'tk-say__from', x.from), el('span', 'tk-say__text', x.text));
+    li.append(el('span', 'tk-say__from', x.from));
+    if (x.glyph !== null) { li.classList.add('tk-say--pic'); li.append(art('tk-line__pic', A.glyph(x.glyph))); }
+    li.append(el('span', 'tk-say__text', x.text));
     return li;
   }));
 }

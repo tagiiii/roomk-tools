@@ -232,6 +232,7 @@ const { check, sleep } = L;
   const card = (i) => `#watch-stage .choice:nth-child(${i})`;
   check('G3 せーので見せるとカードに名前', (await L.whoIn(W, card(2))).includes('ゆい') && (await L.whoIn(W, card(1))).includes('はる') && (await L.whoIn(W, card(3))).includes('れん'));
   check('G4 まだ正解の印はない', !(await W.page.evaluate(() => !!document.querySelector('#watch-stage .choice.ok'))));
+  await sleep(550); // 見せた直後の押しは、二度押しとして受けない
   await H.page.click('#btn-next');
   await W.page.waitForFunction(() => !!document.querySelector('#watch-stage .choice.ok'));
   await L.waitText(H, '#btn-next', '次へ');
@@ -299,6 +300,8 @@ const { check, sleep } = L;
   await L.waitScreen(B, 'top');
   room = await L.roomOf(code);
   check('L1 退出すると消える', !Object.values(room.players).some((p) => p.name === 'はる'));
+  await L.sleep(500);
+  check('L1 自分で退出したときは、「ルームから外れました」を出さない', await B.page.evaluate(() => document.getElementById('overlay').hidden), await B.page.evaluate(() => document.getElementById('overlay-title').textContent));
   const renId = Object.keys(room.players).find((id) => room.players[id].name === 'れん');
   await H.page.click(`#plist [data-remove="${renId}"]`);
   await L.waitNoText(H, '#plist', 'れん');

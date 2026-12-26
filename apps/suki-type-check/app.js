@@ -352,7 +352,7 @@ function renderResult(result) {
 
 // ── 操作 ───────────────────────────────
 let lastResult = null;
-let lastAnswerAt = 0;
+let answerLockUntil = 0;
 
 function goToResult() {
   lastResult = buildResult();
@@ -367,8 +367,8 @@ function answer(key) {
   // 連打ガード: 全置換描画で次問のボタンが同じ位置に出るため、
   // ダブルタップの2回目が次問への回答として記録されるのを防ぐ
   const now = Date.now();
-  if (now - lastAnswerAt < 300) return;
-  lastAnswerAt = now;
+  if (now < answerLockUntil) return;
+  answerLockUntil = now + 300;
   state.answers[state.index] = key;
   if (state.index >= QUESTIONS.length - 1) {
     goToResult();
@@ -394,6 +394,7 @@ async function copyResult(button) {
 function handleAction(action, button) {
   if (action === 'start') {
     resetAnswers();
+    answerLockUntil = Date.now() + 500; // 「はじめる」の二度押しの2回目が、第1問の答えにならないように
     // showScreen を先に呼ぶ（非表示のままだと第1問の見出しに focus() が効かない）
     showScreen('question');
     renderQuestion();

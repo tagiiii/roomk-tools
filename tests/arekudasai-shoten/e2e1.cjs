@@ -68,7 +68,7 @@ async function offer(c, name) {
   for (const t of tags) await C.page.click(`#stage .ak-chip-btn:has-text("${t}")`);
   check('third hint disabled', await C.page.evaluate(() => [...document.querySelectorAll('#stage .ak-chip-btn')].filter((b) => b.disabled).length === 11));
   await C.page.click('#stage button:has-text("これください！")');
-  g = await roomWhen(code, (r) => r.play[r.game.id].r.h).then(() => gameOf(code));
+  g = await roomWhen(code, (r) => L.turnOf(r).h).then(() => gameOf(code));
   check('hints written', g.r.h === tags.join(','), g.r);
   const holderSeat = E.holderOf(g.S, want);
   const H = byName(g.seats[holderSeat]);
@@ -79,6 +79,7 @@ async function offer(c, name) {
   // もう1人のお店: 質問してから出さない
   await waitText(other, '#stage', 'どうする？');
   await other.page.click('#stage .ak-choice:has-text("お客さんに質問する")');
+  await L.sleep(600); // 開いてすぐの押しは、二度押しとみて受けつけない
   const askTag = E.TAGS.find((t) => !tags.includes(t));
   await other.page.click(`#stage .ak-chip-btn:has-text("${askTag}")`);
   // 答えは自動で決めず、お客さんが「はい」「いいえ」をえらぶ（データの特徴とちがう答えでもよい）
@@ -168,9 +169,9 @@ async function offer(c, name) {
   await waitText(C, '#stage', 'あなたのほしい物');
   await C.page.click(`#stage .ak-chip-btn:has-text("${E.item(want).tags[0]}")`);
   await C.page.click('#stage button:has-text("これください！")');
-  await roomWhen(code, (r) => r.play[r.game.id].r.h);
+  await roomWhen(code, (r) => L.turnOf(r).h);
   // 決める時間を早送り
-  await rest('PUT', `${L.ROOMS}/${code}/play/${g.id}/r/at`, Date.now() - 50000);
+  await rest('PUT', `${L.ROOMS}/${code}/play/${g.id}/r/b2/at`, Date.now() - 50000);
   await waitText(C, '#stage', 'どのお店にも', 6000);
   await C.page.click('#stage button:has-text("べつの物にする")');
   for (const c of players) await waitText(c, '#stage', 'だれも出さなかった', 6000);

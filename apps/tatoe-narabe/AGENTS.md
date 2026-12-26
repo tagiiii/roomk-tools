@@ -30,7 +30,7 @@ tatoenarabe_rooms/{roomCode}/
   host, hostConnected, hostDisconnectedAt, status, roundId, theme, themeOptions,
   recentThemes, discussionEndsAt
   settings/hostPlays       # ホストもプレイヤーとして参加するか（作成時 true。キーなしの旧ルームも true 扱い）
-  players/{nick}/          # isHost, number, ready, declaredAt（guest は presenceVersion, connections も。端末なしの参加者は proxy: true）
+  players/{nick}/          # isHost, number, ready, declaredAt（guest は presenceVersion, connections, uid も。端末なしの参加者は proxy: true。uid は、退出のとき自分の席かを確かめるのに使う。2026-12-26）
   chat/{pushId}/           # name, text, at, roundId（たとえのチャット。開始・もう一度プレイで消す）
 ```
 
@@ -55,6 +55,8 @@ waiting → revealing → playing → result
 - ホストは進行だけのときも `players/{host}` に残る（`isHost: true`, `number: 0`）。再接続はこの行で照合する
 - ホスト切断は `hostConnected` / `hostDisconnectedAt` と TTL で扱う
 - **ホストの在室**: 画面を開いたまま通信が一度切れて戻ったときと、前の接続の切断が遅れて届いたときは、`startHostWatch()` が切断の予約を張り直して `hostConnected: true` に戻す（2026-12-22。直す前は、ホストがいるのに2分後にルームが消えた）。期限切れのルームは戻さずに消す。ルームが消えた・離れたら予約を取り消す
+- **入る途中で切れたときの「もどる」（2026-12-25）**: 作る・参加するは、切断の予約の返事を待たずに進む（届く前に通信が切れると、返事はもう来ない）。つながるまで入口の画面のままなので、「もどる」を押したら `entryBack()` が、ルームの購読・保存した記録を片づけ、自分の席（ホストはルーム）を消すよう頼む。残しておくと、つながったときに、勝手に待合室へ変わる。入口の画面から出るボタンは、`showScreen('top')` でなく `entryBack()` を呼ぶ
+- **二度押しの守り（2026-12-25）**: 前のクリックから500ミリ秒以内・12px以内で、押した物が別の物に変わっているクリックを、どちらかが `data-step` の印のボタンなら捨てる（`lastTap`。直す前は、ホストの「宣言する」の2回目が同じ場所に出た「退出する」に当たり、確かめの窓がないので、ルームが全員ぶん閉じた）。進行・退出・入口・QRコードのボタンに印を付ける。同じボタンの2回目と、キーボードの操作は止めない
 - 再接続は `sessionStorage: tatoenarabe_session` を使う
 - タイマーや TTL 判定は `.info/serverTimeOffset` で補正したサーバー推定時刻を使う
 
@@ -156,6 +158,7 @@ waiting → revealing → playing → result
 - 待合室と結果の画面のホストだけに「端末なしの参加者を足す」（6人まで・ニックネームの規則どおり・ほかの人と同じ名前は不可）。`players/{name}` に `proxy: true`（`isHost: false`・在室なし）。いつもつながっている扱い（`playerConnected`）で、遊ぶ人数・順番・答え合わせ・利用回数の `players-{N}` に数える。ゲストのセッションは端末なしの名前では復帰しない（`validGuestRoom`）
 - 外すのは一覧の「外す」（待合室は参加者の一覧、結果の画面は端末なしの欄の一覧）。確認つき
 - **足すとホストは進行役になる**（ホストが数字を代わりに伝えるので秘密が見える）。足す transaction で `settings/hostPlays: false` にし、端末なしの人がいる間は「自分もプレイヤーとして参加する」を押せない。開始の transaction でも、端末なしの人がいてホストが遊ぶ設定なら止める
+- 結果の画面で足した人を外して、端末なしの人がいなくなったら、足す前の設定に戻す（その回にホストが数字を配られていたら `hostPlays: true`。2026-12-25。直す前は、結果の画面では進行役から戻れず、2人のときは「もう一度プレイ」が押せなくなった）。進行役だった回・待合室では戻さない（待合室はホストが自分で選べる）
 - 結果の画面で足した人は次の回から数字が配られる。その回の結果は変えないよう、答え合わせの対象は「その回に数字を配られた人」（`number > 0`）で数える（`judgeResult`）。ホストが遊んだ回の結果で足しても、ホストの行は消えない
 - 数字の確認: ホストの画面にだけ「端末なしの参加者に数字を伝える」。数字ははじめ「？」で隠し（画面共有で見えないように）、「見る」で出す。「数字をコピー」は個別のチャット用の文（「○○さんの数字は 42 です。ほかの人には内緒にしてね。」・絵文字なし）。伝えたら「伝えた」で確認ずみにする（同じ回・同じ画面のときだけ）
 - 発言: ホストの画面にだけ「代わりに宣言する」（確認つき）。チャットはホストの送る欄の「だれとして」で端末なしの人を選んで送る

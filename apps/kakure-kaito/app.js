@@ -569,6 +569,7 @@
   const guestCount = (room) => peopleOf(room).filter((p) => !p.isHost).length;
 
   function showScreen(id) {
+    if (S.currentScreen !== id) window.scrollTo(0, 0); // 前の画面で下まで送っていても、新しい画面は先頭から見せる
     document.querySelectorAll('.kk-screen').forEach((n) => n.classList.remove('active'));
     $('screen-' + id).classList.add('active');
     S.currentScreen = id;
@@ -735,8 +736,26 @@
     if (S.presenceDirty) ensurePresence(true);
     else if (needsPresence(room)) ensurePresence();
     updateHostOverlay(room);
+    if (pressing) { roomWaiting = true; return; }
     applyRoom(room);
   }
+
+  // 押しているあいだにほかの人の操作が届いて描きなおすと、押しているボタンが作り直されて「押した」が届かない。離すまで待つ
+  let pressing = false;
+  let roomWaiting = false;
+  let pressTimer = null;
+  function endPress() {
+    if (!pressing) return;
+    pressing = false;
+    clearTimeout(pressTimer);
+    if (!roomWaiting) return;
+    roomWaiting = false;
+    if (S.roomRef && S.room) applyRoom(S.room);
+  }
+  document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(pressTimer); pressTimer = setTimeout(endPress, 2000); }, true);
+  // click は離したあとに届くので、描きなおしはその次にする
+  ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => setTimeout(endPress, 0), true));
+  window.addEventListener('blur', endPress);
 
   function updateHostOverlay(room) {
     if (S.mode === 'guest' && room.hostConnected === false) {
@@ -1119,8 +1138,8 @@
         await ref.transaction((room) => {
           if (!room) return;
           const mine = room.players?.[nickname];
-          if (!mine || mine.uid !== uid) return;
-          const players = Object.assign({}, room.players);
+          if (mine && mine.uid !== uid) return; // 手元に席がないだけのときも、サーバーの値で確かめて消す
+          const players = Object.assign({}, room.players || {});
           delete players[nickname];
           return Object.assign({}, room, { players });
         });
@@ -1229,7 +1248,8 @@
   // ── 操作を送る ──
   // 遊んでいる人の操作。押した時点の段階（step）を添えて、ルーム全体の transaction で確かめて進める
   async function act(type, body) {
-    const lockKey = type + ':' + ((body && body.as) || '');
+    // 二度押しだけを止める。別の人への操作（メンバーを続けて選ぶなど）は止めない
+    const lockKey = type + ':' + ((body && body.as) || '') + ':' + ((body && body.id) || '');
     if (!S.roomRef || !S.raw || S.mode === 'watch' || S.acting[lockKey]) return;
     const msg = Object.assign({ type, step: S.raw.step, from: S.me }, body);
     const uid = currentUid();
@@ -1325,6 +1345,9 @@
     $('ph-game').hidden = V.phase === 'lobby';
     if (V.phase === 'lobby') renderLobby(V);
     else renderGame(V);
+    // 本編は1つの画面の中で場面が変わる。前の場面で下まで送っていても、新しい場面は案内が見える所から見せる（見えていれば動かない。同じ場面の描き直しでは動かさない）
+    const scene = V.game ? V.phase + ':' + V.game.gid : V.phase;
+    if (S.drawnScene !== scene) { S.drawnScene = scene; if (V.phase === 'lobby') window.scrollTo(0, 0); else $('banner').scrollIntoView({ block: 'nearest' }); }
     renderSayPick();
     renderSay();
   }
@@ -1345,7 +1368,9 @@
       if (p.nodev && isHost) li.append(el('span', 'kk-tag kk-tag--muted', '端末なし')); // 印はホストにだけ出す
       if (p.away) li.append(el('span', 'kk-tag kk-tag--warn', '通信が切れた'));
       if (isHost && p.nodev) {
-        li.append(btn('kk-quiet kk-person__del', '外す', null, () => hostAct('removeProxy', p.id)));
+        const del = btn('kk-quiet kk-person__del', '外す', null, () => hostAct('removeProxy', p.id));
+        del.dataset.step = '';
+        li.append(del);
       }
       return li;
     }));
@@ -1918,7 +1943,9 @@
         acts.append(btn('btn btn-secondary btn-sm', '異常なし', 'verified_user', () => act('card', Object.assign({ card: 'safe' }, as))), swap);
       }
       const open = !!S.proxyShow[id];
-      acts.append(btn('kk-quiet', open ? '役をかくす' : '役を見る', open ? 'visibility_off' : 'visibility', () => { S.proxyShow[id] = !open; render(); }));
+      const eye = btn('kk-quiet', open ? '役をかくす' : '役を見る', open ? 'visibility_off' : 'visibility', () => { S.proxyShow[id] = !open; render(); });
+      if (open) eye.dataset.hide = '';
+      acts.append(eye);
       acts.append(btn('kk-quiet', 'チャット用にコピー', 'content_copy', (e) => RoomkRTDB.copyText(secretText(V, id, sec), e.currentTarget, 'チャット用の文をコピーしました', 'コピーできませんでした')));
       row.append(acts);
       if (open) { const c = el('div', 'kk-proxy__card'); c.append(roleCard(V, sec)); row.append(c); }
@@ -1926,6 +1953,13 @@
     });
     return box;
   }
+
+  // 知っている人の一覧に出ない役の断り（役のカードと、チャットで送る文で同じにする）
+  const hiddenNote = (V, kind) => (kind === 'thieves' && V.opts.disguise ? '（変装名人はここに出ない）'
+    : kind === 'mates' && V.opts.lone ? '（ひとり怪盗はここに出ない）' : '');
+
+  // 怪盗が1人だけの人数か（仲間が出ないとき、「仲間はいない」のか「ひとり怪盗がいて見えない」のかを分けて伝える）
+  const onlyThief = (V) => E.THIEVES[V.game.players.length] === 1;
 
   // チャットの個別メッセージで送る文（絵文字は入れない）
   function secretText(V, id, sec) {
@@ -1935,9 +1969,9 @@
     if (sec.bossName) lines.push('怪盗のかしら: ' + nameOf(V, sec.bossName) + '（最後に名探偵を見やぶるのは、かしら）');
     (sec.knows || []).forEach((k) => {
       const names = k.ids.map((x) => nameOf(V, x)).join('・');
-      if (k.kind === 'thieves') lines.push('怪盗はこの人たち: ' + (names || 'いない'));
+      if (k.kind === 'thieves') lines.push('怪盗はこの人たち' + hiddenNote(V, k.kind) + ': ' + (names || 'だれも出ません'));
       else if (k.kind === 'detective') lines.push((k.ids.length > 1 ? '名探偵はこのどちらか: ' : '名探偵はこの人: ') + names);
-      else if (k.kind === 'mates') lines.push(k.ids.length ? '仲間の怪盗: ' + names : '仲間の怪盗はここには出ません');
+      else if (k.kind === 'mates') lines.push(k.ids.length ? '仲間の怪盗' + hiddenNote(V, k.kind) + ': ' + names : onlyThief(V) ? '仲間の怪盗はいません（怪盗はあなた1人）' : '仲間の怪盗はここには出ません');
     });
     (sec.lens || []).forEach((x) => lines.push('ルーペで確かめた結果: ' + nameOf(V, x.id) + 'は' + (x.side === 'guard' ? '警備員チーム' : '怪盗チーム')));
     return lines.join('\n');
@@ -1995,6 +2029,7 @@
     front.append(roleCard(V, sec));
     if (S.flipped) {
       const hide = btn('kk-quiet kk-flip__hide', 'カードをふせる', 'visibility_off', () => { S.flipped = false; render(); });
+      hide.dataset.hide = '';
       front.append(hide);
     }
     wrap.append(back, front);
@@ -2018,9 +2053,9 @@
     if (sec.boss) card.append(el('p', 'kk-role__text kk-role__boss', 'あなたは怪盗のかしら。警備員チームが3回守ったら、最後に名探偵を見やぶるのはあなた。'));
     (sec.knows || []).forEach((k) => {
       let label = '';
-      if (k.kind === 'thieves') label = '怪盗はこの人たち' + (V.opts.disguise ? '（変装名人はここに出ない）' : '');
+      if (k.kind === 'thieves') label = '怪盗はこの人たち' + hiddenNote(V, k.kind);
       else if (k.kind === 'detective') label = k.ids.length > 1 ? '名探偵はこのどちらか（どちらかは、にせ探偵）' : '名探偵はこの人';
-      else if (k.kind === 'mates') label = k.ids.length ? '仲間の怪盗' + (V.opts.lone ? '（ひとり怪盗はここに出ない）' : '') : '仲間の怪盗はここには出ない';
+      else if (k.kind === 'mates') label = k.ids.length ? '仲間の怪盗' + hiddenNote(V, k.kind) : onlyThief(V) ? '仲間の怪盗はいない（怪盗はあなた1人）' : '仲間の怪盗はここには出ない';
       const box = el('div', 'kk-role__knows');
       box.append(el('p', 'kk-role__knows-label', label));
       if (k.ids.length) {
@@ -2090,6 +2125,27 @@
     }
     setError('nodev-msg', { '名前': 'その名前は使われているよ', '満員': 'このルームはいっぱいだよ' }[out] || '足せませんでした。もう一度ためしてね');
   }
+
+  // 二度押しの守り: 1回目で画面が変わり、2回目が同じ場所に出た別のボタンに当たったときは捨てる（自分の役を出したり、投票の答えを決めたりしないように）。
+  // 見るのは、進行・退出のボタン（data-step の印か、その中）だけ。同じボタンの続けての押しと、キーボードの操作（detail が 0）は止めない
+  // 印のボタンのあとに、ボタンでない物（「外す」で上がってきた「自分（ホスト）も遊ぶ」のチェック欄）に当たったときも捨てる
+  // 役をかくすボタン（data-hide）は、出した直後でもすぐ効くように、捨てない
+  const DOUBLE_TAP_MS = 500;
+  const DOUBLE_TAP_PX = 12;
+  let lastTap = null;
+  document.addEventListener('click', (event) => {
+    if (event.detail === 0) return;
+    const button = event.target.closest?.('button');
+    const step = !!button?.closest('[data-step]');
+    const prev = lastTap;
+    const slipped = !!prev && (button ? step && !button.matches('[data-hide]') : prev.step) && button !== prev.button && event.timeStamp - prev.at < DOUBLE_TAP_MS
+      && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) <= DOUBLE_TAP_PX;
+    // 捨てたときは、はじめに押したボタンを覚えたままにする（3回目も捨てる）
+    lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, button: slipped ? prev.button : button, step: slipped ? prev.step : step };
+    if (!slipped) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   function bindButtons() {
     $('btnGoCreate').addEventListener('click', () => { setError('createError', ''); showScreen('create'); $('hostName').focus(); });

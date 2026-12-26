@@ -4,6 +4,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { clickText, joinHere, closeRoom, atTop, startButton, beforeStart, pressStart } = require('./steps.cjs');
 
 // 検証用の写しと画面の写真は、リポジトリの外（RP_WORK）に置く
 const WORK = process.env.RP_WORK;
@@ -18,7 +19,7 @@ const NS = 'demo-roomk-rp';
 // ルームの置き場所は、アプリのコードから読む
 const SRC = fs.readdirSync(path.join(__dirname, '..', '..', 'apps', APP)).filter((f) => /\.(js|html)$/.test(f) && f !== 'slides.html')
   .map((f) => fs.readFileSync(path.join(__dirname, '..', '..', 'apps', APP, f), 'utf8')).join('\n');
-const ROOMS = [...SRC.matchAll(/['"`\/]([a-z]+_rooms)\b/g)].map((m) => m[1]).find((r) => r !== 'my_rooms');
+const ROOMS = [...SRC.matchAll(/['"`\/]([a-z_]+_rooms)\b/g)].map((m) => m[1]).find((r) => r !== 'my_rooms');
 fs.mkdirSync(OUT, { recursive: true });
 
 const T = { pass: 0, failures: [], violations: [] };
@@ -68,6 +69,7 @@ async function newClient(label, opts = {}) {
   await context.route('**/*', (route) => {
     const host = new URL(route.request().url()).hostname;
     if (isProd(host)) { T.violations.push(label + ' http ' + route.request().url()); return route.abort(); }
+    if (/(^|\.)jma\.go\.jp$/.test(host)) return route.abort(); // サークルタイムの天気。外の役所のサイトに、検査のたびにたずねない
     return route.continue();
   });
   const page = await context.newPage();
@@ -93,7 +95,7 @@ async function newClient(label, opts = {}) {
     client.errors.push(msg.text() + ' @ ' + url);
   });
   page.on('pageerror', (err) => client.errors.push('pageerror: ' + err.message));
-  page.on('dialog', (d) => d.accept());
+  page.on('dialog', (d) => { client.askedAt = Date.now(); return d.accept(); });
   // ホストのたまに使う操作（「そのほかの操作」）と待合室の「くわしい設定」は <details> にたたんである（2026-11-06）。
   // このテストの手順はたたむ前に書いたものなので、操作や表示の確かめの前に、たたんだ欄を開いておく
   const openAll = () => page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; })).catch(() => {});
@@ -145,15 +147,6 @@ async function loadRules() {
   const res = await fetch(`${DB}/.settings/rules.json?ns=${NS}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: rules });
   if (!res.ok) throw new Error('rules load failed ' + res.status);
 }
-// 見えているボタンを、文字で押す（アイコンの文字は数えない）
-async function clickText(c, re) {
-  await c.page.waitForFunction((src) => {
-    const labelOf = (b) => { const n = b.cloneNode(true); n.querySelectorAll('.material-symbols-rounded').forEach((x) => x.remove()); return n.textContent.replace(/\s+/g, ''); };
-    const b = [...document.querySelectorAll('button')].find((x) => !x.disabled && x.getClientRects().length && new RegExp(src).test(labelOf(x)));
-    if (b) b.click();
-    return !!b;
-  }, re.source, { timeout: 10000 });
-}
 async function fillName(c, name) {
   const id = await c.page.waitForFunction(() => {
     const n = [...document.querySelectorAll('input')].find((x) => /nick|name/i.test(x.id) && x.getClientRects().length);
@@ -161,10 +154,57 @@ async function fillName(c, name) {
   }, null, { timeout: 10000 });
   await c.page.fill('#' + (await id.jsonValue()), name);
 }
-async function createRoom(c, base) {
+// 画面の文字の手がかり（「ルームを作る」「参加する」と名前の欄）では入れないアプリの、作り方・入り方・出方
+const SPECIAL = {
+  'eigo-iro-narabe': { // 名前がなく、こどもの席は guest の1つだけ
+    create: (c) => c.page.click('#btnCreateRoom'), code: '#hostCode',
+    join: (c) => c.page.click('#btnJoin'), joined: (c) => c.page.waitForFunction(() => document.body.dataset.role === 'guest', null, { timeout: 15000 }),
+    leave: (c) => c.page.click('#btnLeave'), close: (c) => c.page.click('#btnLeave'), top: () => document.body.dataset.role === 'solo',
+  },
+  'hiroba-roulette': {
+    page: '?host', create: (c) => c.page.evaluate(() => document.getElementById('btnRoom').click()), code: '#roomChipCode',
+    join: async (c, name) => { await c.page.fill('#guestName', name); await c.page.click('#btnJoinRoom'); },
+    again: async (c, name, code) => { await c.page.fill('#joinCode', code); await c.page.fill('#guestName', name); await c.page.click('#btnJoinRoom'); },
+    leave: (c) => c.page.click('#btnGuLeave'), close: (c) => c.page.evaluate(() => document.getElementById('btnCloseRoom').click()), // 画面の大きさによって、ほかの物の下にある
+    top: () => ['btnRoom', 'btnJoinRoom'].some((id) => document.getElementById(id)?.getClientRects().length > 0),
+  },
+  'pittari-beat': {
+    create: async (c) => { await c.page.click('#pb-go-create'); await c.page.click('#pb-create-go'); }, code: '#pb-host-code',
+    join: async (c, name) => { await c.page.fill('#pb-join-name', name); await c.page.click('#pb-join-go'); },
+    again: async (c, name, code) => { await c.page.click('#pb-go-join'); await c.page.fill('#pb-join-name', name); await c.page.fill('#pb-join-code', code); await c.page.click('#pb-join-go'); },
+    leave: (c) => c.page.click('#pb-guest-leave'), close: (c) => c.page.click('#pb-host-close'), top: () => document.getElementById('pb-go-create').getClientRects().length > 0,
+  },
+  'circle-time': {
+    create: async (c, name) => {
+      await c.page.click('#go-create'); await c.page.fill('#host-name', name);
+      await c.page.waitForFunction(() => document.getElementById('rd-topic').className === 'ok', null, { timeout: 15000 });
+      await c.page.click('#btn-create');
+    }, code: '#host-code',
+    join: async (c, name) => { await c.page.fill('#join-name', name); await c.page.click('#join-form button[type=submit]'); },
+    again: async (c, name, code) => { await c.page.click('#go-join'); await c.page.fill('#join-name', name); await c.page.fill('#join-code', code); await c.page.click('#join-form button[type=submit]'); },
+    leave: (c) => c.page.click('#btn-leave'), close: (c) => c.page.click('#btn-finish'), top: () => document.getElementById('go-create').getClientRects().length > 0,
+  },
+  'sakusen-kaigi': {
+    create: (c) => c.page.click('#go-create'), code: '#h-code',
+    join: async (c, name) => { await c.page.fill('#join-name', name); await c.page.click('#join-form button[type=submit]'); },
+    again: async (c, name, code) => { await c.page.click('#go-join'); await c.page.fill('#join-name', name); await c.page.fill('#join-code', code); await c.page.click('#join-form button[type=submit]'); },
+    leave: (c) => c.page.click('#g-leave'), close: (c) => c.page.click('#h-close'), top: () => document.getElementById('go-create').getClientRects().length > 0,
+  },
+}[APP];
+async function createRoom(c, base, { stay = false } = {}) { // stay: 読み込み直さずに、いまのトップの画面から作る
   const name = base + (PORT % 1000); // 同じアプリの検査を並べて流しても、となりの検査のルームを拾わない
   const before = new Set(Object.keys((await rest('GET', ROOMS)) || {})); // 前の検査のルームが残っている
-  await open(c);
+  if (!stay) { await c.page.evaluate(() => sessionStorage.clear()).catch(() => {}); await open(c); } // 前のルームの記録が残っていると、トップではなく、そのルームへ戻る
+  if (SPECIAL) {
+    if (!stay && SPECIAL.page) await c.page.goto(BASE + SPECIAL.page);
+    const was = await c.page.evaluate((sel) => document.querySelector(sel)?.textContent.trim(), SPECIAL.code); // 前のルームのコードが、画面のうらに残っていることがある
+    await SPECIAL.create(c, name);
+    const code = await c.page.waitForFunction(([sel, old]) => { const now = document.querySelector(sel)?.textContent.trim() || ''; return now !== old && /^[A-Z0-9]{6}$/.test(now) && now; }, [SPECIAL.code, was], { timeout: 15000 }).then((h) => h.jsonValue());
+    const until = Date.now() + 10000;
+    while (Date.now() < until && !(await roomOf(code))) await sleep(100);
+    await sleep(700);
+    return code;
+  }
   await clickText(c, /^ルームを(つくる|作る)/);
   await fillName(c, name);
   await clickText(c, /^ルームを(つくる|作る|作成)/);
@@ -179,6 +219,13 @@ async function createRoom(c, base) {
 }
 async function joinRoom(c, name, code, timeout = 10000) {
   await open(c, '?room=' + code);
+  if (SPECIAL) {
+    await SPECIAL.join(c, name);
+    if (SPECIAL.joined) { await SPECIAL.joined(c); await sleep(700); return; }
+    const until = Date.now() + timeout;
+    while (Date.now() < until) { if (JSON.stringify(await roomOf(code)).includes(name)) { await sleep(700); return; } await sleep(100); }
+    throw new Error('参加できない');
+  }
   await fillName(c, name);
   await clickText(c, /^参加する$/);
   const until = Date.now() + timeout;
@@ -201,6 +248,6 @@ async function finishAll(server) {
 module.exports = {
   T, check, sleep, startServer, rest, roomOf, launch, newClient, gate, open,
   text, waitText, visible, waitVisible, waitHidden, overflow, stats, waitStats, waitToast, shot,
-  loadRules, clickText, createRoom, joinRoom, finishAll,
-  APP, BASE, OUT, NS, DB, ROOMS, clients,
+  loadRules, clickText, createRoom, joinRoom, joinHere, closeRoom, atTop, startButton, beforeStart, pressStart, finishAll,
+  APP, BASE, OUT, NS, DB, ROOMS, clients, SPECIAL,
 };
