@@ -861,7 +861,8 @@ import { shuffle } from '../shared/js/utils.js';
     R.busy = true; R.leaving = true;
     try {
       await RoomkRTDB.cancelRoomOnDisconnect(ref);
-      await ref.child('players/' + nick).transaction((cur) => (cur && cur.uid === uid ? null : undefined));
+      // 手元に席がないだけのときも、サーバーの値で確かめて消す
+      await ref.child('players/' + nick).transaction((cur) => (cur && cur.uid !== uid ? undefined : null));
     } catch (e){
       console.warn('[hiroba-roulette] leave failed', e);
       toast('退出できませんでした。もう一度ためしてね');
