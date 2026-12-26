@@ -967,13 +967,14 @@
         // 自分の在室だけを消す（名前とペアの数はゲームが終わるまで残す。入りなおせるように）
         await ref.transaction((room) => {
           if (!room) return;
-          if (room.players?.[nickname]?.uid !== uid) return;
-          const players = { ...room.players };
+          const mine = room.players?.[nickname];
+          if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+          const players = { ...(room.players || {}) };
           delete players[nickname];
           const left = { ...room, players };
           // 自分の番だったら、めくりかけを裏にもどして次の人へ
           const g = L.gameOf(left);
-          if (g && left.status === S.PLAYING && L.actorOf(g) === nickname) return L.passTurn(left) || left;
+          if (g && left.status === S.PLAYING && L.actorOf(g) === nickname && L.ownsName(g, nickname, uid)) return L.passTurn(left) || left;
           return left;
         });
       }
