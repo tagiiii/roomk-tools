@@ -393,6 +393,9 @@
       let skipped = false;
       const result = await transactRetry(c.ref, (room) => {
         if (!room) return;
+        // 圏外で押した分は、つながったときに届く。そのあいだに別の端末が同じ名前で入り直していたら、その人の答えを書きかえない
+        const seat = c.session.role !== 'host' && room.players?.[c.session.id];
+        if (seat && seat.uid !== c.session.token) { skipped = true; return; }
         norm(room);
         if (fn(room) === false) { skipped = true; return; }
         return clean(room);
