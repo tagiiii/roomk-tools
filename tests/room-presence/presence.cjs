@@ -503,8 +503,8 @@ async function entering(who) {
     await join(guest, code).catch(() => {}); // 入れたかは、このあとの画面で見る
   }
   check('予約の返事が失われた', line.lost === 1, line.lost);
-  // ホストはルームコードが、参加者は自分の名前が、待合室に出る
-  const shown = await target.page.waitForFunction((s) => document.body.innerText.includes(s), who === 'host' ? code : NAME, { timeout: 10000 }).then(() => true, () => false);
+  // ホストはルームコードが、参加者は自分の名前が、待合室に出る（名前のないツールは、入れたかだけを見る）
+  const shown = await target.page.waitForFunction((s) => document.body.innerText.includes(s), who === 'host' ? code : EIGO ? '' : NAME, { timeout: 10000 }).then(() => true, () => false);
   check('そのまま待合室に入れる', shown && await inRoom(target), Date.now() - t0);
   const here = (room) => (who === 'host' ? hostOn(room) : !!guestOf(room));
   check('ルームにいる', here(await roomWhen(code, here, 15000)));
