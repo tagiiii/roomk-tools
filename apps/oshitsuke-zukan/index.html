@@ -1322,8 +1322,10 @@ const guestLost = (room, me) => !room.players?.[me] || room.players[me].connecte
 async function armGuest(ref, me, room) {
   const playerRef = ref.child(`players/${me}`);
   state.armingDisconnect = true;
+  const watch = guestWatch;
   try {
     await RoomkRTDB.cancelRoomOnDisconnect(playerRef);
+    if (!watch || guestWatch !== watch) return; // 待つあいだに退出した。ここで予約を張ると、退出のあとに残る
     if (room.status === 'waiting') {
       await playerRef.onDisconnect().remove();
       state.armedPlayingDisconnect = false;
@@ -1555,8 +1557,10 @@ async function maybeUpgradeGuestDisconnectHandler(status) {
   if (state.armedPlayingDisconnect || state.armingDisconnect || status === 'waiting') return;
   state.armingDisconnect = true;
   const playerRef = state.roomRef.child(`players/${state.nickname}`);
+  const watch = guestWatch;
   try {
     await RoomkRTDB.cancelRoomOnDisconnect(playerRef);
+    if (!watch || guestWatch !== watch) return; // armGuest と同じ
     await playerRef.onDisconnect().update({
       connected: false,
       disconnectedAt: firebase.database.ServerValue.TIMESTAMP,
