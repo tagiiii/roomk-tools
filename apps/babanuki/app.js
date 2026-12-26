@@ -1042,8 +1042,9 @@ async function leaveRoom() {
       // 自分の在室だけを消す（席と手札はゲームが終わるまで残す。入りなおせるように）
       await ref.transaction((room) => {
         if (!room) return;
-        if (room.players?.[nickname]?.uid !== uid) return;
-        const next = { ...room.players };
+        const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        const next = { ...(room.players || {}) };
         delete next[nickname];
         return { ...room, players: next };
       });
