@@ -1960,13 +1960,16 @@ async function guestGoToTop(msg) {
   clearSession();
   const roomRef = state.roomRef;
   const nick = state.nickname;
+  const joinId = state.joinId; // 入ったときの番号（読み込み直したあとはない）
   const mine = seatsOf(state.lastRoom, nick).map((seat) => seat.joinId);
   let again = false;
   if (roomRef) {
     state.leaving = true;
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef); // players/{nick} の remove 予約も取り消す
-    if (nick) await removeSelfFromRoom(roomRef, nick, (cur) => seatTaken(cur, nick)).catch(() => { again = true; }); // 待つあいだに同じ名前で入った、別の端末の席は消さない
+    // 待つあいだに同じ名前で入った、別の端末・別のタブの席は消さない（同じ端末の別のタブは uid が同じなので、番号も見る）
+    const taken = (cur) => { const seat = cur.players?.[nick]; return seatTaken(cur, nick) || !!(joinId && seat?.joinId && seat.joinId !== joinId); };
+    if (nick) await removeSelfFromRoom(roomRef, nick, taken).catch(() => { again = true; });
   }
   if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
   // 送ったあとに通信が切れると捨てられて、席が残る。つながったら届くように、もう一度送る（上の片づけが購読を外すので、そのあとで）。
