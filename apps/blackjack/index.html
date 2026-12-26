@@ -1761,7 +1761,7 @@ async function guestGoToTop(msg) {
     state.leaving = true;
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef); // players/{nick} の remove 予約も取り消す
-    if (nick) await removeSelfFromRoom(roomRef, nick).catch(() => { again = true; });
+    if (nick) await removeSelfFromRoom(roomRef, nick, (cur) => seatTaken(cur, nick)).catch(() => { again = true; }); // 待つあいだに同じ名前で入った、別の端末の席は消さない
   }
   resetLocalStateAndShowTop(msg);
   // 送ったあとに通信が切れると捨てられて、席が残る。つながったら届くように、もう一度送る（上の片づけが購読を外すので、そのあとで）。
