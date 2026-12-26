@@ -1532,6 +1532,10 @@ function handleRoom(room) {
     }
   }
   endIfWolfGone(room);
+  // 切れているあいだに次の回がはじまっていた人は、画面の種類が同じまま（お題の確認どうし・結果どうし）なので、新しい回のものに描き直す。
+  // usedPairs（使ったお題の組）は、はじめるたびに変わる
+  const round = JSON.stringify(room.usedPairs || null);
+  if (state.round !== round) { state.round = round; state.currentScreen = null; }
   switch (room.status) {
     case 'waiting':    handleWaiting(room, players);    break;
     case 'revealing':  handleRevealing(room, players);  break;
