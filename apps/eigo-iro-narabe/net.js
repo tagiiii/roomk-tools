@@ -176,8 +176,9 @@ window.IroNet = (() => {
       const ref = roomRef;
       if (!ref) return;
       try {
-        // 期限をたしかめなおしてから消す（そのあいだにメンターが戻っていれば消さない）
-        await ref.transaction((cur) => (cur && isExpired(cur) ? null : undefined));
+        // 期限をたしかめなおしてから消す（そのあいだにメンターが戻っていれば消さない）。
+        // 手元には反映しない（圏外のあいだに手元の時計だけで期限が来たとき、続いているルームを「終わった」と見ないため）
+        await ref.transaction((cur) => (cur && isExpired(cur) ? null : undefined), undefined, false);
       } catch (_) { /* 消せなくても、週1回の掃除で消える */ }
     }, wait);
   }
