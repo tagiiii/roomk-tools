@@ -521,6 +521,7 @@ async function leaveRoom() {
   const nickname = state.nickname;
   try {
     await RoomkRTDB.cancelRoomOnDisconnect(ref);
+    if (state.roomRef !== ref) { state.busy = false; return; } // 待つあいだにルームから外れた。同じ名前で入った、別の端末の席は消さない
     if (role === 'host') {
       await ref.remove();
     } else {
