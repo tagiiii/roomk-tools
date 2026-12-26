@@ -153,7 +153,8 @@ magire_rooms/{roomCode}/
   │         ├── confirmed: boolean         # reveal_role で「確認した」を押したか
   │         ├── vote:      string | null   # 投票先ニックネーム
   │         ├── presenceVersion: 1        # 新版ゲストの保持復帰
-  │         └── connections/{id}: true    # 接続ごとの remove 予約対象
+  │         ├── connections/{id}: true    # 接続ごとの remove 予約対象
+  │         └── uid:       string         # ゲストのみ。退出のとき、自分の席かを確かめる（2026-12-26）
   └── game/                                # ラウンドごとに丸ごと作り直す
        ├── topicWord:      string          # お題（例「ねこ」）
        ├── topicCategory:  string          # カテゴリ（例「どうぶつ」）。まぎれ絵師へのヒント

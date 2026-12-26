@@ -1205,7 +1205,7 @@ async function guestJoinInner() {
       ...currentRoom,
       players: {
         ...players,
-        [nickname]: { isHost: false, confirmed: false, vote: null, presenceVersion: 1 },
+        [nickname]: { isHost: false, confirmed: false, vote: null, presenceVersion: 1, uid: firebase.auth().currentUser?.uid ?? null },
       },
     };
   });
@@ -1842,7 +1842,10 @@ async function leaveGame() {
       if (role === 'host') {
         await ref.remove();
       } else {
-        await ref.child(`players/${nickname}`).remove();
+        // 切れているあいだにホストが外し、同じ名前で別の端末が入っていることがある。自分の席だけを消す
+        const seat = ref.child(`players/${nickname}`);
+        const uid = (await seat.child('uid').get()).val();
+        if (!uid || uid === firebase.auth().currentUser?.uid) await seat.remove();
       }
     } catch { /* すでに削除済みなら無視 */ }
   }
