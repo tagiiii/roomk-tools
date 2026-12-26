@@ -676,6 +676,7 @@ function connectToRoom(role, nickname, code, joinedAt) {
   state.connectedRef = db.ref('.info/connected');
   state.connectedCallback = (snap) => {
     state.isConnected = snap.val() === true;
+    if (!state.isConnected) state.drops = (state.drops || 0) + 1;
     showOffline(!state.isConnected);
     if (state.isConnected && state.roomRef === ref) {
       state.presenceDirty = true;
@@ -983,7 +984,7 @@ async function tryReconnect() {
       const player = room.players?.[saved.nickname];
       if (player && (player.isHost || player.uid !== uid)) return false;
       if (reservedByOther(room, saved.nickname, uid)) return false;
-      if (player) joinedAt = Number(player.joinedAt) || joinedAt;
+      joinedAt = joinedAt || Number(player?.joinedAt) || null; // 控えを先に使う。席の時刻がちがえば、別のタブで入り直した席
     } else {
       return false;
     }
@@ -1008,6 +1009,9 @@ async function leaveRoom() {
   const nickname = state.nickname;
   const uid = currentUid();
   const joinedAt = state.joinedAt;
+  // 押してから一度も切れていなければ、席がないのは、この画面がまだ書き戻していないだけ（つながった直後は、位置だけが先に書かれている）
+  const drops = state.isConnected ? state.drops || 0 : -1;
+  const steady = () => (state.drops || 0) === drops;
   if (role === 'host' && !window.confirm('ルームを閉じると、参加している人の画面もトップに戻ります。閉じますか？')) return;
   state.busy = true;
   state.leaving = true;
@@ -1033,9 +1037,9 @@ async function leaveRoom() {
         delete players[nickname];
         const next = { ...room, players };
         // ゲームの途中で退出したら、抜けた人として勝ち負けの判定と、のこりの仕事の数から外す
-        // サーバーに席がないときは、印をつけない（つながった瞬間に前の回線の予約が動き、別のタブで入り直した席が一度消えて、
-        // すぐ書き戻されることがある）。本当に抜けた人なら、ホストが1分後に抜けた人にする（watchLeavers）
-        const g = mine && room.status === STATUS.PLAY ? gameOf(room) : null;
+        // 切れたあとにつながって、サーバーに席がないときは、印をつけない（つながった瞬間に前の回線の予約が動き、別のタブで入り直した席が
+        // 一度消えて、すぐ書き戻されることがある）。本当に抜けた人なら、ホストが1分後に抜けた人にする（watchLeavers）
+        const g = (mine || steady()) && room.status === STATUS.PLAY ? gameOf(room) : null;
         if (g && g.uids[nickname] === uid && markLeft(g, [nickname], RoomkRTDB.now())) {
           if (g.stage === 'end' && !g.ended) { g.ended = true; endedHere = true; }
           next.game = plain(g);
@@ -1043,7 +1047,7 @@ async function leaveRoom() {
         return next;
       });
       if (result.committed && endedHere) window.RoomkStats?.count('finish');
-      if (result.committed && hadSeat) { // 席がなければ、位置も切断のときに消えている。別の端末・別のタブの人の位置は消さない
+      if (result.committed && (hadSeat || steady())) { // 切れて席が消えたなら、位置も消えている。別の端末・別のタブの人の位置は消さない
         await rootRef.child('p/' + nickname).remove();
         await rootRef.child('g/' + nickname).remove();
       }
