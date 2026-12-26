@@ -743,7 +743,9 @@ async function ensurePresence(force = false) {
   try {
     // 自分の位置は、切れたら消す（おきている人の画面に止まったまま残さない）
     await rootRef.child('p/' + nickname).onDisconnect().remove();
+    if (state.roomRef !== ref || state.leaving) return; // 返事を待つあいだに、ルームが片づいた・退出した（予約を張ると、中身のないルームができる）
     await rootRef.child('g/' + nickname).onDisconnect().remove();
+    if (state.roomRef !== ref || state.leaving) return; // 「退出する」が先に終わっていたら、席も書き戻さない
     // 切れていた間に位置が消されているので、止まったままでも送り直す（次のフレームで送る）
     ME.sentText = '';
     Object.values(BOTS).forEach((b) => { b.sentText = ''; });
@@ -758,7 +760,6 @@ async function ensurePresence(force = false) {
         return { ...room, hostConnected: true, hostDisconnectedAt: null };
       });
     } else if (role === 'guest') {
-      if (state.roomRef !== ref || state.leaving) return; // 予約の返事を待つあいだに「退出する」が先に終わっていたら、席を書き戻さない
       await ref.child('players/' + nickname).onDisconnect().remove();
       let full = false;
       let taken = false;
