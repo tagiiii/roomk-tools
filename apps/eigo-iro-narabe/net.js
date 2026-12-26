@@ -103,9 +103,9 @@ window.IroNet = (() => {
         const result = await ref.transaction((cur) => {
           if (!current()) return undefined;
           if (cur === null) return null; // 手元に値がないだけなら、サーバーの値でもう一度呼ばれる（やめると、続いているルームから出てしまう）
-          // こどもの手元の値は、切れる前の古いままのことがある。期限切れに見えたら、消す形で送って、サーバーの値で確かめる
-          // （ちがっていれば呼び直される。本当に期限切れなら、ルームが消えて終わる）
-          if (isExpired(cur)) return who === 'guest' ? null : undefined;
+          // 手元の値は、切れる前の古いままのことがある（メンターの切れた時刻も、サーバーは遅れて気づくので、手元のほうが早い）。
+          // 期限切れに見えたら、消す形で送って、サーバーの値で確かめる（ちがっていれば呼び直される。本当に期限切れなら、ルームが消えて終わる）
+          if (isExpired(cur)) return null;
           if (who === 'host') {
             if (cur.hostUid !== uid) return undefined;
             return { ...cur, hostConnected: true, hostDisconnectedAt: null };
