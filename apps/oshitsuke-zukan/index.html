@@ -1343,12 +1343,12 @@ async function armGuest(ref, me, room) {
 function guestBack(room, me) {
   const players = room.players || {};
   if (players[me]) return { ...room, players: { ...players, [me]: { ...players[me], connected: true, disconnectedAt: null } } };
-  if (room.status !== 'waiting') return 'left'; // メンバーから外れた（handleRoom がトップへ戻す）
+  if (room.status !== 'waiting') return 'left'; // メンバーから外れた
   if (Object.keys(gamePlayersOf(room, players)).length >= MAX_PLAYERS) return 'full';
   const maxSeat = Object.values(players).reduce((m, p) => Math.max(m, p.seat ?? 0), -1);
   return { ...room, players: { ...players, [me]: { isHost: false, seat: maxSeat + 1, connected: true, disconnectedAt: null, uid: myUid(), joinId: state.joinId } } };
 }
-const GUEST_OUT = { taken: '同じ名前の人が参加したので、ルームから外れました', full: 'ルームがいっぱいで戻れませんでした' };
+const GUEST_OUT = { taken: '同じ名前の人が参加したので、ルームから外れました', full: 'ルームがいっぱいで戻れませんでした', left: 'メンバーからはずれたよ。また遊ぶときは入りなおしてね' };
 function guestOut(ref) {
   RoomkRTDB.cancelRoomOnDisconnect(ref);
   clearSession();
@@ -1381,7 +1381,8 @@ function startGuestWatch() {
         if (seatTaken(room, me) || room.players?.[me]?.isHost) { reason = 'taken'; return; }
         if (!guestLost(room, me)) return;
         const next = guestBack(room, me, watch.seen);
-        if (typeof next === 'string') { reason = next; return; }
+        // 外れたのは、手元の値が古いだけかもしれない。同じ値を返して、サーバーの値で確かめる
+        if (typeof next === 'string') { reason = next; return next === 'left' ? room : undefined; }
         return next;
       }, undefined, false);
       if (!current()) return;
@@ -1529,6 +1530,7 @@ function handleRoom(room) {
   if (state.role === 'guest') {
     // 「もういちど」でメンバーから外れた場合はトップへ戻す（幽霊観戦状態のまま残さない）
     if (room.status !== 'waiting' && (!room.players || !room.players[state.nickname])) {
+      if (guestWatch?.connected === false) return; // 切れたとき、手元の値だけ先に席が消えることがある。つながってから、サーバーの値で決める
       const playerRef = state.roomRef.child(`players/${state.nickname}`);
       RoomkRTDB.cancelRoomOnDisconnect(playerRef).catch(() => {});
       clearSession();
