@@ -1052,6 +1052,7 @@ async function leaveRoom() {
   const role = state.role;
   const nickname = state.nickname;
   const uid = currentUid();
+  const joinedAt = state.joinedAt;
   if (role === 'host' && !window.confirm('ルームを閉じると、参加している人の画面もトップに戻ります。閉じますか？')) return;
   if (role === 'guest' && state.run && !state.run.done && !window.confirm('ルームから出ますか？')) return;
   state.busy = true;
@@ -1067,7 +1068,8 @@ async function leaveRoom() {
       await ref.transaction((room) => {
         if (!room) return;
         const mine = room.players?.[nickname];
-        if (mine && mine.uid !== uid) return; // 手元に席がないだけのときも、サーバーの値で確かめて消す
+        // 手元に席がないだけのときも、サーバーの値で確かめて消す。同じ端末の別のタブで入り直した席は、参加の時刻がちがう
+        if (mine && (mine.uid !== uid || (mine.joinedAt ?? joinedAt) !== joinedAt)) return;
         // 切れて在室から消えていても、その回の人なら「ここまで」は書く
         const inRound = !!mine || room.roundUids?.[nickname] === uid;
         const players = { ...(room.players || {}) };
