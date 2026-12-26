@@ -936,7 +936,8 @@ async function leaveRoom() {
         const players = { ...(room.players || {}) };
         delete players[nickname];
         const next = { ...room, players };
-        if (room.status === STATUS.WAITING) {
+        // 切れているあいだに、ホストが同じ名前の「端末のない参加者」を席に入れていたら、その席は残す
+        if (room.status === STATUS.WAITING && !room.proxies?.[nickname]) {
           const seats = seatsOf(room);
           KEYS.forEach((k) => { if (seats[k] === nickname) seats[k] = null; });
           next.seats = seats;
