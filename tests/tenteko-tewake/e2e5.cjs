@@ -1,5 +1,6 @@
 // てんてこてわけ E2E その5（2026-12-26）: ホストの通信が切れているあいだの、参加者の画面
-//  A. 遊んでいるあいだは、画面をかくさない。知らせだけを出して、ゲージも止められる・札も仕上がる
+//  A. 遊んでいるあいだは、画面をかくさない。知らせだけを出して、ゲージも止められる・札も仕上がる。
+//     自分の通信も切れた人（作業台が出ない）には、「進められる」と書かない
 //  B. 切れているあいだに読み直しても・ホストが戻っても、そのまま続けられる。
 //     参加者の書きこみが続いていて、ホストの回線が遅くても、すぐ戻れる（2分の期限の直前でも、ルームは消えない）
 //  C. 時間が 0:00 になったら、知らせの文が変わり、下へ送っていた人にも見える所まで送る。ホストが戻ると、待つ画面をはさまずに、おしまいの画面へ
@@ -85,6 +86,7 @@ const onTop = (c) => c.page.evaluate(() => {
   const ao = await L.newClient('ao', { viewport: { width: 375, height: 812 } });
   const mi = await L.newClient('midori', { viewport: { width: 1280, height: 720 } });
   const net = await wire(host);
+  const aoNet = await wire(ao);
   const code = await L.createRoom(host, 'ホスト');
   const at = `${L.ROOMS}/${code}`;
   await L.joinRoom(ao, 'あお', code);
@@ -127,6 +129,19 @@ const onTop = (c) => c.page.evaluate(() => {
   // みどりが、ゲージを動かして止めるところまで進める
   check('A6 ゲージを止められる', await work(mi, async () => (mi.pushed?.stop || 0) >= 1), mi.pushed);
   check('A7 札を仕上げると、届く', await work(ao, async () => (await doneBy('あお')) >= 1), ao.pushed);
+  await aoNet.cut();
+  await ao.page.waitForFunction(() => document.querySelector('#station').hidden, null, { timeout: 15000 });
+  await sleep(300);
+  check('A8 自分の通信も切れた人には、もどるまで待つように書く', await visible(ao, '#playHostOff') && /ホストの通信が切れています。この画面の通信も切れているので、もどるまで待ってね/.test(await text(ao, '#playHostOff')), await text(ao, '#playHostOff'));
+  check('A8 ほかの人は、そのまま進められる', /札はこのまま進められるよ/.test(await text(mi, '#playHostOff')) && (await onTop(mi)) === true);
+  await ao.page.setViewportSize({ width: 320, height: 640 });
+  check('A8 幅320pxでも横にはみ出さない', (await overflow(ao)) <= 0);
+  await shot(ao, 'hostoff-both-320');
+  await ao.page.setViewportSize({ width: 375, height: 812 });
+  aoNet.back();
+  await ao.page.waitForFunction(() => !document.querySelector('#station').hidden, null, { timeout: 40000 });
+  await sleep(300);
+  check('A8 自分の通信がもどると、また進められる', /ホストの通信が切れています。札はこのまま進められるよ/.test(await text(ao, '#playHostOff')) && (await onTop(ao)) === true, await text(ao, '#playHostOff'));
 
   // ── B. 読み直し・ホストの戻り ──
   await ao.page.reload();
@@ -241,6 +256,6 @@ const onTop = (c) => c.page.evaluate(() => {
   net.lag = 0;
 
   // 通信を切っているあいだの接続の失敗は、ブラウザーが出す（想定どおり）
-  host.errors = host.errors.filter((x) => !/ERR_FAILED|WebSocket/.test(x));
+  for (const c of [host, ao]) c.errors = c.errors.filter((x) => !/ERR_FAILED|WebSocket/.test(x));
   await L.finishAll(server);
 })().catch((e) => { console.log(e.stack); process.exit(1); });

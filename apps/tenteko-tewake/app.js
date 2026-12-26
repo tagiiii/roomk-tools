@@ -1311,7 +1311,9 @@ function tick() {
   $('hudBar').style.width = `${phase === 'ready' ? 100 : Math.max(0, Math.min(100, (((play.endAt || 0) - t) / span) * 100))}%`;
   $('hudBar').classList.toggle('is-last', phase === 'go' && (play.endAt || 0) - t <= 10000);
   // 時間切れの「おしまい」はホストの画面が出すので、0:00 のあとはホストの戻りを待つ
-  const offNext = phase === 'over' ? 'もどったら、おしまいの画面に進むよ' : '札はこのまま進められるよ';
+  // 自分の通信も切れているあいだは、作業台が出ない（canPlay）ので、「進められる」とは書かない
+  const offNext = !canPlay(room) ? 'この画面の通信も切れているので、もどるまで待ってね'
+    : phase === 'over' ? 'もどったら、おしまいの画面に進むよ' : '札はこのまま進められるよ';
   if ($('playHostOffNext').textContent !== offNext) $('playHostOffNext').textContent = offNext;
   // 0:00 のあとは札を進められないので、下へ送って遊んでいた人にも見えるように、1回だけ知らせの所まで送る
   const waiting = phase === 'over' && !$('playHostOff').hidden;
