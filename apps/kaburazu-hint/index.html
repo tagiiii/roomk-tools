@@ -2286,7 +2286,7 @@ async function leaveGame() {
   if (state.role === 'spectator') { spectatorLeave(); return; }
   if (state.expectedRoomRemoval) return;
   const ref = state.roomRef, role = state.role, nickname = state.nickname;
-  // 自分の席の番号。読み込み直したあとは、席のほうにだけある（席を先に見ると、外されたあとに同じ名前で入った、別の端末の席を消してしまう）
+  // 自分の席の番号。入ったとき・読み込み直したときに控えたものを使う（いまの席から読むと、外されたあとに同じ名前で入った、別の端末の番号になる）
   const mine = state.joinId ?? state.lastRoom?.players?.[nickname]?.joinId;
   state.expectedRoomRemoval = true; showGuestConnection();
   try {
@@ -2369,6 +2369,7 @@ async function tryReconnect() {
     state.roomCode = roomCode;
     state.role = role;
     state.roomRef = ref;
+    if (role === 'guest') state.joinId = room.players?.[nickname]?.joinId ?? null; // 退出のとき、自分の席かどうかを見る
     // spectator: onDisconnect 予約なし（純 read-only）
 
     if (role === 'spectator') {
