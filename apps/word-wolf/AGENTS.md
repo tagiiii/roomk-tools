@@ -86,7 +86,8 @@ wordwolf_rooms/{roomCode}/
             ├── ready:   boolean        # お題確認済みか
             ├── vote:    string | null  # 投票先ニックネーム
             ├── presenceVersion: 1     # 新方式のゲスト接続情報
-            └── connections/{id}: true # 接続ごとの生存記録（ゲストのみ）
+            ├── connections/{id}: true # 接続ごとの生存記録（ゲストのみ）
+            └── uid:     string         # ゲストのみ。退出のとき、自分の席かを確かめる（2026-12-26）
 ```
 
 ## セキュリティ注意事項
