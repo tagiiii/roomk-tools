@@ -631,6 +631,7 @@ import { shuffle } from '../shared/js/utils.js';
       if (R.role === 'host'){
         await ref.onDisconnect().update({ hostConnected:false, hostDisconnectedAt:ts() });
         const room = R.room;
+        if (!room || R.roomRef !== ref) return; // 待つあいだに、ルームが閉じられて片づいた
         if (room.hostUid === uid && !isExpired(room) && !(room.hostConnected === true && room.hostDisconnectedAt == null)){
           await ref.update({ hostConnected:true, hostDisconnectedAt:null });
         }
@@ -638,6 +639,7 @@ import { shuffle } from '../shared/js/utils.js';
         const nick = R.nickname, joinedAt = R.joinedAt;
         await ref.child('players/' + nick).onDisconnect().remove();
         const room = R.room;
+        if (!room || R.roomRef !== ref) return; // ホストと同じ
         let full = false, taken = false;
         if (!isExpired(room) && !room.players?.[nick]){
           if (guestsOf(room).length >= MAX_GUESTS) full = true;
