@@ -141,7 +141,7 @@ const { committed } = await roomRef.transaction((room) => {
   - 既定のままだと、ほかの人の書き込みが消える。親の結果が先に自分の画面へ出るので、そのあいだに届いた書き込みに気づかず、子の返事が来たとたんに、古い内容を「いまの内容を見て書いた」として送る。答え・札・「おしまい」・抜けた人が、元に戻る
   - hirameki-oogiri は `state.pressing`、tenteko-tewake は `partly()` で子の返事待ちを数え、あるあいだだけ `false` にしている（ふだんは既定のままなので、押した結果がすぐ画面に出る）。`play` 全体も、ルームから見れば子なので数える
   - 子の `set()`・`update()`・`remove()`（親の transaction が `Error('set')` で中止されるだけ）、親 → 子、親 → 親の順では起きない
-- **ルームの知らせ（`on('value')`）の中で、すぐに transaction を始めない**（2026-12-26。SDK 13.3.0 で確かめた）。「全員そろったので次へ」のように、届いた内容を見て書くときは、`await null` を1行はさむ。同じ端末の別の transaction がやり直しの途中だと、SDK の中でエラー（`INTERNAL ASSERT FAILED: removeWrite called with nonexistent writeId`）になり、そのあとの書き込みがサーバーに届かなくなる・取り消した内容が戻る。word-wolf の `endIfWolfGone()`、tenteko-tewake の `transactRetry()`・`partly()` に入れた
+- **ルームの知らせ（`on('value')`）の中で、すぐに transaction を始めない**（2026-12-26。SDK 13.3.0 で確かめた）。「全員そろったので次へ」のように、届いた内容を見て書くときは、`await null` を1行はさむ。同じ端末の別の transaction がやり直しの途中だと、SDK の中でエラー（`INTERNAL ASSERT FAILED: removeWrite called with nonexistent writeId`）になり、そのあとの書き込みがサーバーに届かなくなる・取り消した内容が戻る。word-wolf の `endIfWolfGone()`・`computeResult()`、tenteko-tewake の `transactRetry()`・`partly()` に入れた
 - `status` はアプリ内で定数化することを推奨する
 - `leaveGame()` / `goToTop()` では `setInterval()` / `setTimeout()` / overlay 状態を必ず片付ける
 
