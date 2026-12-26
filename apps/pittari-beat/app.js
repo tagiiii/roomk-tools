@@ -1283,8 +1283,7 @@ async function hostClose() {
     return;
   }
   state.busy = false;
-  cleanupRoom();
-  show('pb-top');
+  leaveLocally(''); // 待つあいだに曲がはじまっていたら、その画面のままにする
 }
 
 async function guestLeave() {
@@ -1314,8 +1313,7 @@ async function guestLeave() {
     return;
   }
   state.busy = false;
-  cleanupRoom();
-  show('pb-top');
+  leaveLocally(''); // 待つあいだに曲がはじまっていたら、その画面のままにする
 }
 
 async function hostChangeSetting(course, track, marks) {
