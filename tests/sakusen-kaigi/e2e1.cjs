@@ -291,6 +291,8 @@ const { check, sleep } = L;
   await L.active(B, 'top');
   await H.page.waitForFunction(() => !document.getElementById('h-people').innerText.includes('みお'));
   check('I2 「退出する」で抜けると、参加する人から消える', !(await L.roomOf(code)).persons[ids['みお']]);
+  await L.sleep(500);
+  check('I2 自分で退出したときは、「ルームから外れました」を出さない', await B.page.evaluate(() => document.getElementById('overlay').hidden), await B.page.evaluate(() => document.getElementById('overlay-title').textContent));
   await H.page.click('#h-close');
   await L.active(H, 'top');
   await L.waitText(W, '#overlay', 'おしまい');

@@ -195,7 +195,7 @@
     if (online) {
       if (old.pending) await old.pending.catch(() => {});
       await RoomkRTDB.cancelRoomOnDisconnect(old.ref);
-      if (old.connectionRef) { await old.connectionRef.onDisconnect().cancel(); await old.connectionRef.remove(); }
+      if (old.connectionRef) await old.connectionRef.remove(); // 印の予約は、上のルームごとの取り消しで消えている
     }
   }
   async function attach(code, s, watch) {
@@ -348,34 +348,42 @@
     room.order = room.order.filter((x) => x !== pid);
     if (room.sel === pid) room.sel = room.order[0] || null;
   }
+  // 自分から出たあとの片づけ。先にトップへもどす（取り消しの返事を待つと、そこで切れたとき画面が止まったままになる）
+  function backToTop(c) {
+    if (ctx !== c) return; // 待つあいだに、もう外れている（次に入ったルームから外さない）
+    detach().catch(() => {});
+    if (!c.watch) saveSession(null);
+    hideAway(); // 退出の途中に出直した「進行役の戻りを待っています」を閉じる
+    goTop();
+  }
   async function leaveRoom() {
     const c = ctx; if (!c) return goTop();
-    if (c.watch) { await detach(); return goTop(); }
+    if (c.watch) return backToTop(c);
+    if (c.leaving) return; // 続けて2回押したとき
     c.leaving = true;
     if (c.pending) await c.pending.catch(() => {});
     await RoomkRTDB.cancelRoomOnDisconnect(c.ref);
     const s = c.session;
     try {
-      await c.ref.transaction((room) => {
+      // 届く前に切れても、送り直す（やめると、席を残したままトップにもどる）
+      await transactRetry(c.ref, (room) => {
         if (!room || !own(room, s)) return room ? undefined : room;
         if (s.role === 'host') return null;
         norm(room); dropPerson(room, s.id);
         return clean(room);
-      }, undefined, false);
+      });
     } catch (e) { console.warn(e); }
-    await detach();
-    saveSession(null);
-    goTop();
+    backToTop(c);
   }
   async function finishRoom() {
-    const c = ctx; if (!c) return;
+    const c = ctx; if (!c || c.leaving) return;
     if (!confirm('ルームを閉じます。みんなの画面もおしまいになり、入れた内容は消えます。よろしいですか？')) return;
     c.leaving = true;
     if (c.pending) await c.pending.catch(() => {});
     // 消す前に、自分の切断時の予約を取り消す（残すと、消したあとにタブを閉じたときルームの残りができる）
     await RoomkRTDB.cancelRoomOnDisconnect(c.ref);
     try { await c.ref.update({ status: 'finished' }); await new Promise((r) => setTimeout(r, 1500)); await c.ref.remove(); } catch (e) { console.warn(e); }
-    await detach(); saveSession(null); goTop();
+    backToTop(c);
   }
 
   // ── ルームを直す（進行役も子どもも、根っこへの transaction で）──
@@ -415,7 +423,8 @@
       return;
     }
     if (room.status === 'finished' && !c.watch && c.session.role !== 'host') { detach(); saveSession(null); overlay('おしまい', 'きょうの作戦会議は、ここまで。', goTop); goTop(); return; }
-    if (!c.watch && !(room.players && room.players[c.session.id])) { detach(); saveSession(null); overlay('ルームから外れました', '進行役が外したか、参加の情報が消えました。もう一度参加できます。', goTop); goTop(); return; }
+    // c.leaving: 自分で退出した。あとは leaveRoom がトップにもどす（外されたのではない）
+    if (!c.watch && !(room.players && room.players[c.session.id])) { if (c.leaving) return; detach(); saveSession(null); overlay('ルームから外れました', '進行役が外したか、参加の情報が消えました。もう一度参加できます。', goTop); goTop(); return; }
     // 進行役はつながっているのに「切断」になっていたら、在室を入れなおす。通信が切れて戻ったとき、
     // 古い接続の切断の予約が、入れなおしたあとに遅れて動くことがある（そのままだと、2分で期限切れになる）
     if (!c.watch && c.session.role === 'host' && online && room.hostConnected === false && !c.pending && !c.leaving) { c.ready = false; ensurePresence(c).catch(() => {}); }
