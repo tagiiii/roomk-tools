@@ -1810,13 +1810,14 @@ async function leaveRoom() {
       // 自分の在室だけを消す（コマと名前はゲームが終わるまで残す。入りなおせるように）
       await ref.transaction((room) => {
         if (!room) return;
-        if (room.players?.[nickname]?.uid !== uid) return;
-        const players = { ...room.players };
+        const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけなら、サーバーの値で確かめる（やめると、席を残したままトップにもどる）
+        const players = { ...(room.players || {}) };
         delete players[nickname];
         const left = { ...room, players };
         // 自分の番だったら、待たせないように次の人へ
         const game = L.gameOf(left);
-        if (game && left.status === L.STATUS.PLAYING && L.actorOf(game) === nickname) {
+        if (game && left.status === L.STATUS.PLAYING && L.actorOf(game) === nickname && L.ownsName(game, nickname, uid)) {
           // カードが出ていたら、中身（できごとの効き目など）は確定させずに次の人へ
           return (L.isTalkStep(game) ? L.leaveTalk(left) : L.skipAbsent(left)) || left;
         }
