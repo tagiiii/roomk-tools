@@ -425,6 +425,8 @@
     if (room.status === 'finished' && !c.watch && c.session.role !== 'host') { detach(); saveSession(null); overlay('おしまい', 'きょうの作戦会議は、ここまで。', goTop); goTop(); return; }
     // c.leaving: 自分で退出した。あとは leaveRoom がトップにもどす（外されたのではない）
     if (!c.watch && !(room.players && room.players[c.session.id])) { if (c.leaving) return; detach(); saveSession(null); overlay('ルームから外れました', '進行役が外したか、参加の情報が消えました。もう一度参加できます。', goTop); goTop(); return; }
+    // 切れているあいだに、別の端末が同じ名前で入りなおした（その子の uid が変わった）。2台が同じ子として書きこみあわないよう、前の端末は外れる
+    if (!c.watch && room.players[c.session.id].uid !== c.session.token) { if (c.leaving) return; detach(); saveSession(null); overlay('ルームから外れました', '別の端末から同じ名前で入りなおしたので、この画面は終わりにしました。', goTop); goTop(); return; }
     // 進行役はつながっているのに「切断」になっていたら、在室を入れなおす。通信が切れて戻ったとき、
     // 古い接続の切断の予約が、入れなおしたあとに遅れて動くことがある（そのままだと、2分で期限切れになる）
     if (!c.watch && c.session.role === 'host' && online && room.hostConnected === false && !c.pending && !c.leaving) { c.ready = false; ensurePresence(c).catch(() => {}); }
