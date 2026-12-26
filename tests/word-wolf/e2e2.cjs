@@ -134,9 +134,9 @@ const result = (c) => c.page.evaluate(() => document.getElementById('result-winn
     await H.page.click('#host-vote-btn button');
     for (const c of list) await screenIs(c, 'voting');
   };
-  const setWolf = async (wolf) => {
-    for (const n of Object.keys((await L.roomOf(code)).players)) await L.rest('PUT', `${at}/players/${n}/isWolf`, n === wolf);
-  };
+  // 1回でまとめて書く（1人ずつ書くと、ウルフのいない瞬間ができて、その回がおしまいになる。2026-12-26）
+  const setWolf = async (wolf) => L.rest('PATCH', at + '/players', Object.fromEntries(
+    Object.keys((await L.roomOf(code)).players).map((n) => [n + '/isWolf', n === wolf])));
   await toVoting([H, A, B, D]);
   await setWolf('あ');
   // 押すのを先に確定させる（同時に流すと、退出が先に届いて「う」のボタンが消え、クリックが30秒待って落ちることがある）
