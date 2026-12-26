@@ -773,7 +773,8 @@ async function leaveRoom() {
     } else {
       // 自分の在室だけを消す（ステージの途中のコマは残り、ホストが代わりに動かせる）。
       // ほかの匿名IDの人がその名前で在室しているときは触らない
-      await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid === uid ? null : undefined));
+      // 手元に席がないだけのときも、サーバーの値で確かめて消す
+      await ref.child('players/' + nickname).transaction((cur) => (cur && cur.uid !== uid ? undefined : null));
     }
   } catch (error) {
     console.warn('[sorotte-goal] leave failed', error);
