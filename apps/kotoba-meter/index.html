@@ -665,10 +665,8 @@ window.MeterCloud = (() => {
       old.giveUp?.(); // 進んでいる登録は、続きの所で自分の予約と印を片づける
       await RoomkRTDB.cancelRoomOnDisconnect(old.ref);
     }
-    if (online && old.connectionRef) {
-      await old.connectionRef.onDisconnect().cancel();
-      await old.connectionRef.remove();
-    }
+    // 自分の印の予約は、上のルームごとの取り消しで消えている
+    if (online && old.connectionRef) await old.connectionRef.remove();
   }
   async function attach(code, session, watch) {
     if (current && current.code === code && current.session?.id === session?.id && current.watch === watch) return current;
@@ -825,8 +823,7 @@ window.MeterCloud = (() => {
     if (action === 'leave') {
       ctx.leaving = true;
       await ctx.pending?.catch(() => {});
-      // 取り消しの返事は、届く前に通信が切れると、もう来ない。3秒で先へ進む（待ちつづけると、つながり直しても全部のボタンが押せないままになる）
-      await Promise.race([RoomkRTDB.cancelRoomOnDisconnect(ctx.ref), new Promise(done => setTimeout(done, 3000))]);
+      await RoomkRTDB.cancelRoomOnDisconnect(ctx.ref); // 切れているあいだは待つ（つながると、続きが動いて出られる）
       try {
         const result = await ctx.ref.transaction(room => {
           if (!room) return room;
