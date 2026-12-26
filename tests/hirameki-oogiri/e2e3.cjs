@@ -4,7 +4,8 @@
 //  C. 先に出た一本が残っているとき: 受付は締め切ったまま、結果へ
 //  D. ホストが先に締め切っていたとき（確認の窓を出しているあいだに一本が出たときも）・時間で締め切ったとき: 締め切ったまま、結果へ
 //  E. 一本になっていない答えの却下では、何も変わらない（「時間で」区切るときも）
-//  F. 締め切りに間に合わなかった「締め切ったよ」は、欄がまた出るときに消える（参加者・ホストの「代わりに答えを書く」）
+//  F. 締め切りに間に合わなかった「締め切ったよ」は、欄がまた出るときに消える（参加者・ホストの「代わりに答えを書く」）。
+//     「出す」を押した直後に通信が切れたときの「出せなかったよ」は、つながり直しても残る
 //  G. 「いいね！」の返事を待っているあいだに届いた、ほかの人の答え・ホストの締め切りを、その端末の「一本になった」が消さない
 //  H. 一本を大きく出しているあいだも、ホストの「却下」はかくれない（A〜G の却下のたびに見る）
 const path = require('path');
@@ -14,13 +15,16 @@ const { check, sleep, rest, roomOf, roomWhen, text, visible, waitScreen, overflo
 const CLOSED = '一本が出たので、答えの受付はおしまい';
 // 送るほうだけを止められるようにする（通信がおそくて、返事を待っているあいだを作る）
 async function slowOut(c) {
-  const net = { hold: false, queue: [] };
+  const net = { hold: false, queue: [], links: [] };
   await c.context.routeWebSocket(/127\.0\.0\.1:9682/, (ws) => {
     const server = ws.connectToServer();
+    net.links.push(ws, server);
     ws.onMessage((m) => { if (net.hold) net.queue.push([server, m]); else server.send(m); });
     server.onMessage((m) => ws.send(m));
   });
   net.release = () => { net.hold = false; for (const [to, m] of net.queue.splice(0)) to.send(m); };
+  // 止めているものを捨てて、通信を1回切る（すぐつながり直せる）
+  net.cut = async () => { net.queue.length = 0; net.hold = false; for (const s of net.links.splice(0)) await s.close().catch(() => {}); };
   return net;
 }
 const shot = (c, name) => c.page.screenshot({ path: path.join(L.OUT, name + '.png'), fullPage: true });
@@ -223,6 +227,20 @@ const shot = (c, name) => c.page.screenshot({ path: path.join(L.OUT, name + '.pn
   check('F4 書いた答えは残っていて、そのまま出せる', (await g2.page.inputValue('#answerInput')) === 'まにあわない' && (await h.page.inputValue('#proxyInput')) === 'かわりのまにあわない');
   await g2.page.click('#btnAnswer');
   check('F5 もう一度押すと出る', await show('まにあわない'));
+  // 送ったものが届かないまま通信が切れる。欄は、在室が消えたあいだ隠れて、戻るとまた出る
+  await h.page.click('#btnReject');
+  await waitUntil(async () => (await stage(g2)) === '' && !(await g2.page.$eval('#btnAnswer', (b) => b.disabled)), 8000);
+  await g2.page.fill('#answerInput', 'とちゅうできれた');
+  net2.hold = true;
+  await g2.page.click('#btnAnswer');
+  await sleep(500);
+  await net2.cut();
+  await waitUntil(async () => !(await roomOf(code)).players?.['みどり'], 5000);
+  await waitUntil(async () => !!(await roomOf(code)).players?.['みどり'] && await visible(g2, '#answerForm'), 20000);
+  await sleep(500);
+  check('F6 通信が切れて届かなかった答えは、つながり直したあとも「出せなかったよ」とわかる', (await text(g2, '#answerMsg')) === '出せなかったよ。もう一度押してね' && (await g2.page.inputValue('#answerInput')) === 'とちゅうできれた' && ((await game()).queue || []).length === 0 && !(await game()).cur, [await text(g2, '#answerMsg'), await g2.page.inputValue('#answerInput'), (await game()).queue, (await game()).cur]);
+  await g2.page.click('#btnAnswer');
+  check('F7 もう一度押すと出る', await show('とちゅうできれた'));
 
   // ── G. 「いいね！」の返事を待っているあいだに届いたもの ──
   // みどりの「いいね！」で一本になる。みどりの端末から送るものが止まっているあいだに、ほかの人が during をする

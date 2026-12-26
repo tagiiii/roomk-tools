@@ -1164,8 +1164,9 @@ function renderPlay(room, game) {
 
   // 答えを書く（回答者だけ）
   const canAnswer = !!me && isAnswerer(mode) && !game.closing;
-  // 欄がまた出るとき（受付の開き直しなど）は、消えていたあいだの「締め切ったよ」を残さない
-  if (canAnswer && $('answerForm').hidden) {
+  // 受付が開き直って欄がまた出るときは、消えていたあいだの「締め切ったよ」を残さない。
+  // 通信が切れて戻ったときも欄はまた出るので、ほかの知らせ（「出せなかったよ。もう一度押してね」）は消さない
+  if (canAnswer && $('answerForm').hidden && $('answerMsg').textContent === '締め切ったよ') {
     $('answerMsg').textContent = '';
     $('answerMsg').classList.remove('is-error');
   }
