@@ -1067,17 +1067,17 @@ async function leaveRoom() {
       await ref.transaction((room) => {
         if (!room) return;
         const mine = room.players?.[nickname];
+        if (mine && mine.uid !== uid) return; // 手元に席がないだけのときも、サーバーの値で確かめて消す
         // 切れて在室から消えていても、その回の人なら「ここまで」は書く
-        if (mine ? mine.uid !== uid : room.roundUids?.[nickname] !== uid) return;
+        const inRound = !!mine || room.roundUids?.[nickname] === uid;
         const players = { ...(room.players || {}) };
         delete players[nickname];
         // 対戦の「ここまで」で回の途中に出たら、その人はここまでにする（のこりの人だけで決着がつくように）
         const R = room.status === STATUS.PLAY ? roundOf(room) : null;
-        if (R && isOutMode(R) && R.players.includes(nickname) && !isOut(room, R, nickname)) {
+        if (inRound && R && isOutMode(R) && R.players.includes(nickname) && !isOut(room, R, nickname)) {
           const b = boardOf(room, R, nickname) || { round: R.id, lines: 0 };
           return { ...room, players, boards: { ...(room.boards || {}), [nickname]: { ...b, out: true, outAt: RoomkRTDB.now() } } };
         }
-        if (!mine) return;
         return { ...room, players };
       });
     }
