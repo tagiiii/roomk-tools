@@ -137,11 +137,12 @@ const state = {
   presenceTimer: null,
 };
 // 遊んでいるあいだの、この端末だけの状態（札の途中の手順はルームに書かない）
-const P = { game: null, slots: [], claiming: false, seenDone: null, news: null, newsUntil: 0, ending: false, endAsked: false, waitShown: false, zukanGame: null, fresh: [], partSt: {} };
+const P = { game: null, slots: [], claiming: false, sent: new Set(), seenDone: null, news: null, newsUntil: 0, ending: false, endAsked: false, waitShown: false, zukanGame: null, fresh: [], partSt: {} };
 function resetPlay(game) {
   P.game = game == null ? null : game;
   P.slots = Array.from({ length: SLOT_COUNT }, () => null);
   P.claiming = false;
+  P.sent = new Set(); // 仕上げを送った札。返事が来るまでは done に出ないので、同じ札をもう一度作業台に入れないために覚えておく
   P.seenDone = null;
   P.news = null;
   delete $('playNews').dataset.order; // 残すと、次の回の同じ番号の注文で、知らせが前の回のままになる
@@ -209,14 +210,28 @@ function warmRoomCache(ref) {
 }
 // 送信したあとに通信が切れると Error('disconnect')、同じ端末が配下へ書くと Error('set') で、ルームの transaction は中止される。
 // 少しだけやり直す。update は、前の送信が届いていたら成功として扱うように書く。
+// ルームの一部だけの transaction（partly）の返事を待っているあいだは、決まる前に自分の画面へ出さない（3つめの引数）。
+// 出すと、そのあいだに届いたほかの人の書きこみに気づかないまま、上から書いて消してしまう
 const TX_RETRY_MAX = 3;
+let partsWaiting = 0;
 async function transactRetry(ref, update) {
+  await null; // ルームの知らせ（value）の中で、すぐに transaction を始めない。SDK がやり直しの途中だと、中でエラーになる
   for (let attempt = 0; ; attempt++) {
     try {
-      return await ref.transaction(update);
+      return await ref.transaction(update, undefined, !partsWaiting);
     } catch (error) {
       if (!['disconnect', 'set'].includes(error?.message) || attempt >= TX_RETRY_MAX) throw error;
     }
+  }
+}
+// 札（claim・done・asks・play 全体）や在室の印など、ルームの一部だけの transaction は、これに通して数える
+async function partly(run) {
+  partsWaiting += 1;
+  try {
+    await null; // transactRetry と同じ理由
+    return await run();
+  } finally {
+    partsWaiting -= 1;
   }
 }
 async function waitAuth() {
@@ -337,8 +352,8 @@ async function ensurePresence(notify = false) {
       // ルーム全体でなく、「いる」の印だけを戻す。参加者は札を進めつづけているので、ルーム全体の transaction は
       // ほかの人の書きこみとぶつかりつづけ、回線が遅いと、戻っているのに2分の期限が来てルームが消える。
       // 印が false のときだけ true にする（ルームがもう消えていれば null のままで、中身のないルームはできない）
-      await transactRetry(ref.child('hostConnected'), (flag) => (flag === false ? true : flag === null ? null : undefined));
-      await transactRetry(ref.child('hostDisconnectedAt'), (at) => (at === null ? undefined : null));
+      await partly(() => transactRetry(ref.child('hostConnected'), (flag) => (flag === false ? true : flag === null ? null : undefined)));
+      await partly(() => transactRetry(ref.child('hostDisconnectedAt'), (at) => (at === null ? undefined : null)));
     } else {
       const playerRef = ref.child('players/' + nickname);
       await playerRef.onDisconnect().remove();
@@ -674,7 +689,7 @@ async function fillSlots() {
   const held = new Set(P.slots.filter(Boolean).map((s) => s.t));
   const nums = Object.keys(claim).map(Number).sort((a, b) => a - b);
   // 1. 自分が取ったままの札（読み直したあとなど）  2. いなくなった人の札  3. まだだれも取っていない、いちばん小さい番号
-  let t = nums.find((n) => claim[n] === me && done[n] == null && !held.has(n));
+  let t = nums.find((n) => claim[n] === me && done[n] == null && !held.has(n) && !P.sent.has(n));
   let expected = me;
   if (t == null) {
     t = nums.find((n) => done[n] == null && claim[n] !== me && !room.players?.[claim[n]]);
@@ -688,7 +703,7 @@ async function fillSlots() {
   if (expected !== me) {
     P.claiming = true;
     try {
-      const result = await state.roomRef.child(`play/claim/${t}`).transaction((cur) => ((cur == null ? null : cur) === expected ? me : undefined));
+      const result = await partly(() => state.roomRef.child(`play/claim/${t}`).transaction((cur) => ((cur == null ? null : cur) === expected ? me : undefined)));
       if (!result.committed) return;
     } catch (error) {
       console.warn('[tenteko-tewake] claim failed', error);
@@ -729,6 +744,7 @@ function useState(room, slot) {
 }
 function advance(i) {
   const slot = P.slots[i];
+  if (!slot) return; // 直前の書きこみ（removeAsk）で期限切れに気づき、部屋がもう片づいている
   slot.step += 1;
   slot.heatStart = null;
   slot.taps = 0;
@@ -742,13 +758,13 @@ function advance(i) {
 function sendDone(t, code) {
   const playRef = state.roomRef.child('play');
   const seed = playOf(state.room).seed;
-  const sendLate = () => transactRetry(playRef, (play) => {
+  const sendLate = () => partly(() => transactRetry(playRef, (play) => {
     if (!play || play.seed !== seed) return undefined;
     const done = mapOf(play.done);
     return done[t] != null ? undefined : { ...play, done: { ...done, [t]: code } };
-  });
+  }));
   if (!state.isConnected) return sendLate();
-  return playRef.child(`done/${t}`).transaction((cur) => (cur == null ? code : undefined)).catch((error) => {
+  return partly(() => playRef.child(`done/${t}`).transaction((cur) => (cur == null ? code : undefined))).catch((error) => {
     // 送ったところで通信が切れた。つながったときに、回を確かめて送り直す
     if (error?.message !== 'disconnect') throw error;
     return sendLate();
@@ -759,7 +775,10 @@ function finishSlot(i) {
   const code = Engine.makeCode(slot.flaws) || CLEAN;
   slot.result = Engine.resultName(slot.info.dish, code);
   slot.flashUntil = Date.now() + FLASH_MS;
+  const { sent } = P;
+  sent.add(slot.t);
   sendDone(slot.t, code).catch((error) => {
+    sent.delete(slot.t); // 届かなかった札は、もう一度作業台に入れて作りなおせるようにする
     console.warn('[tenteko-tewake] done failed', error);
     toast('送れませんでした。通信を確かめてね');
   });
@@ -873,7 +892,7 @@ function tapButton(i, slot, step) {
 // たのまれたものをわたす
 async function giveAsk(key) {
   try {
-    await state.roomRef.child(`play/asks/${key}`).transaction((cur) => (cur && cur.from ? { ...cur, ok: true } : undefined));
+    await partly(() => state.roomRef.child(`play/asks/${key}`).transaction((cur) => (cur && cur.from ? { ...cur, ok: true } : undefined)));
   } catch (error) {
     console.warn('[tenteko-tewake] give failed', error);
   }
