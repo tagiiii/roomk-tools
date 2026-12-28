@@ -1340,7 +1340,7 @@ async function ensurePresence(force = false) {
         if (!data || data.hostUid !== uid || isExpired(data)) return;
         if (data.hostConnected === true && data.hostDisconnectedAt == null) return;
         return { ...data, hostConnected: true, hostDisconnectedAt: null };
-      });
+      }, undefined, !state.answering); // submitAnswer の注
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
       await ref.transaction((data) => {
@@ -1348,7 +1348,7 @@ async function ensurePresence(force = false) {
         const member = data.scores?.[nickname];
         if (member && member.uid !== uid) return;
         return addMember(data, nickname, uid);
-      });
+      }, undefined, !state.answering);
     }
   } catch (error) {
     console.warn('[quiz] presence recovery failed', error);
@@ -1495,7 +1495,7 @@ async function leaveRoom() {
         const score = next.scores[nickname];
         if (data.status !== ROOM_STATUS.FINAL && (!score?.uid || score.uid === uid)) delete next.scores[nickname];
         return next;
-      });
+      }, undefined, !state.answering); // submitAnswer の注
     }
   } catch (error) {
     console.warn('[quiz] leave failed', error);
@@ -1717,7 +1717,7 @@ function renderPlay(data) {
       // 締め切りを待つ間に答える人が増えたら、全員の回答を待ち直す
       clearCloseTimer();
     }
-    btnCloseAnswers.disabled = state.closeTimerKey === key && state.closeTimerReason === 'manual';
+    btnCloseAnswers.disabled = state.closing || (state.closeTimerKey === key && state.closeTimerReason === 'manual');
   }
   updateTimer();
 }
@@ -1777,6 +1777,9 @@ function updateMyChoices(data, game, myAnswer) {
         : '';
 }
 
+// 答えは、ルームの一部（自分の受付枠）だけの transaction。返事を待っているあいだ（state.answering）に始めるルーム全体の
+// transaction は、先に自分の画面へ出さない（3つめの引数を false）。既定のままだと、そのあいだに届いた、ほかの人の答えや参加に
+// 気づかず、古い内容で消してしまう（2026-12-28。docs/development/rtdb.md「Realtime Database 実装ルール」）
 async function submitAnswer(key, choice) {
   const data = state.room;
   const game = data?.game;
@@ -1919,9 +1922,12 @@ function revealRoom(data, game, question, reason) {
 async function closeQuestion(gameId, index, reason) {
   if (state.role !== 'host' || !state.roomRef || state.closing) return;
   state.closing = true;
+  const ref = state.roomRef;
   const uid = currentUid();
   try {
-    const result = await state.roomRef.transaction((data) => {
+    await null; // 時間切れは、ルームの知らせ（value）の中から始まることがある。SDK がやり直しの途中だと、中でエラーになる
+    if (state.roomRef !== ref) return;
+    const result = await ref.transaction((data) => {
       if (!data || data.status !== ROOM_STATUS.QUESTION || data.hostUid !== uid) return;
       const game = data.game;
       if (!game || game.id !== gameId || game.index !== index) return;
@@ -1934,7 +1940,7 @@ async function closeQuestion(gameId, index, reason) {
         if (deadline == null || RoomkRTDB.now() < deadline + ANSWER_GRACE_MS) return;
       }
       return revealRoom(data, game, question, reason);
-    });
+    }, undefined, !state.answering); // submitAnswer の注
     if (!result.committed && reason === 'timeout') state.closeRetryAt = Date.now() + CLOSE_RETRY_MS;
   } catch (error) {
     console.warn('[quiz] close failed', error);
