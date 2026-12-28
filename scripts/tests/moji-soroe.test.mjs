@@ -7,7 +7,7 @@ const html = readFileSync(new URL('../../apps/moji-soroe/index.html', import.met
 const source = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => s.includes('const HAND_SIZE'));
 function setup() {
   const node = { addEventListener() {}, classList: { add() {}, remove() {} }, style: {} };
-  const ctx = vm.createContext({ RoomkRTDB: { initFirebase: () => ({}), showToast() {} }, firebase: {},
+  const ctx = vm.createContext({ RoomkRTDB: { initFirebase: () => ({}), showToast() {} }, firebase: { auth: () => ({ currentUser: { uid: 'u-test' } }) },
     window: { addEventListener() {} }, document: { addEventListener() {}, getElementById: () => node }, console });
   vm.runInContext(source.slice(0, source.lastIndexOf('startConnectionWatch();')), ctx);
   vm.runInContext(`
