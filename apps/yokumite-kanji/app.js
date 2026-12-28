@@ -456,7 +456,8 @@ function pickDecoys(word) {
       .map((_, i) => ({ name: data.e[i], c: ch, i }))
       .filter((part) => part.name && !own.has(part.name));
   };
-  // 名前がちがっても、正しい部品と同じ形のものは、にせものにしない（正しい場所に置いても、はまらないため）
+  // 名前がちがっても、正しい部品と同じ形のものは、にせものにしない（正しい場所に置いても、はまらないため）。
+  // にせもの同士も、同じ形を2つ出さない（「軟体動物」で「二」の形が2つならんだ）
   const ruler = svg('svg', { width: 1, height: 1, style: 'position:absolute;visibility:hidden', 'aria-hidden': 'true' });
   document.body.append(ruler);
   const measured = (ch, i) => {
@@ -466,10 +467,13 @@ function pickDecoys(word) {
   };
   const homes = KVG[word.k].p.map((_, i) => measured(word.k, i));
   const picked = [];
+  const shapes = [];
   const add = (part) => {
     if (picked.length >= MAX_DECOYS || picked.some((p) => p.name === part.name)) return;
     const shape = measured(part.c, part.i);
-    if (!homes.some((home) => sameShape(shape, home))) picked.push(part);
+    if ([...homes, ...shapes].some((other) => sameShape(shape, other))) return;
+    picked.push(part);
+    shapes.push(shape);
   };
   shuffle(sims.flatMap(partsOf)).forEach(add);
   if (picked.length < MIN_DECOYS) {

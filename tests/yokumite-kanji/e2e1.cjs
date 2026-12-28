@@ -13,7 +13,8 @@ const lookalikes = (page) => page.evaluate(() => {
   });
   const gap = (a, b) => (a.lines.length !== b.lines.length ? Infinity
     : Math.max(...a.lines.flatMap((line, i) => line.map((p, k) => Math.hypot(p[0] - b.lines[i][k][0], p[1] - b.lines[i][k][1])))) / Math.max(3, 0.22 * Math.max(a.size, b.size)));
-  return parts.slice(real).filter((fake) => parts.slice(0, real).some((home) => gap(fake, home) < 1)).length;
+  const fakes = parts.slice(real);
+  return { home: fakes.filter((fake) => parts.slice(0, real).some((home) => gap(fake, home) < 1)).length, twin: fakes.filter((fake, i) => fakes.slice(0, i).some((other) => gap(fake, other) < 1)).length };
 });
 
 (async () => {
@@ -56,6 +57,7 @@ const lookalikes = (page) => page.evaluate(() => {
   let wordsSeen = 0;
   const broken = [];
   const twins = [];
+  const pairs = [];
   for (const unitName of unitNames) {
     await pickUnit(S, unitName);
     await S.page.waitForSelector('.yk-word-tile');
@@ -73,7 +75,8 @@ const lookalikes = (page) => page.evaluate(() => {
         return { word: document.querySelector('.yk-puzzle-word__text').textContent, real, decoys: pieces.length - real, strokes, ghost, inside };
       });
       wordsSeen += 1;
-      const twin = await lookalikes(S.page);
+      const { home: twin, twin: pair } = await lookalikes(S.page);
+      if (pair) pairs.push(info.word);
       if (twin) twins.push(info.word);
       if (!(info.real >= 2 && info.decoys >= 2 && info.decoys <= 3 && info.ghost >= 7 && info.strokes > info.ghost && info.inside)) broken.push(info);
       await S.page.click('.yk-back-link');
@@ -84,20 +87,25 @@ const lookalikes = (page) => page.evaluate(() => {
   }
   check('all: 76 words', wordsSeen === 76, wordsSeen);
   check('all: every board is well formed', broken.length === 0, broken.slice(0, 5));
+  check('all: no two fake parts have the same shape', pairs.length === 0, pairs);
   check('all: no fake part has the shape of a correct part', twins.length === 0, twins);
   // 名前がちがって形が同じ部品をもつ似た字がある語（「藤」と「謄」、「御」と「街」）は、何度ばらし直しても、にせものに混ざらない
-  for (const [unitName, word] of [['古代までの日本', '藤原道長'], ['中世の日本', '御家人']]) {
+  for (const [unitName, word] of [['古代までの日本', '藤原道長'], ['中世の日本', '御家人'], ['いろいろな生物とその共通点', '軟体動物']]) {
     await pickUnit(S, unitName);
     await S.page.click(`.yk-word-tile:has-text("${word}")`);
     let bad = 0;
+    let pair = 0;
     const counts = new Set();
     for (let i = 0; i < 24; i += 1) {
       await S.page.waitForSelector('.yk-stage .yk-piece');
-      bad += await lookalikes(S.page);
+      const found = await lookalikes(S.page);
+      bad += found.home;
+      pair += found.twin;
       counts.add(await S.page.evaluate(() => document.querySelectorAll('.yk-stage .yk-piece').length - Number(/\d+/.exec(document.querySelector('.yk-puzzle-status').textContent)[0])));
       await S.page.click('.yk-puzzle-tools button:has-text("ばらし直す")');
     }
     check(`all: ${word} never gets a fake part that looks correct (24 boards)`, bad === 0, bad);
+    check(`all: ${word} never gets two fake parts of the same shape (24 boards)`, pair === 0, pair);
     check(`all: ${word} still has two or three fake parts`, [...counts].every((n) => n === 2 || n === 3), [...counts]);
     await S.page.click('.yk-back-link');
     await S.page.waitForSelector('.yk-word-tile');
