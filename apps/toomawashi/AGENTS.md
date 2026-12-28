@@ -325,7 +325,9 @@ toomawashi_rooms/{roomCode}/
 | ホスト切断 | `roomRef.onDisconnect().update({ hostConnected: false, hostDisconnectedAt: TIMESTAMP })`。ゲストにはオーバーレイ「ホストの戻りを待っています」 |
 | ゲスト切断 | `players/{nick}` への `onDisconnect().remove()` |
 
-- `ORPHAN_TTL_MS = 2 * 60 * 1000`（共通規約どおり2分）。TTL 超過でゲストの端末がルームを消す。`removeIfExpired()` がサーバーの値で期限を
+- `ORPHAN_TTL_MS = 2 * 60 * 1000`（共通規約どおり2分）。`finished`（ふりかえり）のあいだだけは `REVIEW_TTL_MS`（1時間）で見る（2026-12-28 オーナー判断。
+  直す前は、ふりかえり中にホストの通信が2分より長く切れると、だれかが読み込み直しただけでルームが消え、読んでいる全員がトップへ戻された）。
+  期限の判定は `isRoomExpired()` の1か所。TTL 超過でゲストの端末がルームを消す。`removeIfExpired()` がサーバーの値で期限を
   確かめなおしてから消し、切れた時刻が変わったら `orphanTimer` を仕掛けなおす（2026-12-25。直す前は、切れているあいだに時間になった端末が
   戻ると、ホストが戻って続けているルームまで消えた）
 - 時刻判定は `RoomkRTDB.now()` / `isRoomExpired()`（サーバー時刻補正）。`status` を持たないルームは
@@ -366,7 +368,7 @@ toomawashi_rooms/{roomCode}/
 | 逸脱 | 理由 |
 |---|---|
 | **`packs.js` を外部ファイルに分離**（RTDB アプリの「単一ファイル」規約からの逸脱） | お題は件数が伸びる前提のデータで、コンテンツ追加のたびに本体を触るのを避けたい。既存実績（quiz `questions.js`・ことば探偵 `words.js`）と同じ形。docs/requirements.md 11.1 で明示的に決めた方針 |
-| **`finished` 画面滞在中はルームを自動削除しない** | ふりかえり一覧を読む時間を保証するため。root AGENTS.md の公認バリアント「ふりかえり画面滞在中は削除しない」（2026-08-10 追加）を採用（先行事例: jinro / word-wolf / tatoe-narabe / esadori）。削除は ①「退出する」（ホストは `remove()`）②ホスト切断＋TTL 2分 ③次回アクセス時の期限切れ判定 の3経路 |
+| **`finished` 画面滞在中はルームを自動削除しない** | ふりかえり一覧を読む時間を保証するため。root AGENTS.md の公認バリアント「ふりかえり画面滞在中は削除しない」（2026-08-10 追加）を採用（先行事例: jinro / word-wolf / tatoe-narabe / esadori）。削除は ①「退出する」（ホストは `remove()`）②ホスト切断＋期限（`finished` は1時間。ほかは2分） ③次回アクセス時の期限切れ判定 の3経路 |
 | **`finished` 中はゲストにホスト切断オーバーレイ・TTL 削除を出さない** | 上と同じ理由。ホストが先に抜けてもふりかえりを読み終えられるようにする |
 | **進行役のホストは回答しない** | お題が常に見えているため。説明役の順番に入るホスト（既定・初回はホスト）は、ほかの人の番では聞き手として答え、お題は見えない |
 | **`shuffledIndices()` をローカルに実装** | utils.js の `shuffle(arr)` とは用途が違う「0..n-1 の並べ替え」専用。通常スクリプトのままにしたい（module import は defer になり読み込み順の race を持ち込むため） |

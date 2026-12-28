@@ -655,6 +655,7 @@ const PACKS = Array.isArray(window.ToomawashiPacks) ? window.ToomawashiPacks : [
 const DB_PREFIX = 'toomawashi_rooms';
 const SESSION_KEY = 'toomawashi_session';
 const ORPHAN_TTL_MS = 2 * 60 * 1000;
+const REVIEW_TTL_MS = 60 * 60 * 1000; // ふりかえりの画面（finished）にいるあいだの期限
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 10;
 const ASPECTS = ['ばしょ', 'かたち', 'つかいかた', 'いつ・どこで', 'なかま'];
@@ -687,8 +688,10 @@ const serverNow = RoomkRTDB.now;
 const getHostDisconnectedAt = RoomkRTDB.getHostDisconnectedAt;
 
 function isRoomExpired(room) {
+  // ふりかえり中は、ホストが切れてから2分を過ぎても、読んでいる人がいる。だれかが読み込み直しただけで消さない
+  const ttl = room?.status === 'finished' ? REVIEW_TTL_MS : ORPHAN_TTL_MS;
   // status を持たない room は、削除後に onDisconnect が発火して再生成されたゴースト
-  return RoomkRTDB.isRoomExpired(room, ORPHAN_TTL_MS) || (!!room && !room.status);
+  return RoomkRTDB.isRoomExpired(room, ttl) || (!!room && !room.status);
 }
 
 function showScreen(name) {
