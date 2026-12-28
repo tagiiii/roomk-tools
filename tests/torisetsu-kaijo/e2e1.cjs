@@ -149,8 +149,14 @@ async function mistake(c, code) {
   check('both have clues page', tb[0] === 'clues' && tm[0] === 'clues');
   check('pages are split', need.every((id) => tb.includes(id) !== tm.includes(id)), { tb, tm, need });
   // 読む人がいなくなったら、その人のページは、いる読む人が読める。戻れば元にもどる
+  // （ももの画面がすぐ自分で席に戻るので、b の画面で見えたページの数を、b の画面のほうで数えておく）
+  await b.page.evaluate(() => {
+    const most = () => { window.__most = Math.max(window.__most || 0, document.querySelectorAll('.tk-tab').length); };
+    most();
+    new MutationObserver(most).observe(document.body, { childList: true, subtree: true });
+  });
   await rest('DELETE', L.ROOMS + '/' + code + '/players/もも');
-  check('absent reader pages go to the others', await waitFor(async () => (await tabs(b)).length === 1 + need.length, 2500), await tabs(b));
+  check('absent reader pages go to the others', await waitFor(async () => (await b.page.evaluate(() => window.__most)) === 1 + need.length, 8000), [await tabs(b), await b.page.evaluate(() => window.__most)]);
   check('board marks absent', await waitFor(async () => (await text(host, '#boardReaders')).includes('もも（いまいない）'), 2500) || (await L.roomOf(code)).players['もも'] != null);
   await roomWhen(code, (r) => !!r.players['もも'], 10000);
   check('pages return when the reader is back', await waitFor(async () => (await tabs(b)).join() === tb.join()), await tabs(b));
