@@ -434,7 +434,7 @@ async function staleWatch() {
   const watch = await L.newClient('watch');
   const code = await create(host);
   const show = async () => { await L.open(watch, '?watch=' + code); await sleep(2500); };
-  const ended = () => watch.page.evaluate(() => [...document.querySelectorAll('body *')].some((n) => /終了しました/.test(n.textContent)
+  const ended = () => watch.page.evaluate(() => [...document.querySelectorAll('body *')].some((n) => /終了しました|終わりました/.test(n.textContent)
     && !n.children.length && n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden'));
   await show();
   check('はじめは、終わりの表示がない', !(await ended()));

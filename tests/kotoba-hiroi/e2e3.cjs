@@ -64,6 +64,8 @@ const PUZ = Object.fromEntries(ctx.window.KOTOBA_HIROI_PUZZLES.map((p) => [p.id,
   });
   await found(p.answers[0]);
   await L.waitText(guest, '#pSlots', p.answers[0]);
+  // 1つめが動き出してから、2つめを入れる（動き出す前にボードが作りなおされると、1つめが数に入らない。2026-12-28）
+  await guest.page.waitForFunction(() => window.__pop.length > 0, null, { timeout: 5000 }).catch(() => {});
   await found(p.answers[1]);
   await L.waitText(guest, '#pSlots', p.answers[1]);
   await sleep(500);
