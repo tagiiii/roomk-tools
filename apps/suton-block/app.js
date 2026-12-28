@@ -3069,7 +3069,7 @@ function renderOthers() {
       li.dataset.name = name;
       const out = b?.out === true;
       if (choose ? !can.includes(name) : out) li.classList.add('is-out');
-      const parts = [makeElement('span', 'sb-otherlist__name', name), makeElement('span', 'sb-otherlist__lines', out ? 'ここまで' : statText(R, b, true))];
+      const parts = [makeElement('span', 'sb-otherlist__name', name), makeElement('span', 'sb-otherlist__lines', out ? 'ここまで' : isAway(room, name) ? 'いない' : statText(R, b, true))];
       if (choose) {
         const btn = targetButton(name, targets.includes(name), !can.includes(name), true, aimers.includes(name));
         btn.append(...parts);

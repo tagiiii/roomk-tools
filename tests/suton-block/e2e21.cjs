@@ -119,6 +119,7 @@ const seen = (c, want, sel) => waitFor(async () => { const v = await look(c, sel
   await A.page.click('#counterBtn');
   check('E1 スマホの一覧でも、いない人をとばして印を付け、いない人は押せない', await seen(A, { to: 'はる', off: 'そら' }, '#othersList'), await look(A, '#othersList'));
   check('E2 いない人の行は、うすくする', await A.page.$eval('#othersList [data-name="そら"]', (el) => Number(getComputedStyle(el).opacity) < 0.7) && await A.page.$eval('#othersList [data-name="はる"]', (el) => getComputedStyle(el).opacity === '1'));
+  check('E2b いない人の行には「いない」と出る。いる人は、いままでどおり段の数', (await L.text(A, '#othersList [data-name="そら"] .sb-otherlist__lines')) === 'いない' && /^\d+段/.test(await L.text(A, '#othersList [data-name="はる"] .sb-otherlist__lines')), await L.text(A, '#othersList'));
   check('E3 横にはみ出さない', (await overflow(A)) <= 0);
   await shot(A, 'e2e21-375');
   await A.page.setViewportSize({ width: 1280, height: 900 });
