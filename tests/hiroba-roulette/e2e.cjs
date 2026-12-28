@@ -171,8 +171,17 @@ async function main() {
     check('進行役が押しただけのゲームは × で外れる', !(await order()).includes(mine), await order());
     await A.page.click('#guRoom .gu-opts .gu-opt >> nth=0');
     check('端末で取り消すと、× がもどる', await until(async () => (await tok(firstId)) === 0 && (await rm(firstId)) === true));
+    // × を押そうとした瞬間に、参加する人が選ぶ（× が消えて、うしろの札を押した形になる）
+    const box = await (await host.$(`#grid .gm[data-id="${firstId}"] .rm`)).boundingBox();
+    await host.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await A.page.click('#guRoom .gu-opts .gu-opt >> nth=0');
-    check('もう一度選ぶと、また × が消える', await until(async () => (await tok(firstId)) === 1 && (await rm(firstId)) === false));
+    await host.waitForFunction((id) => document.querySelector(`#grid .gm[data-id="${id}"] .rm`).hidden, firstId, { polling: 'raf' });
+    await host.mouse.down(); await host.mouse.up();
+    check('もう一度選ぶと、また × が消える。その瞬間に × を押しても、丸はよけいに増えない', await until(async () => (await tok(firstId)) === 1 && (await rm(firstId)) === false) && (await tok(firstId)) === 1, await tok(firstId));
+    await new Promise((r) => setTimeout(r, 700));
+    await host.mouse.down(); await host.mouse.up();
+    check('少したってから同じ所を押すと、札を押したことになる', (await tok(firstId)) === 2, await tok(firstId));
+    await host.click(`#grid .gm[data-id="${firstId}"]`, { button: 'right' });
     const grid = await host.textContent('#grid') + await host.textContent('#pickedList');
     check('ゲームの札・えらばれたゲームにだれの分かは出ない', !grid.includes('そら') && !grid.includes('みどり'));
     await host.screenshot({ path: path.join(OUT, 'host-ask.png') });
