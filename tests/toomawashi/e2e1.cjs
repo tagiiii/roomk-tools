@@ -65,7 +65,8 @@ const { check, sleep } = L;
   await H.page.click('#round-hostbar button[onclick="revealNow()"]');
   await L.waitVisible(H, '#reveal-judge');
   check('A18 正解発表でホストにもお題が出る', (await L.text(H, '#reveal-topic')).trim() === topic2);
-  check('A19 正解発表にホストの答え', (await L.text(B, '#reveal-answers')).includes('じぶんで書いた'));
+  await L.waitText(B, '#reveal-answers', 'じぶんで書いた');
+  check('A19 正解発表にホストの答え', true);
   await H.page.click('#reveal-judge button[onclick="judgeRound(true)"]');
 
   // 3人めはる: 前のお題が残らず、ホストはまた聞き手
