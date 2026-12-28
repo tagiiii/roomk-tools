@@ -90,6 +90,7 @@ online/{名前}:  { uid, playing }             // いまつながっているか
 - 在室の確認（`ensurePresence`）: 接続のたびと、1秒ごとの確認で、ルームの上の自分の状態（進行役は `hostConnected`、参加者は `online/{名前}` と `playing`）が違っていたら直す
 - 2026-11-07: ルームの値がはじめて届いたときにも `ensurePresence(true)` を呼ぶ。作成は先に購読しない（`warmRoomCache` を通らない）ので、`.info/connected` がルームの値より先に届き、作った直後の進行役が切断の予約（`hostConnected: false`・`hostDisconnectedAt`）を張っていなかった（作ってすぐ閉じるとルームが残り続け、参加者にも「つながっていない」が出なかった）
 - `transactRetry` は `'disconnect'`（送信後の切断）と `'set'`（同じ端末の配下の書き込みで中止）でやり直す（3回まで）
+- 2026-12-28: 点を送る書き込み（`sendBest`）の返事を待っているあいだ（`bestWaiting`）は、ルーム全体の書き込み（在室の確認・退出）を、決まる前に自分の画面へ出さない（`transaction` の3つめの引数を `false`。`transactRetry` の中で決める）。通信が切れて戻った直後に曲が終わると、在室の確認と重なり、そのあいだに入った人・進行役が変えたコースが消えていた（rtdb.md「Realtime Database 実装ルール」）。確かめは `tests/pittari-beat/e2e-cut.cjs`
 
 ## 接続・切断・再接続（意図的な逸脱あり）
 

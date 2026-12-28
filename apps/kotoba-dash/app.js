@@ -296,13 +296,34 @@ function warmRoomCache(ref) {
     ref.on('value', callback, reject);
   });
 }
+// ルームの一部だけの transaction（こたえ）の返事を待っている数。
+//   あるあいだは、ルーム全体の transaction を、決まる前に自分の画面へ出さない（3つめの引数を false にする）。
+//   出すと、そのあいだに届いたほかの人のこたえに気づかないまま、古い内容で上から書いて消してしまう（2026-12-28）
+let partsWaiting = 0;
+let partsDone = null; // その返事。届いたら true、送れなかったら false になる（待っていなければ null）
+async function partly(run) {
+  partsWaiting += 1; // transaction() を呼ぶ前に数える（呼んだその場で、ルームの知らせが来る）
+  let settle;
+  const done = new Promise((resolve) => { settle = resolve; });
+  partsDone = done;
+  let arrived = false;
+  try {
+    const result = await run();
+    arrived = true;
+    return result;
+  } finally {
+    partsWaiting -= 1;
+    if (partsDone === done) partsDone = null;
+    settle(arrived);
+  }
+}
 // 送信したあとに通信が切れると、transaction は Error('disconnect') で中止される（届いたかは分からない）。
 // ルームの作成と参加は少しだけやり直す。update は、前の送信が届いていたら成功として扱うように書く
 const TX_RETRY_MAX = 3;
 async function transactRetry(ref, update) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await ref.transaction(update);
+      return await ref.transaction(update, undefined, !partsWaiting);
     } catch (error) {
       if (error?.message !== 'disconnect' || attempt >= TX_RETRY_MAX) throw error;
     }
@@ -632,7 +653,7 @@ async function leaveRoom() {
         delete next.players[nickname];
         if (room.inRound) { next.inRound = { ...room.inRound }; delete next.inRound[nickname]; }
         return next;
-      });
+      }, undefined, !partsWaiting);
     }
   } catch (error) {
     console.warn('[kotoba-dash] leave failed', error);
@@ -652,9 +673,15 @@ async function leaveRoom() {
 // ══════════════════════════════════════════════
 const isMyRoom = (room) => room && room.hostUid === firebase.auth().currentUser?.uid;
 async function hostTx(update, failMessage) {
-  if (state.role !== 'host' || !state.roomRef) return null;
+  const ref = state.roomRef;
+  if (state.role !== 'host' || !ref) return null;
+  // 自分のこたえの返事を待っているなら、来てから書く（送れなかったら書かない）。先に書くと、返事を待つあいだに
+  //   こたえを出す時刻（revealAt）が過ぎて、「ゆっくりもう一度」の出だしが欠ける。
+  // 待つものがなくても、await を1つはさむ。ルームの知らせ（maybeReveal）の中で、すぐに transaction を始めると、
+  //   SDK がやり直しの途中のときに、中でエラーになる（2026-12-28）
+  if ((await partsDone) === false || state.roomRef !== ref) return null;
   try {
-    return await state.roomRef.transaction((room) => (isMyRoom(room) ? update(room) : undefined));
+    return await ref.transaction((room) => (isMyRoom(room) ? update(room) : undefined), undefined, !partsWaiting);
   } catch (error) {
     console.warn('[kotoba-dash] host action failed', error);
     if (failMessage) toast(failMessage);
@@ -872,7 +899,7 @@ const myAnswer = (room) => answersOf(room, room.q.idx)[state.nickname] || null;
 //   （番号だけの場所なので、次の回の同じ番号の問題に入ってしまう。2026-12-22）
 function saveAnswer(game, idx, answer) {
   const { roomRef: ref, nickname } = state;
-  if (state.isConnected) return ref.child(`answers/${idx}/${nickname}`).transaction((cur) => (cur ? undefined : answer));
+  if (state.isConnected) return partly(() => ref.child(`answers/${idx}/${nickname}`).transaction((cur) => (cur ? undefined : answer)));
   return transactRetry(ref, (room) => {
     if (!room || room.game !== game || answersOf(room, idx)[nickname]) return undefined;
     return { ...room, answers: { ...(room.answers || {}), [idx]: { ...answersOf(room, idx), [nickname]: answer } } };
@@ -935,7 +962,9 @@ function tickLimit() {
   const rest = Math.max(0, Q.deadline - now());
   $('qTimerText').textContent = `のこり ${Math.ceil(rest / 1000)} 秒`;
   $('qTimerBar').style.width = `${Math.min(100, (rest / (settingsOf(room).limit * 1000)) * 100)}%`;
-  if (state.role === 'host' && rest <= 0) reveal();
+  // 自分のこたえの返事を待っているあいだは始めない（返事のあとの見回りで、もう一度見る）。
+  //   そのあいだに「もう一回流す」を押していると、流しなおしたすぐあとに、こたえが出てしまう（2026-12-28）
+  if (state.role === 'host' && rest <= 0 && !partsDone) reveal();
 }
 
 // ══════════════════════════════════════════════

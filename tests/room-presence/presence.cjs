@@ -12,6 +12,7 @@ const ANY = !!process.env.RP_WORK || !fs.existsSync(OWN);
 const L = require(ANY ? './lib.cjs' : OWN);
 const { check, sleep, roomOf } = L;
 const steps = require('./steps.cjs');
+if (!L.clickText) L.clickText = steps.clickText; // 自分の lib.cjs に、文字で押す道具がないアプリ（nemurase-kichi）
 const SP = ANY ? L.SPECIAL : null; // 画面の文字の手がかりでは動かせないアプリの手順
 const atTop = SP ? SP.top : steps.atTop;
 const closeRoom = SP ? SP.close : steps.closeRoom;
@@ -64,7 +65,8 @@ async function relay(c) {
     browserSide.on('error', () => {});
     conn.serverSide.on('error', () => {});
   }).listen(PROXY_PORT, '127.0.0.1', resolve));
-  await c.context.route('**/rtdb-utils.js*', async (route) => {
+  // 接続先が書いてあるファイル（nemurase-kichi は、自分の Firebase の設定）
+  await c.context.route(!ANY && app === 'nemurase-kichi' ? '**/nemurase-kichi/firebase-config.js*' : '**/rtdb-utils.js*', async (route) => {
     const res = await route.fetch();
     const src = await res.text();
     const from = `useEmulator('127.0.0.1', ${DB_PORT})`;
@@ -434,7 +436,7 @@ async function staleWatch() {
   const watch = await L.newClient('watch');
   const code = await create(host);
   const show = async () => { await L.open(watch, '?watch=' + code); await sleep(2500); };
-  const ended = () => watch.page.evaluate(() => [...document.querySelectorAll('body *')].some((n) => /終了しました/.test(n.textContent)
+  const ended = () => watch.page.evaluate(() => [...document.querySelectorAll('body *')].some((n) => /終了しました|終わりました/.test(n.textContent)
     && !n.children.length && n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden'));
   await show();
   check('はじめは、終わりの表示がない', !(await ended()));

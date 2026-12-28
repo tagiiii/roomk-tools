@@ -213,9 +213,15 @@ const hexOf = (key) => E.COLORS.find((c) => c.key === key).hex;
 
   // 自分が抜けた人になったら、選んでいた人を外す（戻っても続きから見えない。Codex レビュー 2026-11-09）
   await nk(g1, (id) => { window.__NK__.state.follow = id; }, 'ホスト');
+  // 在室があるので、ホストの端末が1秒以内に印を外し、バーがまた出る。見のがさないように、消えたかを画面の中で見ておく（2026-12-28）
+  await g1.page.evaluate(() => {
+    const bar = document.getElementById('hudFollow');
+    window.__barHid = false;
+    new MutationObserver(() => { if (bar.hidden) window.__barHid = true; }).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
+  });
   await L.rest('PATCH', L.ROOMS + '/' + code + '/r/game/left', { 'あお': true });
   check('抜けた人になると、選んでいた人を外す', await L.waitFor(async () => (await follow(g1)) === null), await follow(g1));
-  check('抜けた人にはバーを出さない（もとは遊ぶ人）', await L.waitFor(async () => !(await L.visible(g1, '#hudFollow')), 3000));
+  check('抜けた人にはバーを出さない（もとは遊ぶ人）', await L.waitFor(() => g1.page.evaluate(() => window.__barHid), 3000));
   await L.rest('DELETE', L.ROOMS + '/' + code + '/r/game/left/' + encodeURIComponent('あお'));
   check('戻ると、またねむった人としてバーが出る', await L.waitFor(() => L.visible(g1, '#hudFollow')));
   check('戻っても、前に選んでいた人は見ない', (await follow(g1)) === null);

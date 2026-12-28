@@ -141,10 +141,22 @@ function warmRoomCache(ref) {
 // 送信したあとに通信が切れると、transaction は Error('disconnect') で中止される（届いたかは分からない）。
 // ルームの作成と参加は少しだけやり直す。update は、前の送信が届いていたら成功として扱うように書く
 const TX_RETRY_MAX = 3;
+// 自分の言葉（ルームの一部だけの transaction）の返事を待っている数。
+// 待っているあいだは、ルーム全体の書き込みを、決まる前に自分の画面へ出さない（transaction の3つめの引数）。
+// 出すと、そのあいだに届いたほかの人の言葉に気づかないまま、上から書いて消してしまう（2026-12-28）
+let partsWaiting = 0;
+async function partly(run) {
+  partsWaiting += 1;
+  try {
+    return await run();
+  } finally {
+    partsWaiting -= 1;
+  }
+}
 async function transactRetry(ref, update) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await ref.transaction(update);
+      return await ref.transaction(update, undefined, !partsWaiting);
     } catch (error) {
       if (error?.message !== 'disconnect' || attempt >= TX_RETRY_MAX) throw error;
     }
@@ -476,7 +488,7 @@ async function leaveRoom() {
         const next = { ...room, players: { ...(room.players || {}) } };
         delete next.players[nickname];
         return next;
-      });
+      }, undefined, !partsWaiting);
     }
   } catch (error) {
     console.warn('[kotoba-hiroi] leave failed', error);
@@ -497,8 +509,11 @@ async function leaveRoom() {
 const isMyRoom = (room) => room && room.hostUid === firebase.auth().currentUser?.uid;
 async function hostTx(update, failMessage) {
   if (state.role !== 'host' || !state.roomRef) return null;
+  const ref = state.roomRef;
+  await null; // ルームの知らせ（value）の中で、すぐに transaction を始めない。SDK がやり直しの途中だと、中でエラーになる
+  if (state.roomRef !== ref) return null;
   try {
-    return await state.roomRef.transaction((room) => (isMyRoom(room) ? update(room) : undefined));
+    return await ref.transaction((room) => (isMyRoom(room) ? update(room) : undefined), undefined, !partsWaiting);
   } catch (error) {
     console.warn('[kotoba-hiroi] host action failed', error);
     if (failMessage) toast(failMessage);
@@ -595,14 +610,15 @@ function maybeEnd(room) {
   const found = foundOf(room, room.q.idx);
   if (p.answers.every((w) => found[w])) endQ('all');
 }
-let ending = false;
+let ending = null; // おしまいを書いている問題（回:番号）
 async function endQ(by) {
-  if (ending) return;
-  ending = true;
+  const q = state.room?.q;
+  if (ending || !q) return;
+  ending = `${state.room.game}:${q.idx}`;
   await hostTx((room) => (room.status === STATUS.PLAY && !room.q.ended
     ? { ...room, q: { ...room.q, ended: true, endedBy: by } }
     : undefined));
-  ending = false;
+  ending = null;
 }
 function giveHint() {
   hostTx((room) => {
@@ -675,7 +691,7 @@ function mixTiles() { state.order = shuffle(state.order); render(); }
 //   （番号だけの場所なので、次の回の同じ番号の問題に入ってしまう。2026-12-22）
 function saveWord(game, kind, idx, word, value) {
   const ref = state.roomRef;
-  if (state.isConnected) return ref.child(`${kind}/${idx}/${word}`).transaction((cur) => (cur ? undefined : value));
+  if (state.isConnected) return partly(() => ref.child(`${kind}/${idx}/${word}`).transaction((cur) => (cur ? undefined : value)));
   return transactRetry(ref, (room) => {
     const words = room?.[kind]?.[idx] || {};
     if (!room || room.game !== game || words[word]) return undefined;
@@ -687,6 +703,8 @@ async function submitWord() {
   if (!room || room.status !== STATUS.PLAY || room.q.ended || state.sending) return;
   // 押しているあいだに次の問題になっていたら、前の問題でえらんだ文字は出さない
   if (state.pkey !== `${room.game}:${room.q.idx}`) return;
+  // この問題のおしまいを書いている。決まるまで画面が変わらないことがあるので、そのあいだも出せないようにする（2026-12-28）
+  if (ending === state.pkey) return;
   const p = puzzleOf(room);
   if (!p || state.compose.length !== p.len) return;
   const who = state.who;
