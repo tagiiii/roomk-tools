@@ -113,7 +113,7 @@ L.main(async () => {
   }
   const everyone = (target, second) => Object.fromEntries(alive.map((n) => [n, n === target ? second : target]));
   async function expel(name, target) {
-    await sees(all, `${name}: 追放`, `${target}を追放しました`);
+    await sees(all, `${name}: 追放`, `${target}さんを追放しました`);
     out(target);
   }
   async function finish(name, title, kami) {
@@ -376,7 +376,7 @@ L.main(async () => {
   await press(gm, /^投票フェーズへ|投票/);
   for (const n of alive.filter((x) => x !== away)) await press(who[n], new RegExp(`^${n === gone ? other : gone}$`), { sel: '#vote-btns button' });
   await press(gm, /除いて決める/);
-  await sees(here, 'H: 切れた人を待たずに決める', `${gone}を追放しました`);
+  await sees(here, 'H: 切れた人を待たずに決める', `${gone}さんを追放しました`);
   out(gone);
   await press(gm, /^続ける$/);
   day = 2;
@@ -436,7 +436,7 @@ L.main(async () => {
   await hides(all, 'J: 選び終わるまでは、だれの名前も出さない', TOGETHER);
   await press(who[hu], new RegExp(`^${ma}$`), { sel: '#hunter-btns button' });
   out(ma);
-  await sees(all, 'J: 追放の画面で、一緒に退場した人をみんなに知らせる', [`${hu}を追放しました`, together(ma)]);
+  await sees(all, 'J: 追放の画面で、一緒に退場した人をみんなに知らせる', [`${hu}さんを追放しました`, together(ma)]);
   await scene('一緒に退場した人', all);
   await press(gm, /^続ける$/);
   day = 2;
@@ -469,7 +469,7 @@ L.main(async () => {
   await hides(all, 'K: ハンターが選んでいるあいだは、猫又の相手の名前もまだ出さない', TOGETHER);
   await press(who[hu], new RegExp(`^${fox}$`), { sel: '#hunter-btns button' });
   out(fox); out(after);
-  await sees(all, 'K: 一緒に退場した3人の名前が出る', [`${cat2}を追放しました`, together(hu, fox, after)]);
+  await sees(all, 'K: 一緒に退場した3人の名前が出る', [`${cat2}さんを追放しました`, together(hu, fox, after)]);
   await scene('一緒に退場した3人', all);
   await press(gm, /^続ける$/);
   await finish('K', winner());
@@ -486,7 +486,7 @@ L.main(async () => {
   await vote('L', everyone(cat2, wo));
   await expel('L', cat2);
   out(vi);
-  await sees(all, 'L: 猫又と一緒に退場した人を知らせる', [`${cat2}を追放しました`, together(vi)]);
+  await sees(all, 'L: 猫又と一緒に退場した人を知らせる', [`${cat2}さんを追放しました`, together(vi)]);
   await fair();
   await press(gm, /^続ける$/);
   await finish('L', winner());

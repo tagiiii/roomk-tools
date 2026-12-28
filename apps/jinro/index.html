@@ -2707,7 +2707,7 @@ function renderExecutionAnnounce(room) {
   if (target) {
     announce.innerHTML = `
       <span class="material-symbols-rounded" style="font-size:44px;color:var(--color-primary)">waving_hand</span>
-      <p style="font-size:18px;font-weight:700;margin-top:12px">${esc(target)}を追放しました</p>
+      <p style="font-size:18px;font-weight:700;margin-top:12px">${esc(target)}さんを追放しました</p>
       ${together.length ? `<p style="font-size:16px;font-weight:700;margin-top:8px">${esc(togetherText(together))}</p>` : ''}`;
   } else {
     announce.innerHTML = `
