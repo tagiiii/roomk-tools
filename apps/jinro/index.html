@@ -2772,7 +2772,10 @@ async function resolveHunterKill(room, hunterTarget) {
   }
   // 一緒に退場した人をみんなに知らせる（朝は記録に足す。追放のあとは、猫又と一緒に退場した人のあとに足す）
   if (room.status === 'morning') {
-    update.morningLog = [...(room.morningLog || []), { type: 'kill', message: togetherText(gone), day: room.day || 1 }];
+    // 夜の退場の行のすぐあとに入れる（パン屋の行などのあとに「も一緒に」が来ないように）
+    const log = room.morningLog || [];
+    const at = log.map((e) => e.type).lastIndexOf('kill') + 1;
+    update.morningLog = [...log.slice(0, at), { type: 'kill', message: togetherText(gone), day: room.day || 1 }, ...log.slice(at)];
   } else {
     update.execTogether = [...Object.values(room.execTogether || {}), ...gone];
   }
