@@ -554,6 +554,11 @@ function isOut(room, R, name) {
   return boardOf(room, R, name)?.out === true;
 }
 
+// いまいないか（退出した・通信が切れている。この2つは区別できない）。ホストは切れても在室に残るので、hostConnected で見る
+function isAway(room, name) {
+  return name === room?.host ? room.hostConnected === false : !room?.players?.[name];
+}
+
 // 対戦の「ここまで」で、のこりが1人（ひとりであそぶ回は0人）になった時刻。まだなら null
 function battleOverAt(room, R) {
   if (!isOutMode(R)) return null;
@@ -1910,7 +1915,8 @@ function sendBoard(done = false, extra = null) {
     .catch((error) => console.warn('[suton-block] board send failed', error));
 }
 
-// 並びで name のつぎの、のこっている人（対戦で「ここまで」になった人はとばす）。いなければ null
+// 並びで name のつぎの、のこっている人（対戦で「ここまで」になった人はとばす）。いなければ null。
+// 「ここまで」の人あてのじゃまを受けとる人（receiveJama）を決めるのに使う。送る相手は receiversOf で決める
 function nextAlive(room, R, name) {
   const i = R.players.indexOf(name);
   if (i < 0) return null;
@@ -1924,15 +1930,24 @@ function nextAlive(room, R, name) {
 // 「ねらってきた人みんな」を選んだしるし（2026-11-10 フィードバック）。jamaTo と boards/{名前}/to に入る
 const COUNTER = '*';
 
-// name の人のいつもの送る相手。この回で最後にじゃまを送ってきた人（のこっていれば）。
-// まだだれからも来ていなければ、あそぶ人の並びで、つぎの人（対戦では「ここまで」になった人をとばす）
-function defaultTarget(room, R, name) {
-  if (!R || R.players.length < 2) return null;
-  const back = name === state.nickname ? state.backFrom : boardOf(room, R, name)?.back || null;
-  if (back && back !== name && R.players.includes(back) && !isOut(room, R, back)) return back;
-  if (isBattle(R)) return nextAlive(room, R, name);
+// name の人がじゃまを送れる人（あそぶ人の並びで、つぎの人から順に）。「ここまで」になった人と、いまいない人はとばす。
+// いない人へ送ると、もどってくるまで、だれの盤にも入らないため（2026-12-28）。もどってきたら、また入る。
+// ほかにだれもいないときだけは、いない人もとばさない
+function receiversOf(room, R, name) {
   const i = R.players.indexOf(name);
-  return i < 0 ? null : R.players[(i + 1) % R.players.length];
+  if (i < 0) return [];
+  const rest = R.players.slice(i + 1).concat(R.players.slice(0, i)).filter((p) => !isOut(room, R, p));
+  const here = rest.filter((p) => !isAway(room, p));
+  return here.length ? here : rest;
+}
+
+// name の人のいつもの送る相手。この回で最後にじゃまを送ってきた人（送れるなら）。
+// まだだれからも来ていなければ、あそぶ人の並びで、つぎの人（送れない人はとばす）
+function defaultTarget(room, R, name) {
+  if (!R) return null;
+  const can = receiversOf(room, R, name);
+  const back = name === state.nickname ? state.backFrom : boardOf(room, R, name)?.back || null;
+  return can.includes(back) ? back : can[0] || null;
 }
 
 // name の人が選んだもの（自分は手元の値、ほかの人は盤に書いた to）。null は選んでいない
@@ -1941,10 +1956,10 @@ function choiceOf(room, R, name) {
   return name === state.nickname ? state.jamaTo : boardOf(room, R, name)?.to || null;
 }
 
-// name の人が1人を選んでいればその人、でなければいつもの相手（選んだ人がもういない・「ねらってきた人みんな」のときも、いつもの相手）
+// name の人が1人を選んでいればその人、でなければいつもの相手（選んだ人へ送れない・「ねらってきた人みんな」のときも、いつもの相手）
 function singleTarget(room, R, name) {
   const c = choiceOf(room, R, name);
-  if (c && c !== COUNTER && c !== name && R.players.includes(c) && !isOut(room, R, c)) return c;
+  if (c && c !== COUNTER && receiversOf(room, R, name).includes(c)) return c;
   return defaultTarget(room, R, name);
 }
 
@@ -1953,17 +1968,17 @@ function singleTarget(room, R, name) {
 function targetsOf(room, R, name) {
   if (!R || R.players.length < 2 || isOut(room, R, name)) return [];
   if (choiceOf(room, R, name) === COUNTER) {
-    const back = R.players.filter((p) => p !== name && !isOut(room, R, p) && singleTarget(room, R, p) === name);
+    const back = receiversOf(room, R, name).filter((p) => singleTarget(room, R, p) === name);
     if (back.length) return back;
   }
   const to = singleTarget(room, R, name);
   return to ? [to] : [];
 }
 
-// name の人をねらっている人（ここまでの人は入れない）
+// name の人をねらっている人（送れない人は入れない）
 function attackersOf(room, R, name) {
   if (!R) return [];
-  return R.players.filter((p) => p !== name && !isOut(room, R, p) && targetsOf(room, R, p).includes(name));
+  return receiversOf(room, R, name).filter((p) => targetsOf(room, R, p).includes(name));
 }
 
 // じゃまを送る相手を選べるか（ホストが「押して選べる」にした、じゃまのある回で、ほかに2人以上いるとき。1人なら選ぶまでもない）
@@ -1975,7 +1990,7 @@ function canChooseTarget(R) {
 // ほかの人の画面で「ねらっている人」を数えられるよう、選んだものを自分の盤に書く
 function chooseTarget(name) {
   const R = roundOf(state.room);
-  if (!canChooseTarget(R) || (name !== COUNTER && isOut(state.room, R, name))) return;
+  if (!canChooseTarget(R) || (name !== COUNTER && !receiversOf(state.room, R, state.nickname).includes(name))) return;
   state.jamaTo = state.jamaTo === name ? null : name;
   if (state.roomRef && !state.leaving) {
     state.roomRef.update({ ['boards/' + state.nickname + '/to']: state.jamaTo || null, ['boards/' + state.nickname + '/round']: R.id })
@@ -2971,8 +2986,7 @@ function miniCard(name, s) {
   const R = roundOf(room);
   const b = R ? boardOf(room, R, name) : null;
   const box = makeElement('div', 'sb-mini');
-  // ホストは切れても在室に残るので、hostConnected で見る。退出した人と切れた人は区別できないので「いない」とだけ出す
-  const away = name === room?.host ? room.hostConnected === false : !room?.players?.[name];
+  const away = isAway(room, name);
   const out = b?.out === true;
   if (away || out) box.classList.add('is-off');
   const cv = document.createElement('canvas');
@@ -3039,6 +3053,7 @@ function renderOthers() {
   const R = roundOf(room);
   // じゃまのある回で、ほかに2人以上いるときは、押した人へじゃまを送る（送る相手に印。はじめは送ってきた人か、並びのつぎの人）
   const choose = canChooseTarget(R);
+  const can = choose ? receiversOf(room, R, state.nickname) : []; // 押せる人
   const targets = choose ? targetsOf(room, R, state.nickname) : [];
   const aimers = choose ? attackersOf(room, R, state.nickname) : [];
   $('othersHint').hidden = !choose || narrow;
@@ -3053,10 +3068,10 @@ function renderOthers() {
       const li = document.createElement('li');
       li.dataset.name = name;
       const out = b?.out === true;
-      if (out) li.classList.add('is-out');
+      if (choose ? !can.includes(name) : out) li.classList.add('is-out');
       const parts = [makeElement('span', 'sb-otherlist__name', name), makeElement('span', 'sb-otherlist__lines', out ? 'ここまで' : statText(R, b, true))];
       if (choose) {
-        const btn = targetButton(name, targets.includes(name), out, true, aimers.includes(name));
+        const btn = targetButton(name, targets.includes(name), !can.includes(name), true, aimers.includes(name));
         btn.append(...parts);
         li.append(btn);
       } else li.append(...parts);
@@ -3070,7 +3085,7 @@ function renderOthers() {
     const card = miniCard(name, s);
     let el = card;
     if (choose) {
-      el = targetButton(name, targets.includes(name), boardOf(room, R, name)?.out === true, false, aimers.includes(name));
+      el = targetButton(name, targets.includes(name), !can.includes(name), false, aimers.includes(name));
       el.classList.add('sb-mini', ...[...card.classList].filter((c) => c !== 'sb-mini'));
       el.append(...card.childNodes);
     }
@@ -3081,12 +3096,13 @@ function renderOthers() {
 }
 
 // ほかの人を押して、じゃまを送る相手にするボタン（送る相手は枠の色。広い画面の盤には「送る」の印も。スマホの一覧はせまいので枠の色だけ）
+// off: 送れない人（「ここまで」・いまいない）は押せない
 // aiming: その人が自分をねらっている（左上に「ねらってる」。スマホの一覧は名前の前に小さな印）
-function targetButton(name, isTarget, out, compact = false, aiming = false) {
+function targetButton(name, isTarget, off, compact = false, aiming = false) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'sb-target' + (isTarget ? ' is-target' : '');
-  btn.disabled = out;
+  btn.disabled = off;
   btn.setAttribute('aria-pressed', String(isTarget && state.jamaTo !== COUNTER));
   btn.setAttribute('aria-label', name + (aiming ? '（あなたをねらっている）' : '') + (isTarget ? '（じゃまを送る相手）' : '（押すと、じゃまを送る相手にする）'));
   if (isTarget && !compact) btn.append(makeElement('span', 'sb-target__tag', '送る'));
