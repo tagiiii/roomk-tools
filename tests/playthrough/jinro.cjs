@@ -8,6 +8,10 @@
 //  G. もう一度（5人）: 神様は全員の役を知っている・生き残ると勝ち。共有者は、もう1人がだれかを知っている
 //  H. もう一度（5人）: 1日目の夜から切れていた人（できるだけ人狼）が、2日目の夜に戻る。前の日の画面のままにならず、ねらう人をえらべる
 //  I. もう一度（5人）: 役職の確認で切れた人が、次のゲームの役職の確認に戻る。前のゲームの役のままにならない
+//  J. もう一度（5人）: 追放されたハンターと一緒に退場した人を、選び終わってからみんなに知らせる。次の日には残らない
+//  K. もう一度（5人）: 猫又の相手がハンターで、ハンターの相手が妖狐（背徳者もあとを追う）。3人の名前が出る
+//  L. もう一度・GMは進行役（4人）: 猫又と一緒に退場した人を、すぐに知らせる
+//  M. もう一度（4人）: 猫又の相手がハンターで、通信が切れたので待たずに進む。ハンターの名前だけが出る
 // 勝ち負けは、apps/jinro/AGENTS.md「勝敗判定」から、この検査の中で別に計算してくらべる
 const L = require('./lib.cjs')('jinro');
 const { check, sees, hides, press, scene, room } = L;
@@ -125,6 +129,17 @@ L.main(async () => {
     await sees(all, `${name}: 待合室に戻る`, '参加者5人');
     await hides(all, `${name}: 退場や準備の印が残らない`, ['退場', '準備OK', '切断中'], { sel: '#w-player-list' });
   }
+  // 一緒に退場した人の知らせ（追放の画面・朝の画面で同じ文）
+  const TOGETHER = 'も一緒に退場しました';
+  const together = (...n) => n.map((x) => x + 'さん').join('と') + TOGETHER;
+  // 猫又と一緒に退場する人は、GMの画面のくじ引きで決まる。くじの目を n に合わせる
+  const takes = (cat, n) => gm.page.evaluate(async ([c, want]) => {
+    const r = (await state.roomRef.get()).val();
+    const list = alivePlaying(r, r.players).map(([x]) => x).filter((x) => x !== c);
+    window.__random = window.__random || Math.random;
+    Math.random = () => (list.indexOf(want) + 0.5) / list.length;
+  }, [cat, n]);
+  const fair = () => gm.page.evaluate(() => { if (window.__random) Math.random = window.__random; });
   const hostPlays = async (on) => { await gm.page.setChecked('#set-host-plays', on); await sees(gm, `進行役の切りかえ ${on}`, on ? /\/5人(?!（)/ : '/4人（GMは進行役）', { sel: '#role-total' }); };
 
   // ── A. 待合室 ──
@@ -194,9 +209,12 @@ L.main(async () => {
   out(hu);
   await sees(who[hu], 'A: ハンターが選ぶ', ['一緒に退場する相手を選んでください', se, kn, wo], { sel: '#morning-hunter-panel' });
   await hides(others(hu), 'A: 選ぶのはハンターだけ', '一緒に退場する相手を選んでください');
+  await hides(all, 'A: 選び終わるまでは、だれの名前も出さない', TOGETHER);
   await scene('ハンターが選ぶ', all);
   await press(who[hu], new RegExp(`^${se}$`), { sel: '#morning-hunter-btns button' });
   out(se);
+  await sees(all, 'A: 朝の画面で、一緒に退場した人をみんなに知らせる', [`${hu}さんが人狼に選ばれて退場しました`, together(se)]);
+  await scene('朝に一緒に退場した人', all);
   await press(H, /^昼の討論へ$/);
   check('A: 期待は人狼の勝ち', winner() === '人狼チームの勝利！');
   await finish('A', winner());
@@ -233,6 +251,7 @@ L.main(async () => {
   check('B: ここでは人狼が勝つ人数', winner() === '人狼チームの勝利！');
   await press(who[hu], new RegExp(`^${wo}$`), { sel: '#morning-hunter-btns button' });
   out(wo);
+  await sees(all, 'B: 朝の画面で、一緒に退場した人をみんなに知らせる', together(wo));
   await press(H, /^昼の討論へ$/);
   check('B: 一緒に退場した人を引くと村人の勝ち', winner() === '村人チームの勝利！');
   await finish('B', winner());
@@ -404,8 +423,98 @@ L.main(async () => {
   await sees(all, 'I: 次のゲームの1日目の夜', '1日目の夜');
   await sees(who[was], 'I: 夜の画面も、いまの役', now, { sel: '#screen-night' });
 
-  // ── 閉じる ──
+  // ── J. ハンターを追放。選び終わってから、一緒に退場した人をみんなに知らせる ──
   await end();
+  await again('J');
+  await deal('J', { ハンター: 1, 騎士: 1, 村人: 1, 人狼: 1, 狂人: 1 });
+  [hu, kn, vi, wo, ma] = ['ハンター', '騎士', '村人', '人狼', '狂人'].map(by);
+  await morning('J', ['初日の夜はおだやかに明けました']);
+  await toVote('J');
+  await vote('J', everyone(hu, wo));
+  await expel('J', hu);
+  await sees(who[hu], 'J: 追放されたハンターが選ぶ', ['一緒に退場する相手を選んでください', kn, vi, wo, ma], { sel: '#hunter-choice-panel' });
+  await hides(all, 'J: 選び終わるまでは、だれの名前も出さない', TOGETHER);
+  await press(who[hu], new RegExp(`^${ma}$`), { sel: '#hunter-btns button' });
+  out(ma);
+  await sees(all, 'J: 追放の画面で、一緒に退場した人をみんなに知らせる', [`${hu}を追放しました`, together(ma)]);
+  await scene('一緒に退場した人', all);
+  await press(gm, /^続ける$/);
+  day = 2;
+  await sees(all, 'J: 2日目の夜', '2日目の夜');
+  await room(code, 'J: 次の夜には、ルームから消えている', (x) => !x.execTogether);
+  await Promise.all([guard(vi), bite(vi)]);
+  await morning('J', ['昨夜は誰も退場しませんでした']);
+  await hides(all, 'J: 次の朝に、前の日の名前は残らない', TOGETHER);
+  await toVote('J');
+  await vote('J 2日目', { [kn]: wo, [vi]: kn, [wo]: vi });
+  await press(gm, /^今日は誰も追放しない$/);
+  await sees(all, 'J: 追放なし', '今日は誰も追放されませんでした');
+  await hides(all, 'J: 追放なしの画面に、前の日の名前は残らない', ['を追放しました', TOGETHER]);
+
+  // ── K. 猫又の相手がハンター、その相手が妖狐 ──
+  await end();
+  await again('K');
+  await deal('K', { 猫又: 1, ハンター: 1, 妖狐: 1, 背徳者: 1, 人狼: 1 }, { 背徳者: () => ['妖狐プレイヤー', by('妖狐')] });
+  let cat2 = by('猫又');
+  [hu, fox, wo] = ['ハンター', '妖狐', '人狼'].map(by);
+  const after = by('背徳者');
+  await morning('K', ['初日の夜はおだやかに明けました']);
+  await toVote('K');
+  await takes(cat2, hu);
+  await vote('K', everyone(cat2, wo));
+  await expel('K', cat2);
+  out(hu);
+  await sees(who[hu], 'K: 猫又と一緒に退場したハンターが選ぶ', ['一緒に退場する相手を選んでください', fox, after, wo], { sel: '#hunter-choice-panel' });
+  await fair();
+  await hides(all, 'K: ハンターが選んでいるあいだは、猫又の相手の名前もまだ出さない', TOGETHER);
+  await press(who[hu], new RegExp(`^${fox}$`), { sel: '#hunter-btns button' });
+  out(fox); out(after);
+  await sees(all, 'K: 一緒に退場した3人の名前が出る', [`${cat2}を追放しました`, together(hu, fox, after)]);
+  await scene('一緒に退場した3人', all);
+  await press(gm, /^続ける$/);
+  await finish('K', winner());
+
+  // ── L. 猫又と一緒に退場した人（ハンターでない人）は、すぐに知らせる ──
+  await again('L');
+  await hostPlays(false);
+  await deal('L', { 猫又: 1, ハンター: 1, 村人: 1, 人狼: 1 });
+  cat2 = by('猫又');
+  [hu, vi, wo] = ['ハンター', '村人', '人狼'].map(by);
+  await morning('L', ['初日の夜はおだやかに明けました']);
+  await toVote('L');
+  await takes(cat2, vi);
+  await vote('L', everyone(cat2, wo));
+  await expel('L', cat2);
+  out(vi);
+  await sees(all, 'L: 猫又と一緒に退場した人を知らせる', [`${cat2}を追放しました`, together(vi)]);
+  await fair();
+  await press(gm, /^続ける$/);
+  await finish('L', winner());
+
+  // ── M. 猫又の相手のハンターの通信が切れて、待たずに進む ──
+  await again('M');
+  await deal('M', { 猫又: 1, ハンター: 1, 村人: 1, 人狼: 1 });
+  cat2 = by('猫又');
+  [hu, vi, wo] = ['ハンター', '村人', '人狼'].map(by);
+  await morning('M', ['初日の夜はおだやかに明けました']);
+  await toVote('M');
+  await takes(cat2, hu);
+  await vote('M', everyone(cat2, wo));
+  await expel('M', cat2);
+  out(hu);
+  await sees(gm, 'M: ハンターを待っている', `${hu}さんが、一緒に退場する相手を選んでいます`);
+  await fair();
+  await online(who[hu], false);
+  await sees(gm, 'M: 通信が切れたら、待たずに進める', [`${hu}さんを待っています（通信が切れています）`, '待たずに進む']);
+  await hides(all, 'M: 待っているあいだは、名前を出さない', TOGETHER);
+  await press(gm, /^待たずに進む$/);
+  await sees(all.filter((c) => c !== who[hu]), 'M: 待たずに進むと、それまでに退場した人の名前が出る', together(hu));
+  await online(who[hu], true);
+  await sees(who[hu], 'M: 戻った人にも、同じ文が出る', together(hu));
+  await press(gm, /^続ける$/);
+  await finish('M', winner());
+
+  // ── 閉じる ──
   await press(A, /^退出する$/);
-  await sees([H, B, C, D], 'I: 残った人に知らせる', 'GMがルームを終了しました');
+  await sees([H, B, C, D], 'M: 残った人に知らせる', 'GMがルームを終了しました');
 });
