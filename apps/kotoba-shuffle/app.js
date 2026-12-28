@@ -236,9 +236,15 @@ function checkAnswer() {
   });
 
   feedbackResult.textContent = isCorrect ? '正解！' : 'おしい！';
-  feedbackWord.textContent = isCorrect && answer !== correct
-    ? `「${answer}」も言葉だね！ もう1つの答え: ${correct}`
-    : `答え: ${correct}`;
+  // 2つの文は、せまい画面でも文の途中で折れないように、それぞれひとかたまりにする
+  const parts = isCorrect && answer !== correct
+    ? [`「${answer}」もことばだね！`, `もう1つの答え: ${correct}`]
+    : [`答え: ${correct}`];
+  feedbackWord.replaceChildren(...parts.flatMap((text, i) => {
+    const part = document.createElement('span');
+    part.textContent = text;
+    return i ? [' ', part] : [part];
+  }));
   feedbackArea.hidden = false;
   btnNext.hidden = false;
   btnHint.hidden = true;

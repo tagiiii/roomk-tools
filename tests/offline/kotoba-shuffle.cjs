@@ -49,7 +49,7 @@ const arrange = (page, word) => page.evaluate((w) => {
         const target = list?.length ? list.shift() : item.word;
         await arrange(page, target);
         const got = await read(page);
-        const text = target === item.word ? `答え: ${item.word}` : `「${target}」も言葉だね！ もう1つの答え: ${item.word}`;
+        const text = target === item.word ? `答え: ${item.word}` : `「${target}」もことばだね！ もう1つの答え: ${item.word}`;
         if (list || got.result !== '正解！' || got.word !== text) {
           check(`${item.word} の文字で「${target}」と並べると正解`, got.shown && got.result === '正解！' && got.right === chars, got);
           check(`「${target}」のときの文`, got.word === text, got.word);
@@ -81,7 +81,20 @@ const arrange = (page, word) => page.evaluate((w) => {
     await phone.goto(phone.url());
   }
   check('まちがいの並びをためした', wrongTried);
-  await phone.evaluate(() => { document.querySelector('[data-level="normal"]').click(); document.getElementById('btnStart').click(); document.getElementById('feedbackArea').hidden = false; document.getElementById('feedbackResult').textContent = '正解！'; document.getElementById('feedbackWord').textContent = '「ようたい」も言葉だね！ もう1つの答え: たいよう'; });
+  // 別の言葉で正解したとき、2つの文が、せまい画面でもそれぞれ途中で折れない
+  let parts = null;
+  for (let i = 0; i < 80 && !parts; i += 1) {
+    await phone.click('[data-level="normal"]');
+    await phone.click('#btnStart');
+    const { tiles } = await read(phone);
+    const item = WORDS.find((w) => w.difficulty === 4 && w.alt?.length && key(w.word) === key(tiles));
+    if (item) {
+      for (const ch of item.alt[0]) await phone.click(`.ks-tile:not(.ks-tile--used):text-is("${ch}")`);
+      parts = await phone.$$eval('#feedbackWord span', (els) => els.map((e) => [e.textContent, e.getBoundingClientRect().height < parseFloat(getComputedStyle(e).fontSize) * 2]));
+      check('320px: 2つの文が、どちらも1行に収まる', JSON.stringify(parts) === JSON.stringify([[`「${item.alt[0]}」もことばだね！`, true], [`もう1つの答え: ${item.word}`, true]]), parts);
+    } else await phone.goto(phone.url());
+  }
+  check('320px で、別の言葉の正解をためした', !!parts);
   check('320px の画面で、横にはみ出さない', (await L.overflow(phone)) <= 0, await L.overflow(phone));
   await L.shot(phone, 'shuffle-320');
   await L.finish();
