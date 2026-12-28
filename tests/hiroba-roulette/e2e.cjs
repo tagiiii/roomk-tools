@@ -156,6 +156,23 @@ async function main() {
     await B.page.click('#guRoom .gu-hits .gu-opt >> nth=0');
     check('候補にないゲームを選ぶと、共有画面の候補に入って丸が付く', await until(async () => (await tok(target)) === 1), target);
     check('参加する人の候補にも入る', await until(async () => (await roomOf(code)).cands.some((c) => c.id === target)));
+    // 端末で選ばれているあいだは × を出さない。選ばれていないもの・進行役が押しただけのものは、これまでどおり外せる
+    const rm = (id) => host.$eval(`#grid .gm[data-id="${id}"] .rm`, (e) => e.getClientRects().length > 0).catch(() => null);
+    const order = () => host.$$eval('#grid .gm', (a) => a.map((e) => e.dataset.id));
+    const before = await order(), mine = before.find((id) => id !== firstId && id !== target), other = before.find((id) => ![firstId, target, mine].includes(id));
+    check('端末で選ばれたゲームに × は出ない', (await rm(firstId)) === false && (await rm(target)) === false, [await rm(firstId), await rm(target)]);
+    await host.click(`#grid .gm[data-id="${mine}"]`);
+    check('進行役が押しただけのゲームには × が出る', (await tok(mine)) === 1 && (await rm(mine)) === true && (await rm(other)) === true);
+    const spot = await host.$eval(`#grid .gm[data-id="${mine}"] .rm`, (e) => ({ dx: e.offsetLeft + 17, dy: e.offsetTop + 17 }));
+    await host.click(`#grid .gm[data-id="${firstId}"]`, { position: { x: spot.dx, y: spot.dy } });
+    check('端末で選ばれたゲームは、× があった所を押しても外れず、番号も変わらない', JSON.stringify(await order()) === JSON.stringify(before), { before, after: await order() });
+    await host.click(`#grid .gm[data-id="${firstId}"]`, { button: 'right' });
+    await host.click(`#grid .gm[data-id="${mine}"] .rm`);
+    check('進行役が押しただけのゲームは × で外れる', !(await order()).includes(mine), await order());
+    await A.page.click('#guRoom .gu-opts .gu-opt >> nth=0');
+    check('端末で取り消すと、× がもどる', await until(async () => (await tok(firstId)) === 0 && (await rm(firstId)) === true));
+    await A.page.click('#guRoom .gu-opts .gu-opt >> nth=0');
+    check('もう一度選ぶと、また × が消える', await until(async () => (await tok(firstId)) === 1 && (await rm(firstId)) === false));
     const grid = await host.textContent('#grid') + await host.textContent('#pickedList');
     check('ゲームの札・えらばれたゲームにだれの分かは出ない', !grid.includes('そら') && !grid.includes('みどり'));
     await host.screenshot({ path: path.join(OUT, 'host-ask.png') });

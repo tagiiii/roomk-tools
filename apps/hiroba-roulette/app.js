@@ -92,7 +92,8 @@ import { shuffle } from '../shared/js/utils.js';
     } else cands.push(id);
     if (!quiet) renderGrid();
   }
-  function removeCand(id){ cands = cands.filter(x => x !== id); delete manualVotes[id]; recount(); renderGrid(); }
+  // 参加する人が端末で選んでいるゲームは、外しても、すぐうしろにもどって番号がずれるので、外せない（2026-12-28 オーナー判断）
+  function removeCand(id){ if (guestVotes[id]) return; cands = cands.filter(x => x !== id); delete manualVotes[id]; recount(); renderGrid(); }
   function renderGrid(){
     $('countText').textContent = `${people}人で遊べるゲームから`;
     const box = $('grid'); box.textContent = '';
@@ -118,6 +119,7 @@ import { shuffle } from '../shared/js/utils.js';
     document.querySelectorAll('#grid .gm').forEach(card => {
       const n = votes[card.dataset.id] || 0, tok = card.querySelector('.tokens');
       card.classList.toggle('has', n > 0);
+      card.querySelector('.rm').hidden = !!guestVotes[card.dataset.id];
       const want = Math.min(n, 6);
       tok.querySelectorAll('.more').forEach(m => m.remove());
       while (tok.children.length > want) tok.lastChild.remove();
