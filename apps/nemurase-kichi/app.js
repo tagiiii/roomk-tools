@@ -510,6 +510,35 @@ async function transactRetry(ref, update) {
   }
 }
 
+// ルームの一部だけの transaction（票・はなしたスイッチ）は、これに通して、返事を待っている数を数える（2026-12-28）。
+// 待っているあいだに r 全体の transaction を始めるときは、決まる前に自分の画面へ出さない（3つめの引数を false にする）。
+// 出すと、そのあいだに届いたほかの人の票・仕事・在室に気づかないまま、上から書いて消してしまう
+let partsWaiting = 0;
+async function partly(run) {
+  partsWaiting += 1;
+  try {
+    return await run();
+  } finally {
+    partsWaiting -= 1;
+  }
+}
+
+// ゲームの操作・ホストの操作・在室の書き戻し（r 全体の transaction）。返事が来る前に、同じ端末が r の中へ小さな書き込み
+// （ひとこと・おわった仕事・ロボットの分の set や remove）をすると、SDK が Error('set') で中止する。書かれていないので、
+// そのままやり直す（中身は、そのつど今の状態で確かめる）。やり直さないと、「見つけた！」などを押したことが、だまって消える（2026-12-28）
+// ロボットが7つ働いていると、返事を待つあいだに4回つづけて中止されることがあるので、回数は多めにする
+// still: やり直してよいか（あとから別の操作をはじめていたら、前の操作で上から書かない）
+const WHOLE_RETRY_MAX = 20;
+async function wholeTx(ref, update, still = () => true) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await ref.transaction(update, undefined, !partsWaiting);
+    } catch (error) {
+      if (error?.message !== 'set' || attempt >= WHOLE_RETRY_MAX || state.roomRef !== ref || state.leaving || !still()) throw error;
+    }
+  }
+}
+
 async function waitAuth() {
   try {
     await authReady;
@@ -755,16 +784,16 @@ async function ensurePresence(force = false) {
         hostConnected: false,
         hostDisconnectedAt: serverTimestamp(),
       });
-      await ref.transaction((room) => {
+      await wholeTx(ref, (room) => {
         if (!room || room.hostUid !== uid || isExpired(room)) return;
         if (room.hostConnected === true && room.hostDisconnectedAt == null) return;
         return { ...room, hostConnected: true, hostDisconnectedAt: null };
-      });
+      }, () => state.isConnected);
     } else if (role === 'guest') {
       await ref.child('players/' + nickname).onDisconnect().remove();
       let full = false;
       let taken = false;
-      await ref.transaction((room) => {
+      await wholeTx(ref, (room) => {
         full = false;
         taken = false;
         if (state.roomRef !== ref || state.leaving) return;
@@ -790,7 +819,7 @@ async function ensurePresence(force = false) {
           ...room,
           players: { ...(room.players || {}), [nickname]: { isHost: false, uid, joinedAt, color } },
         };
-      });
+      }, () => state.isConnected);
       if ((full || taken) && state.roomRef === ref && !state.leaving) {
         await RoomkRTDB.cancelRoomOnDisconnect(rootRef);
         leaveLocally(full ? 'このルームはいっぱいだよ' : '同じ名前の人がいるので、ルームから外れました。名前を変えて入りなおしてね');
@@ -1048,7 +1077,7 @@ async function leaveRoom() {
           next.game = plain(g);
         }
         return next;
-      });
+      }, undefined, !partsWaiting);
       if (result.committed && endedHere) window.RoomkStats?.count('finish');
       if (result.committed && (hadSeat || alreadyLeft || steady())) { // 切れて席が消えたなら、位置も消えている。別の端末・別のタブの人の位置は消さない
         await rootRef.child('p/' + nickname).remove();
@@ -1070,14 +1099,16 @@ async function leaveRoom() {
 }
 
 /* ── ホストの操作（待合室） ── */
+let hostSeq = 0;
 async function hostTransaction(update, failMessage) {
   if (state.role !== 'host' || !state.roomRef) return false;
   const uid = currentUid();
+  const mine = ++hostSeq;
   try {
-    const result = await state.roomRef.transaction((room) => {
+    const result = await wholeTx(state.roomRef, (room) => {
       if (!room || room.hostUid !== uid || isExpired(room)) return;
       return update(room);
-    });
+    }, () => mine === hostSeq);
     if (!result.committed && failMessage) toast(failMessage);
     return result.committed;
   } catch (error) {
@@ -1277,13 +1308,14 @@ async function backToLobby(fromEnd) {
 async function gameAct(mutate) {
   const ref = state.roomRef;
   if (!ref) return false;
+  const id = gameOf(state.room)?.id;   // 押したときの回（届く前に切れて、そのあいだに次の回がはじまっていたら、使わない）
   let endedHere = false;
   try {
-    const result = await ref.transaction((room) => {
+    const result = await wholeTx(ref, (room) => {
       endedHere = false;
       if (!room || room.status !== STATUS.PLAY || isExpired(room)) return;
       const g = gameOf(room);
-      if (!g) return;
+      if (!g || g.id !== id) return;
       if (!mutate(g, RoomkRTDB.now(), room)) return;
       if (g.stage === 'end' && !g.ended) {
         g.ended = true;
@@ -1426,7 +1458,8 @@ const mut = {
     g.shiftReadyAt[actor] = now + (E.SHIFT_S + E.SHIFT_GAP_S) * 1000;
     return true;
   },
-  left: (ids) => (g, now) => markLeft(g, ids, now),
+  // 書くまでのあいだに戻ってきた人は、抜けた人にしない
+  left: (ids) => (g, now, room) => markLeft(g, ids.filter((id) => !room.players?.[id]), now),
   // 抜けた人が戻ってきた: 同じ役・同じ状態（おきている／ねむっている）で続きから。のこりの仕事も全体の数にもどる
   back: (ids) => (g, now, room) => {
     if (g.stage === 'end') return false;
@@ -1434,8 +1467,9 @@ const mut = {
     ids.forEach((id) => { if (g.left[id] && room.players?.[id]) { delete g.left[id]; changed = true; } });
     return changed;
   },
-  closeVote: () => (g, now) => {
-    if (g.stage !== 'meeting') return false;
+  // seq: しめきる会議の番号（確認の画面を開いているあいだに、次の会議になっていたら、しめきらない）
+  closeVote: (seq) => (g, now) => {
+    if (g.stage !== 'meeting' || g.meeting.seq !== seq) return false;
     endMeeting(g, now, true);
     return true;
   },
@@ -1505,7 +1539,7 @@ async function doVote(actor, target) {
   if (!g || g.stage !== 'meeting' || !E.awakeOf(g).includes(actor) || g.meeting.votes[actor]) return false;
   if (target !== SKIP && !E.awakeOf(g).includes(target)) return false;
   try {
-    const result = await state.roomRef.child('game/ballots/' + g.meeting.seq + '/' + actor).transaction((cur) => (cur ? undefined : target));
+    const result = await partly(() => state.roomRef.child('game/ballots/' + g.meeting.seq + '/' + actor).transaction((cur) => (cur ? undefined : target)));
     if (!result.committed) return false;
   } catch (error) {
     console.warn('[nemurase] vote failed', error);
@@ -1738,8 +1772,12 @@ function pairRelease() {
   if (!h) return;
   state.pairHold = null;
   if (!state.roomRef) return;
+  const me = state.nickname;
   const ref = state.roomRef.child('game/pair/' + h.pid + '/' + h.end);
-  ref.transaction((cur) => (cur && cur.id === state.nickname ? null : undefined)).catch(() => {});
+  partly(async () => {
+    await null; // ルームの知らせ（value）の中から呼ばれる。すぐに transaction を始めると、SDK がやり直しの途中のとき、中でエラーになる
+    await ref.transaction((cur) => (cur && cur.id === me ? null : undefined));
+  }).catch(() => {});
 }
 
 // おしつづけている間の世話: はなれたらやめる・時間がきたら書き直す・相手がもう一方をおしていたら仕事がおわる
@@ -1884,7 +1922,7 @@ function botPairRelease(b) {
   if (!h) return;
   b.pairHold = null;
   if (!state.roomRef) return;
-  state.roomRef.child('game/pair/' + h.pid + '/' + h.end).transaction((cur) => (cur && cur.id === b.id ? null : undefined)).catch(() => {});
+  partly(() => state.roomRef.child('game/pair/' + h.pid + '/' + h.end).transaction((cur) => (cur && cur.id === b.id ? null : undefined))).catch(() => {});
 }
 // だれかがおしていて、もう一方がまだ空いているスイッチ {pid, end（空いている側）}。ロボットはそこへ行って手伝う
 function pairNeedingHelp(g) {
@@ -5004,7 +5042,7 @@ function bind() {
   $('btnCamClose').addEventListener('click', closeCam);
   $('btnVoteSkip').addEventListener('click', () => { state.votePick = null; doVote(state.nickname, SKIP); });
   $('btnCloseVote').addEventListener('click', () => {
-    if (window.confirm('まだ投票していない人がいても、しめきりますか？')) gameAct(mut.closeVote());
+    if (window.confirm('まだ投票していない人がいても、しめきりますか？')) gameAct(mut.closeVote(gameOf(state.room)?.meeting?.seq));
   });
   $('btnAgain').addEventListener('click', () => backToLobby(true));
   $('btnMenu').addEventListener('click', () => {
