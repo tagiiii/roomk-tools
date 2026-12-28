@@ -144,6 +144,8 @@
       max-width: calc(100% - 12px); box-sizing: border-box; overflow-wrap: anywhere;
     }
     .kbz-hints-wrap { display: flex; flex-wrap: wrap; justify-content: center; margin-bottom: 20px; }
+    .kbz-no-hints { margin: 0; text-align: center; font-size: 18px; font-weight: 700; color: var(--color-primary); }
+    .kbz-no-hints small { display: block; margin-top: 4px; font-size: 14px; font-weight: 500; color: var(--color-text); }
 
     /* ── ジャッジ ── */
     .kbz-judge-btns { display: flex; gap: 12px; margin-top: 20px; }
@@ -230,6 +232,7 @@
     }
     .kbz-spec__progress { text-align: center; font-size: 16px; color: var(--color-muted); margin-top: 12px; }
     .kbz-spec__hint { font-size: 22px; padding: 12px 24px; }
+    .kbz-spec__none { font-size: 22px; }
     .kbz-spec__label { text-align: center; }
     .kbz-spec__leave { margin-top: 24px; }
 
@@ -1680,6 +1683,8 @@ async function confirmHints() {
 }
 
 // ── answer ──
+// 見えるヒントが1つもないとき（全部かぶった・ホストが外した）に、ヒントの所に出す（2026-12-28 オーナー判断）
+const NO_HINTS = 'ヒントがぜんぶ消えちゃった！';
 function handleAnswer(room, players) {
   if (state.currentScreen !== 'answer') showScreen('answer');
 
@@ -1698,11 +1703,13 @@ function handleAnswer(room, players) {
 
   if (isGuesser) {
     document.getElementById('answer-hint-cards').innerHTML =
-      visible.map(([, h]) => `<span class="kbz-visible-hint">${esc(h.text)}</span>`).join('');
+      visible.map(([, h]) => `<span class="kbz-visible-hint">${esc(h.text)}</span>`).join('')
+      || `<p class="kbz-no-hints">${NO_HINTS}<small>思いついた言葉で答えても、パスしてもOK</small></p>`;
   } else {
     document.getElementById('answer-guesser-name').textContent = guesser || '';
     document.getElementById('answer-others-hints').innerHTML =
-      visible.map(([, h]) => `<span class="kbz-visible-hint">${esc(h.text)}</span>`).join('');
+      visible.map(([, h]) => `<span class="kbz-visible-hint">${esc(h.text)}</span>`).join('')
+      || `<p class="kbz-no-hints">${NO_HINTS}</p>`;
   }
 
   // ホスト: 回答者が退出していた／通信が切れたままなら「とばす」導線を出す（回答者不在での進行不能を防ぐ）。
@@ -2656,7 +2663,7 @@ function renderSpecAnswer(room) {
   setSpecContent(
     specRoundInfoHtml(round) +
     `<p class="section-label kbz-spec__label">見えているヒント</p>
-    <div class="kbz-hints-wrap">${specHintChips(visible)}</div>
+    <div class="kbz-hints-wrap">${specHintChips(visible) || `<p class="kbz-no-hints kbz-spec__none">${NO_HINTS}</p>`}</div>
     <p class="kbz-spec__status">${esc(round.guesser || '')}さんが答えを考えています<span class="dots"></span></p>`
   );
 }
