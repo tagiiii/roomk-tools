@@ -98,6 +98,7 @@ const state = {
   presenceTimer: null,
   // 書く画面の下書き（この画面だけ）
   draft: { key: null, text: '', pic: '', cands: null, sent: false },
+  redoKey: null, // 「書きなおす」で直しているコマ（draftKey）。送らないうちに進んだら知らせる
   drawnShow: '',
   drawnWrite: '',
   // 待っているあいだに自分でめくる、おまかせの4コマ（この画面だけ。ルームには書かない）
@@ -139,8 +140,12 @@ const orderOf = (room) => arr(room.order);
 const stepOf = (room) => Math.max(0, Math.min(KOMA - 1, room.step || 0));
 const storiesOf = (room) => arr(room.stories).map((s) => arr(s));
 const subOf = (room, name) => { const s = room.sub?.[name]; return s && s.step === stepOf(room) ? s : null; };
+// 送りおわった人か。「書きなおす」を押して直している人（edit）は、送りおわるまで待つ。前に送った文は残してある
+// （「待たずに進む」や退出のときは、前の文で進む。2026-12-28 オーナー判断。直す前は、直しているあいだに
+// ほかの人がそろうと、直していた文が消えて先へ進んだ）
+const isSent = (room, name) => { const s = subOf(room, name); return !!s && !s.edit; };
 // まだ送っていない書く人（退出した人は待たない）
-const waitingOf = (room) => orderOf(room).filter((n) => room.players?.[n] && !subOf(room, n));
+const waitingOf = (room) => orderOf(room).filter((n) => room.players?.[n] && !isSent(room, n));
 const hiddenOf = (room) => arr(room.hidden);
 
 function isExpired(room) {
@@ -209,7 +214,7 @@ function cleanupRoom() {
   Object.assign(state, {
     role: null, nickname: null, roomCode: null, roomRef: null, room: null,
     connectedRef: null, connectedCallback: null, roomCallback: null,
-    presenceTimer: null, isConnected: false, presenceAt: 0, leaving: false, drawnShow: '', drawnWrite: '',
+    presenceTimer: null, isConnected: false, presenceAt: 0, leaving: false, redoKey: null, drawnShow: '', drawnWrite: '',
   });
   resetDraft();
   sessionStorage.removeItem(SESSION_KEY);
@@ -558,15 +563,19 @@ async function startGame() {
 let advancing = false;
 function maybeAdvance(room) {
   if (advancing || room.status !== STATUS.WRITE || !orderOf(room).length || waitingOf(room).length) return;
-  advance(stepOf(room));
+  advance(stepOf(room), true);
 }
 // いまのコマを話に入れて、つぎのコマへ。まだの所は候補からおまかせで埋める。4コマ目のあとは読む画面へ
-async function advance(step) {
+// auto: みんなが送ったので進む。同じころに「書きなおす」が届いていたら、進まずに待つ
+async function advance(step, auto = false) {
   advancing = true;
   let readOrder = null; // 読む順は1回だけまぜる（ほかの人の送信と重なって計算しなおしになっても、変わらないように）
+  let held = false;
   try {
     await hostTx((room) => {
+      held = false;
       if (room.status !== STATUS.WRITE || stepOf(room) !== step) return undefined;
+      if (auto && waitingOf(room).length) { held = true; return undefined; }
       const order = orderOf(room);
       const n = order.length;
       const stories = storiesOf(room).map((s) => s.slice(0, step));
@@ -588,6 +597,7 @@ async function advance(step) {
   } finally {
     advancing = false;
   }
+  if (held && state.room) maybeAdvance(state.room); // 待っているうちに、直していた人が送りおわっていることがある
 }
 function nextKoma() {
   hostTx((room) => (room.status === STATUS.SHOW && room.show.shown < KOMA ? { ...room, show: { ...room.show, shown: room.show.shown + 1 } } : undefined));
@@ -746,7 +756,8 @@ function buildWrite(room) {
   D.text = mine ? clean(mine.t, TEXT_MAX) : '';
   D.pic = mine ? validPic(mine.p) : '';
   D.cands = null;
-  D.sent = !!mine;
+  D.sent = isSent(room, state.nickname);
+  if (mine?.edit) state.redoKey = D.key; // 直している途中で読み直したときも、書く画面から続ける
   $('wText').value = D.text;
   $('wText').placeholder = `例: ${genCand(step).t}`;
   const chips = $('wStarters');
@@ -767,6 +778,36 @@ function buildWrite(room) {
   drawCands();
   drawPreview();
 }
+// 送った文を直す。直しているあいだは進まないように、送った文に印を付ける（文は消さない）
+const REDO_PASSED = '前に送った文で進んだよ';
+async function redoWrite() {
+  const room = state.room;
+  if (!room || room.status !== STATUS.WRITE || !subOf(room, state.nickname)) return;
+  const { game, round } = room;
+  const step = stepOf(room);
+  const me = state.nickname;
+  state.draft.sent = false;
+  state.redoKey = draftKey(room);
+  render();
+  drawPreview(); // 送ったときに止めた「送る」を戻す
+  $('wText').focus();
+  try {
+    await state.roomRef.transaction((cur) => {
+      if (!cur || cur.status !== STATUS.WRITE || cur.round !== round || cur.game !== game || stepOf(cur) !== step) return undefined;
+      const mine = subOf(cur, me);
+      return mine ? { ...cur, sub: { ...cur.sub, [me]: { ...mine, edit: true } } } : undefined;
+    });
+  } catch (error) {
+    console.warn('[yonkoma-mawashi] redo mark failed', error); // 印が付かなくても、そのまま直して送れる
+  }
+}
+// 直しているあいだに「待たずに進む」などで進んだら、前に送った文が入ったことを知らせる
+function noticeRedoPassed(room) {
+  if (!state.redoKey || (room.status === STATUS.WRITE && state.redoKey === draftKey(room))) return;
+  const sameRound = state.redoKey.startsWith(`${room.game}-${room.round}-`) && (room.status === STATUS.WRITE || room.status === STATUS.SHOW);
+  state.redoKey = null;
+  if (sameRound) toast(REDO_PASSED, false);
+}
 async function sendWrite() {
   const room = state.room;
   const D = state.draft;
@@ -776,6 +817,7 @@ async function sendWrite() {
   const p = validPic(D.pic);
   const { game, round } = room;
   const step = stepOf(room);
+  const redo = state.redoKey === draftKey(room);
   $('wSend').disabled = true;
   try {
     const result = await state.roomRef.transaction((cur) => {
@@ -783,8 +825,9 @@ async function sendWrite() {
       if (!orderOf(cur).includes(state.nickname)) return undefined;
       return { ...cur, sub: { ...(cur.sub || {}), [state.nickname]: { t, p, step } } };
     });
-    if (!result.committed) { toast('送れませんでした。もう次のコマに進んでいるかもしれないよ'); drawPreview(); return; }
+    if (!result.committed) { toast(redo ? REDO_PASSED : '送れませんでした。もう次のコマに進んでいるかもしれないよ'); drawPreview(); return; }
     D.sent = true;
+    state.redoKey = null;
     render();
   } catch (error) {
     console.warn('[yonkoma-mawashi] send failed', error);
@@ -838,6 +881,7 @@ function segButtons(box, entries, current, onPick) {
 function render() {
   const room = state.room;
   if (!room || !state.roomRef) return undefined;
+  noticeRedoPassed(room);
   if (room.status === STATUS.WAITING) return renderLobby(room);
   if (room.status === STATUS.WRITE) return renderWrite(room);
   if (room.status === STATUS.SHOW) return renderShow(room);
@@ -920,7 +964,7 @@ function renderWrite(room) {
   }
   drawToy(sentHere || (!writer && !host));
   $('wHost').hidden = !host;
-  if (host) $('wProgress').textContent = `送った人 ${order.filter((name) => subOf(room, name)).length} / ${n}人`;
+  if (host) $('wProgress').textContent = `送った人 ${order.filter((name) => isSent(room, name)).length} / ${n}人`;
 }
 
 function renderShow(room) {
@@ -1068,7 +1112,7 @@ $('wText').addEventListener('keydown', (e) => {
 });
 $('wText').addEventListener('input', () => { state.draft.text = $('wText').value.replace(/\n/g, ' '); drawPreview(); });
 $('wSend').addEventListener('click', sendWrite);
-$('wRedo').addEventListener('click', () => { state.draft.sent = false; render(); drawPreview(); $('wText').focus(); }); // drawPreview: 送ったときに止めた「送る」を戻す
+$('wRedo').addEventListener('click', redoWrite);
 $('wCandOpen').addEventListener('click', () => {
   state.draft.cands = state.draft.cands ? null : genCands(stepOf(state.room), 3);
   drawCands();
