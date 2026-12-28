@@ -443,7 +443,7 @@
     <div class="kbz-round-info" id="answer-round-info"></div>
     <!-- 回答者用 -->
     <div id="answer-guesser-view">
-      <h2 class="kbz-page-title">ヒントを見て答えよう！</h2>
+      <h2 class="kbz-page-title" id="answer-title">ヒントを見て答えよう！</h2>
       <div class="kbz-hints-wrap" id="answer-hint-cards"></div>
       <div class="card">
         <label class="form-label" for="answer-input">答えを入力</label>
@@ -1702,6 +1702,7 @@ function handleAnswer(room, players) {
   document.getElementById('answer-others-view').style.display = isGuesser ? 'none' : '';
 
   if (isGuesser) {
+    document.getElementById('answer-title').textContent = visible.length ? 'ヒントを見て答えよう！' : '答えを考えよう！';
     document.getElementById('answer-hint-cards').innerHTML =
       visible.map(([, h]) => `<span class="kbz-visible-hint">${esc(h.text)}</span>`).join('')
       || `<p class="kbz-no-hints">${NO_HINTS}<small>思いついた言葉で答えても、パスしてもOK</small></p>`;

@@ -94,7 +94,7 @@ L.main(async () => {
     // 回答
     const vis = visibleOf(sent, dropped), gone = sent.filter((s) => s.key && !vis.includes(s));
     const chips = (list) => list.map((s) => HINTS[s.key][0]);
-    if (here.includes(G)) await sees(G, `${t}: 回答の画面`, 'ヒントを見て答えよう！');
+    if (here.includes(G)) await sees(G, `${t}: 回答の画面`, vis.length ? 'ヒントを見て答えよう！' : '答えを考えよう！');
     await sees(others, `${t}: ほかの人は見守る`, `${guesser}が考え中`);
     await sees(watch, `${t}: みせる画面も見守る`, `${guesser}さんが答えを考えています`);
     for (const c of [...here, ...watch]) {
