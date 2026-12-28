@@ -33,6 +33,8 @@ async function play(app) {
     const host = pages[0];
     await host.click('#btn-start-game');
     await host.click(voting ? '.tg-theme-choice' : '.question-choice');
+    await pages[3].waitForSelector('#answer-input', { state: 'visible' });
+    await L.sleep(600); // 画面が変わってすぐの押しは、続けて2回押したときの守りで受けつけない
     for (const [i, p] of pages.entries()) {
       await p.fill('#answer-input', answers[i]);
       await p.click('[onclick="submitAnswer()"]');
