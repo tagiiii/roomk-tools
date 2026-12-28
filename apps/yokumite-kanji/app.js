@@ -421,6 +421,28 @@ function showUnit(unitId) {
   );
 }
 
+// ── 部品の形 ──────────────────────────────────
+// 形をはかる（画面に入っている画でないと、長さが取れない）
+function measure(inks) {
+  const points = inks.map((path) => {
+    const length = path.getTotalLength();
+    return Array.from({ length: SAMPLES }, (_, i) => path.getPointAtLength((length * i) / (SAMPLES - 1)));
+  });
+  const xs = points.flat().map((p) => p.x);
+  const ys = points.flat().map((p) => p.y);
+  const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  return { box, cx, cy, size: Math.hypot(box.w, box.h), shape: points.map((pts) => pts.map((p) => ({ x: p.x - cx, y: p.y - cy }))) };
+}
+
+// 同じ形の部品か（「晶」の3つの「日」、「御」と「街」の左の部品）
+function sameShape(a, b) {
+  if (a.shape.length !== b.shape.length) return false;
+  const limit = Math.max(3, 0.22 * Math.max(a.size, b.size));
+  return a.shape.every((pts, i) => pts.every((p, k) => Math.hypot(p.x - b.shape[i][k].x, p.y - b.shape[i][k].y) < limit));
+}
+
 // ── 盤面（遊ぶ側と見る側で同じものを組む） ─────────────────
 // にせものの部品（どの字の・何番目の部品か）。似た字の「ちがう所」を先に使い、足りなければほかの字から借りる
 function pickDecoys(word) {
@@ -434,9 +456,20 @@ function pickDecoys(word) {
       .map((_, i) => ({ name: data.e[i], c: ch, i }))
       .filter((part) => part.name && !own.has(part.name));
   };
+  // 名前がちがっても、正しい部品と同じ形のものは、にせものにしない（正しい場所に置いても、はまらないため）
+  const ruler = svg('svg', { width: 1, height: 1, style: 'position:absolute;visibility:hidden', 'aria-hidden': 'true' });
+  document.body.append(ruler);
+  const measured = (ch, i) => {
+    const inks = KVG[ch].p[i].map((s) => svg('path', { d: KVG[ch].s[s] }));
+    ruler.append(...inks);
+    return measure(inks);
+  };
+  const homes = KVG[word.k].p.map((_, i) => measured(word.k, i));
   const picked = [];
   const add = (part) => {
-    if (picked.length < MAX_DECOYS && !picked.some((p) => p.name === part.name)) picked.push(part);
+    if (picked.length >= MAX_DECOYS || picked.some((p) => p.name === part.name)) return;
+    const shape = measured(part.c, part.i);
+    if (!homes.some((home) => sameShape(shape, home))) picked.push(part);
   };
   shuffle(sims.flatMap(partsOf)).forEach(add);
   if (picked.length < MIN_DECOYS) {
@@ -448,6 +481,7 @@ function pickDecoys(word) {
       if (picked.length >= MIN_DECOYS) break;
     }
   }
+  ruler.remove();
   return picked.map((part) => ({ c: part.c, i: part.i }));
 }
 
@@ -553,35 +587,18 @@ function showPuzzle(unit, index, { inSet = false, fresh = false, solved = false 
     result,
   );
 
-  // 形をはかる（盤面に入れてからでないと長さが取れない）
   for (const piece of pieces) {
-    const points = piece.inks.map((path) => {
-      const length = path.getTotalLength();
-      return Array.from({ length: SAMPLES }, (_, i) => path.getPointAtLength((length * i) / (SAMPLES - 1)));
-    });
-    const xs = points.flat().map((p) => p.x);
-    const ys = points.flat().map((p) => p.y);
-    const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-    piece.box = box;
-    piece.cx = box.x + box.w / 2;
-    piece.cy = box.y + box.h / 2;
-    piece.size = Math.hypot(box.w, box.h);
-    piece.shape = points.map((pts) => pts.map((p) => ({ x: p.x - piece.cx, y: p.y - piece.cy })));
+    Object.assign(piece, measure(piece.inks));
     piece.node.setAttribute('tabindex', '0');
     piece.node.setAttribute('role', 'button');
     piece.node.setAttribute('aria-label', '部品');
     // 部品（2画以上）は、すき間をつかんでも動かせるようにする
     if (piece.inks.length > 1) {
-      piece.node.prepend(svg('rect', { class: 'yk-piece__area', x: box.x, y: box.y, width: box.w, height: box.h }));
+      piece.node.prepend(svg('rect', { class: 'yk-piece__area', x: piece.box.x, y: piece.box.y, width: piece.box.w, height: piece.box.h }));
     }
   }
 
   // 同じ形の部品（「晶」の3つの「日」）は、どの場所にもはまるようにする
-  const sameShape = (a, b) => {
-    if (a.shape.length !== b.shape.length) return false;
-    const limit = Math.max(3, 0.22 * Math.max(a.size, b.size));
-    return a.shape.every((pts, i) => pts.every((p, k) => Math.hypot(p.x - b.shape[i][k].x, p.y - b.shape[i][k].y) < limit));
-  };
   const slots = pieces.filter((p) => p.home).map((owner) => ({ owner, filled: false }));
   for (const piece of pieces) {
     piece.fits = piece.home ? slots.filter((slot) => slot.owner === piece || sameShape(piece, slot.owner)) : [];
