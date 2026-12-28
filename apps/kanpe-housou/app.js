@@ -242,7 +242,9 @@
     g.reader = g.order[g.round];
     const writers = E.pickWriters(candsOf(g), g.wrote);
     writers.forEach((id) => { g.wrote[id] = (Number(g.wrote[id]) || 0) + 1; });
-    const prog = E.pickProgram(D.PROGRAMS, g.used);
+    // 使った番組はルームに覚えておき、「もう一回」や待合室にもどったあとも、同じ番組を出さない（使いきったら、はじめから）
+    const { program: prog, seen } = E.nextProgram(D.PROGRAMS, asArr(R.usedProgs), g.used);
+    R.usedProgs = seen;
     g.used = g.used.concat(prog.id);
     g.prog = prog.id;
     g.k = E.blanksFor(writers.length);

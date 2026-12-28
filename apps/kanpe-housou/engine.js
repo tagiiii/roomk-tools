@@ -39,6 +39,15 @@
     return from[Math.floor(Math.random() * from.length)];
   }
 
+  // ルームで使った番組（seen。ゲームをまたいで覚えておく）と、いまのゲームで使った番組（used）のどちらにもないものを選ぶ。
+  // 使いきったら、いまのゲームの分だけを残して数え直す
+  function nextProgram(programs, seen, used) {
+    const both = [...new Set([...seen, ...used])];
+    const base = programs.some((p) => !both.includes(p.id)) ? both : used;
+    const program = pickProgram(programs, base);
+    return { program, seen: base.filter((id) => id !== program.id).concat(program.id) };
+  }
+
   // 行の頭から k 行を使い、書く人に順番に割りあてる
   function assign(writers, program, k) {
     return program.lines.slice(0, k).map((line, i) => ({
@@ -127,7 +136,7 @@
     return out;
   }
 
-  const api = { MIN, MAX, LINES, shuffle, blanksFor, pickWriters, pickProgram, assign, hintOf, splitLine, rubyParts, omakase, judge, roundPoints, readOrder };
+  const api = { MIN, MAX, LINES, shuffle, blanksFor, pickWriters, pickProgram, nextProgram, assign, hintOf, splitLine, rubyParts, omakase, judge, roundPoints, readOrder };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KanpeEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

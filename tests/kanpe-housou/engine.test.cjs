@@ -84,6 +84,34 @@ const used = [];
 for (let i = 0; i < D.PROGRAMS.length; i += 1) used.push(E.pickProgram(D.PROGRAMS, used).id);
 ok(new Set(used).size === D.PROGRAMS.length, 'G1 使いきるまで同じ番組は出ない');
 ok(!!E.pickProgram(D.PROGRAMS, used), 'G2 使いきったら、また全部から');
+// ルームの中では、ゲームをまたいでも同じ番組が出ない（「もう一回」・待合室にもどったあと）
+{
+  const play = (seen, count) => { // 1ゲームぶん選ぶ
+    const ids = [];
+    let now = seen;
+    for (let i = 0; i < count; i += 1) {
+      const r = E.nextProgram(D.PROGRAMS, now, ids);
+      ids.push(r.program.id);
+      now = r.seen;
+    }
+    return { ids, seen: now };
+  };
+  const total = D.PROGRAMS.length;
+  for (let trial = 0; trial < 30; trial += 1) {
+    const a = play([], 24);
+    const b = play(a.seen, 24);
+    const c = play(b.seen, 24); // 60本の途中で使いきる
+    const firstTotal = [...a.ids, ...b.ids, ...c.ids].slice(0, total);
+    if (new Set(firstTotal).size !== total) { ok(false, 'G3 使いきるまで、ゲームをまたいで同じ番組は出ない', trial); break; }
+    if (new Set(c.ids).size !== c.ids.length) { ok(false, 'G4 使いきって数え直しても、いまのゲームで使った番組は出ない', c.ids); break; }
+    if (c.seen.length !== c.ids.length || new Set(c.seen).size !== c.seen.length) { ok(false, 'G5 数え直したあとに残るのは、いまのゲームの分だけ', c.seen); break; }
+    if (trial === 29) ok(true, 'G3〜G5 ゲームをまたいでも同じ番組が出ない');
+  }
+  // 使った番組の記録がないルーム（前の版で作ったもの）は、いまのゲームの分だけを避ける
+  const old = play([], 3).ids;
+  const next = E.nextProgram(D.PROGRAMS, [], old);
+  ok(!old.includes(next.program.id) && next.seen.length === 4, 'G6 記録がないルームでも、いまのゲームで使った番組は出ない', next.seen);
+}
 
 // 判定
 const blanks = [

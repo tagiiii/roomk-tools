@@ -198,10 +198,16 @@ const { check, sleep } = L;
   check('F5 順位は出さない（はじめの設定）', !(await L.text(K, '#stage')).includes('点数'));
   await L.shot(K, 'f-end');
 
-  // もう一回
+  // もう一回。ルームで使った番組は、つぎのゲームでも出ない（1本だけ残して、それが出るかを見る）
+  const ids = await H.page.evaluate(() => KanpeData.PROGRAMS.map((p) => p.id));
+  const seen1 = r2.usedProgs || [];
+  check('F6 使った番組を、ルームに覚えておく', seen1.length === 2 && r2.game.used.every((id) => seen1.includes(id)), [seen1, r2.game.used]);
+  const left1 = ids.find((id) => !seen1.includes(id));
+  await L.rest('PUT', `${L.ROOMS}/${code}/usedProgs`, ids.filter((id) => id !== left1));
   await L.clickText(H, '#stage', 'もう一回');
   await L.waitPhaseAll(all, 'write');
   check('G1 もう一回で書く段階から', true);
+  check('G1b もう一回では、まだ使っていない番組が出る', (await L.roomOf(code)).game.prog === left1, [(await L.roomOf(code)).game.prog, left1]);
   check('G2 新しいゲーム', Number((await L.roomOf(code)).game.gid) === 2 && await L.waitStats(H, 'start', 2));
   // 幅 375px
   await K.page.setViewportSize({ width: 375, height: 760 });
@@ -238,6 +244,21 @@ const { check, sleep } = L;
   await L.waitPhaseAll(all, 'lobby');
   check('G10 放送の途中でも待合室にもどれる（ゲームは消える）', !(await L.roomOf(code)).game);
   check('G11 375px: 待合室で横にはみ出さない', (await L.overflow(K)) <= 0, await L.overflow(K));
+  // 待合室にもどっても、使った番組は覚えている。使いきったら、はじめから数え直す
+  const left2 = ids.find((id) => id !== left1);
+  await L.rest('PUT', `${L.ROOMS}/${code}/usedProgs`, ids.filter((id) => id !== left2));
+  await H.page.click('#btn-start');
+  await L.waitPhaseAll(all, 'write');
+  const r3 = await L.roomOf(code);
+  check('G12 待合室にもどって始め直しても、まだ使っていない番組が出る', r3.game.prog === left2 && r3.usedProgs.length === ids.length, [r3.game.prog, left2, (r3.usedProgs || []).length]);
+  await H.page.evaluate(() => { document.getElementById('host-menu').open = true; }); await L.clickText(H, '#host-menu', '放送をやめて待合室にもどる');
+  await L.waitPhaseAll(all, 'lobby');
+  await H.page.click('#btn-start');
+  await L.waitPhaseAll(all, 'write');
+  const r4 = await L.roomOf(code);
+  check('G13 使いきったあとは、はじめから数え直す', JSON.stringify(r4.usedProgs) === JSON.stringify([r4.game.prog]), r4.usedProgs);
+  await H.page.evaluate(() => { document.getElementById('host-menu').open = true; }); await L.clickText(H, '#host-menu', '放送をやめて待合室にもどる');
+  await L.waitPhaseAll(all, 'lobby');
 
   // 退出・ルームを閉じる
   await HN.page.click('#btnLeave');
