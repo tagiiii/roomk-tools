@@ -62,6 +62,7 @@ namechange_rooms/{roomCode}/
   ├── hostDisconnectedAt: number|null # GM 切断時刻
   ├── status:        string        # waiting | naming | voting | revealing | done
   ├── revealOrder:   string[]      # 発表順（changers をシャッフル）
+  ├── revealNames:   string[]      # revealOrder と同じ並びの、変更後の名前（発表のあいだに抜けた人の分も、正解の数え方に使う）
   ├── revealIndex:   number        # 旧フィールド。現在は初期値のみ保持
   ├── revealAnswer:  boolean       # 旧フィールド。現在は初期値のみ保持
   ├── deleteAt:      number        # done確定時の削除予定時刻

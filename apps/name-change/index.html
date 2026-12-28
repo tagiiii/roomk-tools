@@ -885,7 +885,7 @@ async function hostCreateRoomInner(isCurrent) {
       const initialRoom = {
         host: nick, status: 'waiting',
         hostConnected: true, hostDisconnectedAt: null,
-        revealIndex: 0, revealAnswer: false, revealOrder: null,
+        revealIndex: 0, revealAnswer: false, revealOrder: null, revealNames: null,
         settings: { hostPlays: false },
         players: { [nick]: { isHost: true, gameRole: 'host', changedName: null, votes: null, ready: true } }
       };
@@ -1323,6 +1323,7 @@ async function hostStartNaming() {
       revealIndex: 0,
       revealAnswer: false,
       revealOrder: null,
+      revealNames: null,
     };
   }, undefined, false).catch(() => ({ committed: false }));
   if (state.advanceAction === action) state.advanceAction = null;
@@ -1736,10 +1737,12 @@ async function hostStartRevealing(skipOffline = false) {
       abortReason = skipOffline ? 'not_voted_online' : 'not_voted'; return;
     }
     abortReason = null;
+    changers.sort(() => Math.random() - 0.5);
     return {
       ...room,
       status: 'revealing',
-      revealOrder: changers.sort(() => Math.random() - 0.5),
+      revealOrder: changers,
+      revealNames: changers.map(nick => room.players[nick].changedName), // 発表のあいだに抜けた人の名前も、正解の数え方に使う
     };
   }, undefined, false).catch(() => ({ committed: false }));
   if (state.advanceAction === action) state.advanceAction = null;
@@ -1762,17 +1765,18 @@ function renderRevealing(room, players) {
   if (state.currentScreen !== 'revealing') showScreen('revealing');
 
   const order  = room.revealOrder || [];
+  const names  = order.map((nick, i) => room.revealNames?.[i] ?? players[nick]?.changedName);
   const voters = Object.entries(players).filter(([, p]) => p.gameRole === 'voter' && p.votes);
   const total  = voters.length;
   const list   = document.getElementById('result-list');
   list.innerHTML = '';
 
-  order.forEach(nick => {
+  order.forEach((nick, i) => {
     const p = players[nick];
     if (!p) return;
     // 同じ「変更後の名前」の人どうしは、カードが見分けられないので、入れかわっていても正解（2026-12-28 オーナー判断）。
     // その名前のカードのどれかで、この人をえらんだ人を数える
-    const twins = p.changedName ? order.filter(other => players[other]?.changedName === p.changedName) : [nick];
+    const twins = names[i] ? order.filter((_, j) => names[j] === names[i]) : [nick];
     const correct = voters.filter(([, vp]) => twins.some(card => vp.votes[card] === nick)).length;
     const countText = total > 0 ? `${total}人中${correct}人正解` : '';
 

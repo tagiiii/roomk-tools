@@ -70,5 +70,19 @@ const mobile = { viewport: { width: 375, height: 812 } };
   }
   await L.shot(H, 'twins-result-1280', false);
   await L.shot(people['みく'], 'twins-result-375');
+
+  // ── C. 発表のあいだに、同じ名前の片方が抜ける（GMの通信が切れたときの「トップへ戻る」）。のこった人の正解の数は変わらない ──
+  await H.page.evaluate(() => firebase.database().goOffline());
+  const exit = people['みどり'].page.locator('button:visible', { hasText: 'トップへ戻る' }).first();
+  await exit.waitFor({ timeout: 8000 });
+  await sleep(600);
+  await exit.click();
+  await people['あお'].page.waitForFunction(() => !state.lastRoom.players['みどり']);
+  await H.page.evaluate(() => firebase.database().goOnline());
+  await H.page.waitForFunction(() => !state.lastRoom.players['みどり'] && state.lastRoom.hostConnected === true);
+  for (const c of all.filter((x) => x !== people['みどり'])) {
+    const rows = await c.page.$$eval('.result-item', (els) => Object.fromEntries(els.map((e) => [e.querySelector('.result-original').textContent.trim(), e.querySelector('.result-count').textContent.trim()])));
+    check(`C1 片方が抜けても、のこった人の数は同じ [${c.label}]`, !rows['みどり'] && ['あお', 'そら'].every((n) => rows[n] === `3人中${want[n]}人正解`), rows);
+  }
   await L.finishAll(server);
 })().catch(async (e) => { console.error(e); process.exit(1); });
