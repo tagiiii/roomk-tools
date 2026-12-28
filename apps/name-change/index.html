@@ -1770,7 +1770,10 @@ function renderRevealing(room, players) {
   order.forEach(nick => {
     const p = players[nick];
     if (!p) return;
-    const correct = voters.filter(([, vp]) => vp.votes[nick] === nick).length;
+    // 同じ「変更後の名前」の人どうしは、カードが見分けられないので、入れかわっていても正解（2026-12-28 オーナー判断）。
+    // その名前のカードのどれかで、この人をえらんだ人を数える
+    const twins = p.changedName ? order.filter(other => players[other]?.changedName === p.changedName) : [nick];
+    const correct = voters.filter(([, vp]) => twins.some(card => vp.votes[card] === nick)).length;
     const countText = total > 0 ? `${total}人中${correct}人正解` : '';
 
     const row = document.createElement('div');
