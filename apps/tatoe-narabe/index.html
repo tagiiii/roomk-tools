@@ -1101,6 +1101,11 @@
       if (declared === dealtEntries(players).length) return "パーフェクト！全員正解！";
       return declared >= 2 ? "ぴったりそろった！" : "";
     }
+    // 結果の画面に出す言葉。答え合わせの瞬間に決めたもの（resultCheer）を使い、結果を見ているあいだに人が抜けても変えない。なければ（前の版のホスト）いまの人で決める
+    function keptCheer(room, now) {
+      const kept = room.resultCheer;
+      return kept && (kept.roundId ?? null) === (room.roundId ?? null) ? kept.text || "" : now;
+    }
     async function copyText(text, okMsg) {
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1836,6 +1841,7 @@
             themeOptions,
             discussionEndsAt: null,
             chat: null,   // チャットは1回ごとに消す
+            resultCheer: null,
             players: nextPlayers
           };
         });
@@ -2239,11 +2245,14 @@
 
     async function finishGame() {
       if (state.role !== "host" || !state.roomRef) return;
-      // 利用回数は発言フェーズから進めたときだけ数える（二度押しの2回目は、もう結果に移っている）
-      const fromPlaying = state.currentStatus === "playing";
       try {
-        await state.roomRef.update({ status: "result" });
-        if (fromPlaying) window.RoomkStats?.count('finish');
+        // お祝いの言葉も、ここで決めて残す。「宣言する」が同時に届くことがあるので、サーバーの中身で決める（第3引数の false: 返事が来てから画面を変える）
+        const { committed } = await state.roomRef.transaction((room) => {
+          if (!room || room.status !== "playing") return;
+          return { ...room, status: "result", resultCheer: { roundId: room.roundId ?? null, text: judgeResult(room.players || {}).cheer } };
+        }, undefined, false);
+        // 利用回数は発言フェーズから進めたときだけ数える（二度押しの2回目は、もう結果に移っている）
+        if (committed) window.RoomkStats?.count('finish');
       } catch (e) {
         console.error(e);
         showMsg("答え合わせへ進めませんでした");
@@ -2812,7 +2821,8 @@
       if (themeEl) themeEl.textContent = room.theme || "";
 
       // 結果の対象は、この回に数字を配られた人（結果の画面で端末なしの参加者を足しても、その回の結果は変えない）
-      const { declared, correctSet, matches, cheer } = judgeResult(players);
+      const { declared, correctSet, matches, cheer: cheerNow } = judgeResult(players);
+      const cheer = keptCheer(room, cheerNow);
       const chatMsgs = roundChat(room);
       const words = latestWords(chatMsgs);
 
@@ -3216,7 +3226,8 @@
             ${watchChatHtml(msgs)}
           </div>`;
       } else if (room.status === "result") {
-        const { declared, correctSet, matches, cheer } = judgeResult(players);
+        const { declared, correctSet, matches, cheer: cheerNow } = judgeResult(players);
+        const cheer = keptCheer(room, cheerNow);
         html = `
           ${watchThemeHtml(room.theme)}
           <div class="ito-score-banner">

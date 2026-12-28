@@ -28,7 +28,8 @@ room-K では「正解を当てる」よりも、感じ方の違いを言葉に�
 ```
 tatoenarabe_rooms/{roomCode}/
   host, hostConnected, hostDisconnectedAt, status, roundId, theme, themeOptions,
-  recentThemes, discussionEndsAt
+  recentThemes, discussionEndsAt,
+  resultCheer/{roundId, text}  # 答え合わせの瞬間に決めた、結果のお祝いの言葉（出さないときは空）
   settings/hostPlays       # ホストもプレイヤーとして参加するか（作成時 true。キーなしの旧ルームも true 扱い）
   players/{nick}/          # isHost, number, ready, declaredAt（guest は presenceVersion, connections, uid も。端末なしの参加者は proxy: true。uid は、退出のとき自分の席かを確かめるのに使う。2026-12-26）
   chat/{pushId}/           # name, text, at, roundId（たとえのチャット。開始・もう一度プレイで消す）
@@ -48,7 +49,8 @@ waiting → revealing → playing → result
 - `result`: 宣言順と数字順の結果表示
   - お祝いの言葉（2026-12-28 オーナー判断。直す前は、まだ宣言していない人がいても「全員正解」と出た）: 「パーフェクト！全員正解！」は、
     数字を配られた人が**全員**宣言して、全部合っていたときだけ。まだの人がいて、宣言した2人以上が全部合っていたら「ぴったりそろった！」。
-    宣言した人が1人だけなら出さない（`cheerText()`。ホスト・参加者・見学の画面で同じ）
+    宣言した人が1人だけなら出さない（`cheerText()`。ホスト・参加者・見学の画面で同じ）。
+    答え合わせの瞬間にホストの画面が決めて `resultCheer` に残すので、結果を見ているあいだに人が抜けても変わらない（2026-12-29）
 
 ## 共通ルール
 

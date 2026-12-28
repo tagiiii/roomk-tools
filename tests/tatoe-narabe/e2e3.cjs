@@ -1,5 +1,6 @@
 // たとえならべ E2E その3: 結果のお祝いの言葉（2026-12-28 オーナー判断）
 //  全員が宣言して全部合っていたら「パーフェクト！全員正解！」、まだの人がいて、宣言した2人以上が全部合っていたら「ぴったりそろった！」
+//  言葉は答え合わせの瞬間に決めて、結果を見ているあいだに人が抜けても変えない
 //  数字は配られたあとに決まった値へ書きかえて、順番をはっきりさせる
 const L = require('./lib.cjs');
 const { check, sleep, rest, roomOf, roomWhen, text, waitText, visible, waitScreen, createRoom, joinRoom, finishAll } = L;
@@ -18,6 +19,7 @@ const { check, sleep, rest, roomOf, roomWhen, text, waitText, visible, waitScree
     await L.open(watcher, '?watch=' + code);
     await waitScreen(watcher, 'watch');
     const who = { メンター: host, そら: sora, みどり: midori };
+    let clients = [host, sora, midori, watcher];
 
     // 1回ぶん: numbers の数字にして、order の順に宣言し、答え合わせまで進める
     const round = async (start, numbers, order) => {
@@ -28,14 +30,18 @@ const { check, sleep, rest, roomOf, roomWhen, text, waitText, visible, waitScree
       for (const [n, v] of Object.entries(numbers)) await roomWhen(code, (r) => r.players[n].number === v);
       await sleep(600);
       for (const c of Object.values(who)) { await c.page.click('#flip-card'); await c.page.click('#btn-confirm-number'); }
+      for (const n of Object.keys(numbers)) if (!who[n]) await rest('PUT', `${L.ROOMS}/${code}/players/${n}/ready`, true); // 画面を開いていない、データだけの人（つばさ）
       await host.page.click('#revealing-theme-options button >> nth=1');
       await host.page.waitForSelector('#btn-start-playing', { state: 'visible' });
       await host.page.click('#btn-start-playing');
       for (const c of Object.values(who)) await waitScreen(c, 'playing');
       await sleep(600);
       for (const n of order) {
-        await who[n].page.click('#btn-declare');
-        await who[n].page.click('#declare-confirm button:has-text("宣言する")');
+        if (!who[n]) await rest('PUT', `${L.ROOMS}/${code}/players/${n}/declaredAt`, Date.now());
+        else {
+          await who[n].page.click('#btn-declare');
+          await who[n].page.click('#declare-confirm button:has-text("宣言する")');
+        }
         await roomWhen(code, (r) => r.players[n].declaredAt != null);
         await sleep(150); // 宣言の時刻の見積もりのずれで、順番が入れかわらないように
       }
@@ -47,7 +53,7 @@ const { check, sleep, rest, roomOf, roomWhen, text, waitText, visible, waitScree
     const cheer = (c) => c.page.evaluate(() => [...document.querySelectorAll('.ito-perfect-msg')].filter((e) => e.getClientRects().length)
       .map((e) => { const x = e.cloneNode(true); x.querySelectorAll('.material-symbols-rounded').forEach((i) => i.remove()); return x.textContent.trim(); }).join('/'));
     const same = async (label, want, score) => {
-      for (const c of [host, sora, midori, watcher]) check(`${label} [${c.label}]`, (await cheer(c)) === want, await cheer(c));
+      for (const c of clients) check(`${label} [${c.label}]`, (await cheer(c)) === want, await cheer(c));
       check(`${label} 点`, (await text(sora, '#result-score')) === score, await text(sora, '#result-score'));
     };
 
@@ -70,6 +76,29 @@ const { check, sleep, rest, roomOf, roomWhen, text, waitText, visible, waitScree
 
     await round('#btn-play-again', { メンター: 30, そら: 30, みどり: 70 }, ['そら', 'メンター', 'みどり']);
     await same('F 同じ数字の人は、どちらが先でも全員正解', 'パーフェクト！全員正解！', '3/3');
+    // 結果を見ているあいだに人が抜けても、言葉は変わらない
+    await round('#btn-play-again', { メンター: 10, そら: 40, みどり: 70 }, ['メンター', 'そら']);
+    await same('G まだの人がいる', 'ぴったりそろった！', '2/2');
+    await sleep(600);
+    await midori.page.locator('#screen-result button:visible', { hasText: '退出する' }).click();
+    await roomWhen(code, (r) => !r.players.みどり);
+    await sleep(400);
+    delete who.みどり;
+    clients = [host, sora, watcher];
+    await same('G まだの人が抜けても、「全員正解」に変わらない', 'ぴったりそろった！', '2/2');
+    for (const [tag, order, before, score, after] of [
+      ['H 全員正解のあと', ['メンター', 'そら', 'つばさ'], 'パーフェクト！全員正解！', '3/3', '2/2'],
+      ['I 順がちがう人がいたあと', ['つばさ', 'メンター', 'そら'], '', '0/3', '2/2'],
+    ]) {
+      await rest('PUT', `${L.ROOMS}/${code}/players/つばさ`, { isHost: false, number: 0, ready: false, presenceVersion: 1, connections: { test: true } });
+      await roomWhen(code, (r) => !!r.players.つばさ);
+      await round('#btn-play-again', { メンター: 10, そら: 40, つばさ: 70 }, order);
+      await same(tag, before, score);
+      await rest('DELETE', `${L.ROOMS}/${code}/players/つばさ`);
+      await waitText(sora, '#result-score', after);
+      await sleep(300);
+      await same(`${tag}に、その人が外れても変わらない`, before, after);
+    }
     check('通し: ルームが残っている', !!(await roomOf(code)));
   } catch (e) {
     console.error(e);
