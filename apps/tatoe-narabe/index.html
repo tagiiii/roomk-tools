@@ -900,7 +900,7 @@
       <!-- パーフェクトメッセージ -->
       <div class="ito-perfect-msg" id="result-perfect">
         <span class="material-symbols-rounded" aria-hidden="true" style="font-size:32px; display:block; margin-bottom:4px;">celebration</span>
-        パーフェクト！全員正解！
+        <span id="result-cheer"></span>
       </div>
 
       <!-- 結果行 -->
@@ -1092,7 +1092,14 @@
         }
         i = j;
       }
-      return { declared, correctSet, matches: correctSet.size };
+      return { declared, correctSet, matches: correctSet.size, cheer: cheerText(players, declared.length, correctSet.size) };
+    }
+    // 結果のお祝いの言葉。「全員正解」は、数字を配られた人が全員宣言して、全員合っていたときだけ（2026-12-28 オーナー判断）。
+    // まだ宣言していない人がいても、宣言した2人以上が全部合っていたら「ぴったりそろった！」
+    function cheerText(players, declared, matches) {
+      if (!declared || matches !== declared) return "";
+      if (declared === dealtEntries(players).length) return "パーフェクト！全員正解！";
+      return declared >= 2 ? "ぴったりそろった！" : "";
     }
     async function copyText(text, okMsg) {
       try {
@@ -2805,7 +2812,7 @@
       if (themeEl) themeEl.textContent = room.theme || "";
 
       // 結果の対象は、この回に数字を配られた人（結果の画面で端末なしの参加者を足しても、その回の結果は変えない）
-      const { declared, correctSet, matches } = judgeResult(players);
+      const { declared, correctSet, matches, cheer } = judgeResult(players);
       const chatMsgs = roundChat(room);
       const words = latestWords(chatMsgs);
 
@@ -2816,7 +2823,8 @@
       // パーフェクト
       const perfectEl = document.getElementById("result-perfect");
       if (perfectEl) {
-        perfectEl.style.display = (matches === declared.length && declared.length > 0) ? "block" : "none";
+        perfectEl.style.display = cheer ? "block" : "none";
+        document.getElementById("result-cheer").textContent = cheer;
       }
 
       // 結果行
@@ -3208,17 +3216,17 @@
             ${watchChatHtml(msgs)}
           </div>`;
       } else if (room.status === "result") {
-        const { declared, correctSet, matches } = judgeResult(players);
+        const { declared, correctSet, matches, cheer } = judgeResult(players);
         html = `
           ${watchThemeHtml(room.theme)}
           <div class="ito-score-banner">
             <div class="ito-score-banner__num">${matches}/${declared.length}</div>
             <div class="ito-score-banner__label">人正解！</div>
           </div>
-          ${matches === declared.length && declared.length > 0 ? `
+          ${cheer ? `
             <div class="ito-perfect-msg" style="display:block;">
               <span class="material-symbols-rounded" aria-hidden="true" style="font-size:32px; display:block; margin-bottom:4px;">celebration</span>
-              パーフェクト！全員正解！
+              ${cheer}
             </div>` : ""}
           <div class="ito-watch-grid ${msgs.length ? "has-side" : ""}">
             <div>
