@@ -114,5 +114,80 @@ const { check, sleep } = L;
   await L.waitText(H, '#people-title', '2人', 10000);
   check('D3 外すと一覧から消える', !(await L.roomOf(code)).players[yuiId]);
 
+  // ── E. 進行役と端末なしの子の2人だけ: 進行役が続けて出題する（2026-12-28 オーナー判断） ──
+  const P = await L.newClient('pair', { viewport: { width: 375, height: 812 } });
+  const G = await L.newClient('guest', { viewport: { width: 375, height: 812 } });
+  const W2 = await L.newClient('watch2', { viewport: { width: 1280, height: 720 } });
+  const pair = await L.createRoom(P, 'メンター');
+  await L.openWatch(W2, pair);
+  await P.page.evaluate(() => { document.getElementById('host-menu').open = true; });
+  await P.page.fill('#proxy-name', 'ゆい');
+  await P.page.press('#proxy-name', 'Enter');
+  await L.waitText(P, '#people-title', '2人');
+  const members = Object.entries((await L.roomOf(pair)).players);
+  const hostId = members.find(([, p]) => p.isHost)[0];
+  const kid = members.find(([, p]) => p.proxy)[0];
+  const choices = () => P.page.$$eval('#presenter-select option', (os) => os.map((o) => o.textContent));
+  check('E1 出題者の選択欄は、進行役だけ', (await choices()).join() === 'メンター', await choices());
+  check('E2 その子を出題者にする操作は、サーバーでも止める', (await raw(P, { action: 'presenter', presenter: kid })).includes('予想する人がいなくなるよ'));
+  for (let n = 1; n <= 3; n += 1) {
+    await P.page.click('#start');
+    await L.waitVisible(P, '#secret-area');
+    room = await L.roomOf(pair);
+    check(`E3-${n} ${n}回めも、進行役が出題する`, room.presenter === hostId && room.round === n, [room.presenter === hostId, room.round]);
+    await L.sendHint(P, `ヒント${n}`);
+    await L.waitVisible(P, '#proxy-area');
+    await P.page.click('#proxy-rows button[aria-label="ゆいさん：3"]');
+    await L.waitText(P, '#progress', '1 / 1');
+    await sleep(500);
+    await P.page.click('#reveal');
+    await L.waitVisible(P, '#result-area');
+    await L.waitText(W2, '#next-presenter', 'メンター');
+    check(`E4-${n} みんなにみせる画面の「次の出題者」も進行役`, !(await L.text(W2, '#next-presenter')).includes('ゆい'));
+    await sleep(500);
+  }
+  // 前の版の画面が、その子を選んだまま残していても、進行役になる
+  await L.rest('PUT', `kotobameter_rooms/${pair}/pendingPresenter`, kid);
+  await sleep(1500);
+  check('E5 その子が指定されたまま残っていても、進行役が出題する', (await P.page.inputValue('#presenter-select')) === hostId);
+  // 時間切れ: 次のラウンドも進行役（待合室へもどって止まらない）
+  await P.page.click('[data-seconds="30"]').catch(async () => { await P.page.evaluate(() => [...document.querySelectorAll('#setup button')].find((b) => b.textContent.includes('30')).click()); });
+  await P.page.click('#start');
+  await L.waitVisible(P, '#secret-area');
+  await L.rest('PUT', `kotobameter_rooms/${pair}/hintStartedAt`, Date.now() - 31000);
+  for (let i = 0; i < 40 && (room = await L.roomOf(pair)).round !== 5; i += 1) await sleep(200);
+  check('E6 時間切れのあとも、進行役が続けて出題する', room?.presenter === hostId && room.status === 'hint' && room.timedOut === true, [room?.presenter === hostId, room?.status, room?.round]);
+  // 自分の端末の人が入ると、ふつうの順番にもどる
+  await L.sendHint(P, 'もうふ');
+  await L.waitVisible(P, '#proxy-area');
+  await P.page.click('#reveal');
+  await L.waitVisible(P, '#result-area');
+  await L.joinRoom(G, 'そら', pair);
+  await L.waitText(P, '#people-title', '3人');
+  await P.page.waitForFunction((id) => document.getElementById('presenter-select').value === id, kid, { timeout: 8000 });
+  check('E7 自分の端末の人が入ると、その子の番も来る', (await choices()).join() === 'メンター,ゆい,そら', await choices());
+  // その人の通信が切れているだけなら、順番は変えない
+  await G.context.setOffline(true);
+  await L.waitText(P, '#players', '接続待ち', 90000);
+  check('E8 切断中の人も、予想できる人に数える', (await P.page.inputValue('#presenter-select')) === kid && (await choices()).length === 3, await choices());
+  // 外すと、また進行役だけになる
+  await P.page.click('#players button[aria-label="そらさんを外す"]');
+  await L.waitText(P, '#people-title', '2人', 10000);
+  await P.page.waitForFunction((id) => document.getElementById('presenter-select').value === id, hostId, { timeout: 8000 });
+  check('E9 2人にもどると、進行役が出題する', (await choices()).join() === 'メンター', await choices());
+  // 端末なしの子が2人なら、もう1人が予想できるので、ふつうの順番
+  await P.page.evaluate(() => { document.getElementById('host-menu').open = true; });
+  await P.page.fill('#proxy-name', 'はる');
+  await P.page.press('#proxy-name', 'Enter');
+  await L.waitText(P, '#people-title', '3人');
+  await P.page.waitForFunction((id) => document.getElementById('presenter-select').value === id, kid, { timeout: 8000 });
+  check('E10 端末なしの子が2人なら、その子の番も来る', (await choices()).join() === 'メンター,ゆい,はる', await choices());
+  await P.page.setViewportSize({ width: 320, height: 568 });
+  await sleep(300);
+  check('E11 幅 320px で、横にはみ出さない', (await L.overflow(P)) <= 0);
+  await L.shot(P, 'e-pair-320');
+
+  // 通信を切っているあいだに、ブラウザ自身が出す行は数えない
+  G.errors = G.errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e));
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });
