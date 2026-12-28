@@ -956,6 +956,10 @@ function leaveWatch() {
 }
 
 /* ── ホストの操作（待合室の、ルーム全体への transaction。だれも遊んでいない間だけ） ── */
+// 番を決める書き込み（playRef。ルームの一部だけの transaction）の返事を待っている数。
+// 待っているあいだは、ルーム全体の書き込みを、決まる前に自分の画面へ出さない（transaction の3つめの引数）。
+// 出すと、そのあいだに入った人に気づかないまま、上から書いて消してしまう（番を決めてすぐ待合室へもどり、設定を変えたとき。2026-12-28）
+let partsWaiting = 0;
 async function hostTransaction(update, failMessage, lock = true) {
   // 処理中の二度押しは何もしない（失敗の通知も出さない）
   if (state.role !== 'host' || !state.roomRef || (lock && state.busy)) return null;
@@ -965,7 +969,7 @@ async function hostTransaction(update, failMessage, lock = true) {
     const result = await state.roomRef.transaction((room) => {
       if (!room || room.hostUid !== uid || isExpired(room)) return;
       return update(room);
-    });
+    }, undefined, !partsWaiting);
     return result.committed;
   } catch (error) {
     console.warn('[arekudasai-shoten] host action failed', error);
@@ -1225,6 +1229,7 @@ async function settle(from, skip = false) {
   const away = awayMap(room, game);
   const voice = VOICES[Math.floor(Math.random() * VOICES.length)];
   state.sending = true;
+  partsWaiting += 1; // transaction を呼ぶ前に数える（呼んだその場で、ルームの知らせが来る）
   let res = null;
   try {
     const result = await playRef(game).transaction((cur) => {
@@ -1259,6 +1264,7 @@ async function settle(from, skip = false) {
   } catch (error) {
     writeFailed(error, '決められなかったよ。もう一度押してね');
   } finally {
+    partsWaiting -= 1;
     state.sending = false;
     if (state.room) renderRoom(state.room);
   }
