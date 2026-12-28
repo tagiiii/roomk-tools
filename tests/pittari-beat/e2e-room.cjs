@@ -14,6 +14,7 @@ const { check, sleep } = L;
   let room = await L.roomOf(code);
   check('DB: ルームの中身', room && room.status === 'open' && room.course === 'normal' && room.track === 'fast' && room.marks === 2 && room.version === 1 && room.hostConnected === true, room);
   check('DB: 進行役は名前を持たない', !room.players);
+  await L.waitText(host, '#pb-host-setting', 'コース').catch(() => {}); // ルームの最初の知らせが届いてから出る
   check('進行役の画面: コースと曲', (await L.text(host, '#pb-host-setting')) === 'ふつうコース・マーク2つ／曲：はやい');
   check('だれもいないときは待っている', await L.visible(host, '#pb-host-empty'));
   check('利用回数: ルームを作った', (await L.stats(host, 'room-create')) === 1);
@@ -98,6 +99,8 @@ const { check, sleep } = L;
   check('そら: あおいより低い', r2.score < r1.score && r2.score > 0, r2);
   room = await L.roomWhen(code, (x) => x.players['あおい'].best === total * 100 && x.players['そら'].best === r2.score);
   check('DB: いちばんの点と版', room.players['あおい'].best === total * 100 && room.players['あおい'].v === 1 && room.players['そら'].best === r2.score, room.players);
+  // 印は、点とは別の書き込みで少しおくれて届く
+  room = await L.roomWhen(code, (x) => !x.online['あおい'].playing && !x.online['そら'].playing);
   check('DB: 遊びおわると印が消える', !room.online['あおい'].playing && !room.online['そら'].playing, room.online);
   await host.page.waitForFunction((s) => document.querySelector('#pb-host-ranking .pb-rank__pts')?.textContent === s + '点', total * 100, { timeout: 8000 });
   let rows = await L.rankingRows(host, '#pb-host-ranking');
