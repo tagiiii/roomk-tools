@@ -95,11 +95,11 @@ function expected(votes, seats, wolves) {
       check(`${tag} ${n}: 知らせの文`, (await L.text(who[n], '#vote-again'))?.trim() === AGAIN, await L.text(who[n], '#vote-again'));
       check(`${tag} ${n}: 横にはみ出さない`, (await L.overflow(who[n])) <= 0);
     }
-    const count = `${seats.length - names.length} / ${seats.length} 人が投票済み`;
+    const count = (n) => `${seats.length - (n === HOST ? names.length : 0)} / ${seats.length} 人が投票済み`; // へるのは、ホストと本人の画面だけ
     for (const n of seats.filter((x) => !names.includes(x))) {
       check(`${tag} ${n}: 知らせも候補も出ないで、「投票しました！」のまま`, ...await same(who[n], { screen: 'voting', again: false, done: true, names: '' }));
       const txt = await who[n].page.evaluate(() => document.getElementById('screen-voting').innerText);
-      check(`${tag} ${n}: 人数だけが変わる。だれが選び直しているかは出ない`, txt.includes(count) && !/抜け|選び直|もう一度/.test(txt) && !names.some((x) => txt.includes(x)), txt);
+      check(`${tag} ${n}: だれが選び直しているかは出ない。人数がへるのは、ホストだけ`, txt.includes(count(n)) && !/抜け|選び直|もう一度/.test(txt) && !names.some((x) => txt.includes(x)), txt);
     }
     await sleep(700);
     check(`${tag} 選び直しているあいだは、結果にしない`, (await L.roomOf(code)).status === 'voting');

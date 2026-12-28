@@ -1751,7 +1751,10 @@ function handleVoting(room, players) {
   document.getElementById('vote-again').hidden = !again;
   // 投票済み人数を更新
   // 投票済みは数える票だけ（旧版から進行役のホストに入った票では自動で結果に進まない）
-  const voted = playing.filter(nick => isCountedVote(room, nick, players[nick])).length;
+  // 数えない票になったことは、本人とホストの人数にだけ出す。ほかの人には「入れた人数」のまま（へると、だれが抜けた人に入れたかがわかることがあるため）
+  const voted = playing.filter(nick => (state.role === 'host' || nick === state.nickname
+    ? isCountedVote(room, nick, players[nick])
+    : !!players[nick].vote)).length;
   const total = playing.length;
   document.getElementById('vote-wait').textContent = `${voted} / ${total} 人が投票済み`;
   const hostProgress = document.getElementById('vote-host-progress');
