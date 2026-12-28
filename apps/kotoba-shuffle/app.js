@@ -1,5 +1,5 @@
 import { shuffle, popIn } from '../shared/js/utils.js';
-import { WORDS } from './words.js';
+import { WORDS } from './words.js?v=20261228';
 
 /* ── レベル定義 ── */
 const LEVELS = [
@@ -119,7 +119,7 @@ function renderQuestion() {
 
   state.currentWord = q;
   const chars = q.word.split('');
-  state.shuffledChars = shuffleUntilDifferent(chars);
+  state.shuffledChars = shuffleUntilDifferent(chars, answersOf(q));
   state.placedChars = new Array(chars.length).fill(null);
   state.solved = false;
 
@@ -134,15 +134,19 @@ function renderQuestion() {
   renderSlots();
 }
 
-/** シャッフル結果が元と同じにならないようにする */
-function shuffleUntilDifferent(chars) {
-  const original = chars.join('');
+/** 正解にする言葉。同じ文字でできる別の言葉（しんぶん → ぶんしん）もふくむ */
+function answersOf(q) {
+  return [q.word, ...(q.alt || [])];
+}
+
+/** はじめから答えの並びにならないようにする */
+function shuffleUntilDifferent(chars, answers) {
   let result;
   let attempts = 0;
   do {
     result = shuffle([...chars]);
     attempts++;
-  } while (result.join('') === original && attempts < 20);
+  } while (answers.includes(result.join('')) && attempts < 20);
   return result;
 }
 
@@ -222,7 +226,7 @@ function checkAnswer() {
   const correct = state.currentWord.word;
 
   state.solved = true;
-  const isCorrect = answer === correct;
+  const isCorrect = answersOf(state.currentWord).includes(answer);
   if (isCorrect) state.score += 1;
 
   // スロットにフィードバック色
@@ -232,7 +236,9 @@ function checkAnswer() {
   });
 
   feedbackResult.textContent = isCorrect ? '正解！' : 'おしい！';
-  feedbackWord.textContent = `答え: ${correct}`;
+  feedbackWord.textContent = isCorrect && answer !== correct
+    ? `「${answer}」も言葉だね！ もう1つの答え: ${correct}`
+    : `答え: ${correct}`;
   feedbackArea.hidden = false;
   btnNext.hidden = false;
   btnHint.hidden = true;
