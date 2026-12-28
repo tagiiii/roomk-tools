@@ -56,6 +56,7 @@ const state = {
   presenceAt: 0,
   leaving: false,
   busy: false,
+  starting: false, // 「はじめる」の返事を待っている
   watchTimer: null,
   clockTimer: null,
   // 端末の中だけで持つ状態
@@ -779,6 +780,7 @@ async function leaveRoom() {
     return;
   }
   state.busy = false;
+  state.starting = false;
   leaveLocally('');
 }
 
@@ -895,13 +897,36 @@ function leaveWatch() {
 }
 
 /* ── ホストの操作（待合室の、ルーム全体への transaction。だれも遊んでいない間だけ） ── */
+// ホストの書き込みが重なったときに、そのあいだに入った人・ほかの人が付けた印に気づかないまま、上から書いて消してしまわないようにする（2026-12-28）。
+// 重なるときは、決まる前に自分の画面へ出さない（transaction の3つめの引数を false にする）。どちらも、数えるのは transaction を呼ぶ前
+//  partTx: ルームの一部だけ（「読むだけ」の印・しかけの操作）。下の「出さずに待っている、全体の書き込み」があるあいだは出さない
+//  wholeTx: ルーム全体（設定・はじめる）。一部だけの書き込みの返事を待っているあいだは出さない
+let partsWaiting = 0;
+let quietWaiting = 0;
+async function partTx(ref, update) {
+  partsWaiting += 1;
+  try {
+    return await ref.transaction(update, undefined, !quietWaiting);
+  } finally {
+    partsWaiting -= 1;
+  }
+}
+async function wholeTx(ref, update) {
+  const quiet = partsWaiting > 0;
+  if (quiet) quietWaiting += 1;
+  try {
+    return await ref.transaction(update, undefined, !quiet);
+  } finally {
+    if (quiet) quietWaiting -= 1;
+  }
+}
 async function hostTransaction(update, failMessage, lock = true) {
   // 処理中の二度押しは何もしない（失敗の通知も出さない）
   if (state.role !== 'host' || !state.roomRef || (lock && state.busy)) return null;
   if (lock) state.busy = true;
   const uid = currentUid();
   try {
-    const result = await state.roomRef.transaction((room) => {
+    const result = await wholeTx(state.roomRef, (room) => {
       if (!room || room.hostUid !== uid || isExpired(room)) return;
       return update(room);
     });
@@ -939,8 +964,10 @@ async function setRo(name, on) {
   const ref = state.roomRef;
   if (!ref || state.room?.status !== STATUS.WAITING) return;
   if (name !== state.nickname && state.role !== 'host') return;
+  // 「はじめる」の返事を待っているあいだは受けない（待合室の画面のままになることがあり、押しても、はじまる回には入らない）
+  if (state.starting) { renderRoom(state.room); return; }
   try {
-    await ref.child('players/' + name).transaction((cur) => {
+    await partTx(ref.child('players/' + name), (cur) => {
       if (!cur) return;
       const next = { ...cur };
       if (on) next.ro = true;
@@ -981,7 +1008,9 @@ function countStart(game) {
 const START_FAIL = '遊ぶ人が2人そろっていないか、みんなが「読むだけ」になっているよ';
 
 async function startGame() {
+  if (state.busy) return;
   let made = null;
+  state.starting = true;
   const ok = await hostTransaction((room) => {
     made = null;
     // データがこわれて play のまま残ったときも、待合室の画面から始めなおせるようにする
@@ -990,6 +1019,7 @@ async function startGame() {
     if (!made) return;
     return { ...room, status: STATUS.PLAY, lastGameId: made.game.id, turn: made.turn, lastDef: made.lastDef, lastDefName: made.lastDefName, game: made.game, say: null };
   }, 'はじめられませんでした。もう一度ためしてね');
+  state.starting = false;
   if (ok && made) countStart(made.game);
   else if (ok === false) toast(START_FAIL);
 }
@@ -1061,7 +1091,7 @@ function countFinish(G) {
 // 進み具合を書きかえる（change は engine の act か tick。同じ回・まだ終わっていないときだけ）
 async function commitGame(game, change) {
   let done = null;
-  const result = await state.roomRef.child('game').transaction((cur) => {
+  const result = await partTx(state.roomRef.child('game'), (cur) => {
     done = null;
     if (!cur || Number(cur.id) !== game.id || cur.out) return;
     const G = E.fromRoom(cur);
