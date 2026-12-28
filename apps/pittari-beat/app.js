@@ -933,12 +933,18 @@ function warmRoomCache(ref) {
   });
 }
 
+// 点を送る書き込み（players/{名前} だけの transaction。sendBest）の返事を待っている数。
+// 待っているあいだは、ルーム全体の書き込みを、決まる前に自分の画面へ出さない（transaction の3つめの引数）。
+// 出すと、そのあいだに入った人・変わったコースに気づかないまま、上から書いて消してしまう
+// （通信が戻った直後に曲が終わると、在室を直す書き込みと重なる。2026-12-28）
+let bestWaiting = 0;
+
 // 送信後に通信が切れて中止された transaction（'disconnect'）と、同じ端末の配下の書き込みで中止された
 // transaction（'set'）は、やり直す（届いていたかは中で確かめる）
 async function transactRetry(ref, update, applyLocally = true) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await ref.transaction(update, undefined, applyLocally);
+      return await ref.transaction(update, undefined, applyLocally && !(bestWaiting && ref === state.roomRef));
     } catch (error) {
       if (!['disconnect', 'set'].includes(error?.message) || attempt >= TX_RETRY_MAX) throw error;
     }
@@ -1341,6 +1347,7 @@ async function sendBest(version, sc) {
   // 期限切れのルームには書かない（書くと消えるだけ）
   if (!state.room || isExpired(state.room)) return;
   const uid = currentUid();
+  bestWaiting += 1; // transaction を呼ぶ前に数える（呼んだその場で、ルームの知らせが来る）
   try {
     await transactRetry(ref.child('players/' + state.nickname), (p) => {
       if (!p || p.uid !== uid) return;
@@ -1351,6 +1358,8 @@ async function sendBest(version, sc) {
     });
   } catch (error) {
     console.warn('[pittari-beat] best failed', error);
+  } finally {
+    bestWaiting -= 1;
   }
 }
 
