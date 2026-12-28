@@ -28,7 +28,7 @@ const fx = { drops: [], clears: [], locks: [], parts: [], fall: null, sweepAt: 0
 const fxBusy = () => fx.drops.length || fx.clears.length || fx.locks.length || fx.parts.length || fx.fall || fx.sweepAt;
 const TOP_COLOR = '#4B5866';
 const LOCK_MS = 500;        // 着地してから置かれるまで
-const LOCK_RESETS = 15;     // 着地したまま動かして待ちを延ばせる回数
+const LOCK_RESETS = 15;     // 着地してから、動かして待ちを延ばせる回数（updateLock）
 const COUNTDOWN_MS = 3500;  // 「はじめる」から落ちはじめるまで（3・2・1）
 const FINISH_GRACE_MS = 1500;   // 時間のあと、最後の盤が届くのを待つ
 const FINISH_BACKUP_MS = 4000;  // ホストのタブが裏に回っていても、あそぶ人の端末が結果を出す
@@ -1632,7 +1632,7 @@ function startRun(o) {
     speedMs: SPEED[o.speed] || SPEED.slow,
     baseMs: SPEED[o.speed] || SPEED.slow, // 設定した速さ（対戦で人数が減ったら speedMs だけ速くする）
     speedStage: 0,
-    lastFall: now, lockAt: null, resets: 0,
+    lastFall: now, lockAt: null, resets: 0, lowest: -Infinity, // 着地の待ち（updateLock）
     startAt: o.startAt || 0, endAt: o.endAt || 0, showTimer: !!o.endAt && o.showTimer !== false,
     done: false, raf: 0, noteTimer: 0, paused: false,
     jama: !!o.jama, pending: Math.max(0, Math.min(E.H, Number(o.pending) || 0)),
@@ -1727,14 +1727,31 @@ function grounded() {
   return p && !E.fits(g.board, p, p.cells, p.x, p.y + 1, g.hidden);
 }
 
-// 動かせたあとの着地の待ち
-function afterMove(moved) {
+// 着地の待ち。落ちた・下を押した・左右に動かした・回した あとに呼ぶ（moved は、左右に動かした・回した とき。この2つだけを数える）。
+// 一度着地したら、回して少し浮いているあいだも数える。LOCK_RESETS 回を使いきったら、着きなおしても待ちを入れ直さず、すぐ置く。
+// 数を0に戻すのは、置いた・とっておいた（resetLock）ときと、いちばん低い段を更新したときだけ
+// （2026-12-28。前は浮くたびに待ちを入れ直したので、左右交互に回しつづけると、いつまでも置かれなかった）
+function updateLock(now, moved) {
+  const R = state.run, p = state.game.piece;
+  if (!p) return;
+  const low = p.y + Math.max(...p.cells.map((c) => c[1])); // いちばん下のマスの段
+  if (low > R.lowest) { R.lowest = low; R.resets = 0; R.lockAt = null; }
+  const left = R.resets < LOCK_RESETS;
+  if (moved && left && (R.lockAt !== null || R.resets)) R.resets++; // はじめて着地するまでは数えない
+  if (!grounded()) R.lockAt = null;
+  else if (R.lockAt === null || (moved && left)) R.lockAt = now + (left ? LOCK_MS : 0);
+}
+
+// つぎのブロックになった（置いた・とっておいた）
+function resetLock() {
   const R = state.run;
+  R.lockAt = null; R.resets = 0; R.lowest = -Infinity; R.lastFall = nowOf();
+}
+
+// 動かせたあと
+function afterMove(moved) {
   if (!moved) return;
-  if (grounded()) {
-    if (R.lockAt === null) R.lockAt = nowOf() + LOCK_MS;
-    else if (R.resets < LOCK_RESETS) { R.resets++; R.lockAt = nowOf() + LOCK_MS; }
-  } else R.lockAt = null;
+  updateLock(nowOf(), true);
   draw();
 }
 
@@ -1742,7 +1759,7 @@ function afterLock(res, placed = null) {
   const R = state.run, g = state.game;
   fx.fall = null;
   let outgoing = null;
-  R.lockAt = null; R.resets = 0; R.lastFall = nowOf();
+  resetLock();
   const bump = (value) => {
     const el = $('playLines');
     el.textContent = String(value);
@@ -2172,8 +2189,8 @@ function tick() {
     const g = state.game;
     if (now - R.lastFall >= R.speedMs) {
       R.lastFall = now;
-      if (E.move(g, 0, 1)) { if (!grounded()) R.lockAt = null; else if (R.lockAt === null) R.lockAt = now + LOCK_MS; }
-      else if (R.lockAt === null) R.lockAt = now + LOCK_MS;
+      E.move(g, 0, 1);
+      updateLock(now, false);
     }
     if (R.lockAt !== null && now >= R.lockAt) {
       if (grounded()) { const placed = placedOf(g.piece, 0); afterLock(E.lock(g), placed); if (!state.run) return; }
@@ -2231,8 +2248,8 @@ function act(name) {
     case 'left': moveSfx(E.move(g, -1, 0), 'move'); break;
     case 'right': moveSfx(E.move(g, 1, 0), 'move'); break;
     case 'down':
-      if (E.move(g, 0, 1)) { state.run.lastFall = nowOf(); afterMove(true); }
-      else if (state.run.lockAt === null) state.run.lockAt = nowOf() + LOCK_MS;
+      if (E.move(g, 0, 1)) { state.run.lastFall = nowOf(); draw(); }
+      updateLock(nowOf(), false);
       break;
     case 'drop': {
       const p = g.piece;
@@ -2249,8 +2266,7 @@ function act(name) {
       if (!res) break;
       playSfx('hold');
       popClass($('hold'), 'is-pop');
-      const R = state.run;
-      R.lockAt = null; R.resets = 0; R.lastFall = nowOf();
+      resetLock();
       if (res.cleared) note('盤がいっぱいになったので、からにしたよ。つづけよう', 1800);
       if (g.over) { finishRun(); break; }
       draw();
