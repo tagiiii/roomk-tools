@@ -7,6 +7,7 @@
 //  F. 直した人がさいごに送ったときは、直した文で進む。「前に送った文で進んだよ」は出ない（ホストも、参加者も）
 //  G. 直した文を送って、返事が来る前に通信が切れる: つながり直したとき、「前に送った文で進んだよ」は出ない
 //  H. 直した文を送るのと、ホストの「待たずに進む」が重なる: 前の文で進み、知らせは1回だけ、いつもの色で出る
+//  I. ひとりでに進む瞬間に、ホストの通信が切れる: つながると進む。ホストに「進められませんでした」とは出さない（押していないため）
 const L = require('./lib.cjs');
 const { check, sleep, roomOf } = L;
 
@@ -48,6 +49,7 @@ const texts = (room) => arr(room.stories).flatMap((s) => arr(s).map((k) => k.t))
   const yu = await L.newClient('yu', { viewport: { width: 320, height: 568 } });
   const mio = await L.newClient('mio', { viewport: { width: 375, height: 812 } });
   const net = await wire(yu);
+  const hostNet = await wire(host);
   const code = await L.createRoom(host, 'ホスト');
   await L.joinRoom(yu, 'ゆう', code);
   await L.joinRoom(mio, 'みお', code);
@@ -261,6 +263,30 @@ const texts = (room) => arr(room.stories).flatMap((s) => arr(s).map((k) => k.t))
   check('H2 知らせは「前に送った文で進んだよ」の1回だけ', JSON.stringify(said) === JSON.stringify(['前に送った文で進んだよ']), said);
   const colors = await yu.page.evaluate(() => { const now = window.__color; RoomkRTDB.showToast('いつもの色', false); const usual = document.getElementById('roomk-toast').style.background || getComputedStyle(document.getElementById('roomk-toast')).backgroundColor; return [now, usual]; });
   check('H3 知らせは、まちがいの赤ではなく、いつもの色', colors[0] && colors[0] === colors[1], colors);
+
+  // ── I. ひとりでに進む瞬間に、ホストの通信が切れる ──
+  await send(host, 'ホスト2');
+  await send(yu, 'ゆう2');
+  await L.waitText(host, '#wProgress', '送った人 2 / 3人');
+  await host.page.evaluate(() => {
+    window.__said = [];
+    const f = RoomkRTDB.showToast;
+    RoomkRTDB.showToast = function (m) { window.__said.push(m); return f.apply(this, arguments); };
+  });
+  hostNet.hold = true;
+  await send(mio, 'みお2');
+  await sleep(500);
+  check('I1 ホストが送ったものは、まだ届いていない', (await roomOf(code)).step === 2);
+  hostNet.held.length = 0;
+  hostNet.hold = false;
+  await hostNet.cut();
+  room = await roomWhen(code, (r) => r.step === 3, 15000);
+  for (const c of [host, yu, mio]) await waitStep(c, 3);
+  await sleep(800);
+  check('I2 つながると、1コマだけ進む', room.step === 3 && (await roomOf(code)).step === 3 && ['ホスト2', 'ゆう2', 'みお2'].every((t) => texts(room).includes(t)), texts(room));
+  said = await host.page.evaluate(() => window.__said);
+  check('I3 「進められませんでした」とは出ない', !said.some((t) => t.includes('進められませんでした')), said);
+
   for (const c of [host, yu, mio]) check('横にはみ出さない: ' + c.label, (await L.overflow(c)) <= 0);
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });

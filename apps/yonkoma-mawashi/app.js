@@ -595,7 +595,7 @@ async function advance(step, auto = false) {
       if (step < KOMA - 1) return { ...room, stories, step: step + 1, sub: null };
       if (readOrder?.length !== stories.length) readOrder = shuffle(stories.map((_, i) => i));
       return { ...room, stories, sub: null, status: STATUS.SHOW, hidden: null, show: { order: readOrder, idx: 0, shown: 1 } };
-    }, '進められませんでした。もう一度ためしてね');
+    }, auto ? '' : '進められませんでした。もう一度ためしてね'); // ひとりでに進むときは、つながると、またひとりでに進む（押していないのに出さない）
   } finally {
     advancing = false;
   }
