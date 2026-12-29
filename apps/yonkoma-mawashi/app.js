@@ -979,7 +979,8 @@ function renderWrite(room) {
   $('wHost').hidden = !host;
   if (host) {
     $('wProgress').textContent = `送った人 ${order.filter((name) => isSent(room, name)).length} / ${n}人`;
-    $('wRedoNote').hidden = !waitingOf(room).some((name) => subOf(room, name)?.edit);
+    const redoNote = $('wRedoNote'); // 公開の直後は、控えに残った前の版のページ（この部品がない）で動くことがある
+    if (redoNote) redoNote.hidden = !waitingOf(room).some((name) => subOf(room, name)?.edit);
   }
 }
 
