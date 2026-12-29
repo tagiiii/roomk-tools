@@ -2243,19 +2243,32 @@
       }
     }
 
+    let finishing = null; // 返事を待っているルーム（待っているあいだに押された2回目は送らない）
     async function finishGame() {
-      if (state.role !== "host" || !state.roomRef) return;
+      const { roomRef } = state;
+      if (state.role !== "host" || !roomRef || finishing === roomRef) return;
+      finishing = roomRef;
       try {
-        // お祝いの言葉も、ここで決めて残す。「宣言する」が同時に届くことがあるので、サーバーの中身で決める（第3引数の false: 返事が来てから画面を変える）
-        const { committed } = await state.roomRef.transaction((room) => {
-          if (!room || room.status !== "playing") return;
-          return { ...room, status: "result", resultCheer: { roundId: room.roundId ?? null, text: judgeResult(room.players || {}).cheer } };
-        }, undefined, false);
-        // 利用回数は発言フェーズから進めたときだけ数える（二度押しの2回目は、もう結果に移っている）
-        if (committed) window.RoomkStats?.count('finish');
+        // 返事の前に通信が切れると、届いたかどうかがわからない（'disconnect'）。つながるのを待って、3回までやり直す。
+        // 切れる前に届いていたら、やり直しでは、もう結果に移っている（進められるのはホストだけなので、いまの1回ぶん）
+        let cut = 0;
+        for (;;) {
+          try {
+            // お祝いの言葉も、ここで決めて残す。「宣言する」が同時に届くことがあるので、サーバーの中身で決める（第3引数の false: 返事が来てから画面を変える）
+            const { committed, snapshot } = await roomRef.transaction((room) => {
+              if (!room || room.status !== "playing") return;
+              return { ...room, status: "result", resultCheer: { roundId: room.roundId ?? null, text: judgeResult(room.players || {}).cheer } };
+            }, undefined, false);
+            // 利用回数は発言フェーズから進めたときだけ数える（二度押しの2回目は、もう結果に移っている）
+            if (committed || (cut && snapshot.val()?.status === "result")) window.RoomkStats?.count('finish');
+            return;
+          } catch (e) { if (e?.message !== "disconnect" || ++cut > 3) throw e; }
+        }
       } catch (e) {
         console.error(e);
         showMsg("答え合わせへ進めませんでした");
+      } finally {
+        if (finishing === roomRef) finishing = null;
       }
     }
 

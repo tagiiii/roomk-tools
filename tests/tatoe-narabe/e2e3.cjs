@@ -22,7 +22,7 @@ const { check, sleep, rest, roomOf, roomWhen, text, waitText, visible, waitScree
     let clients = [host, sora, midori, watcher];
 
     // 1回ぶん: numbers の数字にして、order の順に宣言し、答え合わせまで進める
-    const round = async (start, numbers, order) => {
+    const round = async (start, numbers, order, finish = () => host.page.click('#btn-finish-game')) => {
       await sleep(600);
       await host.page.click(start);
       for (const c of Object.values(who)) await waitScreen(c, 'revealing');
@@ -45,7 +45,7 @@ const { check, sleep, rest, roomOf, roomWhen, text, waitText, visible, waitScree
         await roomWhen(code, (r) => r.players[n].declaredAt != null);
         await sleep(150); // 宣言の時刻の見積もりのずれで、順番が入れかわらないように
       }
-      await host.page.click('#btn-finish-game');
+      await finish();
       for (const c of Object.values(who)) await waitScreen(c, 'result');
       await waitText(watcher, '#watch-body', '人正解！');
     };
@@ -76,6 +76,22 @@ const { check, sleep, rest, roomOf, roomWhen, text, waitText, visible, waitScree
 
     await round('#btn-play-again', { メンター: 30, そら: 30, みどり: 70 }, ['そら', 'メンター', 'みどり']);
     await same('F 同じ数字の人は、どちらが先でも全員正解', 'パーフェクト！全員正解！', '3/3');
+
+    // 「答え合わせ」が届いたあと、返事の前に通信が切れた（続けて2回押している）
+    const finishes = await L.stats(host, 'finish');
+    await round('#btn-play-again', { メンター: 10, そら: 40, みどり: 70 }, ['メンター', 'そら'], () => host.page.evaluate(() => {
+      window.__msgs = [];
+      new MutationObserver(() => { const t = document.getElementById('app-toast'); if (t?.textContent) window.__msgs.push(t.textContent); }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+      const b = document.getElementById('btn-finish-game');
+      b.click(); b.click();
+      firebase.database().goOffline();
+      setTimeout(() => firebase.database().goOnline(), 400);
+    }));
+    await sleep(1500);
+    await same('J 返事の前に切れても、つながれば結果へ進む', 'ぴったりそろった！', '2/2');
+    const said = await host.page.evaluate(() => window.__msgs.filter((t) => t.includes('進めませんでした')));
+    check('J 進んだのに「進めませんでした」とは出ない', !said.length, said);
+    check('J 利用回数は1回だけ', (await L.stats(host, 'finish')) === finishes + 1, await L.stats(host, 'finish') - finishes);
     // 結果を見ているあいだに人が抜けても、言葉は変わらない
     await round('#btn-play-again', { メンター: 10, そら: 40, みどり: 70 }, ['メンター', 'そら']);
     await same('G まだの人がいる', 'ぴったりそろった！', '2/2');
