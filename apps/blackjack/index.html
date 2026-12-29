@@ -832,10 +832,11 @@ function handleGame(room) {
   const skip = gone.length ? skippable(room) : [];
   if (gone.length) {
     const ready = skip.length && onlyGoneLeft(room);
+    const choosing = pendingOf(m).filter((n) => (room.players || {})[n]); // つながっていて、まだ選んでいる人
     document.getElementById('game-my').insertAdjacentHTML('beforeend',
       '<p class="alert alert-warning bj-gone-note">' + esc(gone.join('、')) + 'さんを待ってるよ（通信が切れています）。戻ってこないときは、'
       + (ready ? '「待たずに進む」で、いる人だけで続けられるよ'
-        : skip.length ? 'ほかのみんなが選び終わると、ここに「待たずに進む」が出るよ'
+        : skip.length ? (choosing.length === 1 && choosing[0] === state.nickname ? 'あなた' : 'ほかのみんな') + 'が選び終わると、ここに「待たずに進む」が出るよ'
         : '下の「そのほかの操作」の「途中で終わる」で終われるよ') + '</p>'
       + (ready ? '<button class="btn btn-secondary btn-full mt-sm" data-step onclick="hostSkipGone()"><span class="material-symbols-rounded">skip_next</span>待たずに進む</button>' : ''));
   }
@@ -1046,8 +1047,9 @@ function renderGameMembers(room) {
 function handleResult(room) {
   showScreen('result');
   const m = room.match || {};
-  const nicks = membersInSeatOrder(m);
-  const points = m.points || {};
+  // ホストが外したままの人も、残しておいたポイントで並べる（roomWithout の awayPoints）
+  const nicks = [...membersInSeatOrder(m), ...Object.keys(m.awayPoints || {}).filter((n) => !(m.members || {})[n])];
+  const points = { ...m.awayPoints, ...m.points };
   const mainEl = document.getElementById('result-main');
   const me = state.nickname;
   const joinHint = me && state.role !== 'host' && !((m.members || {})[me])
@@ -1560,7 +1562,7 @@ async function hostNextRound() {
         outcome: null,
       },
     };
-  });
+  }).catch(() => ({ committed: false })); // たずねているあいだに通信が切れたときも、何も言わずに終わらない
   if (committed) window.RoomkStats?.count('round');
   // 利用回数: 結果から続けてもう1ラウンド
   if (committed) {
@@ -2083,6 +2085,8 @@ function openJoinFromTop() {
 // 知らせは、すぐに消える帯ではなく、画面に残す（席を外していて、戻ったときに画面を見る人のため）
 function openJoinAgain(code, nick, msg) {
   openJoinFromTop();
+  document.getElementById('roomk-toast')?.remove(); // 切れたまま押した操作の「もう一度押してね」が、この画面に重ならないように
+  history.replaceState(null, '', location.pathname + '?room=' + code); // 合間を待つあいだに読み込み直しても、コードが残るように（つないだら外れる）
   RoomkRTDB.showFormError('join-form-error', '');
   document.getElementById('top-guest-code').value = code;
   document.getElementById('top-guest-nickname').value = nick;
