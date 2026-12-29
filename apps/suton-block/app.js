@@ -1734,9 +1734,11 @@ function grounded() {
 
 // 着地の待ち。落ちた・下を押した・左右に動かした・回した あとに呼ぶ（moved は、左右に動かした・回した とき。この2つだけを数える）。
 // 一度着地したら、回して少し浮いているあいだも数える。LOCK_RESETS 回を使いきったら、着きなおしても待ちを入れ直さず、すぐ置く。
+// ただし、左右に動かして着いたとき（side）は、使いきったあとも0.5秒待つ（2026-12-29。マウスや長押しで左右に動かしつづけると、
+// 高い列の上を通っただけで、そこに置かれていた）。
 // 数を0に戻すのは、置いた・とっておいた（resetLock）ときと、いちばん低い段を更新したときだけ
 // （2026-12-28。前は浮くたびに待ちを入れ直したので、左右交互に回しつづけると、いつまでも置かれなかった）
-function updateLock(now, moved) {
+function updateLock(now, moved, side = false) {
   const R = state.run, p = state.game.piece;
   if (!p) return;
   const low = p.y + Math.max(...p.cells.map((c) => c[1])); // いちばん下のマスの段
@@ -1744,7 +1746,7 @@ function updateLock(now, moved) {
   const left = R.resets < LOCK_RESETS;
   if (moved && left && (R.lockAt !== null || R.resets)) R.resets++; // はじめて着地するまでは数えない
   if (!grounded()) R.lockAt = null;
-  else if (R.lockAt === null || (moved && left)) R.lockAt = now + (left ? LOCK_MS : 0);
+  else if (R.lockAt === null || (moved && left)) R.lockAt = now + (left || side ? LOCK_MS : 0);
 }
 
 // つぎのブロックになった（置いた・とっておいた）
@@ -1753,10 +1755,10 @@ function resetLock() {
   R.lockAt = null; R.resets = 0; R.lowest = -Infinity; R.lastFall = nowOf();
 }
 
-// 動かせたあと
-function afterMove(moved) {
+// 動かせたあと（side: 左右に動かした）
+function afterMove(moved, side = false) {
   if (!moved) return;
-  updateLock(nowOf(), true);
+  updateLock(nowOf(), true, side);
   draw();
 }
 
@@ -2253,7 +2255,7 @@ function finishRun() {
 // 動かせた・回せたときだけ鳴らす（かべで動かなかったときは鳴らさない）
 function moveSfx(moved, name) {
   if (moved) playSfx(name);
-  afterMove(moved);
+  afterMove(moved, name === 'move');
 }
 
 function act(name) {
@@ -2581,7 +2583,7 @@ function moveToColumn(col) {
     const cur = Math.round((Math.min(...xs) + Math.max(...xs)) / 2);
     if (cur === col) return;
     const moved = E.move(g, cur < col ? 1 : -1, 0);
-    afterMove(moved);
+    afterMove(moved, true);
     if (!moved) return;
   }
 }
@@ -3068,7 +3070,7 @@ function renderOthers() {
       const li = document.createElement('li');
       li.dataset.name = name;
       const out = b?.out === true;
-      if (choose ? !can.includes(name) : out) li.classList.add('is-out');
+      if (choose ? !can.includes(name) : out || isAway(room, name)) li.classList.add('is-out');
       const parts = [makeElement('span', 'sb-otherlist__name', name), makeElement('span', 'sb-otherlist__lines', out ? 'ここまで' : isAway(room, name) ? 'いない' : statText(R, b, true))];
       if (choose) {
         const btn = targetButton(name, targets.includes(name), !can.includes(name), true, aimers.includes(name));

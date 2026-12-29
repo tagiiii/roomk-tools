@@ -49,6 +49,17 @@ const parts = (c) => c.page.evaluate(() => {
     const done = await until(() => window.__locks[n0], 8000);
     return { float, ms: done && Math.round(done.at - window.__fellAt) };
   };
+  // 着地したら keys を続けて押して浮かせ、side で横の段の上へ動かしてから、置かれるまでの時間
+  window.__sideAfter = async (keys, side) => {
+    const n0 = window.__locks.length;
+    await until(() => window.__ground(), 8000);
+    keys.forEach((k) => window.__key(k));
+    const float = !window.__ground(), t0 = performance.now();
+    window.__key(side);
+    const on = window.__ground();
+    const done = await until(() => window.__locks[n0], 8000);
+    return { float, on, ms: done && Math.round(done.at - t0) };
+  };
 });
 const turns = (n) => Array.from({ length: n }, (_, i) => (i % 2 ? 'z' : 'x'));
 
@@ -73,6 +84,26 @@ const turns = (n) => Array.from({ length: n }, (_, i) => (i % 2 ? 'z' : 'x'));
   // ── 使いきったあと。T は床で、右→左と回すと1段浮く ──
   const used = await P.page.evaluate((k) => { window.__put('T', [], { y: 17 }); return window.__waitAfter(k); }, turns(16));
   check('K2 使いきってから浮いて着きなおすと、待たずに置かれる', used.float && used.ms !== null && used.ms < 300, used);
+  const side = await P.page.evaluate((k) => { window.__put('T', ['XX........'], { y: 17 }); return window.__sideAfter(k, 'ArrowLeft'); }, turns(16));
+  check('K2 使いきってからでも、左右に動かして着いたら0.5秒待つ', side.float && side.on && side.ms >= 450 && side.ms < 900, side);
+
+  // ── マウスを止めずに左右へ動かしつづける。1列だけ高い所の上を通っただけでは、そこに置かれない（2026-12-29）──
+  const box = await P.page.$eval('#board', (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const tower = [...Array(4).fill('.....X....'), ...Array(8).fill('XXXXXXXXXX')];
+  for (const kind of ['T', 'I', 'O']) {
+    const at = (col) => P.page.mouse.move(box.x + (col + 0.5) * box.w / 10, box.y + box.h / 2);
+    await at(2);
+    const n0 = await P.page.evaluate(([k, rows]) => { window.__put(k, rows, { y: 5 }); return window.__locks.length; }, [kind, tower]);
+    let col = 2; let step = 1; const t0 = Date.now(); let locked = false;
+    while (Date.now() - t0 < 4000 && !locked) {
+      if (col >= 8) step = -1; else if (col <= 1) step = 1;
+      col += step;
+      await at(col);
+      await sleep(16);
+      locked = await P.page.evaluate((n) => window.__locks.length > n, n0);
+    }
+    check('K9 ' + kind + ': 高い列の上を行き来しているだけでは、4秒たっても置かれない', !locked, Date.now() - t0);
+  }
   const down = await P.page.evaluate((k) => { window.__put('T', [], { y: 17 }); return window.__waitAfter(k, 'ArrowDown'); }, turns(16));
   check('K3 下を押して着きなおしても同じ', down.float && down.ms !== null && down.ms < 300, down);
   const some = await P.page.evaluate((k) => { window.__put('T', [], { y: 17 }); return window.__waitAfter(k); }, turns(8));
