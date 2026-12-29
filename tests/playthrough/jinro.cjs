@@ -12,6 +12,7 @@
 //  K. もう一度（5人）: 猫又の相手がハンターで、ハンターの相手が妖狐（背徳者もあとを追う）。3人の名前が出る
 //  L. もう一度・GMは進行役（4人）: 猫又と一緒に退場した人を、すぐに知らせる
 //  M. もう一度（4人）: 猫又の相手がハンターで、通信が切れたので待たずに進む。ハンターの名前だけが出る
+//  N. もう一度・GMも遊ぶ5人: 夜にねらわれたハンターが、朝にパン屋をえらぶ。パンの行は、退場の行より前に出る
 // 勝ち負けは、apps/jinro/AGENTS.md「勝敗判定」から、この検査の中で別に計算してくらべる
 const L = require('./lib.cjs')('jinro');
 const { check, sees, hides, press, scene, room } = L;
@@ -514,7 +515,32 @@ L.main(async () => {
   await press(gm, /^続ける$/);
   await finish('M', winner());
 
+  // ── N. 夜にねらわれたハンターが、朝にパン屋をえらぶ ──
+  await again('N');
+  await hostPlays(true);
+  await deal('N', { ハンター: 1, パン屋: 1, 村人: 1, 人狼: 1, 狂人: 1 });
+  const baker = by('パン屋');
+  [hu, wo] = ['ハンター', '人狼'].map(by);
+  await L.rest('PATCH', `${L.ROOMS}/${code}`, { day: 2 });
+  day = 2;
+  await sees(all, 'N: 2日目の夜', '2日目の夜');
+  await bite(hu);
+  const [bread, killed] = ['パンが届きました', `${hu}さんが人狼に選ばれて退場しました`];
+  await morning('N', [bread, killed]);
+  await press(who[hu], new RegExp(`^${baker}$`), { sel: '#morning-hunter-btns button' });
+  out(hu);
+  out(baker);
+  await sees(all, 'N: 一緒に退場した人を知らせる', together(baker));
+  // 「も一緒に」のあとにパンの行が来ると、一緒に退場した人はパン屋ではないように読める
+  for (const c of all) {
+    const log = await c.page.$$eval('#morning-log .morning-entry-text', (x) => x.map((e) => e.textContent.trim()));
+    const [i, j, k] = [bread, killed, together(baker)].map((t) => log.findIndex((x) => x.includes(t)));
+    check('N: パンの行は、退場の行より前に出る', i >= 0 && i < j && k === j + 1, log);
+  }
+  await press(gm, /^昼の討論へ$/);
+  await finish('N', winner());
+
   // ── 閉じる ──
   await press(A, /^退出する$/);
-  await sees([H, B, C, D], 'M: 残った人に知らせる', 'GMがルームを終了しました');
+  await sees([H, B, C, D], 'N: 残った人に知らせる', 'GMがルームを終了しました');
 });
