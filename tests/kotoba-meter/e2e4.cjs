@@ -203,6 +203,8 @@ const { check, sleep } = L;
     const r = await waitRoom((x) => x.status === 'lobby');
     await P.page.waitForFunction((id) => document.getElementById('presenter-select').value === id, hostId, { timeout: 5000 }).catch(() => {});
     check(label, r.status === 'lobby' && !r.presenter && (await choices()).join() === 'メンター', [r.status, r.presenter, await choices()]);
+    const note = await L.text(P, '#phase-note');
+    check(`${label.slice(0, 2)} もどったわけがわかる`, note === '人が抜けたので、準備にもどったよ。制限時間と出題者を選んで始めてね。', note);
   };
   await kidTurn(false);
   await P.page.click('#players button[aria-label="はるさんを外す"]');
@@ -211,6 +213,7 @@ const { check, sleep } = L;
   await L.joinRoom(N, 'つばさ', pair);
   await L.waitText(P, '#people-title', '3人');
   await kidTurn(true);
+  check('F2 次のラウンドが始まったら、もどったわけは出ない', !(await L.text(P, '#phase-note')).includes('人が抜けた') && !(await L.roomOf(pair)).someoneLeft, await L.text(P, '#phase-note'));
   await N.page.click('#leave');
   await backToHost('F2 ただ1人の予想する人が投票の途中に抜けても、準備にもどる');
   // 予想する人がまだいれば、そのまま続ける
@@ -226,6 +229,8 @@ const { check, sleep } = L;
   check('F3 予想する人がまだいれば、回は続く', room.status === 'vote' && room.presenter === kid, [room.status, room.presenter === kid]);
 
   // 通信を切っているあいだに、ブラウザ自身が出す行は数えない
+  await G.context.setOffline(false); // 切ったままだと、下で数えるまでのあいだにも増える
+  await sleep(300);
   G.errors = G.errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e));
   await L.finishAll(server);
 })().catch((e) => { console.error(e); process.exit(1); });
