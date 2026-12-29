@@ -573,6 +573,7 @@ async function advance(step, auto = false) {
   let readOrder = null; // 読む順は1回だけまぜる（ほかの人の送信と重なって計算しなおしになっても、変わらないように）
   let held = false;
   try {
+    await null; // ルームの知らせの中で、すぐに transaction を始めない（docs/development/rtdb.md）
     await hostTx((room) => {
       held = false;
       if (room.status !== STATUS.WRITE || stepOf(room) !== step) return undefined;
