@@ -187,6 +187,44 @@ const { check, sleep } = L;
   check('E11 幅 320px で、横にはみ出さない', (await L.overflow(P)) <= 0);
   await L.shot(P, 'e-pair-320');
 
+  // ── F. 端末なしの子の番の途中で、予想する人がいなくなったら、準備にもどって進行役の番になる
+  await P.page.setViewportSize({ width: 1280, height: 720 });
+  const waitRoom = async (test) => { let r = null; for (let i = 0; i < 50; i += 1) { r = await L.roomOf(pair); if (r && test(r)) return r; await sleep(150); } return r; };
+  const kidTurn = async (vote) => {
+    await P.page.selectOption('#presenter-select', kid);
+    await waitRoom((r) => r.pendingPresenter === kid);
+    await sleep(700);
+    await P.page.click('#start');
+    await L.waitVisible(P, '#secret-area');
+    if (vote) { await L.sendHint(P, 'もうふ'); await waitRoom((r) => r.status === 'vote'); }
+    await sleep(700);
+  };
+  const backToHost = async (label) => {
+    const r = await waitRoom((x) => x.status === 'lobby');
+    await P.page.waitForFunction((id) => document.getElementById('presenter-select').value === id, hostId, { timeout: 5000 }).catch(() => {});
+    check(label, r.status === 'lobby' && !r.presenter && (await choices()).join() === 'メンター', [r.status, r.presenter, await choices()]);
+  };
+  await kidTurn(false);
+  await P.page.click('#players button[aria-label="はるさんを外す"]');
+  await backToHost('F1 予想する子を外すと、準備にもどって進行役の番になる');
+  const N = await L.newClient('late', { viewport: { width: 375, height: 812 } });
+  await L.joinRoom(N, 'つばさ', pair);
+  await L.waitText(P, '#people-title', '3人');
+  await kidTurn(true);
+  await N.page.click('#leave');
+  await backToHost('F2 ただ1人の予想する人が投票の途中に抜けても、準備にもどる');
+  // 予想する人がまだいれば、そのまま続ける
+  await P.page.fill('#proxy-name', 'はる');
+  await P.page.press('#proxy-name', 'Enter');
+  await L.joinRoom(N, 'つばさ', pair);
+  await L.waitText(P, '#people-title', '4人');
+  await kidTurn(true);
+  await N.page.click('#leave');
+  await L.waitText(P, '#people-title', '3人');
+  await sleep(600);
+  room = await L.roomOf(pair);
+  check('F3 予想する人がまだいれば、回は続く', room.status === 'vote' && room.presenter === kid, [room.status, room.presenter === kid]);
+
   // 通信を切っているあいだに、ブラウザ自身が出す行は数えない
   G.errors = G.errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e));
   await L.finishAll(server);

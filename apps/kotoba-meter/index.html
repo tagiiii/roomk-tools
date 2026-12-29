@@ -592,6 +592,8 @@ window.MeterCloud = (() => {
   // 出題者にせず、進行役が続けて出題する（2026-12-28 オーナー判断）。切断中の人も、戻れば予想できるので数える
   const canPresent = (room, id) => !!room.players?.[id]
     && (!isProxy(room, id) || Object.keys(room.players).some(other => other !== id && other !== room.host));
+  // 端末なしの子の番の途中で、予想する人がいなくなった（抜けた・外した）。準備にもどして、進行役の番から始める
+  const noGuesser = room => ['hint', 'vote'].includes(room.status) && !canPresent(room, room.presenter);
   const plannedPresenter = room => canPresent(room, room.pendingPresenter) ? room.pendingPresenter : nextPresenter(room);
   const HINT_SECONDS = [0, 30, 60, 120, 180];
   function randomTheme(previous, draw) {
@@ -836,7 +838,7 @@ window.MeterCloud = (() => {
           delete room.players[session.id];
           if (room.answers) delete room.answers[session.id];
           if (room.scores) delete room.scores[session.id];
-          if (room.presenter === session.id && room.status !== 'result') reset(room);
+          if ((room.presenter === session.id && room.status !== 'result') || noGuesser(room)) reset(room);
           return room;
         }, undefined, false);
         if (!result.committed && result.snapshot.exists()) throw fail('退出できませんでした。もう一度ためしてね。');
@@ -950,7 +952,7 @@ window.MeterCloud = (() => {
         if (room.answers) delete room.answers[data.target];
         if (room.scores) delete room.scores[data.target];
         if (room.pendingPresenter === data.target) delete room.pendingPresenter;
-        if (room.presenter === data.target && room.status !== 'result') reset(room);
+        if ((room.presenter === data.target && room.status !== 'result') || noGuesser(room)) reset(room);
       } else if (action === 'reset') reset(room);
       else { reason = '操作が見つかりません。'; return; }
       return room;
