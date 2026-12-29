@@ -615,6 +615,8 @@ function skippable(room) {
   const nick = goneWaiting(room);
   return gone.includes(nick) && gone.length < membersInSeatOrder(room.match).length ? nick : null;
 }
+// 「待たずに進む」で外すと、遊ぶ人が1人だけになるか（1人だけのラウンドは長く続いて、戻った人が入れない。外さずに引き分けにする）
+const lonely = (room) => membersInSeatOrder(room.match).length - 1 < MIN_PLAYERS;
 // 外していいかをホストにたずねる文の、おわりの1文
 const canComeBack = (who) => who + 'は、ラウンドの合間に、同じ名前で入り直せるよ（あがった回数はそのまま）';
 
@@ -969,7 +971,8 @@ function renderMyArea(room) {
   if (gone) {
     const skip = skippable(room);
     html += '<p class="alert alert-warning ms-gone-note">' + esc(gone) + 'さんを待ってるよ（通信が切れています）。戻ってこないときは、'
-      + (skip ? '「待たずに進む」で、いる人だけで続けられるよ' : '下の「そのほかの操作」の「途中で終わる」で終われるよ') + '</p>';
+      + (skip ? (lonely(room) ? '「待たずに進む」で、このラウンドを引き分けにできるよ' : '「待たずに進む」で、いる人だけで続けられるよ')
+        : '下の「そのほかの操作」の「途中で終わる」で終われるよ') + '</p>';
     if (skip) html += '<button class="btn btn-secondary btn-full mt-sm" data-step onclick="hostSkipGone()"><span class="material-symbols-rounded">skip_next</span>待たずに進む</button>';
   }
   // 描き直しでキーボードの位置（フォーカス）が外れないよう、同じボタンがあれば戻す。
@@ -1036,8 +1039,9 @@ function renderGameMembers(room) {
 function handleResult(room) {
   showScreen('result');
   const m = room.match || {};
-  const nicks = membersInSeatOrder(m);
-  const wins = m.wins || {};
+  // ホストが外したままの人も、残しておいた回数で並べる（roomWithout の awayWins）
+  const nicks = [...membersInSeatOrder(m), ...Object.keys(m.awayWins || {}).filter((n) => !(m.members || {})[n])];
+  const wins = { ...m.awayWins, ...m.wins };
   const history = m.history || [];
   const mainEl = document.getElementById('result-main');
 
@@ -1544,7 +1548,7 @@ function selectDiscard(id) {
   state.selectedDiscardId = id;
   renderMyArea(state.lastRoom);
 }
-function drawOutcome(m) { return m.endReason === 'turns' ? '決めた回数が終わったよ' : '山がなくなったよ'; }
+function drawOutcome(m) { return { turns: '決めた回数が終わったよ', few: '人が足りなくなったよ' }[m.endReason] || '山がなくなったよ'; }
 
 async function submitDraw(tileId = null) {
   if (state.actionBusy) return;
@@ -1730,7 +1734,7 @@ async function hostNextRound() {
   if (state.role !== 'host' || !state.roomRef || tooSoonAfterSettled()) return;
   const deck = buildDeck(); // 乱数は transaction の外で生成
   const cap = captureMatchState();
-  const fewMsg = '2人以上いないと次のラウンドは始められないよ';
+  const fewMsg = '遊ぶ人が2人以上つながっていないと、次のラウンドは始められないよ';
   // 通信が切れている人がいたら、外して始めていいかをホストにたずねる（2026-12-28。入れたままだと、その人の番で止まる）
   const gone = goneMembers(state.lastRoom);
   if (gone.length) {
@@ -1753,7 +1757,7 @@ async function hostNextRound() {
     const round = (Number(m.round) || 0) + 1;
     const base = { ...next.match, round };
     return { ...next, match: dealRound(base, deck, starterForRound(base, round)) };
-  });
+  }).catch(() => ({ committed: false })); // たずねているあいだに通信が切れたときも、何も言わずに終わらない
   if (committed) window.RoomkStats?.count('round');
   // 利用回数: 結果から続けてもう1ラウンド
   if (committed) {
@@ -1763,12 +1767,15 @@ async function hostNextRound() {
   if (!committed) showMsg(reason === 'count' ? fewMsg : '進められなかったよ');
 }
 
-// 番の人の通信が切れて止まったラウンドを、その人ぬきで進める（2026-12-28）。抜き方は、本人が「退出する」を押したときと同じで、あがった回数だけ残す
+// 番の人の通信が切れて止まったラウンドを、その人ぬきで進める（2026-12-28）。抜き方は、本人が「退出する」を押したときと同じで、あがった回数だけ残す。
+// 遊ぶ人が1人だけになるときは、外さずに、このラウンドを引き分けにする（戻れば、そのまま次のラウンドを始められる）
 async function hostSkipGone() {
   if (state.role !== 'host' || !state.roomRef || !state.lastRoom || state.actionBusy) return;
   const cap = captureMatchState();
   const nick = skippable(state.lastRoom);
-  if (!nick || !confirm(nick + 'さんを待たずに進む？\nいまのラウンドは、いる人だけで続けるよ。' + canComeBack(nick + 'さん'))) return;
+  if (!nick || !confirm(nick + 'さんを待たずに進む？\n' + (lonely(state.lastRoom)
+    ? '遊ぶ人が1人だけになるので、いまのラウンドは引き分けで終わるよ。' + nick + 'さんが戻ったら、次のラウンドを始められるよ（あがった回数はそのまま）'
+    : 'いまのラウンドは、いる人だけで続けるよ。' + canComeBack(nick + 'さん')))) return;
   state.actionBusy = true;
   let back = false; let settled = false;
   const { committed } = await state.roomRef.transaction((room) => {
@@ -1776,7 +1783,9 @@ async function hostSkipGone() {
     if (!m || room.host !== state.nickname || m.matchId !== cap.matchId || m.round !== cap.round) return;
     back = !!(room.players || {})[nick];
     if (skippable(room) !== nick) return; // たずねているあいだに戻った人は外さない
-    const next = roomWithout(room, nick, true);
+    const next = lonely(room)
+      ? { ...room, match: { ...m, phase: PHASE.SETTLED, winner: null, claim: null, drawnId: null, endReason: 'few' } }
+      : roomWithout(room, nick, true);
     settled = next.match.phase === PHASE.SETTLED;
     return next;
   }, undefined, false).catch(() => ({ committed: false })); // 確定した値だけを描く（戻ってきた人が、一瞬消えて見えないように）
@@ -2266,6 +2275,8 @@ function openJoinFromTop() {
 // 知らせは、すぐに消える帯ではなく、画面に残す（席を外していて、戻ったときに画面を見る人のため）
 function openJoinAgain(code, nick, msg) {
   openJoinFromTop();
+  document.getElementById('roomk-toast')?.remove(); // 切れたまま押した操作の「もう一度押してね」が、この画面に重ならないように
+  history.replaceState(null, '', location.pathname + '?room=' + code); // 合間を待つあいだに読み込み直しても、コードが残るように（つないだら外れる）
   RoomkRTDB.showFormError('join-form-error', '');
   document.getElementById('top-guest-code').value = code;
   document.getElementById('top-guest-nickname').value = nick;
@@ -2342,7 +2353,7 @@ if (roomParam !== null) {
         'タイルは引っぱって好きな場所に動かせる（タップで選んで、動かしたい場所をタップしてもOK）。タイルの下の枠に「2文字・3文字・3文字」の並びが出るよ',
         '8枚が3つの言葉になったら「あがる」を押す。みんなで言葉を確かめて、ホストが「OK！あがり」を押したらそのラウンドはあがり',
         '山がなくなるか、決めた回数が終わったら引き分け。最後の番も「あがる」を押せるよ',
-        '通信が切れた人を待って進めないとき、ホストは「待たずに進む」で、いる人だけで続けられる。外れた人は、ラウンドの合間に同じ名前で入り直せるよ',
+        '通信が切れた人を待って進めないとき、ホストは「待たずに進む」で、いる人だけで続けられる（遊ぶ人が1人だけになるときは、引き分け）。外れた人は、ラウンドの合間に同じ名前で入り直せるよ',
       ] },
       { heading: 'おわりかた', text: '好きなだけラウンドを遊んで、ホストが「ここで終わる」を押すと、できた言葉のまとめが出るよ。' },
     ],
