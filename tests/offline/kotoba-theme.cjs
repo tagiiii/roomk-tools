@@ -70,9 +70,11 @@ const NUM = ['①', '②', '③'];
   check('ボールの問題: 答えは「スポーツで使う大きなボール」', ball.choices[ball.answerIndex] === 'スポーツで使う大きなボール' && ball.explanation.includes('することの名前'), ball);
   check('驚きを先に言う話し方: 例文は、驚きが先', all.some((q) => /「なんと、つかまらずに最後まで逃げ切れたんだ！ 公園で/.test(q.q)));
   check('うさぎの問題: 解説は「前に」', all.some((q) => q.explanation.includes('前に「大きな声で鳴いていた」という説明が付いていても')));
+  check('言葉づかい: 温度は「測る」・「実際」は漢字', !/温度計で計っ|実さい/.test(JSON.stringify(wazas)) && all.some((q) => q.choices.includes('温度計で測った方')) && all.some((q) => q.q.includes('実際はどれくらい')));
+  check('かさの問題: 解説が、選択肢の「出かけた」にもふれている', all.some((q) => q.choices.includes('かさを持って出かけた') && q.explanation.includes('「出かけた」だけだと、かさを持っていったことが伝わりません。')));
   for (const [name, width, height] of [['320', 320, 568], ['pc', 1280, 720]]) {
     const p = await L.open('kotoba-theme', { width, height });
-    for (const text of ['サッカーボール', 'なんと、つかまらずに', '耳の長いうさぎ']) {
+    for (const text of ['サッカーボール', 'なんと、つかまらずに', '耳の長いうさぎ', '温度計で測った', '実際はどれくらい', 'かさを持って出かけた']) {
       const w = wazas.find((x) => x.questions.some((q) => q.q.includes(text)));
       if (!w) { check(`「${text}」の問題がある`, false); continue; }
       for (let i = 0; i < 60; i += 1) {
