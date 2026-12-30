@@ -549,6 +549,8 @@
       <canvas class="mgr-canvas" id="cv-vote" width="600" height="450"></canvas>
     </div>
 
+    <!-- 選んだ人が抜けたとき、その人に入れていた人の画面にだけ出す（2026-12-28） -->
+    <p id="vt-again" class="mgr-center" role="status" hidden style="font-weight:700;color:var(--color-accent);margin-bottom:12px"><span style="display:inline-block">選んだ人が抜けたよ。</span><span style="display:inline-block">もう一度選んでね</span></p>
     <div id="vt-btns"></div>
 
     <div id="vt-voted-msg" class="card mgr-center" style="display:none">
@@ -871,7 +873,7 @@ function updateGuestControls() {
   document.getElementById('btn-confirm').disabled = blocked || !!state.confirmAction || !!me?.confirmed;
   document.getElementById('btn-stroke-ok').disabled = blocked || !!state.strokeSubmitting;
   const selecting = !!document.querySelector('#vt-btns .selected');
-  document.querySelectorAll('#vt-btns .mgr-vote-btn').forEach(btn => { btn.disabled = blocked || selecting || !!state.voteAction || !!me?.vote; });
+  document.querySelectorAll('#vt-btns .mgr-vote-btn').forEach(btn => { btn.disabled = blocked || selecting || !!state.voteAction || isCountedVote(state.lastRoom, state.nickname); });
   const guess = document.getElementById('btn-guess');
   if (guess) guess.disabled = blocked || !!state.guessAction;
   document.querySelectorAll('.mgr-choice-btn').forEach(btn => { btn.disabled = blocked || !!state.guessAction; });
@@ -1053,6 +1055,18 @@ function playingNames(room) {
 }
 function isPlaying(room, nick) {
   return !!nick && !!room?.players?.[nick] && playingNames(room).includes(nick);
+}
+// 数える票: 入れた人も、入れられた人も、いま席がある票（通信が切れただけの人は席が残るので、数える。2026-12-28）。
+// 投票済みの人数・自動の開票・送信の判定・ボタン・集計で、同じものを使う。
+// まぎれ絵師が抜けたラウンドは、どう選び直しても不成立なので、入れた票はそのままにする
+function isCountedVote(room, nick) {
+  const target = room?.players?.[nick]?.vote;
+  return !!target && isPlaying(room, nick) && (isPlaying(room, target) || !isPlaying(room, room.game?.fakeArtist));
+}
+// 票を待つ人（まだ入れていない人と、入れた相手が抜けたので選び直す人）。ひとりだけ残ったときは、選べる人がいないので待たない
+function votersToWait(room) {
+  const names = playingNames(room);
+  return names.length > 1 ? names.filter(nick => !isCountedVote(room, nick)) : [];
 }
 // 利用回数（回数だけ。stats.js）: ラウンドの始まりと、そのときの遊ぶ人の人数
 function countRoundStart(playerCount) {
@@ -1675,26 +1689,32 @@ function retryStroke() {
 async function submitVote(target, action = captureAction()) {
   await playerAction('voteAction', STATUS.VOTING, (room, captured) => {
     const player = room.players[captured.nickname];
-    if (player.vote || target === captured.nickname || !isPlaying(room, captured.nickname) || !isPlaying(room, target)) return;
+    if (isCountedVote(room, captured.nickname) || target === captured.nickname || !isPlaying(room, captured.nickname) || !isPlaying(room, target)) return;
     return { ...room, players: { ...room.players, [captured.nickname]: { ...player, vote: target } } };
   }, action);
 }
 
 // ── 開票（ホストのみ） ──
-async function computeResult() {
+// waitAll: 全員の票がそろったときの自動の開票。最後の票と退出が重なって、選び直す人が出ていたら、開票しないで待つ（2026-12-28）。
+// ホストが締め切ったとき（waitAll なし）は待たない。選び直していない人の票は、入れなかった人と同じ
+async function computeResult(waitAll = false) {
   if (state.role !== 'host' || state.resultTriggered) return;
   const action = captureAction();
   state.resultTriggered = action;
-  let aborted = false;
+  await null; // 票がそろった知らせ（value）の中から呼ばれるので、すぐに transaction を始めない（docs/development/rtdb.md）
+  let aborted = false, waiting = false;
   try {
   const { committed } = await action.ref.transaction((room) => {
+    waiting = false;
     if (!canApplyAction(action, room, STATUS.VOTING) || !room.game) return;
+    waiting = waitAll && votersToWait(room).length > 0;
+    if (waiting) return;
     const players = room.players || {};
     const fake = room.game.fakeArtist;
     const counts = {};
-    playingNames(room).forEach((nick) => {
+    playingNames(room).filter((nick) => isCountedVote(room, nick)).forEach((nick) => {
       const v = players[nick].vote;
-      if (v) counts[v] = (counts[v] || 0) + 1;
+      counts[v] = (counts[v] || 0) + 1;
     });
 
     let outcome;
@@ -1712,10 +1732,12 @@ async function computeResult() {
     // ホストも遊ぶときは判定する人がいないので、逆転当ては同じカテゴリからの選択式（自動で正誤）
     if (outcome === 'caught' && hostPlaysOf(room)) result.reversalChoices = buildReversalChoices(room.game);
     return { ...room, status: STATUS.RESULT, game: { ...room.game, result } };
-  });
+  }, undefined, false); // 退出と重なると計算し直される。確定した結果だけを画面に出す（先に出すと、まぎれ絵師の名前が見えてから、投票にもどることがある）
   // 利用回数: 開票まで進んだラウンド（まぎれ絵師がいなくなった不成立は数えない）
   if (committed && !aborted) window.RoomkStats?.count('finish');
   if (!committed && state.resultTriggered === action) state.resultTriggered = false;
+  // 待つことになったら、少しあとに描き直す（「投票を締め切って結果へ」を、また押せるようにする）
+  if (waiting) setTimeout(() => { if (actionCurrent(action) && state.lastRoom?.status === STATUS.VOTING) handleRoom(state.lastRoom); }, 300);
   } catch (error) {
     if (state.resultTriggered === action) state.resultTriggered = false;
     throw error;
@@ -2442,13 +2464,18 @@ function handleVoting(room, players) {
   }
 
   renderCanvas('cv-vote', sortedStrokes(g), null);
-  state.myVote = players[state.nickname]?.vote || null;
+  // 選んだ人が抜けたら、その人に入れていた人だけ、もう一度選べる。知らせるのは本人の画面にだけ（2026-12-28）
+  const myVote = players[state.nickname]?.vote || null;
+  const again = !!myVote && votersToWait(room).includes(state.nickname);
+  state.myVote = again ? null : myVote;
+  document.getElementById('vt-again').hidden = !again;
   document.getElementById('vt-btns').style.display = state.myVote || !plays ? 'none' : 'block';
   // 投票中に退出した人は候補から消す
   document.querySelectorAll('#vt-btns .mgr-vote-btn').forEach(btn => { btn.style.display = guests.includes(btn.dataset.nick) ? '' : 'none'; });
   document.getElementById('vt-voted-msg').style.display = state.myVote ? 'block' : 'none';
 
-  const voted = guests.filter(n => players[n].vote != null).length;
+  // 数えない票になったことは、本人とホストの人数にだけ出す。ほかの人には「入れた人数」のまま（みんなにみせる画面と見くらべると、だれが抜けた人に入れたかがわかるため）
+  const voted = guests.filter(n => (isHost || n === state.nickname ? isCountedVote(room, n) : players[n].vote != null)).length;
   document.getElementById('vt-progress').textContent = `${voted} / ${guests.length}人が投票済み`;
 
   const hostArea = document.getElementById('vt-host-area');
@@ -2460,8 +2487,8 @@ function handleVoting(room, players) {
     document.getElementById('vt-host-hint').textContent = remaining > 0
       ? `まだ${remaining}人が投票中です（締め切ると票なしで進みます）`
       : '全員が投票済みです';
-    if (guests.length > 0 && voted >= guests.length) {
-      computeResult().catch((error) => {
+    if (guests.length > 0 && !votersToWait(room).length) {
+      computeResult(true).catch((error) => {
         console.error('[magire-eshi] auto computeResult failed', error);
       });
     }
@@ -3009,7 +3036,8 @@ function renderSpecDiscussion(room, players) {
   showSpecCanvas(room, players);
 }
 
-// だれに投票したかは開票まで出さない（投票したかどうかだけ）
+// だれに投票したかは開票まで出さない（投票したかどうかだけ）。
+// 入れた相手が抜けて選び直している人も「投票済み」のまま（人数も同じ。変えると、だれが抜けた人に入れたかが、みんなにわかる。2026-12-28）
 function renderSpecVoting(room, players) {
   const guests = playingNames(room);
   const voted = guests.filter(n => players[n].vote != null).length;

@@ -28,7 +28,7 @@ const fx = { drops: [], clears: [], locks: [], parts: [], fall: null, sweepAt: 0
 const fxBusy = () => fx.drops.length || fx.clears.length || fx.locks.length || fx.parts.length || fx.fall || fx.sweepAt;
 const TOP_COLOR = '#4B5866';
 const LOCK_MS = 500;        // 着地してから置かれるまで
-const LOCK_RESETS = 15;     // 着地したまま動かして待ちを延ばせる回数
+const LOCK_RESETS = 15;     // 着地してから、動かして待ちを延ばせる回数（updateLock）
 const COUNTDOWN_MS = 3500;  // 「はじめる」から落ちはじめるまで（3・2・1）
 const FINISH_GRACE_MS = 1500;   // 時間のあと、最後の盤が届くのを待つ
 const FINISH_BACKUP_MS = 4000;  // ホストのタブが裏に回っていても、あそぶ人の端末が結果を出す
@@ -552,6 +552,11 @@ function boardOf(room, R, name) {
 
 function isOut(room, R, name) {
   return boardOf(room, R, name)?.out === true;
+}
+
+// いまいないか（退出した・通信が切れている。この2つは区別できない）。ホストは切れても在室に残るので、hostConnected で見る
+function isAway(room, name) {
+  return name === room?.host ? room.hostConnected === false : !room?.players?.[name];
 }
 
 // 対戦の「ここまで」で、のこりが1人（ひとりであそぶ回は0人）になった時刻。まだなら null
@@ -1632,7 +1637,7 @@ function startRun(o) {
     speedMs: SPEED[o.speed] || SPEED.slow,
     baseMs: SPEED[o.speed] || SPEED.slow, // 設定した速さ（対戦で人数が減ったら speedMs だけ速くする）
     speedStage: 0,
-    lastFall: now, lockAt: null, resets: 0,
+    lastFall: now, lockAt: null, resets: 0, lowest: -Infinity, // 着地の待ち（updateLock）
     startAt: o.startAt || 0, endAt: o.endAt || 0, showTimer: !!o.endAt && o.showTimer !== false,
     done: false, raf: 0, noteTimer: 0, paused: false,
     jama: !!o.jama, pending: Math.max(0, Math.min(E.H, Number(o.pending) || 0)),
@@ -1727,14 +1732,33 @@ function grounded() {
   return p && !E.fits(g.board, p, p.cells, p.x, p.y + 1, g.hidden);
 }
 
-// 動かせたあとの着地の待ち
-function afterMove(moved) {
+// 着地の待ち。落ちた・下を押した・左右に動かした・回した あとに呼ぶ（moved は、左右に動かした・回した とき。この2つだけを数える）。
+// 一度着地したら、回して少し浮いているあいだも数える。LOCK_RESETS 回を使いきったら、着きなおしても待ちを入れ直さず、すぐ置く。
+// ただし、左右に動かして着いたとき（side）は、使いきったあとも0.5秒待つ（2026-12-29。マウスや長押しで左右に動かしつづけると、
+// 高い列の上を通っただけで、そこに置かれていた）。
+// 数を0に戻すのは、置いた・とっておいた（resetLock）ときと、いちばん低い段を更新したときだけ
+// （2026-12-28。前は浮くたびに待ちを入れ直したので、左右交互に回しつづけると、いつまでも置かれなかった）
+function updateLock(now, moved, side = false) {
+  const R = state.run, p = state.game.piece;
+  if (!p) return;
+  const low = p.y + Math.max(...p.cells.map((c) => c[1])); // いちばん下のマスの段
+  if (low > R.lowest) { R.lowest = low; R.resets = 0; R.lockAt = null; }
+  const left = R.resets < LOCK_RESETS;
+  if (moved && left && (R.lockAt !== null || R.resets)) R.resets++; // はじめて着地するまでは数えない
+  if (!grounded()) R.lockAt = null;
+  else if (R.lockAt === null || (moved && left)) R.lockAt = now + (left || side ? LOCK_MS : 0);
+}
+
+// つぎのブロックになった（置いた・とっておいた）
+function resetLock() {
   const R = state.run;
+  R.lockAt = null; R.resets = 0; R.lowest = -Infinity; R.lastFall = nowOf();
+}
+
+// 動かせたあと（side: 左右に動かした）
+function afterMove(moved, side = false) {
   if (!moved) return;
-  if (grounded()) {
-    if (R.lockAt === null) R.lockAt = nowOf() + LOCK_MS;
-    else if (R.resets < LOCK_RESETS) { R.resets++; R.lockAt = nowOf() + LOCK_MS; }
-  } else R.lockAt = null;
+  updateLock(nowOf(), true, side);
   draw();
 }
 
@@ -1742,7 +1766,7 @@ function afterLock(res, placed = null) {
   const R = state.run, g = state.game;
   fx.fall = null;
   let outgoing = null;
-  R.lockAt = null; R.resets = 0; R.lastFall = nowOf();
+  resetLock();
   const bump = (value) => {
     const el = $('playLines');
     el.textContent = String(value);
@@ -1893,7 +1917,8 @@ function sendBoard(done = false, extra = null) {
     .catch((error) => console.warn('[suton-block] board send failed', error));
 }
 
-// 並びで name のつぎの、のこっている人（対戦で「ここまで」になった人はとばす）。いなければ null
+// 並びで name のつぎの、のこっている人（対戦で「ここまで」になった人はとばす）。いなければ null。
+// 「ここまで」の人あてのじゃまを受けとる人（receiveJama）を決めるのに使う。送る相手は receiversOf で決める
 function nextAlive(room, R, name) {
   const i = R.players.indexOf(name);
   if (i < 0) return null;
@@ -1907,15 +1932,24 @@ function nextAlive(room, R, name) {
 // 「ねらってきた人みんな」を選んだしるし（2026-11-10 フィードバック）。jamaTo と boards/{名前}/to に入る
 const COUNTER = '*';
 
-// name の人のいつもの送る相手。この回で最後にじゃまを送ってきた人（のこっていれば）。
-// まだだれからも来ていなければ、あそぶ人の並びで、つぎの人（対戦では「ここまで」になった人をとばす）
-function defaultTarget(room, R, name) {
-  if (!R || R.players.length < 2) return null;
-  const back = name === state.nickname ? state.backFrom : boardOf(room, R, name)?.back || null;
-  if (back && back !== name && R.players.includes(back) && !isOut(room, R, back)) return back;
-  if (isBattle(R)) return nextAlive(room, R, name);
+// name の人がじゃまを送れる人（あそぶ人の並びで、つぎの人から順に）。「ここまで」になった人と、いまいない人はとばす。
+// いない人へ送ると、もどってくるまで、だれの盤にも入らないため（2026-12-28）。もどってきたら、また入る。
+// ほかにだれもいないときだけは、いない人もとばさない
+function receiversOf(room, R, name) {
   const i = R.players.indexOf(name);
-  return i < 0 ? null : R.players[(i + 1) % R.players.length];
+  if (i < 0) return [];
+  const rest = R.players.slice(i + 1).concat(R.players.slice(0, i)).filter((p) => !isOut(room, R, p));
+  const here = rest.filter((p) => !isAway(room, p));
+  return here.length ? here : rest;
+}
+
+// name の人のいつもの送る相手。この回で最後にじゃまを送ってきた人（送れるなら）。
+// まだだれからも来ていなければ、あそぶ人の並びで、つぎの人（送れない人はとばす）
+function defaultTarget(room, R, name) {
+  if (!R) return null;
+  const can = receiversOf(room, R, name);
+  const back = name === state.nickname ? state.backFrom : boardOf(room, R, name)?.back || null;
+  return can.includes(back) ? back : can[0] || null;
 }
 
 // name の人が選んだもの（自分は手元の値、ほかの人は盤に書いた to）。null は選んでいない
@@ -1924,10 +1958,10 @@ function choiceOf(room, R, name) {
   return name === state.nickname ? state.jamaTo : boardOf(room, R, name)?.to || null;
 }
 
-// name の人が1人を選んでいればその人、でなければいつもの相手（選んだ人がもういない・「ねらってきた人みんな」のときも、いつもの相手）
+// name の人が1人を選んでいればその人、でなければいつもの相手（選んだ人へ送れない・「ねらってきた人みんな」のときも、いつもの相手）
 function singleTarget(room, R, name) {
   const c = choiceOf(room, R, name);
-  if (c && c !== COUNTER && c !== name && R.players.includes(c) && !isOut(room, R, c)) return c;
+  if (c && c !== COUNTER && receiversOf(room, R, name).includes(c)) return c;
   return defaultTarget(room, R, name);
 }
 
@@ -1936,17 +1970,17 @@ function singleTarget(room, R, name) {
 function targetsOf(room, R, name) {
   if (!R || R.players.length < 2 || isOut(room, R, name)) return [];
   if (choiceOf(room, R, name) === COUNTER) {
-    const back = R.players.filter((p) => p !== name && !isOut(room, R, p) && singleTarget(room, R, p) === name);
+    const back = receiversOf(room, R, name).filter((p) => singleTarget(room, R, p) === name);
     if (back.length) return back;
   }
   const to = singleTarget(room, R, name);
   return to ? [to] : [];
 }
 
-// name の人をねらっている人（ここまでの人は入れない）
+// name の人をねらっている人（送れない人は入れない）
 function attackersOf(room, R, name) {
   if (!R) return [];
-  return R.players.filter((p) => p !== name && !isOut(room, R, p) && targetsOf(room, R, p).includes(name));
+  return receiversOf(room, R, name).filter((p) => targetsOf(room, R, p).includes(name));
 }
 
 // じゃまを送る相手を選べるか（ホストが「押して選べる」にした、じゃまのある回で、ほかに2人以上いるとき。1人なら選ぶまでもない）
@@ -1958,7 +1992,7 @@ function canChooseTarget(R) {
 // ほかの人の画面で「ねらっている人」を数えられるよう、選んだものを自分の盤に書く
 function chooseTarget(name) {
   const R = roundOf(state.room);
-  if (!canChooseTarget(R) || (name !== COUNTER && isOut(state.room, R, name))) return;
+  if (!canChooseTarget(R) || (name !== COUNTER && !receiversOf(state.room, R, state.nickname).includes(name))) return;
   state.jamaTo = state.jamaTo === name ? null : name;
   if (state.roomRef && !state.leaving) {
     state.roomRef.update({ ['boards/' + state.nickname + '/to']: state.jamaTo || null, ['boards/' + state.nickname + '/round']: R.id })
@@ -2172,8 +2206,8 @@ function tick() {
     const g = state.game;
     if (now - R.lastFall >= R.speedMs) {
       R.lastFall = now;
-      if (E.move(g, 0, 1)) { if (!grounded()) R.lockAt = null; else if (R.lockAt === null) R.lockAt = now + LOCK_MS; }
-      else if (R.lockAt === null) R.lockAt = now + LOCK_MS;
+      E.move(g, 0, 1);
+      updateLock(now, false);
     }
     if (R.lockAt !== null && now >= R.lockAt) {
       if (grounded()) { const placed = placedOf(g.piece, 0); afterLock(E.lock(g), placed); if (!state.run) return; }
@@ -2221,7 +2255,7 @@ function finishRun() {
 // 動かせた・回せたときだけ鳴らす（かべで動かなかったときは鳴らさない）
 function moveSfx(moved, name) {
   if (moved) playSfx(name);
-  afterMove(moved);
+  afterMove(moved, name === 'move');
 }
 
 function act(name) {
@@ -2231,8 +2265,8 @@ function act(name) {
     case 'left': moveSfx(E.move(g, -1, 0), 'move'); break;
     case 'right': moveSfx(E.move(g, 1, 0), 'move'); break;
     case 'down':
-      if (E.move(g, 0, 1)) { state.run.lastFall = nowOf(); afterMove(true); }
-      else if (state.run.lockAt === null) state.run.lockAt = nowOf() + LOCK_MS;
+      if (E.move(g, 0, 1)) { state.run.lastFall = nowOf(); draw(); }
+      updateLock(nowOf(), false);
       break;
     case 'drop': {
       const p = g.piece;
@@ -2249,8 +2283,7 @@ function act(name) {
       if (!res) break;
       playSfx('hold');
       popClass($('hold'), 'is-pop');
-      const R = state.run;
-      R.lockAt = null; R.resets = 0; R.lastFall = nowOf();
+      resetLock();
       if (res.cleared) note('盤がいっぱいになったので、からにしたよ。つづけよう', 1800);
       if (g.over) { finishRun(); break; }
       draw();
@@ -2550,7 +2583,7 @@ function moveToColumn(col) {
     const cur = Math.round((Math.min(...xs) + Math.max(...xs)) / 2);
     if (cur === col) return;
     const moved = E.move(g, cur < col ? 1 : -1, 0);
-    afterMove(moved);
+    afterMove(moved, true);
     if (!moved) return;
   }
 }
@@ -2955,8 +2988,7 @@ function miniCard(name, s) {
   const R = roundOf(room);
   const b = R ? boardOf(room, R, name) : null;
   const box = makeElement('div', 'sb-mini');
-  // ホストは切れても在室に残るので、hostConnected で見る。退出した人と切れた人は区別できないので「いない」とだけ出す
-  const away = name === room?.host ? room.hostConnected === false : !room?.players?.[name];
+  const away = isAway(room, name);
   const out = b?.out === true;
   if (away || out) box.classList.add('is-off');
   const cv = document.createElement('canvas');
@@ -3023,6 +3055,7 @@ function renderOthers() {
   const R = roundOf(room);
   // じゃまのある回で、ほかに2人以上いるときは、押した人へじゃまを送る（送る相手に印。はじめは送ってきた人か、並びのつぎの人）
   const choose = canChooseTarget(R);
+  const can = choose ? receiversOf(room, R, state.nickname) : []; // 押せる人
   const targets = choose ? targetsOf(room, R, state.nickname) : [];
   const aimers = choose ? attackersOf(room, R, state.nickname) : [];
   $('othersHint').hidden = !choose || narrow;
@@ -3037,10 +3070,10 @@ function renderOthers() {
       const li = document.createElement('li');
       li.dataset.name = name;
       const out = b?.out === true;
-      if (out) li.classList.add('is-out');
-      const parts = [makeElement('span', 'sb-otherlist__name', name), makeElement('span', 'sb-otherlist__lines', out ? 'ここまで' : statText(R, b, true))];
+      if (choose ? !can.includes(name) : out || isAway(room, name)) li.classList.add('is-out');
+      const parts = [makeElement('span', 'sb-otherlist__name', name), makeElement('span', 'sb-otherlist__lines', out ? 'ここまで' : isAway(room, name) ? 'いない' : statText(R, b, true))];
       if (choose) {
-        const btn = targetButton(name, targets.includes(name), out, true, aimers.includes(name));
+        const btn = targetButton(name, targets.includes(name), !can.includes(name), true, aimers.includes(name));
         btn.append(...parts);
         li.append(btn);
       } else li.append(...parts);
@@ -3054,7 +3087,7 @@ function renderOthers() {
     const card = miniCard(name, s);
     let el = card;
     if (choose) {
-      el = targetButton(name, targets.includes(name), boardOf(room, R, name)?.out === true, false, aimers.includes(name));
+      el = targetButton(name, targets.includes(name), !can.includes(name), false, aimers.includes(name));
       el.classList.add('sb-mini', ...[...card.classList].filter((c) => c !== 'sb-mini'));
       el.append(...card.childNodes);
     }
@@ -3065,12 +3098,13 @@ function renderOthers() {
 }
 
 // ほかの人を押して、じゃまを送る相手にするボタン（送る相手は枠の色。広い画面の盤には「送る」の印も。スマホの一覧はせまいので枠の色だけ）
+// off: 送れない人（「ここまで」・いまいない）は押せない
 // aiming: その人が自分をねらっている（左上に「ねらってる」。スマホの一覧は名前の前に小さな印）
-function targetButton(name, isTarget, out, compact = false, aiming = false) {
+function targetButton(name, isTarget, off, compact = false, aiming = false) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'sb-target' + (isTarget ? ' is-target' : '');
-  btn.disabled = out;
+  btn.disabled = off;
   btn.setAttribute('aria-pressed', String(isTarget && state.jamaTo !== COUNTER));
   btn.setAttribute('aria-label', name + (aiming ? '（あなたをねらっている）' : '') + (isTarget ? '（じゃまを送る相手）' : '（押すと、じゃまを送る相手にする）'));
   if (isTarget && !compact) btn.append(makeElement('span', 'sb-target__tag', '送る'));

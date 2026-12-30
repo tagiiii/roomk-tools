@@ -515,7 +515,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
                 <input class="km-input" id="proxy-name" maxlength="8" autocomplete="off">
                 <button id="proxy-add" class="btn btn-secondary" type="submit">足す</button>
               </form>
-              <p class="km-note km-note--left">チャットや声で答える子の分を、進行役が代わりに入力します。その子が出題者の番は、進行役が代わりにヒントを出します。</p>
+              <p class="km-note km-note--left">チャットや声で答える子の分を、進行役が代わりに入力します。その子が出題者の番は、進行役が代わりにヒントを出します。進行役とその子の2人だけのときは、進行役が続けて出題します。</p>
             </div>
           </div>
         </details>
@@ -581,14 +581,20 @@ window.MeterCloud = (() => {
     const order = presenterOrder(room), after = order.indexOf(room.rotationAfter);
     for (let step = 1; step <= order.length; step++) {
       const id = order[(after + step) % order.length];
-      if (room.players?.[id]) return id;
+      if (canPresent(room, id)) return id;
     }
     return null;
   }
   // 端末なしの参加者（proxy）は在室を持たず、進行役が代わりに操作する。いつも遊べる人として扱う。
   const isProxy = (room, id) => !!room.players?.[id]?.proxy;
   const reachable = (room, id) => isProxy(room, id) || Object.keys(room.players?.[id]?.connections || {}).length > 0;
-  const plannedPresenter = room => room.players?.[room.pendingPresenter] ? room.pendingPresenter : nextPresenter(room);
+  // 出題者になれるか。端末なしの子の番は進行役も予想しないので、ほかに予想する人がいない（進行役とその子の2人だけ）あいだは
+  // 出題者にせず、進行役が続けて出題する（2026-12-28 オーナー判断）。切断中の人も、戻れば予想できるので数える
+  const canPresent = (room, id) => !!room.players?.[id]
+    && (!isProxy(room, id) || Object.keys(room.players).some(other => other !== id && other !== room.host));
+  // 端末なしの子の番の途中で、予想する人がいなくなった（抜けた・外した）。準備にもどして、進行役の番から始める
+  const noGuesser = room => ['hint', 'vote'].includes(room.status) && !canPresent(room, room.presenter);
+  const plannedPresenter = room => canPresent(room, room.pendingPresenter) ? room.pendingPresenter : nextPresenter(room);
   const HINT_SECONDS = [0, 30, 60, 120, 180];
   function randomTheme(previous, draw) {
     const choices = THEMES.filter(t => t.name !== previous?.name);
@@ -729,12 +735,12 @@ window.MeterCloud = (() => {
     const answers = room.answers || {}, result = room.status === 'result';
     const players = presenterOrder(room).filter(id => room.players?.[id]).map(id => {
       const p = room.players[id];
-      return { id, name: p.name, proxy: !!p.proxy, online: reachable(room, id), answered: Object.hasOwn(answers, id) };
+      return { id, name: p.name, proxy: !!p.proxy, canPresent: canPresent(room, id), online: reachable(room, id), answered: Object.hasOwn(answers, id) };
     });
     // 端末なしの子が出題者のとき、進行役が代わりにヒントを出すので秘密の数字を見せる
     const actingHost = me === room.host && isProxy(room, room.presenter);
     return { code: ctx.code, me, host: room.host, phase: room.status, round: room.round,
-      nextPresenter: plannedPresenter(room), hintSeconds: room.hintSeconds || 0, hintStartedAt: room.hintStartedAt || null, timedOut: !!room.timedOut,
+      nextPresenter: plannedPresenter(room), hintSeconds: room.hintSeconds || 0, hintStartedAt: room.hintStartedAt || null, timedOut: !!room.timedOut, someoneLeft: !!room.someoneLeft,
       theme: room.theme, themes: THEMES, presenter: room.presenter || null, hint: room.hint || '', players,
       secret: me === room.presenter || actingHost || result ? room.secret : null,
       // 進行役が代わりに入力した、端末なしの子の予想（進行役の画面だけ。公開前の確認用）
@@ -832,7 +838,7 @@ window.MeterCloud = (() => {
           delete room.players[session.id];
           if (room.answers) delete room.answers[session.id];
           if (room.scores) delete room.scores[session.id];
-          if (room.presenter === session.id && room.status !== 'result') reset(room);
+          if ((room.presenter === session.id && room.status !== 'result') || noGuesser(room)) reset(room, true);
           return room;
         }, undefined, false);
         if (!result.committed && result.snapshot.exists()) throw fail('退出できませんでした。もう一度ためしてね。');
@@ -853,6 +859,7 @@ window.MeterCloud = (() => {
       room.playerOrder = presenterOrder(room);
       if (action === 'presenter') {
         if (!['lobby', 'result'].includes(room.status) || !room.players[data.presenter]) { reason = '次の出題者を選べる画面で変更してね。'; return; }
+        if (!canPresent(room, data.presenter)) { reason = 'その人が出題すると、予想する人がいなくなるよ。'; return; }
         room.pendingPresenter = data.presenter;
       } else if (action === 'start') {
         if (!['lobby', 'result'].includes(room.status)) { reason = '今のラウンドを終えてから始めてね。'; return; }
@@ -861,7 +868,7 @@ window.MeterCloud = (() => {
         if (Object.keys(room.players).length < 2) { reason = '2人そろったら始められるよ。'; return; }
         if (!reachable(room, data.presenter)) { reason = '出題者の接続を待ってね。'; return; }
         room.status = 'hint'; room.round++; room.theme = randomTheme(room.round > 1 ? room.theme : null, themeDraw); room.presenter = data.presenter;
-        room.hintSeconds = data.hintSeconds; room.hintStartedAt = stamp(); delete room.timedOut; delete room.pendingPresenter;
+        room.hintSeconds = data.hintSeconds; room.hintStartedAt = stamp(); delete room.timedOut; delete room.someoneLeft; delete room.pendingPresenter;
         room.secret = secret; delete room.hint; delete room.answers; delete room.roundPoints; delete room.unanswered;
       } else if (action === 'timeout') {
         if (!hintExpired(room)) { reason = 'まだ制限時間内だよ。'; return; }
@@ -926,7 +933,7 @@ window.MeterCloud = (() => {
         room.status = 'finished'; room.round++;
         room.finalResult = presenterOrder(room).filter(id => room.players[id]).map(id => ({ id, name: room.players[id].name, score: room.scores?.[id] || 0 }));
         delete room.pendingPresenter; delete room.presenter; delete room.secret; delete room.hint; delete room.answers;
-        delete room.hintStartedAt; delete room.timedOut; delete room.roundPoints; delete room.unanswered;
+        delete room.hintStartedAt; delete room.timedOut; delete room.someoneLeft; delete room.roundPoints; delete room.unanswered;
       } else if (action === 'replay') {
         // もう一回あそぶ: 点を0にして、参加した順の最初から
         if (room.status !== 'finished') { reason = 'おしまいの画面から始めてね。'; return; }
@@ -945,7 +952,7 @@ window.MeterCloud = (() => {
         if (room.answers) delete room.answers[data.target];
         if (room.scores) delete room.scores[data.target];
         if (room.pendingPresenter === data.target) delete room.pendingPresenter;
-        if (room.presenter === data.target && room.status !== 'result') reset(room);
+        if ((room.presenter === data.target && room.status !== 'result') || noGuesser(room)) reset(room, true);
       } else if (action === 'reset') reset(room);
       else { reason = '操作が見つかりません。'; return; }
       return room;
@@ -959,8 +966,10 @@ window.MeterCloud = (() => {
     } else if (action === 'reveal') window.RoomkStats?.count('finish');
     return { state: view(ctx) };
   }
-  function reset(room) {
+  // 準備にもどす。someoneLeft: 番の途中で人が抜けたから（準備の画面で、もどったわけを出す。次のラウンドを始めるまで）
+  function reset(room, someoneLeft = false) {
     room.status = 'lobby'; room.round++;
+    if (someoneLeft) room.someoneLeft = true; else delete room.someoneLeft;
     delete room.pendingPresenter; delete room.presenter; delete room.secret; delete room.hint; delete room.answers; delete room.hintStartedAt; delete room.timedOut; delete room.roundPoints;
   }
   return {
@@ -1191,6 +1200,7 @@ function render(next) {
   if (state.timedOut && (hint || lobby)) $('phase-note').textContent = hint
     ? '前のラウンドは時間切れ。' + (acting ? '新しいお題でヒントを考えよう。' : `${playerName(state.presenter)}さんがヒントを考えているよ。`)
     : '時間切れになったよ。' + (host ? '出題者の接続を確認して、次のラウンドを始めてね。' : '次のラウンドが始まるまで待ってね。');
+  if (state.someoneLeft && lobby) $('phase-note').textContent = '人が抜けたので、準備にもどったよ。' + (host ? '制限時間と出題者を選んで始めてね。' : '次のラウンドが始まるまで待ってね。');
   show('hint-timer', hint);
   const secondsLeft = state.hintSeconds && typeof state.hintStartedAt === 'number'
     ? Math.max(0, Math.ceil((state.hintStartedAt + state.hintSeconds * 1000 - RoomkRTDB.now()) / 1000)) : null;
@@ -1218,9 +1228,10 @@ function render(next) {
   if (previousPhase !== state.phase || previousRound !== state.round) setHintSeconds(state.hintSeconds || 0);
   // Keep draft input, selections and focus stable while polling.
   if (!$('theme-select').options.length) state.themes.forEach((t, i) => $('theme-select').append(option(i, t.name)));
-  const roster = JSON.stringify(state.players.map(p => [p.id, p.name]));
+  const presenters = state.players.filter(p => p.canPresent);
+  const roster = JSON.stringify(presenters.map(p => [p.id, p.name]));
   if (roster !== lastRoster) {
-    $('presenter-select').replaceChildren(...state.players.map(p => option(p.id, p.name)));
+    $('presenter-select').replaceChildren(...presenters.map(p => option(p.id, p.name)));
     lastRoster = roster;
   }
   $('presenter-select').value = state.nextPresenter;

@@ -900,7 +900,7 @@
       <!-- パーフェクトメッセージ -->
       <div class="ito-perfect-msg" id="result-perfect">
         <span class="material-symbols-rounded" aria-hidden="true" style="font-size:32px; display:block; margin-bottom:4px;">celebration</span>
-        パーフェクト！全員正解！
+        <span id="result-cheer"></span>
       </div>
 
       <!-- 結果行 -->
@@ -1092,7 +1092,19 @@
         }
         i = j;
       }
-      return { declared, correctSet, matches: correctSet.size };
+      return { declared, correctSet, matches: correctSet.size, cheer: cheerText(players, declared.length, correctSet.size) };
+    }
+    // 結果のお祝いの言葉。「全員正解」は、数字を配られた人が全員宣言して、全員合っていたときだけ（2026-12-28 オーナー判断）。
+    // まだ宣言していない人がいても、宣言した2人以上が全部合っていたら「ぴったりそろった！」
+    function cheerText(players, declared, matches) {
+      if (!declared || matches !== declared) return "";
+      if (declared === dealtEntries(players).length) return "パーフェクト！全員正解！";
+      return declared >= 2 ? "ぴったりそろった！" : "";
+    }
+    // 結果の画面に出す言葉。答え合わせの瞬間に決めたもの（resultCheer）を使い、結果を見ているあいだに人が抜けても変えない。なければ（前の版のホスト）いまの人で決める
+    function keptCheer(room, now) {
+      const kept = room.resultCheer;
+      return kept && (kept.roundId ?? null) === (room.roundId ?? null) ? kept.text || "" : now;
     }
     async function copyText(text, okMsg) {
       try {
@@ -1829,6 +1841,7 @@
             themeOptions,
             discussionEndsAt: null,
             chat: null,   // チャットは1回ごとに消す
+            resultCheer: null,
             players: nextPlayers
           };
         });
@@ -2230,16 +2243,32 @@
       }
     }
 
+    let finishing = null; // 返事を待っているルーム（待っているあいだに押された2回目は送らない）
     async function finishGame() {
-      if (state.role !== "host" || !state.roomRef) return;
-      // 利用回数は発言フェーズから進めたときだけ数える（二度押しの2回目は、もう結果に移っている）
-      const fromPlaying = state.currentStatus === "playing";
+      const { roomRef } = state;
+      if (state.role !== "host" || !roomRef || finishing === roomRef) return;
+      finishing = roomRef;
       try {
-        await state.roomRef.update({ status: "result" });
-        if (fromPlaying) window.RoomkStats?.count('finish');
+        // 返事の前に通信が切れると、届いたかどうかがわからない（'disconnect'）。つながるのを待って、3回までやり直す。
+        // 切れる前に届いていたら、やり直しでは、もう結果に移っている（進められるのはホストだけなので、いまの1回ぶん）
+        let cut = 0;
+        for (;;) {
+          try {
+            // お祝いの言葉も、ここで決めて残す。「宣言する」が同時に届くことがあるので、サーバーの中身で決める（第3引数の false: 返事が来てから画面を変える）
+            const { committed, snapshot } = await roomRef.transaction((room) => {
+              if (!room || room.status !== "playing") return;
+              return { ...room, status: "result", resultCheer: { roundId: room.roundId ?? null, text: judgeResult(room.players || {}).cheer } };
+            }, undefined, false);
+            // 利用回数は発言フェーズから進めたときだけ数える（二度押しの2回目は、もう結果に移っている）
+            if (committed || (cut && snapshot.val()?.status === "result")) window.RoomkStats?.count('finish');
+            return;
+          } catch (e) { if (e?.message !== "disconnect" || ++cut > 3) throw e; }
+        }
       } catch (e) {
         console.error(e);
         showMsg("答え合わせへ進めませんでした");
+      } finally {
+        if (finishing === roomRef) finishing = null;
       }
     }
 
@@ -2805,7 +2834,8 @@
       if (themeEl) themeEl.textContent = room.theme || "";
 
       // 結果の対象は、この回に数字を配られた人（結果の画面で端末なしの参加者を足しても、その回の結果は変えない）
-      const { declared, correctSet, matches } = judgeResult(players);
+      const { declared, correctSet, matches, cheer: cheerNow } = judgeResult(players);
+      const cheer = keptCheer(room, cheerNow);
       const chatMsgs = roundChat(room);
       const words = latestWords(chatMsgs);
 
@@ -2816,7 +2846,8 @@
       // パーフェクト
       const perfectEl = document.getElementById("result-perfect");
       if (perfectEl) {
-        perfectEl.style.display = (matches === declared.length && declared.length > 0) ? "block" : "none";
+        perfectEl.style.display = cheer ? "block" : "none";
+        document.getElementById("result-cheer").textContent = cheer;
       }
 
       // 結果行
@@ -3208,17 +3239,18 @@
             ${watchChatHtml(msgs)}
           </div>`;
       } else if (room.status === "result") {
-        const { declared, correctSet, matches } = judgeResult(players);
+        const { declared, correctSet, matches, cheer: cheerNow } = judgeResult(players);
+        const cheer = keptCheer(room, cheerNow);
         html = `
           ${watchThemeHtml(room.theme)}
           <div class="ito-score-banner">
             <div class="ito-score-banner__num">${matches}/${declared.length}</div>
             <div class="ito-score-banner__label">人正解！</div>
           </div>
-          ${matches === declared.length && declared.length > 0 ? `
+          ${cheer ? `
             <div class="ito-perfect-msg" style="display:block;">
               <span class="material-symbols-rounded" aria-hidden="true" style="font-size:32px; display:block; margin-bottom:4px;">celebration</span>
-              パーフェクト！全員正解！
+              ${cheer}
             </div>` : ""}
           <div class="ito-watch-grid ${msgs.length ? "has-side" : ""}">
             <div>

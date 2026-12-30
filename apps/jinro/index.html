@@ -2228,9 +2228,9 @@ function handleMorning(room, players) {
   if (state.currentScreen !== 'morning') {
     state.hunterResolved = false;
     document.getElementById('morning-day-label').textContent = `${dayLabel(room.day)}の朝`;
-    renderMorningLog(room);
     showScreen('morning');
   }
+  renderMorningLog(room); // 入ったときだけでなく、ハンターが選んだあとにも描き直す
 
   const hunterPending = room.hunterPending;
   const hunterTarget  = room.hunterTarget;
@@ -2329,8 +2329,18 @@ async function skipHunterPending() {
   }
 }
 
+// ハンターや猫又などと一緒に退場した人を知らせる文（追放の画面・朝の画面で同じ言い方。2026-12-28 オーナー判断）。
+// だれと一緒かは書かない（だれがハンターかを広げないため）
+function togetherText(names) {
+  return `${names.map(n => `${n}さん`).join('と')}も一緒に退場しました`;
+}
+
+let drawnMorningLog = null; // 同じ中身なら描き直さない
 function renderMorningLog(room) {
   const log = room.morningLog || [];
+  const sig = JSON.stringify(log);
+  if (sig === drawnMorningLog) return;
+  drawnMorningLog = sig;
   const el = document.getElementById('morning-log');
   if (log.length === 0) {
     el.innerHTML = '<div class="morning-entry info"><span class="material-symbols-rounded">info</span><span class="morning-entry-text">昨夜はおだやかな夜でした</span></div>';
@@ -2677,6 +2687,7 @@ async function skipExecution() {
     tieBreakTarget: null,
     hunterPending: null,
     hunterTarget: null,
+    execTogether: null,
     runoffCandidates: null,
   });
 }
@@ -2684,22 +2695,33 @@ async function skipExecution() {
 // ══════════════════════════════════════════════════
 // 処刑後画面
 // ══════════════════════════════════════════════════
+// 追放の知らせ。一緒に退場した人（execTogether）は、ハンターが選び終わるまで出さない（だれがハンターかを広げないため）
+let drawnAnnounce = null; // 同じ中身なら描き直さない
+function renderExecutionAnnounce(room) {
+  const target = room.executionTarget || '';
+  const together = target && !room.hunterPending ? Object.values(room.execTogether || {}) : [];
+  const sig = JSON.stringify([target, together]);
+  if (sig === drawnAnnounce) return;
+  drawnAnnounce = sig;
+  const announce = document.getElementById('execution-announce');
+  if (target) {
+    announce.innerHTML = `
+      <span class="material-symbols-rounded" style="font-size:44px;color:var(--color-primary)">waving_hand</span>
+      <p style="font-size:18px;font-weight:700;margin-top:12px">${esc(target)}さんを追放しました</p>
+      ${together.length ? `<p style="font-size:16px;font-weight:700;margin-top:8px">${esc(togetherText(together))}</p>` : ''}`;
+  } else {
+    announce.innerHTML = `
+      <span class="material-symbols-rounded" style="font-size:44px;color:var(--color-muted)">do_not_disturb_on</span>
+      <p style="font-size:18px;font-weight:700;margin-top:12px">今日は誰も追放されませんでした</p>`;
+  }
+}
+
 function handleExecution(room, players) {
   if (state.currentScreen !== 'execution') {
     state.hunterResolved = false;
-    const target = room.executionTarget || '';
-    const announce = document.getElementById('execution-announce');
-    if (target) {
-      announce.innerHTML = `
-        <span class="material-symbols-rounded" style="font-size:44px;color:var(--color-primary)">waving_hand</span>
-        <p style="font-size:18px;font-weight:700;margin-top:12px">${esc(target)}を追放しました</p>`;
-    } else {
-      announce.innerHTML = `
-        <span class="material-symbols-rounded" style="font-size:44px;color:var(--color-muted)">do_not_disturb_on</span>
-        <p style="font-size:18px;font-weight:700;margin-top:12px">今日は誰も追放されませんでした</p>`;
-    }
     showScreen('execution');
   }
+  renderExecutionAnnounce(room); // 入ったときだけでなく、ハンターが選んだあとにも描き直す
 
   const hunterPending = room.hunterPending;
   const hunterTarget  = room.hunterTarget;
@@ -2742,10 +2764,21 @@ async function resolveHunterKill(room, hunterTarget) {
   };
   // ハンターに道連れされた相手がハンターだった場合の連鎖はなし（仕様上なし）
   // 妖狐が道連れされた場合 → 背徳者後追い
+  const gone = [hunterTarget];
   if (targetPlayer.role === '妖狐') {
     Object.entries(players).forEach(([n, p]) => {
-      if (p.role === '背徳者' && p.isAlive) update[`players/${n}/isAlive`] = false;
+      if (p.role === '背徳者' && p.isAlive) { update[`players/${n}/isAlive`] = false; gone.push(n); }
     });
+  }
+  // 一緒に退場した人をみんなに知らせる（朝は記録に足す。追放のあとは、猫又と一緒に退場した人のあとに足す）
+  if (room.status === 'morning') {
+    // 夜の退場の行のすぐあとに入れて、パン屋の行などは、その前へ動かす（「も一緒に」のあとにパンの行が来ると、
+    // 一緒に退場した人はパン屋ではないように読める。だれを選んでも同じならべ方なので、ならびから役はわからない）
+    const log = room.morningLog || [];
+    const at = log.map((e) => e.type).lastIndexOf('kill') + 1;
+    update.morningLog = [...log.slice(at), ...log.slice(0, at), { type: 'kill', message: togetherText(gone), day: room.day || 1 }];
+  } else {
+    update.execTogether = [...Object.values(room.execTogether || {}), ...gone];
   }
   // 勝敗再判定
   const nextPlayers = {};
@@ -2784,6 +2817,7 @@ async function afterExecution() {
       day:    (room.day || 1) + 1,
       executionTarget:  null,
       hunterPending:    null,
+      execTogether:     null,
       runoffCandidates: null,
       voteRound:        1,
       // 追放された人の霊媒結果。スキップ（追放なし）の場合は null
@@ -2861,7 +2895,7 @@ async function playAgain() {
   const update = {
     status: 'waiting', day: 1, winner: null,
     executionTarget: null, lastExecuted: null, lastExecutedWasWolf: null,
-    tieBreakTarget: null, hunterPending: null, morningLog: [],
+    tieBreakTarget: null, hunterPending: null, execTogether: null, morningLog: [],
     runoffCandidates: null, voteRound: 1,
   };
   Object.keys(players).forEach(nick => {
@@ -3102,6 +3136,7 @@ function buildRoleAssignmentRoom(room, roleCounts) {
     tieBreakTarget: null,
     hunterPending: null,
     hunterTarget: null,
+    execTogether: null,
     runoffCandidates: null,
     voteRound: 1,
     foxPlayer: foxName,
@@ -3369,6 +3404,7 @@ async function resolveExecution(roomRef, room, target) {
 
   const hunterDeath = deaths.find(d => d.role === 'ハンター');
   updates.hunterPending = hunterDeath ? hunterDeath.nick : null;
+  updates.execTogether = deaths.length > 1 ? deaths.slice(1).map(d => d.nick) : null; // 追放された人のほかに退場した人
 
   if (!winner) {
     const nextRoom = { ...room, players };

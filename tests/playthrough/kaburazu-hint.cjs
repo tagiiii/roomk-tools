@@ -94,13 +94,21 @@ L.main(async () => {
     // 回答
     const vis = visibleOf(sent, dropped), gone = sent.filter((s) => s.key && !vis.includes(s));
     const chips = (list) => list.map((s) => HINTS[s.key][0]);
-    if (here.includes(G)) await sees(G, `${t}: 回答の画面`, 'ヒントを見て答えよう！');
+    if (here.includes(G)) await sees(G, `${t}: 回答の画面`, vis.length ? 'ヒントを見て答えよう！' : '答えを考えよう！');
     await sees(others, `${t}: ほかの人は見守る`, `${guesser}が考え中`);
     await sees(watch, `${t}: みせる画面も見守る`, `${guesser}さんが答えを考えています`);
     for (const c of [...here, ...watch]) {
       const shown = await c.page.evaluate(() => [...document.querySelectorAll('.screen.active .kbz-visible-hint, #screen-spectator .kbz-visible-hint')].filter((x) => x.checkVisibility()).map((x) => x.textContent).sort().join('|'));
       check(`${t}: かぶらなかったヒントだけが見える [${c.label}]`, shown === chips(vis).sort().join('|'), { shown, 期待: chips(vis) });
     }
+    // 1つも残らなかったときだけ、ヒントの所にそのことを出す。答えてもパスしてもよいことは、回答者にだけ
+    const none = 'ヒントがぜんぶ消えちゃった！', ok2 = '思いついた言葉で答えても、パスしてもOK';
+    if (!vis.length) {
+      await sees([...here, ...watch], `${t}: ヒントが全部消えたとわかる`, none);
+      if (here.includes(G)) await sees(G, `${t}: 答えてもパスしてもよいとわかる`, ok2);
+      await hides([...others, ...watch], `${t}: 答え方の一言は、回答者にだけ`, ok2);
+      await scene(`${tag}ヒントが全部消えた`, [...here, ...watch]);
+    } else await hides([...here, ...watch], `${t}: 残っているときは、消えたとは出ない`, none);
     await hides(outside, `${t}: 回答中もお題は出ない`, word);
     if (no === 1) await scene(`${tag}回答`, [...here, ...watch]);
 

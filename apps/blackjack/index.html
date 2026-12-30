@@ -258,6 +258,7 @@
     <h2 class="bj-page__title">ルームに参加する</h2>
     <p class="bj-page__sub">ニックネームとルームコードを入れてね。</p>
     <p class="bj-hint bj-hint--lead" id="joinLinkHint" hidden>リンクから開いたので、ルームコードは入っているよ。ニックネームを入れて「参加する」を押してね。</p>
+    <p class="bj-hint bj-hint--lead" id="joinAgainHint" role="status" hidden></p>
     <div class="form-group">
       <label class="form-label" for="top-guest-nickname">ニックネーム（1〜8文字）</label>
       <input class="form-input" id="top-guest-nickname" type="text" maxlength="8" placeholder="例：はなこ" autocomplete="off">
@@ -738,15 +739,31 @@ function pendingActors(m) {
   const done = m.done || {};
   return membersInSeatOrder(m).filter((n) => done[n] == null);
 }
+// いまのラウンドが待っている人（まだかけていない人・まだ決めていない人）
+function pendingOf(m) {
+  return m.phase === 'betting' ? pendingBetters(m) : (m.phase === 'acting' ? pendingActors(m) : []);
+}
 // いまのラウンドが待っている人のうち、通信が切れている人（players にいない人）。
-// ラウンドは全員を待つので、この人が戻るか、ホストが「途中で終わる」を押すまで進まない
+// ラウンドは全員を待つので、この人が戻るか、ホストが「待たずに進む」「途中で終わる」を押すまで進まない
 function goneWaiting(room) {
   const m = room && room.match;
   if (!m || room.status !== 'playing') return [];
-  const pend = m.phase === 'betting' ? pendingBetters(m) : (m.phase === 'acting' ? pendingActors(m) : []);
   const players = room.players || {};
-  return pend.filter((n) => !players[n]);
+  return pendingOf(m).filter((n) => !players[n]);
 }
+// 通信が切れているメンバー（席順）。ホスト本人は入れない（自分の通信が切れると、手元では自分の在室も消える。ホストは外さない）
+function goneMembers(room) {
+  return membersInSeatOrder(room.match).filter((nick) => nick !== room.host && !(room.players || {})[nick]);
+}
+// 「待たずに進む」で外せる人。いる人がだれも残らなくなるときは外さない（「途中で終わる」で終える）
+function skippable(room) {
+  const gone = goneMembers(room);
+  return gone.length < membersInSeatOrder(room.match).length ? goneWaiting(room).filter((n) => gone.includes(n)) : [];
+}
+// 待っているのが外せる人だけか。つながっている人がまだ選んでいるあいだは、止まっていないので外さない
+const onlyGoneLeft = (room) => skippable(room).length === pendingOf(room.match).length;
+// 外していいかをホストにたずねる文の、おわりの1文
+const canComeBack = (who) => who + 'は、ラウンドの合間に、同じ名前で入り直せるよ（ポイントはそのまま）';
 
 // ══════════════════════════════════════════════════
 // ロビー
@@ -810,12 +827,18 @@ function handleGame(room) {
   renderMyArea(room);
   renderGameMembers(room);
 
-  // 待っている人の通信が切れているときは、ホストに知らせて「途中で終わる」の場所を伝える
+  // 待っている人の通信が切れているときは、ホストに知らせて「待たずに進む」を出す（2026-12-28。ホストが押したときだけ・確認つき）
   const gone = state.role === 'host' ? goneWaiting(room) : [];
+  const skip = gone.length ? skippable(room) : [];
   if (gone.length) {
+    const ready = skip.length && onlyGoneLeft(room);
+    const choosing = pendingOf(m).filter((n) => (room.players || {})[n]); // つながっていて、まだ選んでいる人
     document.getElementById('game-my').insertAdjacentHTML('beforeend',
-      '<p class="alert alert-warning bj-gone-note">' + esc(gone.join('、')) + 'さんを待ってるよ（通信が切れています）。'
-      + '戻ってこないときは、下の「そのほかの操作」の「途中で終わる」で終われるよ</p>');
+      '<p class="alert alert-warning bj-gone-note">' + esc(gone.join('、')) + 'さんを待ってるよ（通信が切れています）。戻ってこないときは、'
+      + (ready ? '「待たずに進む」で、いる人だけで続けられるよ'
+        : skip.length ? (choosing.length === 1 && choosing[0] === state.nickname ? 'あなた' : 'ほかのみんな') + 'が選び終わると、ここに「待たずに進む」が出るよ'
+        : '下の「そのほかの操作」の「途中で終わる」で終われるよ') + '</p>'
+      + (ready ? '<button class="btn btn-secondary btn-full mt-sm" data-step onclick="hostSkipGone()"><span class="material-symbols-rounded">skip_next</span>待たずに進む</button>' : ''));
   }
 
   // 「途中で終わる」は「そのほかの操作」にたたむ（ホストだけ・精算のあとは出さない）
@@ -823,9 +846,9 @@ function handleGame(room) {
   const hostMenu = document.getElementById('host-menu');
   hostMenu.style.display = showAbort ? 'block' : 'none';
   if (!showAbort) hostMenu.open = false;
-  // そのラウンドで1回だけ開いておく（ホストが閉じたらそのまま）
+  // 「途中で終わる」を案内しているときは、そのラウンドで1回だけ開いておく（ホストが閉じたらそのまま）
   const goneKey = m ? state.roomCode + '|' + m.matchId + '|' + m.round : null;
-  if (showAbort && gone.length && state.goneMenuKey !== goneKey) {
+  if (showAbort && gone.length && !skip.length && state.goneMenuKey !== goneKey) {
     state.goneMenuKey = goneKey;
     hostMenu.open = true;
   }
@@ -1024,8 +1047,9 @@ function renderGameMembers(room) {
 function handleResult(room) {
   showScreen('result');
   const m = room.match || {};
-  const nicks = membersInSeatOrder(m);
-  const points = m.points || {};
+  // ホストが外したままの人も、残しておいたポイントで並べる（roomWithout の awayPoints）
+  const nicks = [...membersInSeatOrder(m), ...Object.keys(m.awayPoints || {}).filter((n) => !(m.members || {})[n])];
+  const points = { ...m.awayPoints, ...m.points };
   const mainEl = document.getElementById('result-main');
   const me = state.nickname;
   const joinHint = me && state.role !== 'host' && !((m.members || {})[me])
@@ -1201,13 +1225,15 @@ async function guestJoinInner(isCurrent) {
         return { ...cur, players: { ...players, [nickname]: { ...newPlayer, seat: m.members[nickname].seat } } };
       }
       reason = null;
+      const { [nickname]: points = START_POINTS, ...awayPoints } = m.awayPoints || {}; // ホストが外した人は、ポイントのつづきから（roomWithout）
       return {
         ...cur,
         players: { ...players, [nickname]: newPlayer },
         match: {
           ...m,
           members: { ...(m.members || {}), [nickname]: { seat: maxSeat(m.members) + 1, joinId } },
-          points: { ...(m.points || {}), [nickname]: START_POINTS },
+          points: { ...(m.points || {}), [nickname]: points },
+          awayPoints,
         },
       };
     }
@@ -1308,11 +1334,11 @@ function handleRoom(room) {
   if (room.match && room.match.matchId != null) updateSessionMatchId(room.match.matchId);
 
   if (state.role === 'guest') {
-    // 「もう一度」でメンバーから外れた場合はトップへ戻す（players にも居ないときだけ）
+    // 切れているあいだにメンバーから外れた場合（ホストが外した・「もう一度」がはじまった）はトップへ戻す（players にも居ないときだけ）
     const inPlayers = !!(room.players && room.players[state.nickname]);
     const inMembers = !!(room.match && room.match.members && room.match.members[state.nickname]);
     if (room.status === 'playing' && !inMembers && !inPlayers) {
-      guestGoToTop('メンバーからはずれたよ。また遊ぶときは入りなおしてね');
+      guestGoToTop(outMsg(room), true);
       return;
     }
     showHostDisconnectOverlay(room.hostConnected === false, room);
@@ -1501,16 +1527,30 @@ async function hostNextRound() {
   if (state.role !== 'host' || !state.roomRef) return;
   const deck = buildDeck(); // 乱数は transaction の外で生成
   const cap = captureMatchState();
+  const fewMsg = '遊ぶ人がつながっていないので、次のラウンドは始められないよ';
+  // 通信が切れている人がいたら、外して始めていいかをホストにたずねる（2026-12-28。入れたままだと、その人を待って止まる）
+  const gone = goneMembers(state.lastRoom);
+  if (gone.length) {
+    if (membersInSeatOrder(state.lastRoom.match).length - gone.length < MIN_PLAYERS) { showMsg(fewMsg); return; }
+    const who = gone.join('さん、') + 'さん';
+    if (!confirm(who + 'の通信が切れているよ。いる人だけで、次のラウンドを始める？\n' + canComeBack(who))) return;
+  }
+  let few = false;
   let playerCount = 0;
   const { committed } = await state.roomRef.transaction((room) => {
     if (!room || room.status !== 'playing' || room.host !== state.nickname) return;
     const m = room.match;
     if (!m || m.matchId !== cap.matchId || m.round !== cap.round || m.phase !== 'settled') return;
-    playerCount = Object.keys(m.members || {}).length;
+    // 外すのは、名前を出してたずねた人のうち、まだいない人だけ（たずねているあいだに戻った人は、そのまま入れる）
+    const out = goneMembers(room).filter((nick) => gone.includes(nick));
+    playerCount = Object.keys(m.members || {}).length - out.length;
+    few = playerCount < MIN_PLAYERS;
+    if (few) return;
+    const next = out.reduce((r, nick) => roomWithout(r, nick, true), room);
     return {
-      ...room,
+      ...next,
       match: {
-        ...m,
+        ...next.match,
         round: m.round + 1,
         phase: 'betting',
         deck,
@@ -1522,14 +1562,41 @@ async function hostNextRound() {
         outcome: null,
       },
     };
-  });
+  }).catch(() => ({ committed: false })); // たずねているあいだに通信が切れたときも、何も言わずに終わらない
   if (committed) window.RoomkStats?.count('round');
   // 利用回数: 結果から続けてもう1ラウンド
   if (committed) {
     window.RoomkStats?.count('again');
     countRoundStart(playerCount);
   }
-  if (!committed) showMsg('進められなかったよ');
+  if (!committed) showMsg(few ? fewMsg : '進められなかったよ');
+}
+
+// 待っている人の通信が切れて止まったラウンドを、その人ぬきで進める（2026-12-28）。抜き方は、本人が「退出する」を押したときと同じで、ポイントだけ残す
+async function hostSkipGone() {
+  if (state.role !== 'host' || !state.roomRef || !state.lastRoom || state.actionBusy) return;
+  const cap = captureMatchState();
+  const names = skippable(state.lastRoom);
+  if (!names.length || !onlyGoneLeft(state.lastRoom)) return;
+  const who = names.join('さん、') + 'さん';
+  if (!confirm(who + 'を待たずに進む？\nいまのラウンドは、いる人だけで続けるよ。' + canComeBack(who))) return;
+  state.actionBusy = true;
+  let back = []; let settled = false;
+  const { committed } = await state.roomRef.transaction((room) => {
+    const m = room && room.match;
+    if (!m || room.host !== state.nickname || m.matchId !== cap.matchId || m.round !== cap.round) return;
+    back = names.filter((nick) => (room.players || {})[nick]);
+    const out = skippable(room).filter((nick) => names.includes(nick)); // たずねているあいだに戻った人は外さない
+    if (!out.length) return;
+    const next = out.reduce((r, nick) => roomWithout(r, nick, true), room);
+    settled = next.match.phase === 'settled';
+    return next;
+  }, undefined, false).catch(() => ({ committed: false })); // 確定した値だけを描く（戻ってきた人が消えたり、配られていない札が出たりしないように）
+  state.actionBusy = false;
+  // 利用回数: この操作でラウンドの結果まで進んだ
+  if (committed && settled) window.RoomkStats?.count('finish');
+  if (!committed && back.length) showMsg(back.join('さん、') + 'さんが戻ってきたよ', false);
+  else if (!committed) showMsg('進められなかったよ');
 }
 
 async function hostFinish(needConfirm) {
@@ -1655,7 +1722,9 @@ async function removeBrokenRoom(roomRef) {
 // ══════════════════════════════════════════════════
 // 退出・トップへ戻る
 // ══════════════════════════════════════════════════
-function resetLocalStateAndShowTop(msg) {
+// rejoin: 切れているあいだにメンバーから外れた人。トップではなく、すぐ入り直せる参加画面を開く
+function resetLocalStateAndShowTop(msg, rejoin = false) {
+  const { roomCode, nickname } = state;
   if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
   state.hostDisconnectDeadline = null;
   document.getElementById('host-disconnect-overlay').classList.remove('show');
@@ -1671,7 +1740,8 @@ function resetLocalStateAndShowTop(msg) {
     const e = document.getElementById(id); if (e) e.value = '';
   });
   showScreen('top');
-  if (msg) showMsg(msg, false);
+  if (rejoin) openJoinAgain(roomCode, nickname, msg);
+  else if (msg) showMsg(msg, false);
 }
 
 // 入れたあと、最初の画面が出る前に「戻る」を押したとき（通信が切れて、ルームの中身がまだ届いていない）。
@@ -1694,7 +1764,8 @@ async function dropSeat(roomRef, nick, joinId) {
   try {
     const { committed } = await drop().catch(drop); // 送ったあとに切れると捨てられるので、もう一度だけ送る
     // 同じ名前で入り直していたら・その参加で作ったゲームの席でなければ、そのまま
-    if (committed) await removeSelfFromRoom(roomRef, nick, (cur) => cur.players?.[nick] || cur.match?.members?.[nick]?.joinId !== joinId);
+    // 外されたあとに入り直した席なら、ポイントを戻したばかりなので、また残しておく
+    if (committed) await removeSelfFromRoom(roomRef, nick, (cur) => cur.players?.[nick] || cur.match?.members?.[nick]?.joinId !== joinId, true);
   } catch (error) { console.warn('[blackjack] drop seat failed', error); }
 }
 
@@ -1711,50 +1782,54 @@ async function hostGoToTop() {
   resetLocalStateAndShowTop();
 }
 
-// ゲストの退出は players と match の両方から自分を抜く。
-// 自分が最後の待ち人だったときは、抜けたことで配り・精算まで進める（進行を止めない）
-async function removeSelfFromRoom(roomRef, nick, keep = () => false) {
+// ゲストの退出は players と match の両方から自分を抜く（roomWithout）
+async function removeSelfFromRoom(roomRef, nick, keep = () => false, keepPoints = false) {
   // 先に購読して、サーバーの値で計算する（ルームが閉じられていたら null。前に読んだ値で作り直さない）
   const warm = await warmRoomCache(roomRef).catch(() => null);
-  await roomRef.transaction((room) => {
-    const cur = room;
-    if (!cur || keep(cur)) return;
-    const players = { ...(cur.players || {}) };
-    delete players[nick];
-    let match = cur.match || null;
-    if (match && match.members && match.members[nick] && cur.status === 'playing') {
-      const members = { ...match.members };
-      delete members[nick];
-      if (!Object.keys(members).length) {
-        // 進行だけのホストが残っていれば、まとめ画面へ（ホストが「もう一度」で仕切り直せる）
-        if (!hostPlaysOf(cur)) return { ...cur, players, status: 'result', match: { ...match, members: null, points: null, bets: null, hands: null, done: null, outcome: null } };
-        return null; // 誰も残らなければルームごと削除（通常はホストが残る）
-      }
-      const strip = (obj) => {
-        const o = { ...(obj || {}) };
-        delete o[nick];
-        return Object.keys(o).length ? o : null;
-      };
-      const points = { ...(match.points || {}) };
-      delete points[nick];
-      match = {
-        ...match,
-        members,
-        points,
-        bets: strip(match.bets),
-        hands: strip(match.hands),
-        done: strip(match.done),
-        outcome: strip(match.outcome),
-      };
-      if (match.phase === 'betting' || match.phase === 'acting') match = advanceIfReady(match);
+  await roomRef.transaction((room) => (!room || keep(room) ? undefined : roomWithout(room, nick, keepPoints)))
+    .finally(() => { if (warm) warm.release(); });
+}
+
+// nick を抜いたルームを返す（純関数）。最後の待ち人だったときは、抜けたことで配り・精算まで進める（進行を止めない）。
+// keepPoints なら、ポイントを match/awayPoints に残す（ホストが外したとき。同じ名前で入り直すと戻る。「もう一度」で match ごと消える）
+function roomWithout(cur, nick, keepPoints) {
+  const players = { ...(cur.players || {}) };
+  delete players[nick];
+  let match = cur.match || null;
+  if (match && match.members && match.members[nick] && cur.status === 'playing') {
+    const members = { ...match.members };
+    delete members[nick];
+    if (!Object.keys(members).length) {
+      // 進行だけのホストが残っていれば、まとめ画面へ（ホストが「もう一度」で仕切り直せる）
+      if (!hostPlaysOf(cur)) return { ...cur, players, status: 'result', match: { ...match, members: null, points: null, bets: null, hands: null, done: null, outcome: null } };
+      return null; // 誰も残らなければルームごと削除（通常はホストが残る）
     }
-    return { ...cur, players, match };
-  }).finally(() => { if (warm) warm.release(); });
+    const strip = (obj) => {
+      const o = { ...(obj || {}) };
+      delete o[nick];
+      return Object.keys(o).length ? o : null;
+    };
+    const points = { ...(match.points || {}) };
+    delete points[nick];
+    const awayPoints = keepPoints ? { ...(match.awayPoints || {}), [nick]: Number(match.points?.[nick]) || 0 } : strip(match.awayPoints);
+    match = {
+      ...match,
+      members,
+      points,
+      awayPoints,
+      bets: strip(match.bets),
+      hands: strip(match.hands),
+      done: strip(match.done),
+      outcome: strip(match.outcome),
+    };
+    if (match.phase === 'betting' || match.phase === 'acting') match = advanceIfReady(match);
+  }
+  return { ...cur, players, match };
 }
 
 // 待合室とゲームの、その人の席
 const seatsOf = (room, nick) => [room?.players?.[nick], room?.match?.members?.[nick]].filter(Boolean);
-async function guestGoToTop(msg) {
+async function guestGoToTop(msg, rejoin) {
   clearSession();
   const roomRef = state.roomRef;
   const nick = state.nickname;
@@ -1767,7 +1842,7 @@ async function guestGoToTop(msg) {
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef); // players/{nick} の remove 予約も取り消す
     if (nick) await removeSelfFromRoom(roomRef, nick, (cur) => seatTaken(cur, nick, joinId)).catch(() => { again = true; }); // 待つあいだに同じ名前で入った、別の端末・別のタブの席は消さない
   }
-  if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
+  if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg, rejoin); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
   // 送ったあとに通信が切れると捨てられて、席が残る。つながったら届くように、もう一度送る（上の片づけが購読を外すので、そのあとで）。
   // 退出は届いていて、返事だけが失われていることもあるので、あとから同じ名前で入った人の席（番号がちがう）があったら、そのままにする。
   // 見るのは待合室の席（なければゲームの席）。古い画面のホストがはじめたゲームの席には、番号が入っていない。
@@ -1779,7 +1854,7 @@ function leaveLobby() {
   if (state.role === 'host') hostGoToTop(); else guestGoToTop();
 }
 
-async function bailToTop(msg) {
+async function bailToTop(msg, rejoin) {
   const roomRef = state.roomRef;
   clearSession();
   if (roomRef) {
@@ -1787,7 +1862,7 @@ async function bailToTop(msg) {
     roomRef.off();
     await RoomkRTDB.cancelRoomOnDisconnect(roomRef).catch(() => {});
   }
-  if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
+  if (state.roomRef === roomRef) resetLocalStateAndShowTop(msg, rejoin); // 待つあいだにトップへ戻っていたら、いまの画面はそのまま
 }
 
 // ══════════════════════════════════════════════════
@@ -1880,6 +1955,9 @@ function checkPresence() {
 // 席には匿名認証の uid と、参加ごとの番号（joinId）を持たせる。通信が切れているあいだに、同じ名前で別の端末や、同じ端末の別のタブが
 // 入っていたら、こちらが外れる（別のタブは uid が同じなので、番号で見分ける。uid や番号のない席は古い画面の人なので、別の人とみなさない）
 const SEAT_TAKEN_MSG = '同じ名前の人が参加したので、ルームから外れました';
+const FULL_MSG = 'ルームがいっぱいで戻れなかったよ';
+// 切れているあいだにメンバーから外れた人に出す文（2026-12-28）。責めない言い方で、次にすることを言う。ルームがいっぱいなら入り直せないので、そのことを言う
+const outMsg = (room) => (playingEntries(room).length >= MAX_PLAYERS ? FULL_MSG : '通信が切れているあいだに、ゲームが先に進んだよ。名前とコードは入っているので、ラウンドの合間に「参加する」を押してね。');
 const myUid = () => firebase.auth().currentUser?.uid ?? null;
 function seatTaken(room, nick, joinId = state.joinId) {
   const seat = room?.players?.[nick];
@@ -1909,9 +1987,9 @@ async function restorePresence() {
     if (reason === 'norole') return;
     let msg = 'ルームが閉じられたよ';
     if (reason === 'taken') msg = SEAT_TAKEN_MSG;
-    else if (reason === 'not_member') msg = 'メンバーからはずれたよ。また遊ぶときは入りなおしてね';
-    else if (reason === 'full') msg = 'ルームがいっぱいで戻れなかったよ';
-    await bailToTop(msg);
+    else if (reason === 'not_member') msg = outMsg(state.lastRoom);
+    else if (reason === 'full') msg = FULL_MSG;
+    await bailToTop(msg, reason === 'not_member');
     return;
   }
   if (state.leaving) return;
@@ -1937,7 +2015,7 @@ async function tryReconnect() {
     if (room.status === 'playing') {
       const members = (room.match && room.match.members) || {};
       const hostOnly = isHost && room.host === nickname && !hostPlaysOf(room); // 進行だけのホスト
-      if (!members[nickname] && !hostOnly) { clearSession(); showMsg('メンバーからはずれたよ', false); return false; }
+      if (!members[nickname] && !hostOnly) { clearSession(); openJoinAgain(roomCode, nickname, outMsg(room)); return true; } // 開く画面は決まったので、トップは出さない
     }
 
     state.role = isHost ? 'host' : 'guest';
@@ -1953,8 +2031,9 @@ async function tryReconnect() {
     if (!committed) {
       Object.assign(state, { role: null, nickname: null, roomCode: null, roomRef: null, leaving: false });
       clearSession();
-      if (reason === 'not_member') showMsg('メンバーからはずれたよ', false);
-      else if (reason === 'taken') showMsg(SEAT_TAKEN_MSG, false);
+      if (reason === 'not_member') { openJoinAgain(roomCode, nickname, outMsg(room)); return true; }
+      if (reason === 'taken') showMsg(SEAT_TAKEN_MSG, false);
+      else if (reason === 'full') showMsg(FULL_MSG, false);
       return false;
     }
     saveSession(room.match ? room.match.matchId : null);
@@ -1995,10 +2074,25 @@ function showRoomQr() {
   RoomkQR.show(state.roomCode);
 }
 
-// トップの「ルームに参加する」から開いたときは、リンク用のヒントを隠す
+// トップの「ルームに参加する」から開いたときは、リンク用のヒントと、外れた人への知らせを隠す
 function openJoinFromTop() {
   document.getElementById('joinLinkHint').hidden = true;
+  document.getElementById('joinAgainHint').hidden = true;
   showScreen('guest-join');
+}
+
+// 切れているあいだにメンバーから外れた人: 名前とコードを入れた参加画面を開いて、「参加する」だけで入り直せるようにする。
+// 知らせは、すぐに消える帯ではなく、画面に残す（席を外していて、戻ったときに画面を見る人のため）
+function openJoinAgain(code, nick, msg) {
+  openJoinFromTop();
+  document.getElementById('roomk-toast')?.remove(); // 切れたまま押した操作の「もう一度押してね」が、この画面に重ならないように
+  history.replaceState(null, '', location.pathname + '?room=' + code); // 合間を待つあいだに読み込み直しても、コードが残るように（つないだら外れる）
+  RoomkRTDB.showFormError('join-form-error', '');
+  document.getElementById('top-guest-code').value = code;
+  document.getElementById('top-guest-nickname').value = nick;
+  const hint = document.getElementById('joinAgainHint');
+  hint.textContent = msg;
+  hint.hidden = false;
 }
 
 // 参加用のリンクでひらいたとき: コードを入れた状態で参加画面を開き、ニックネームだけ入れてもらう（コード欄は直せるように残す）
@@ -2071,6 +2165,7 @@ if (roomParam !== null) {
         '21を超えたらバーストで負け。ディーラーは合計17以上になるまで引くよ',
         'ディーラーより21に近ければ勝ち！かけたポイントがもらえる。最初の2枚でピッタリ21なら2倍',
         '同じ数字なら引き分け。ただし、ディーラーも最初の2枚でピッタリ21のときは、ピッタリ21の人だけが引き分けになるよ',
+        '通信が切れた人を待って進めないとき、ホストは「待たずに進む」で、いる人だけで続けられる。外れた人は、ラウンドの合間に同じ名前で入り直せるよ',
       ] },
       { heading: 'おわりかた', text: '好きなだけラウンドを遊んで、ホストが「ここで終わる」を押すとポイントのまとめが出るよ。ポイントが0になっても10ポイントチャージされるから、最後まで遊べる。' },
     ],

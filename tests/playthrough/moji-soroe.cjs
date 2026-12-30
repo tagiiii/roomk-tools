@@ -2,6 +2,7 @@
 //  A. 待合室 → 4ラウンド（引く・捨てる・捨て札から取る・並べかえ・あがりの差し戻しと確定・番の人の退出・回数切れ・山切れ）
 //     → ここで終わる → もう一度（配られたままの札）→ 途中で終わる → 解散
 //  B. ホストが進行だけの回（通信が切れた番の人・最後の番の人の退出・遊ぶ人がいなくなる）
+//  C. 通信が切れた人を、ホストが外して続ける（番の途中・ラウンドの合間）。同じ名前で入り直すと、あがった回数はそのまま
 // 手もと・番・残り・捨て札・回数は、apps/moji-soroe/AGENTS.md「ゲームルール」から、この検査の中で別に計算してくらべる。
 // 起きてほしい場面を順に出すため、抽選で決まる札の並びだけを配りなおす。長い途中は、全員が「引いた札をそのまま捨てた」ものとして進める
 const L = require('./lib.cjs')('moji-soroe');
@@ -21,8 +22,8 @@ const esc = (s) => String(s).replace(/\s+/g, '').replace(/[.*+?^${}()|[\]\\]/g, 
 
 // 1つのルームの進みぐあい。画面を操作しながら同じことをここで計算し、look() で全員の画面とくらべる
 function table(code, who, watch = []) {
-  const g = { names: Object.keys(who), wins: {}, history: [], round: 0 };
-  const all = () => [...g.names.map((n) => who[n]), ...watch];
+  const g = { names: Object.keys(who), wins: {}, history: [], round: 0, off: [] }; // off: 通信が切れていて、画面が進まない人
+  const all = () => [...g.names.filter((n) => !g.off.includes(n)).map((n) => who[n]), ...watch];
   const next = (n) => g.names[(g.names.indexOf(n) + 1) % g.names.length];
   const tile = (n, i) => press(who[n], null, { sel: `#game-my .ms-hand .ms-tile[data-index="${i}"]` });
   // ラウンドの始まり: 席の順に7まいずつ。先手は、ラウンドごとに席の順で1人ずつずれる
@@ -40,7 +41,7 @@ function table(code, who, watch = []) {
     const row = (n) => new RegExp(esc(n) + '(ホスト)?(あなた)?あがり' + (g.wins[n] || 0) + '回' + (g.turn !== n ? `手もと${g.hands[n].length}枚` : g.step === 'draw' ? '引く番' : '捨てる番'));
     await sees(all(), `${when}: みんなの番と枚数`, g.names.map(row), { sel: '#game-members' });
     await Promise.all(all().map((c) => sees(c, `${when}: 番・残り・捨て札`, new RegExp('^' + esc(`ラウンド${g.round}${who[g.turn] === c ? 'あなた' : g.turn + 'さん'}の番だよ山の残り${120 - g.pos}枚${g.left ? `あと${g.left}回、文字を取れるよ` : 'これが最後の番だよ'}捨てられた文字${kana(g.discards) || 'まだないよ'}`) + '$'), { sel: '#game-board' })));
-    for (const n of g.names) {
+    for (const n of g.names.filter((x) => !g.off.includes(x))) {
       const h = kana(g.hands[n]);
       const cut = [[0, 2], [2, 5], [5, 8]].map(([a, b]) => `${b - a}文字` + h.slice(a, b).padEnd(b - a, '・')).join('');
       await sees(who[n], `${when}: 自分の手もと ${n}`, `あなたの手もと（${h.length}枚）${h}${cut}`, { sel: '#game-my' });
@@ -109,6 +110,14 @@ function table(code, who, watch = []) {
     await sees(all().filter((c) => c !== who[n]), `${g.round}回目: ほかの人`, `${n}さんのあがり！` + words.join(''), { sel: '#game-my' });
     await g.settled('このラウンドは終わったよ', ban);
   };
+  // 山がなくなるまで進めて、引き分けにする
+  g.runOut = async (ban) => {
+    await g.skip(g.left - 1);
+    await g.draw();
+    await g.discard(7);
+    await g.settled(['山がなくなったよ', 'このラウンドは引き分け'], ban);
+    await L.sleep(650); // 結果が出た直後の押しまちがいよけ（0.6秒）を待つ
+  };
   // 全員が、引いた札をそのまま捨てたことにして、k 回ぶん進める
   g.skip = async (k) => {
     g.discards = g.deck.slice(g.pos, g.pos + k);
@@ -117,17 +126,23 @@ function table(code, who, watch = []) {
     await L.rest('PATCH', `${L.ROOMS}/${code}/match`, { pos: g.pos, discards: g.discards, turnsRemaining: g.left, turn: g.turn, turnSerial: k });
     await g.look(`${g.round}回目 終わりが近い`);
   };
-  g.leave = async (n) => {
+  // 抜けた人の番なら、次の人へ
+  g.drop = (n) => {
     if (g.turn === n) { g.turn = next(n); g.step = 'draw'; }
     g.names.splice(g.names.indexOf(n), 1);
-    delete g.hands[n]; delete g.wins[n];
+    delete g.hands[n];
+  };
+  g.leave = async (n) => {
+    g.drop(n); delete g.wins[n];
     await press(who[n], /^退出する$/);
     await sees(who[n], `${n}は退出できる`, 'ルームに参加する');
   };
-  g.final = () => {
-    const max = Math.max(...g.names.map((n) => g.wins[n] || 0));
-    return [max ? 'いちばん多くあがったのは' + g.names.filter((n) => g.wins[n] === max).join('さん、') + 'さん！' : 'おつかれさま！',
-      ...g.names.map((n) => new RegExp(esc(n) + `(あなた)?あがり${g.wins[n] || 0}回`)), ...(g.history.length ? ['できた言葉' + g.history.join('')] : [])];
+  // まとめ。away は、ホストが外したままの人（残しておいた回数で並ぶ）
+  g.final = (away = []) => {
+    const names = [...g.names, ...away];
+    const max = Math.max(...names.map((n) => g.wins[n] || 0));
+    return [max ? 'いちばん多くあがったのは' + names.filter((n) => g.wins[n] === max).join('さん、') + 'さん！' : 'おつかれさま！',
+      ...names.map((n) => new RegExp(esc(n) + `(あなた)?あがり${g.wins[n] || 0}回`)), ...(g.history.length ? ['できた言葉' + g.history.join('')] : [])];
   };
   return g;
 }
@@ -142,6 +157,17 @@ L.main(async () => {
     await c.page.fill('#top-guest-nickname', name);
     await press(c, /^参加する$/);
   };
+  // 画面は開いたまま、通信だけが切れる・つながる
+  const online = (c, on) => c.page.evaluate((x) => firebase.database()[x ? 'goOnline' : 'goOffline'](), on);
+  // ホストへの確認の窓: 出た文をためて、answer の順に答える（なければ「はい」）。関数なら、窓を開いたままそれを待って「はい」
+  const asked = []; const answer = [];
+  H.page.removeAllListeners('dialog');
+  H.page.on('dialog', async (d) => {
+    H.askedAt = Date.now(); asked.push(d.message());
+    const a = answer.length ? answer.shift() : true;
+    if (typeof a === 'function') await a();
+    await (a ? d.accept() : d.dismiss());
+  });
 
   // ── A. 待合室 ──
   const code = await L.createRoom(H, 'ほすと');
@@ -288,10 +314,35 @@ L.main(async () => {
   await b.draw();
   await scene('B 進行だけ', [H, A, B]);
   await A.page.goto('about:blank'); // 番のあおのタブが閉じた
-  await sees(H, 'B 切れた人を待っていることと、終え方がわかる', ['あおさんを待ってるよ（通信が切れています）', '途中で終わる', 'いまのラウンドはなしになるよ']);
+  await sees(H, 'B 切れた人を待っていることと、進め方がわかる', /あおさんを待ってるよ（通信が切れています）。戻ってこないときは、「待たずに進む」で、このラウンドを引き分けにできるよ待たずに進む$/, { sel: '#game-my' });
   await sees([H, B], 'B 切れた人がわかる', '捨てる番通信が切れています', { sel: '#game-members' });
+  await hides(H, 'B 「途中で終わる」は、たたんだまま', 'いまのラウンドはなしになるよ');
+  await hides(B, 'B 参加者には、案内もボタンも出ない', ['待ってるよ（通信が切れています）', '待たずに進む']);
   await knock(C, 'あお', code2);
   await sees(C, 'B 切れた人を待つあいだは、入れないとわかる', 'いまは入れないよ。ホストに伝えてね');
+  // 外すと、遊ぶ人が1人だけになる。外さずに引き分けにして、戻ったら、そのまま次のラウンドを始められるようにする
+  const draws = await L.stats(H, 'finish');
+  await press(H, /^待たずに進む$/);
+  check('B 1人だけになるときは、引き分けになると確かめる', asked.at(-1) === 'あおさんを待たずに進む？\n遊ぶ人が1人だけになるので、いまのラウンドは引き分けで終わるよ。あおさんが戻ったら、次のラウンドを始められるよ（あがった回数はそのまま）', asked.at(-1));
+  await sees([H, B], 'B 引き分けになる', ['人が足りなくなったよ', 'このラウンドは引き分け'], { sel: '#game-my' });
+  await room(code2, 'B 切れた人は、外れない', (r) => r.match.phase === 'settled' && r.match.members.あお && !r.match.awayWins);
+  check('B 利用回数: 引き分けにしたホストが、1回だけ数える', await L.waitStats(H, 'finish', draws + 1));
+  await L.sleep(650); // 結果が出た直後の押しまちがいよけ（0.6秒）を待つ
+  await press(H, /^次のラウンド$/);
+  await L.waitToast(H, '遊ぶ人が2人以上つながっていないと、次のラウンドは始められないよ').catch(() => check('B 足りないとわかる', false));
+  await L.open(A); // 同じタブで開き直した
+  await sees(A, 'B 戻ると、自分の席から続けられる', ['人が足りなくなったよ', 'ホストが「次のラウンド」を押すのを待ってるよ'], { sel: '#game-my' });
+  const askedB = asked.length;
+  await press(H, /^次のラウンド$/);
+  await b.deal('あかいりんごの しろいうさぎさ');
+  check('B 戻っていれば、たずねない', asked.length === askedB, asked.at(-1));
+  // いる人がだれもいなくなったら、進めようがないので、終え方を案内する
+  await A.page.goto('about:blank');
+  await online(B, false);
+  await sees(H, 'B だれもいないときは、終え方がわかる', ['みみさんを待ってるよ（通信が切れています）。戻ってこないときは、下の「そのほかの操作」の「途中で終わる」で終われるよ', 'いまのラウンドはなしになるよ']);
+  await hides(H, 'B だれもいないときは、待たずに進めない', '待たずに進む');
+  await online(B, true);
+  await room(code2, 'B つながると、席に戻る', (r) => r.players.みみ && r.match.members.みみ);
   await press(H, /^途中で終わる$/);
   await press(H, /^もう一度$/);
   await sees(H, 'B 1人ではもう一度できない', '遊ぶ人が2人以上つながっていないと、もう一度はできないよ');
@@ -305,9 +356,186 @@ L.main(async () => {
   await b.settled(['山がなくなったよ', 'このラウンドは引き分け'], [B]);
   await L.sleep(650);
   await press(H, /^次のラウンド$/);
-  await sees(H, 'B 1人では次のラウンドに進めない', '2人以上いないと次のラウンドは始められないよ');
+  await sees(H, 'B 1人では次のラウンドに進めない', '遊ぶ人が2人以上つながっていないと、次のラウンドは始められないよ');
   await b.leave('みみ');
   await sees(H, 'B 遊ぶ人がいなくなったら、まとめへ', '結果がないよ', { sel: '#result-main' });
   await press(H, /^トップへ戻る$/);
   await room(code2, 'B ルームは消える', (r) => r === null);
+
+  // ── C. 通信が切れた人を、ホストが外して続ける ──
+  const code3 = await L.createRoom(H, 'ほすと');
+  const host3 = (await L.roomOf(code3)).host;
+  for (const [c, name] of [[A, 'あお'], [B, 'みみ'], [C, 'そら']]) await L.joinRoom(c, name, code3);
+  await press(H, /^始める$/);
+  const c = table(code3, { [host3]: H, あお: A, みみ: B, そら: C });
+  const gone = (names) => room(code3, `C ${names.join('・')}の通信が切れる`, (r) => names.every((n) => !r.players[n] && r.match.members[n]));
+  const kept = (n) => c.wins[n] || 0;
+  let from = asked.length; // 確認の窓が出た数。見るたびに、ふえた分だけを見る
+  const newAsks = () => { const x = asked.slice(from); from = asked.length; return x.join('／'); };
+  const lost = '通信が切れているあいだに、ゲームが先に進んだよ。名前とコードは入っているので、ラウンドの合間に「参加する」を押してね。';
+  // 外れた人が戻ると、名前とコードの入った参加画面が開く（stay: 知らせが、しばらくたっても残っているかも見る）
+  const outed = async (c, name, code, why, { msg = lost, stay } = {}) => {
+    await sees(c, why, [msg, '参加する'], { sel: '#screen-guest-join' });
+    const [n, k] = await c.page.evaluate(() => ['top-guest-nickname', 'top-guest-code'].map((id) => document.getElementById(id).value));
+    check(`${why}: 名前とコードが入っている`, n === name && k === code, [n, k]);
+    if (stay) { await L.sleep(3300); await sees(c, `${why}: 知らせが残っている`, msg, { sel: '#screen-guest-join' }); }
+  };
+  const back = 'は、ラウンドの合間に、同じ名前で入り直せるよ（あがった回数はそのまま）';
+  await c.deal('あいうえおかき くけこさしすせ そたちつてとな にぬねのはひふ');
+  // 前のラウンドまでに、あがっていたことにする
+  Object.assign(c.wins, { [host3]: 1, あお: 2, みみ: 3 });
+  await L.rest('PUT', `${L.ROOMS}/${code3}/match/wins`, { ...c.wins, そら: 0 });
+  // ホスト本人の通信が切れたときは、自分を外すボタンは出ない
+  await online(H, false);
+  await sees(H, 'C ホスト本人が切れたとき', `${host3}さんを待ってるよ（通信が切れています）。戻ってこないときは、下の「そのほかの操作」の「途中で終わる」で終われるよ`, { sel: '#game-my' });
+  await hides(H, 'C ホスト本人は外せない', '待たずに進む');
+  await online(H, true);
+  await room(code3, 'C ホストが戻る', (r) => r.hostConnected === true && r.players[host3]);
+  await c.draw();
+  await c.discard(7);
+
+  // C-1. 番の人の通信が切れて、ラウンドが止まる
+  await online(A, false); c.off = ['あお'];
+  await gone(['あお']);
+  await sees(H, 'C 番の人が切れたら、待たずに進める', /あおさんを待ってるよ（通信が切れています）。戻ってこないときは、「待たずに進む」で、いる人だけで続けられるよ待たずに進む$/, { sel: '#game-my' });
+  await hides([B, C], 'C 参加者には、案内もボタンも出ない', ['待ってるよ（通信が切れています）', '待たずに進む']);
+  await scene('C 番の人が切れた', [H, B]);
+  answer.push(false);
+  await press(H, /^待たずに進む$/);
+  let ask = newAsks();
+  check('C 進める前に、確かめる', ask === `あおさんを待たずに進む？\nいまのラウンドは、いる人だけで続けるよ。あおさん${back}`, ask);
+  await L.sleep(400);
+  await room(code3, 'C 「いいえ」なら、そのまま待つ', (r) => r.match.turn === 'あお' && r.match.members.あお && r.match.hands.あお.length === 7);
+  // 確かめているあいだに戻った人は、「はい」でも外さない
+  answer.push(async () => { await online(A, true); await room(code3, 'C 確かめているあいだに、あおが戻る', (r) => !!r.players.あお); });
+  await press(H, /^待たずに進む$/);
+  await L.waitToast(H, 'あおさんが戻ってきたよ').catch(() => check('C 戻ってきたとわかる', false));
+  c.off = [];
+  await room(code3, 'C 戻った人は、外れない', (r) => r.match.turn === 'あお' && r.match.members.あお && r.match.wins.あお === 2 && !r.match.awayWins);
+  await c.look('C 戻ってきた');
+  await c.draw();
+  await online(A, false); c.off = ['あお'];
+  await gone(['あお']);
+  // 切れているのに気づかずに、捨てるところまで押した
+  await press(A, null, { sel: '#game-my .ms-hand .ms-tile[data-index="0"]' });
+  await press(A, /^「.」を捨てる$/);
+  await press(A, /^捨てて、次の人へ$/);
+  await press(H, /^待たずに進む$/);
+  c.drop('あお'); c.off = [];
+  await c.look('C 待たずに進む');
+  await room(code3, 'C 外した人の、あがった回数は残る', (r) => !r.match.members.あお && r.match.wins.あお === undefined && r.match.awayWins.あお === kept('あお') && r.match.phase === 'turn');
+  // 切れていただけの人が、つながり直した
+  await online(A, true);
+  await sees(A, 'C 外れた人への文', lost, { sel: '#screen-guest-join' });
+  await L.sleep(300);
+  check('C 切れたまま押した操作の「選び直してね」は、参加画面に重ならない', await A.page.evaluate(() => !document.getElementById('roomk-toast')));
+  await outed(A, 'あお', code3, 'C 外れた人への文', { stay: true });
+  await scene('C 外れた人の画面', [A]);
+  await A.page.reload(); // 合間を待つあいだに、画面が読み込み直された
+  await sees(A, 'C 読み込み直しても、参加の画面のまま', 'ルームに参加する', { sel: '#screen-guest-join' });
+  check('C 読み込み直しても、コードは残る', await A.page.inputValue('#top-guest-code') === code3);
+  await A.page.fill('#top-guest-nickname', 'あお');
+  await press(A, /^参加する$/);
+  await sees(A, 'C ラウンドの途中は、終わったら入れるとわかる', 'いまのラウンドが終わったら入れるよ');
+  await c.draw();
+  await c.discard(7);
+  await c.runOut([B, C]);
+  await press(A, /^参加する$/);
+  await sees(A, 'C 合間に、同じ名前で入れる', 'ホストが「次のラウンド」を押すのを待ってるよ');
+  check('C 入れたら、アドレスからコードが外れる', await A.page.evaluate(() => location.search === ''));
+  c.names.push('あお');
+  await sees([H, A, B, C], 'C 入り直しても、あがった回数はそのまま', /あお(あなた)?あがり2回/, { sel: '#game-members' });
+  await room(code3, 'C 残しておいた回数は、戻したら消える', (r) => r.match.wins.あお === 2 && !r.match.awayWins && Object.keys(r.match.members).length === 4);
+
+  // C-2. 切れている人がいなければ、たずねずに次のラウンドへ
+  newAsks();
+  const fours = await L.stats(H, 'players-4');
+  await press(H, /^次のラウンド$/);
+  await c.deal();
+  ask = newAsks();
+  check('C 切れている人がいなければ、たずねない', ask === '', ask);
+  check('C 利用回数: 4人', await L.waitStats(H, 'players-4', fours + 1));
+  await c.runOut([A, B, C]);
+
+  // C-3. 合間に切れている人がいたら、名前を出してたずねる。たずねているあいだに戻った人は外さない
+  await B.page.goto('about:blank'); // 画面を閉じた（あとで、同じタブで開き直す）
+  await online(C, false);
+  await gone(['みみ', 'そら']);
+  answer.push(false);
+  await press(H, /^次のラウンド$/);
+  ask = newAsks();
+  check('C 切れている人がいたら、名前を出してたずねる', ask === `みみさん、そらさんの通信が切れているよ。いる人だけで、次のラウンドを始める？\nみみさん、そらさん${back}`, ask);
+  await L.sleep(400);
+  await room(code3, 'C 「いいえ」なら、始めない', (r) => r.match.phase === 'settled' && r.match.round === 2 && Object.keys(r.match.members).length === 4);
+  answer.push(async () => { await online(C, true); await room(code3, 'C たずねているあいだに、そらが戻る', (r) => !!r.players.そら); });
+  const threes = await L.stats(H, 'players-3');
+  await press(H, /^次のラウンド$/);
+  c.drop('みみ');
+  await c.deal('あいうえおかき くけこさしすせ そたちつてとな');
+  check('C 遊ぶ人は、戻った人と、いる人だけ', c.names.join() === [host3, 'そら', 'あお'].join(), c.names);
+  await room(code3, 'C 合間に外した人の回数も残る', (r) => !r.match.members.みみ && JSON.stringify(r.match.awayWins) === JSON.stringify({ みみ: kept('みみ') }));
+  check('C 利用回数: いる人の数', await L.waitStats(H, 'players-3', threes + 1));
+  await L.open(B); // 同じタブで開き直した
+  await outed(B, 'みみ', code3, 'C 開き直した人への文');
+  await press(B, /^←戻る$/);
+  await press(B, /^ルームに参加する$/);
+  await hides(B, 'C トップから開き直すと、知らせは出ない', lost);
+  // 最後の番の人が切れたら、待たずに進むと、引き分けの結果が出る
+  await c.skip(c.left - 1);
+  await c.draw();
+  await online(C, false);
+  await gone(['そら']);
+  const ends = await L.stats(H, 'finish');
+  await press(H, /^待たずに進む$/);
+  c.drop('そら');
+  await c.settled(['山がなくなったよ', 'このラウンドは引き分け'], [A]);
+  check('C 利用回数: 結果まで進めたホストが、1回だけ数える', await L.waitStats(H, 'finish', ends + 1));
+  await L.sleep(650); // 結果が出た直後の押しまちがいよけ（0.6秒）を待つ
+
+  // C-4. いる人が足りなければ、たずねずに知らせる
+  await online(A, false);
+  await gone(['あお']);
+  newAsks();
+  await press(H, /^次のラウンド$/);
+  await L.waitToast(H, '遊ぶ人が2人以上つながっていないと、次のラウンドは始められないよ').catch(() => check('C 足りないとわかる', false));
+  ask = newAsks();
+  check('C 足りないときは、たずねない', ask === '', ask);
+  await room(code3, 'C 足りないときは、始めない', (r) => r.match.phase === 'settled' && r.match.round === 3 && Object.keys(r.match.members).length === 2);
+  await online(A, true);
+  await room(code3, 'C あおが戻る', (r) => !!r.players.あお);
+
+  // C-5. まとめには、外れたままの人も、残しておいた回数で並ぶ（いちばん多いのは、外れたままのみみ）。もう一度で、その回数も消える
+  await press(H, /^ここで終わる$/);
+  const sum3 = c.final(['そら', 'みみ']);
+  check('C いちばん多いのは、外れたままの人', sum3[0] === 'いちばん多くあがったのはみみさん！', sum3[0]);
+  await sees([H, A], 'C まとめに、外れたままの人も並ぶ', sum3, { sel: '#result-main' });
+  await online(C, true);
+  await sees(C, 'C 外れた人も、まとめのあいだにつながれば、まとめに戻る', ['ホストが「もう一度」を押すと、あなたも参加できるよ', ...sum3]);
+  await online(C, false);
+  await room(code3, 'C まとめで、そらの通信がまた切れる', (r) => !r.players.そら);
+  await press(H, /^もう一度$/);
+  const d = table(code3, { [host3]: H, あお: A });
+  await d.deal('あいうえおかき くけこさしすせ');
+  await room(code3, 'C もう一度で、残しておいた回数も消える', (r) => !r.match.awayWins);
+  await online(C, true);
+  await outed(C, 'そら', code3, 'C 切れているあいだに、もう一度がはじまった人への文');
+  await d.runOut([A]);
+  await knock(B, 'みみ', code3);
+  await sees([H, A, B], 'C もう一度のあとに入ると、0回から', /みみ(あなた)?あがり0回/, { sel: '#game-members' });
+
+  // C-6. 外れているあいだに、部屋がいっぱいになった
+  await press(H, /^次のラウンド$/);
+  await room(code3, 'C もう一度の2回目がはじまる', (r) => r.match.round === 2 && r.match.turn === 'あお');
+  await online(A, false);
+  await gone(['あお']);
+  await press(H, /^待たずに進む$/);
+  await room(code3, 'C あおを待たずに進む', (r) => r.match.turn === 'みみ' && !r.match.members.あお);
+  await L.rest('PATCH', `${L.ROOMS}/${code3}/players`, Object.fromEntries(['もも', 'りん', 'なつ'].map((n, i) => [n, { isHost: false, seat: 10 + i }]))); // ほかの3人が入って、5人になった
+  await online(A, true);
+  await outed(A, 'あお', code3, 'C いっぱいのときの文', { msg: 'ルームがいっぱいで戻れなかったよ' });
+  await hides(A, 'C いっぱいのときは、「参加する」をすすめない', '「参加する」を押してね。');
+  await press(H, /^そのほかの操作/);
+  await press(H, /^途中で終わる$/);
+  await press(H, /^トップへ戻る$/);
+  await room(code3, 'C ルームは消える', (r) => r === null);
 });

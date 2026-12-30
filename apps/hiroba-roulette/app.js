@@ -92,7 +92,14 @@ import { shuffle } from '../shared/js/utils.js';
     } else cands.push(id);
     if (!quiet) renderGrid();
   }
-  function removeCand(id){ cands = cands.filter(x => x !== id); delete manualVotes[id]; recount(); renderGrid(); }
+  // 参加する人が端末で選んでいるゲームは、外しても、すぐうしろにもどって番号がずれるので、外せない（2026-12-28 オーナー判断）
+  function removeCand(id){ if (guestVotes[id]) return; cands = cands.filter(x => x !== id); delete manualVotes[id]; recount(); renderGrid(); }
+  // × を押そうとした瞬間に、参加する人が選んで × が消えたときは、うしろの札を押したことにしない（丸がよけいに増えるため）
+  const rmGone = {};
+  function missedRm(id, e){
+    const g = rmGone[id];
+    return !!g && e.detail > 0 && Date.now() - g.at < 600 && e.clientX >= g.box.left && e.clientX <= g.box.right && e.clientY >= g.box.top && e.clientY <= g.box.bottom;
+  }
   function renderGrid(){
     $('countText').textContent = `${people}人で遊べるゲームから`;
     const box = $('grid'); box.textContent = '';
@@ -107,7 +114,7 @@ import { shuffle } from '../shared/js/utils.js';
       const x = document.createElement('span'); x.className = 'rm ms'; x.textContent = 'close'; x.title = '候補から外す';
       x.addEventListener('click', (e) => { e.stopPropagation(); removeCand(id); });
       b.append(num, img, nm, tok, x);
-      b.addEventListener('click', (e) => addVote(id, e.shiftKey ? -1 : 1));
+      b.addEventListener('click', (e) => { if (!missedRm(id, e)) addVote(id, e.shiftKey ? -1 : 1); });
       b.addEventListener('contextmenu', (e) => { e.preventDefault(); addVote(id, -1); });
       box.appendChild(b);
     });
@@ -118,6 +125,9 @@ import { shuffle } from '../shared/js/utils.js';
     document.querySelectorAll('#grid .gm').forEach(card => {
       const n = votes[card.dataset.id] || 0, tok = card.querySelector('.tokens');
       card.classList.toggle('has', n > 0);
+      const rm = card.querySelector('.rm'), off = !!guestVotes[card.dataset.id];
+      if (off && !rm.hidden) rmGone[card.dataset.id] = { at: Date.now(), box: rm.getBoundingClientRect() };
+      rm.hidden = off;
       const want = Math.min(n, 6);
       tok.querySelectorAll('.more').forEach(m => m.remove());
       while (tok.children.length > want) tok.lastChild.remove();

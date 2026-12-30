@@ -28,7 +28,8 @@ room-K では「正解を当てる」よりも、感じ方の違いを言葉に�
 ```
 tatoenarabe_rooms/{roomCode}/
   host, hostConnected, hostDisconnectedAt, status, roundId, theme, themeOptions,
-  recentThemes, discussionEndsAt
+  recentThemes, discussionEndsAt,
+  resultCheer/{roundId, text}  # 答え合わせの瞬間に決めた、結果のお祝いの言葉（出さないときは空）
   settings/hostPlays       # ホストもプレイヤーとして参加するか（作成時 true。キーなしの旧ルームも true 扱い）
   players/{nick}/          # isHost, number, ready, declaredAt（guest は presenceVersion, connections, uid も。端末なしの参加者は proxy: true。uid は、退出のとき自分の席かを確かめるのに使う。2026-12-26）
   chat/{pushId}/           # name, text, at, roundId（たとえのチャット。開始・もう一度プレイで消す）
@@ -46,6 +47,10 @@ waiting → revealing → playing → result
 - `revealing`: 各自の数字確認
 - `playing`: お題に沿って宣言し、順番を相談
 - `result`: 宣言順と数字順の結果表示
+  - お祝いの言葉（2026-12-28 オーナー判断。直す前は、まだ宣言していない人がいても「全員正解」と出た）: 「パーフェクト！全員正解！」は、
+    数字を配られた人が**全員**宣言して、全部合っていたときだけ。まだの人がいて、宣言した2人以上が全部合っていたら「ぴったりそろった！」。
+    宣言した人が1人だけなら出さない（`cheerText()`。ホスト・参加者・見学の画面で同じ）。
+    答え合わせの瞬間にホストの画面が決めて `resultCheer` に残すので、結果を見ているあいだに人が抜けても変わらない（2026-12-29）
 
 ## 共通ルール
 
@@ -80,7 +85,7 @@ waiting → revealing → playing → result
 | `finish` | 「答え合わせ」で結果へ進んだ |
 | `again` | 結果から「もう一度プレイ」（待合室に戻らず次のゲームが始まるので、`again` と `start`・`players-{N}` を同時に数える） |
 
-- 「答え合わせ」（`finishGame()`）は transaction ではなく update なので、発言フェーズ（`playing`）の画面から押したときだけ数える（二度押しの2回目は、もう結果に移っている）
+- 「答え合わせ」（`finishGame()`）は transaction（返事が来てから画面を変える）で進め、確定したときだけ数える（二度押しの2回目は送らない）。返事の前に通信が切れたときは、つながるのを待って3回までやり直し、もう結果に移っていれば、届いていたとみて数える（2026-12-29。はじめは、結果へ進んだのに「答え合わせへ進めませんでした」と出た）
 - お題選び・発言フェーズへの移行・タイマーは数えない。退出（ルームを閉じる）も数えない
 - 参加者の端末は数えない
 

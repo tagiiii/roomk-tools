@@ -4,6 +4,10 @@
 //    2回目: 1人1分（時間切れ）→ 票が割れて、逃げ切り　3回目: 逆転当て「外れ」→ みんなの勝ち
 //    4回目: 投票を締め切る → 答えなしで進む → 終わる
 //  B. ホストも遊ぶ（ホストと参加者2人）: 逆転当ては6択。お題をえらべば勝ち、ちがう言葉なら負け → ホストが閉じる
+//  C. 待合室でホストが閉じる
+//  D. 投票の途中で「退出する」で抜ける（ホストも遊ぶ4人）: 抜けた人への票は数えず、入れていた人だけがもう一度選ぶ（2026-12-28）
+//    1 選び直してそろう　2 最後の票と退出が重なる・選び直さないうちに締め切る　3 通信が切れただけ
+//    4 まぎれ絵師が抜ける　5 次々に抜けて、選べる人がいなくなる　6 ホストの票の返事が失われて、選び直しているうちに最後の票が入る
 // 勝敗は、apps/magire-eshi/AGENTS.md「勝敗ルール」から、この検査の中で別に計算してくらべる
 const L = require('./lib.cjs')('magire-eshi');
 const { check, sees, hides, press, scene, room } = L;
@@ -15,6 +19,24 @@ function caught(votes, fake) {
   const top = Math.max(0, ...Object.values(n));
   const tops = Object.keys(n).filter((k) => n[k] === top);
   return tops.length === 1 && tops[0] === fake;
+}
+
+// ホストの回線に手を入れる。up に合うものから後ろの送信を止める（pass で流す）・deaf で返事だけが届かない・cut で切る（back でつながる）
+async function wire(c) {
+  const net = { up: null, held: [], deaf: false, down: false, links: [] };
+  const at = '127\\.0\\.0\\.1:' + new URL(L.DB).port;
+  await c.context.route(new RegExp(at + '/'), (route) => (net.down ? route.abort() : route.continue()));
+  await c.context.routeWebSocket(new RegExp(at), (ws) => {
+    if (net.down) { ws.close(); return; }
+    const server = ws.connectToServer();
+    net.links.push(ws, server);
+    ws.onMessage((m) => { if (net.up && (net.held.length || net.up.test(m))) net.held.push([server, m]); else server.send(m); });
+    server.onMessage((m) => { if (!net.deaf) ws.send(m); });
+  });
+  net.pass = () => { net.up = null; for (const [server, m] of net.held.splice(0)) server.send(m); };
+  net.cut = async () => { net.down = true; for (const s of net.links.splice(0)) await s.close().catch(() => {}); net.deaf = false; };
+  net.back = () => { net.down = false; };
+  return net;
 }
 
 L.main(async () => {
@@ -310,4 +332,143 @@ L.main(async () => {
   await room(code, 'C: ルームは消える', (r) => r === null);
   await sees(A, 'C: 残った人はトップへ', ['ルームを作る', 'ルームに参加する']);
   await sees(W, 'C: みせる画面にも知らせる', 'このルームは終了しました');
+
+  // ── D. 投票の途中で抜ける（絵と相談はとばす）──
+  const AGAIN = '選んだ人が抜けたよ。もう一度選んでね';
+  const net = await wire(H);
+  code = await L.createRoom(H, 'ほすと');
+  h = (await L.roomOf(code)).host;
+  const at = `${L.ROOMS}/${code}`;
+  who = { [h]: H, あお: A, みみ: B, そら: D };
+  for (const n of ['あお', 'みみ', 'そら']) await L.joinRoom(who[n], n, code);
+  await L.open(W, '?watch=' + code);
+  all = [H, A, B, D, W];
+  await H.page.click('label.mgr-check');
+  await sees([H, W], 'D: ホストも入れて4人', '4人');
+  // 抜けた人を入れ直して（このツールに待合室へもどる操作はないので、記録を書きかえる）、投票から始める
+  let round = 1;
+  const begin = async (tag, fake) => {
+    if ((await L.roomOf(code)).status !== 'waiting') await L.rest('PATCH', at, { status: 'waiting' });
+    const { players } = await L.roomOf(code);
+    for (const [n, c] of Object.entries(who)) if (!players[n]) await L.joinRoom(c, n, code);
+    await press(H, /^ゲームを始める$/);
+    await room(code, `${tag}: 始まる`, (r) => r.status === 'reveal_role');
+    await L.rest('PATCH', at, { status: 'voting', round: round += 1, 'game/fakeArtist': fake });
+    await sees(all, `${tag}: 投票`, '0/4人が投票済み');
+  };
+  const cast = async (tag, votes) => {
+    for (const [from, to] of Object.entries(votes)) {
+      await press(who[from], new RegExp(`^${to}`), { sel: '#vt-btns button', timeout: 4000 }).catch(() => check(`${tag}: ${from} が ${to} を選べる`, false));
+      await room(code, `${tag}: ${from} の票が届く`, (r) => r.players[from]?.vote === to, 4000);
+    }
+  };
+  const quit = async (tag, n) => {
+    await who[n].page.evaluate(() => leaveGame());
+    await room(code, `${tag}: ${n} が抜ける`, (r) => !r.players[n]);
+  };
+  // names だけが選び直す。ほかの人の画面・みんなにみせる画面は、人数も名前の札も、抜ける前と同じ出し方のまま（voted 入れた人数）
+  const asked = async (tag, names, seats, voted) => {
+    for (const n of names) {
+      await sees(who[n], `${tag}: ${n} に知らせる`, [AGAIN, ...seats.filter((x) => x !== n)], { sel: '#screen-voting' });
+      await hides(who[n], `${tag}: ${n} は、まだ投票していない`, '投票しました', { sel: '#screen-voting' });
+      const shown = await who[n].page.$$eval('#vt-btns .mgr-vote-btn', (x) => x.filter((b) => b.checkVisibility() && !b.disabled).map((b) => b.dataset.nick).sort().join());
+      check(`${tag}: ${n} の候補は、残っている人`, shown === seats.filter((x) => x !== n).sort().join(), shown);
+    }
+    for (const n of seats.filter((x) => !names.includes(x))) {
+      const count = n === h ? voted - names.length : voted;
+      await sees(who[n], `${tag}: ${n} は「投票しました」のまま`, ['投票しました', `${count}/${seats.length}人が投票済み`], { sel: '#screen-voting' });
+      await hides(who[n], `${tag}: ${n} に、選び直しは出ない`, ['抜けた', 'もう一度', ...names], { sel: '#screen-voting' });
+    }
+    await sees(W, `${tag}: みせる画面は、入れた人の人数のまま`, `${voted}/${seats.length}人が投票済み`);
+    for (const n of names) await sees(W, `${tag}: みせる画面の ${n} は「投票済み」のまま`, new RegExp(`${n}(ホスト)?投票済み`));
+    await hides(W, `${tag}: みせる画面に、選び直しは出ない`, ['もう一度', '投票中']);
+    await sees(H, `${tag}: ホストに、待っている人数`, `まだ${names.length}人が投票中です（締め切ると票なしで進みます）`);
+    await L.sleep(700);
+    check(`${tag}: 選び直しているあいだは、開票しない`, (await L.roomOf(code)).status === 'voting');
+  };
+  // 期待する結果。入れた人も、入れられた人も、席がある票だけを数える
+  const opened = async (tag, votes, seats, fake) => {
+    const valid = Object.fromEntries(Object.entries(votes).filter(([from, to]) => seats.includes(from) && seats.includes(to)));
+    const screens = [...seats.map((n) => who[n]), W];
+    await sees(screens, `${tag}: 結果`, [`まぎれ絵師は…${fake}`, caught(valid, fake) ? 'まぎれ絵師見つかる！？' : '投票では捕まらなかった（逃げ切り成功）',
+      ...seats.map((m) => new RegExp(`${m}(まぎれ絵師)?(あなた)?${Object.values(valid).filter((v) => v === m).length}票`))], { sel: '.screen.active' });
+  };
+  const three = [h, 'あお', 'みみ'];
+
+  // 1（前は、そら が抜けたとたんに開票へ進み、抜けた そら の1票と同数で「逃げ切り」になった）
+  await begin('D1', 'あお');
+  await cast('D1', { [h]: 'あお', みみ: 'そら', あお: 'みみ' });
+  await quit('D1', 'そら');
+  await asked('D1', ['みみ'], three, 3);
+  await scene('選び直し', [H, A, B, W]);
+  await B.page.reload();
+  await asked('D1 読み込み直しても', ['みみ'], three, 3);
+  await cast('D1', { みみ: 'あお' });
+  await opened('D1 選び直すと', { [h]: 'あお', みみ: 'あお', あお: 'みみ' }, three, 'あお');
+
+  // 2（前は、抜けた そら の2票が最多になり「逃げ切り」。表には みみ の1票しか出なかった）
+  await begin('D2', 'みみ');
+  await cast('D2', { [h]: 'みみ', あお: 'そら', みみ: 'そら' });
+  await H.page.evaluate(() => { window.__screens = new Set(); setInterval(() => window.__screens.add(state.currentScreen), 10); });
+  net.up = /"status":"result"/;
+  await cast('D2', { そら: 'あお' }); // 最後の票。ホストが開票を書きはじめる（まだ届かない）
+  for (const until = Date.now() + 5000; Date.now() < until && !net.held.length; await L.sleep(30));
+  check('D2: ホストが、開票を書きはじめている', net.held.length > 0);
+  await quit('D2', 'そら');
+  net.pass();
+  await asked('D2', ['あお', 'みみ'], three, 3);
+  const screens = await H.page.evaluate(() => [...window.__screens].join());
+  check('D2: ホストの画面に、結果（まぎれ絵師の名前）が一瞬も出ない', screens === 'voting', screens);
+  await press(H, /^投票を締め切って結果へ$/, { timeout: 3000 }).catch(() => check('D2: 締め切りのボタンは、また押せる', false));
+  await opened('D2 締め切ると', { [h]: 'みみ' }, three, 'みみ');
+
+  // 3（席は残っているので、票もそのまま数える）
+  await begin('D3', 'あお');
+  await cast('D3', { [h]: 'そら', みみ: 'そら', あお: 'みみ' });
+  await D.page.goto('about:blank');
+  await room(code, 'D3: そら の通信が切れる', (r) => !!r.players['そら'] && !r.players['そら'].connections);
+  await sees([H, A, B], 'D3: 選び直しは頼まない', ['投票しました', '3/4人が投票済み'], { sel: '#screen-voting' });
+  await hides([H, A, B, W], 'D3: 知らせも出ない', '抜けた');
+  await press(H, /^投票を締め切って結果へ$/);
+  who['そら'] = W; // そら の画面はもうないので、みせる画面で見る
+  await opened('D3 締め切ると', { [h]: 'そら', みみ: 'そら', あお: 'みみ' }, [...three, 'そら'], 'あお');
+  await L.rest('DELETE', `${at}/players/そら`);
+  who['そら'] = D;
+
+  // 4（どう選び直しても不成立なので、頼まない）
+  await begin('D4', 'みみ');
+  await cast('D4', { [h]: 'みみ', あお: 'みみ' });
+  await quit('D4', 'みみ');
+  await sees([H, A], 'D4: 「投票しました」のまま', ['投票しました', '2/3人が投票済み'], { sel: '#screen-voting' });
+  await hides([H, A, D, W], 'D4: 選び直しは頼まない', '選んだ人が抜けた');
+  await cast('D4', { そら: 'あお' });
+  await sees([H, A, D, W], 'D4: いままでどおり、不成立', ['このラウンドはここまで', 'まぎれ絵師が退出しました']);
+
+  // 5
+  await begin('D5', h);
+  await cast('D5', { [h]: 'みみ', あお: 'みみ', みみ: h });
+  await quit('D5', 'みみ');
+  await cast('D5', { あお: 'そら' });
+  await quit('D5', 'そら');
+  await asked('D5 2人だけになっても選べる', [h, 'あお'], [h, 'あお'], 2);
+  await quit('D5', 'あお');
+  await opened('D5 1人になったら、待たずに', {}, [h], h);
+
+  // 6（知らせの中ですぐに開票を書くと、送り直し中のホストの票と重なって、SDK の中でエラーになる。そのあとホストの操作が、だれにも届かなくなった）
+  await begin('D6', 'あお');
+  await cast('D6', { あお: 'みみ', みみ: 'あお' });
+  await sees(H, 'D6: ホストに2票', '2/4人が投票済み');
+  net.deaf = true;
+  await cast('D6', { [h]: 'あお', そら: 'あお' });
+  await net.cut();
+  await H.page.waitForFunction(() => !state.voteAction && !state.myVote);
+  await press(H, /^あお/, { sel: '#vt-btns button', timeout: 4000 }).catch(() => check('D6: ホストは、もう一度選べる', false));
+  await L.sleep(800);
+  net.back();
+  await sees(all, 'D6: つながると、結果へ', 'まぎれ絵師見つかる！？', { timeout: 40000 });
+  await press(H, /^答えなしで進む/);
+  await sees(all, 'D6: ホストの操作が、みんなに届く', 'みんなの勝ち');
+  await press(H, /^次のラウンドへ$/);
+  await sees([A, B, D], 'D6: 次のラウンドへ', '準備をしよう');
+  H.errors = H.errors.filter((e) => !/ERR_FAILED|WebSocket/.test(e)); // わざと切ったあいだの通信の失敗
 });

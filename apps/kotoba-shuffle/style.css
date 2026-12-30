@@ -297,6 +297,10 @@
   color: var(--color-primary);
 }
 
+.ks-feedback__word span {
+  display: inline-block;
+}
+
 /* ── 終了画面 ── */
 
 .ks-end {

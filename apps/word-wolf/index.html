@@ -440,6 +440,8 @@
       </div>
     </div>
 
+    <!-- 選んだ人が抜けたとき、その人に入れていた人の画面にだけ出す（2026-12-28） -->
+    <p id="vote-again" role="status" hidden style="text-align:center;font-weight:700;color:var(--color-accent);margin-bottom:12px"><span style="display:inline-block">選んだ人が抜けました。</span><span style="display:inline-block">もう一度選んでください</span></p>
     <div id="vote-btns" data-step></div>
 
     <div id="voted-msg" class="card" style="display:none;text-align:center">
@@ -774,10 +776,17 @@ function isPlaying(room, nick) {
 function playingNames(room, players) {
   return Object.keys(players || {}).filter(nick => isPlaying(room, nick));
 }
-// 数える票: 遊ぶ人の票で、投票先も遊ぶ人（進行だけのホストへの票は数えない）。
-// 投票済み人数と結果の集計で同じ定義を使う
+// 数える票: 入れた人も、入れられた人も、いま席がある遊ぶ人の票（2026-12-28）。
+// 進行だけのホストへの票と、抜けた人への票は数えない。通信が切れただけの人は席が残るので、数える。
+// 投票済みの人数・自動の開票・送信の判定・ボタン・集計で、同じ定義を使う
 function isCountedVote(room, nick, player) {
-  return !!player?.vote && isPlaying(room, nick) && isPlaying(room, player.vote);
+  const playing = playingNames(room, room?.players);
+  return !!player?.vote && playing.includes(nick) && playing.includes(player.vote);
+}
+// 票を待つ人（まだ入れていない人と、入れた相手が抜けたので選び直す人）。ひとりだけ残ったときは、選べる人がいないので待たない
+function votersToWait(room) {
+  const playing = playingNames(room, room?.players);
+  return playing.length > 1 ? playing.filter(nick => !isCountedVote(room, nick, room.players[nick])) : [];
 }
 // 遊んでいる途中に、ウルフがひとりもいなくなったか。「退出する」で抜けると席ごと消える（通信が切れただけなら席は残るので、続ける）
 const PLAY_PHASES = ['revealing', 'discussing', 'voting'];
@@ -1238,7 +1247,7 @@ async function submitVote(target) {
   document.getElementById('voted-msg').style.display = 'block';
   const { committed } = await ref.transaction(room => {
     if (state.roomRef !== ref || !guestCanAct() || room?.status !== 'voting'
-      || !room.players?.[nickname] || !room.players[target] || room.players[nickname].vote
+      || !room.players?.[nickname] || !room.players[target] || isCountedVote(room, nickname, room.players[nickname])
       || !isPlaying(room, nickname) || !isPlaying(room, target) || target === nickname) return;
     return { ...room, players: { ...room.players, [nickname]: { ...room.players[nickname], vote: target } } };
   }).catch(error => {
@@ -1254,17 +1263,22 @@ async function submitVote(target) {
 }
 
 // ── 結果計算（ホストのみ）──
-async function computeResult(room, players) {
+// waitAll: 全員の票がそろったときの自動の開票。最後の票と退出が重なって、選び直す人が出ていたら、開票しないで待つ（2026-12-28）。
+// ホストが締め切ったとき（waitAll なし）は待たない。選び直していない人の票は、入れなかった人と同じ
+async function computeResult(room, players, waitAll = false) {
   if (state.resultTriggered) return;
   const ref = state.roomRef;
   state.resultTriggered = true;
   await null; // 全員の票がそろった知らせ（value）の中から呼ばれる。わけは endIfWolfGone と同じ
 
-  let playerCount = 0;
+  let playerCount = 0, waiting = false;
   const { committed } = await ref.transaction((currentRoom) => {
+    waiting = false;
     if (!currentRoom || currentRoom.status !== 'voting') return;
     playerCount = 0;
     if (wolfGone(currentRoom)) return closeWithoutWolf(currentRoom); // 最後の票・締め切りと、ウルフの退出が重なったとき
+    waiting = waitAll && votersToWait(currentRoom).length > 0;
+    if (waiting) return;
     const currentPlayers = currentRoom.players || players || {};
     playerCount = playingNames(currentRoom, currentPlayers).length;
     const counts = {};
@@ -1282,6 +1296,10 @@ async function computeResult(room, players) {
   // 利用回数: 結果の画面まで進んだ（ウルフが抜けておしまいにした回は数えない）
   if (committed && playerCount > 0) window.RoomkStats?.count('finish');
   if (!committed) state.resultTriggered = false;
+  // 待つことになったら、少しあとに描き直す（「投票を締め切って結果へ」を、また押せるようにする）
+  if (waiting) setTimeout(() => {
+    if (state.roomRef === ref) ref.once('value', snap => { if (snap.val()?.status === 'voting') handleRoom(snap.val()); });
+  }, 300);
 }
 
 // ── ウルフが全員抜けた回をおしまいにする（ホストのみ）──
@@ -1722,9 +1740,21 @@ function handleVoting(room, players) {
       if (!state.myVote) showMsg(VOTE_FAILED_MSG);
     }
   }
+  // 選んだ人が抜けたら、その人に入れていた人だけ、もう一度選べる。知らせるのは本人の画面にだけ（2026-12-28）
+  const myVote = players[state.nickname]?.vote;
+  const again = !!myVote && !wolfGone(room) && votersToWait(room).includes(state.nickname);
+  if (again && state.myVote === myVote) {
+    state.myVote = null;
+    voteWrap.style.display = 'block';
+    document.getElementById('voted-msg').style.display = 'none';
+  }
+  document.getElementById('vote-again').hidden = !again;
   // 投票済み人数を更新
   // 投票済みは数える票だけ（旧版から進行役のホストに入った票では自動で結果に進まない）
-  const voted = playing.filter(nick => isCountedVote(room, nick, players[nick])).length;
+  // 数えない票になったことは、本人とホストの人数にだけ出す。ほかの人には「入れた人数」のまま（へると、だれが抜けた人に入れたかがわかることがあるため）
+  const voted = playing.filter(nick => (state.role === 'host' || nick === state.nickname
+    ? isCountedVote(room, nick, players[nick])
+    : !!players[nick].vote)).length;
   const total = playing.length;
   document.getElementById('vote-wait').textContent = `${voted} / ${total} 人が投票済み`;
   const hostProgress = document.getElementById('vote-host-progress');
@@ -1749,8 +1779,8 @@ function handleVoting(room, players) {
   }
 
   // 遊ぶ人がいないときは自動で結果にしない（ホストの締め切りで進める）
-  if (total > 0 && voted >= total && state.role === 'host') {
-    computeResult(room, players).catch((error) => {
+  if (total > 0 && !votersToWait(room).length && state.role === 'host') {
+    computeResult(room, players, true).catch((error) => {
       console.error('[word-wolf] auto computeResult failed', error);
       state.resultTriggered = false;
     });
